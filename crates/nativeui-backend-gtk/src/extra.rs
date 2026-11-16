@@ -1,0 +1,223 @@
+//! Widgets de saisie et de sélection : TextEdit, Image, ComboBox,
+//! Segmented (boutons liés GNOME), ItemList (`GtkListBox`).
+//!
+//! Les modifications programmatiques passent sous `suppress` : elles
+//! n'émettent pas d'événement (pas de ré-entrance dans la couche métier).
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::{gdk, glib};
+
+use nativeui_platform::{ImageData, ListItem, UiEvent, WidgetId, WidgetKind};
+
+pub(crate) type Emit = Rc<dyn Fn(UiEvent)>;
+
+/// Crée le widget ; renvoie (widget extérieur, widget interne éventuel).
+pub(crate) fn create(
+    kind: WidgetKind,
+    id: WidgetId,
+    emit: Emit,
+    suppress: Rc<Cell<bool>>,
+) -> Option<(gtk::Widget, Option<gtk::Widget>)> {
+    Some(match kind {
+        WidgetKind::TextEdit => {
+            let tv = gtk::TextView::new();
+            tv.set_wrap_mode(gtk::WrapMode::WordChar);
+            tv.set_top_margin(8);
+            tv.set_bottom_margin(8);
+            tv.set_left_margin(8);
+            tv.set_right_margin(8);
+            let (e, s) = (emit, suppress);
+            tv.buffer().connect_changed(move |b| {
+                if !s.get() {
+                    e(UiEvent::TextChanged(id, b.text(&b.start_iter(), &b.end_iter(), false).to_string()));
+                }
+            });
+            let scroll = gtk::ScrolledWindow::new();
+            scroll.set_child(Some(&tv));
+            scroll.set_min_content_height(80);
+            scroll.add_css_class("card");
+            (scroll.upcast(), Some(tv.upcast()))
+        }
+        WidgetKind::Image => {
+            let p = gtk::Picture::new();
+            p.set_can_shrink(true);
+            p.set_content_fit(gtk::ContentFit::Contain);
+            (p.upcast(), None)
+        }
+        WidgetKind::ComboBox => {
+            let d = gtk::DropDown::from_strings(&[]);
+            d.set_valign(gtk::Align::Center);
+            let (e, s) = (emit, suppress);
+            d.connect_selected_notify(move |d| {
+                if !s.get() {
+                    let i = d.selected();
+                    e(UiEvent::SelectionChanged(id, (i != gtk::INVALID_LIST_POSITION).then_some(i as usize)));
+                }
+            });
+            (d.upcast(), None)
+        }
+        WidgetKind::Segmented => {
+            // Convention GNOME : boutons à bascule liés.
+            let b = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            b.add_css_class("linked");
+            b.set_halign(gtk::Align::Center);
+            b.set_valign(gtk::Align::Center);
+            (b.upcast(), None)
+        }
+        WidgetKind::ItemList => {
+            let l = gtk::ListBox::new();
+            l.add_css_class("navigation-sidebar");
+            let (e, s) = (emit, suppress);
+            l.connect_row_selected(move |_, row| {
+                if !s.get() {
+                    e(UiEvent::SelectionChanged(id, row.map(|r| r.index() as usize)));
+                }
+            });
+            (l.upcast(), None)
+        }
+        _ => return None,
+    })
+}
+
+pub(crate) fn set_text_edit(inner: &gtk::Widget, text: &str, suppress: &Cell<bool>) {
+    if let Some(tv) = inner.downcast_ref::<gtk::TextView>() {
+        let b = tv.buffer();
+        if b.text(&b.start_iter(), &b.end_iter(), false) != text {
+            suppress.set(true);
+            b.set_text(text);
+            suppress.set(false);
+        }
+    }
+}
+
+pub(crate) fn set_items(
+    kind: WidgetKind,
+    w: &gtk::Widget,
+    items: &[String],
+    id: WidgetId,
+    emit: Emit,
+    suppress: Rc<Cell<bool>>,
+) {
+    suppress.set(true);
+    match kind {
+        WidgetKind::ComboBox => {
+            if let Some(d) = w.downcast_ref::<gtk::DropDown>() {
+                let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+                d.set_model(Some(&gtk::StringList::new(&refs)));
+            }
+        }
+        WidgetKind::Segmented => {
+            if let Some(b) = w.downcast_ref::<gtk::Box>() {
+                while let Some(c) = b.first_child() {
+                    b.remove(&c);
+                }
+                let mut first: Option<gtk::ToggleButton> = None;
+                for (i, label) in items.iter().enumerate() {
+                    let t = gtk::ToggleButton::with_label(label);
+                    if let Some(f) = &first {
+                        t.set_group(Some(f));
+                    } else {
+                        first = Some(t.clone());
+                    }
+                    let (e, s) = (emit.clone(), suppress.clone());
+                    t.connect_toggled(move |t| {
+                        if t.is_active() && !s.get() {
+                            e(UiEvent::SelectionChanged(id, Some(i)));
+                        }
+                    });
+                    b.append(&t);
+                }
+            }
+        }
+        _ => {}
+    }
+    suppress.set(false);
+}
+
+pub(crate) fn set_list_items(w: &gtk::Widget, items: &[ListItem], suppress: &Cell<bool>) {
+    let Some(l) = w.downcast_ref::<gtk::ListBox>() else { return };
+    let selected = l.selected_row().map(|r| r.index());
+    suppress.set(true);
+    while let Some(r) = l.row_at_index(0) {
+        l.remove(&r);
+    }
+    for it in items {
+        let b = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        b.set_margin_start(it.indent as i32 * 18);
+        if let Some(icon) = it.icon {
+            b.append(&gtk::Image::from_icon_name(icon.freedesktop_name()));
+        }
+        let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let t = gtk::Label::new(Some(&it.title));
+        t.set_xalign(0.0);
+        col.append(&t);
+        if let Some(s) = &it.subtitle {
+            let sl = gtk::Label::new(Some(s));
+            sl.set_xalign(0.0);
+            sl.add_css_class("caption");
+            sl.add_css_class("dim-label");
+            col.append(&sl);
+        }
+        b.append(&col);
+        let row = gtk::ListBoxRow::new();
+        row.set_child(Some(&b));
+        l.append(&row);
+    }
+    if let Some(i) = selected {
+        l.select_row(l.row_at_index(i).as_ref());
+    }
+    suppress.set(false);
+}
+
+pub(crate) fn set_selected(kind: WidgetKind, w: &gtk::Widget, index: Option<usize>, suppress: &Cell<bool>) {
+    suppress.set(true);
+    match kind {
+        WidgetKind::ComboBox => {
+            if let Some(d) = w.downcast_ref::<gtk::DropDown>() {
+                d.set_selected(index.map(|i| i as u32).unwrap_or(gtk::INVALID_LIST_POSITION));
+            }
+        }
+        WidgetKind::Segmented => {
+            let mut c = w.first_child();
+            let mut n = 0;
+            while let Some(child) = c {
+                if let Some(t) = child.downcast_ref::<gtk::ToggleButton>() {
+                    t.set_active(Some(n) == index);
+                }
+                n += 1;
+                c = child.next_sibling();
+            }
+        }
+        WidgetKind::ItemList => {
+            if let Some(l) = w.downcast_ref::<gtk::ListBox>() {
+                match index {
+                    Some(i) => l.select_row(l.row_at_index(i as i32).as_ref()),
+                    None => l.unselect_all(),
+                }
+            }
+        }
+        _ => {}
+    }
+    suppress.set(false);
+}
+
+pub(crate) fn set_image(w: &gtk::Widget, img: Option<&ImageData>) {
+    let Some(p) = w.downcast_ref::<gtk::Picture>() else { return };
+    match img {
+        Some(i) => {
+            let bytes = glib::Bytes::from(&i.rgba[..]);
+            let tex = gdk::MemoryTexture::new(
+                i.width as i32,
+                i.height as i32,
+                gdk::MemoryFormat::R8g8b8a8,
+                &bytes,
+                i.width as usize * 4,
+            );
+            p.set_paintable(Some(&tex));
+        }
+        None => p.set_paintable(gdk::Paintable::NONE),
+    }
+}

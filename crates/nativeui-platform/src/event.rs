@@ -1,0 +1,43 @@
+//! Événements remontés par un backend vers la couche métier.
+
+use crate::WidgetId;
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum UiEvent {
+    Clicked(WidgetId),
+    TextChanged(WidgetId, String),
+    /// Touche Entrée dans un champ de saisie.
+    Activated(WidgetId),
+    Toggled(WidgetId, bool),
+    /// L'utilisateur demande la fermeture d'une fenêtre.
+    CloseRequested(WidgetId),
+    Resized { window: WidgetId, width: i32, height: i32 },
+    /// Sélection d'une entrée de la barre latérale (id de l'entrée).
+    NavigationSelected(WidgetId, String),
+    /// Barre latérale affichée (`true`) ou repliée (`false`) par l'utilisateur.
+    SidebarToggled(WidgetId, bool),
+    /// Action de barre d'outils déclenchée (id de l'action).
+    ActionTriggered(WidgetId, String),
+    /// Texte du champ de recherche de la fenêtre.
+    SearchChanged(WidgetId, String),
+    /// Sélection d'une liste, d'une liste déroulante ou de segments.
+    SelectionChanged(WidgetId, Option<usize>),
+}
+
+impl UiEvent {
+    pub fn target(&self) -> WidgetId {
+        match self {
+            UiEvent::Clicked(id)
+            | UiEvent::TextChanged(id, _)
+            | UiEvent::Activated(id)
+            | UiEvent::Toggled(id, _)
+            | UiEvent::CloseRequested(id)
+            | UiEvent::NavigationSelected(id, _)
+            | UiEvent::SidebarToggled(id, _)
+            | UiEvent::ActionTriggered(id, _)
+            | UiEvent::SearchChanged(id, _)
+            | UiEvent::SelectionChanged(id, _) => *id,
+            UiEvent::Resized { window, .. } => *window,
+        }
+    }
+}

@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/nativeui-platform",
+    "crates/nativeui-core",
+    "crates/nativeui-backend-gtk",
+    "crates/nativeui-backend-appkit",
+    "crates/nativeui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["ib - IbraxTheKing"]
+repository = "https://example.invalid/nativeui"
+
+[workspace.dependencies]
+nativeui-platform = { path = "crates/nativeui-platform" }
+nativeui-core = { path = "crates/nativeui-core" }
+nativeui-backend-gtk = { path = "crates/nativeui-backend-gtk" }
+nativeui-backend-appkit = { path = "crates/nativeui-backend-appkit" }

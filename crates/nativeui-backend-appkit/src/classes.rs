@@ -1,0 +1,446 @@
+//! Classes Objective-C définies en Rust : cibles d'actions, délégués.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol};
+use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
+use objc2_app_kit::{
+    NSControlTextEditingDelegate, NSImageView, NSLayoutConstraint, NSSearchToolbarItem,
+    NSStackView, NSTableCellView, NSTableColumn, NSTableView, NSTableViewDataSource,
+    NSTableViewDelegate, NSTextDelegate, NSTextField, NSTextFieldDelegate, NSTextViewDelegate, NSToolbar, NSToolbarDelegate,
+    NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarSidebarTrackingSeparatorItemIdentifier,
+    NSToolbarToggleSidebarItemIdentifier, NSUserInterfaceLayoutOrientation, NSView, NSWindow,
+    NSWindowDelegate,
+};
+use objc2_foundation::{NSArray, NSCopying, NSInteger, NSNotification, NSString};
+
+use nativeui_platform::{NavItem, ToolbarAction};
+
+use crate::util::{symbol, ns};
+
+// ── Cible d'action générique ────────────────────────────────────────────
+
+type ActionFn = Box<dyn Fn(Option<&AnyObject>)>;
+
+pub struct TargetIvars {
+    cb: ActionFn,
+}
+
+define_class!(
+    #[unsafe(super = NSObject)]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = TargetIvars]
+    pub struct Target;
+
+    impl Target {
+        #[unsafe(method(fire:))]
+        fn fire(&self, sender: Option<&AnyObject>) {
+            (self.ivars().cb)(sender);
+        }
+    }
+
+    unsafe impl NSObjectProtocol for Target {}
+);
+
+impl Target {
+    pub fn new(mtm: MainThreadMarker, cb: impl Fn(Option<&AnyObject>) + 'static) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(TargetIvars { cb: Box::new(cb) });
+        unsafe { msg_send![super(this), init] }
+    }
+
+    pub fn action() -> objc2::runtime::Sel {
+        sel!(fire:)
+    }
+}
+
+// ── Délégué de champ de texte ───────────────────────────────────────────
+
+pub struct TextIvars {
+    on_change: Box<dyn Fn(String)>,
+}
+
+define_class!(
+    #[unsafe(super = NSObject)]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = TextIvars]
+    pub struct TextDelegate;
+
+    unsafe impl NSObjectProtocol for TextDelegate {}
+
+    unsafe impl NSControlTextEditingDelegate for TextDelegate {
+        #[unsafe(method(controlTextDidChange:))]
+        fn control_text_did_change(&self, notification: &NSNotification) {
+            let obj = notification.object();
+            if let Some(field) = obj.and_then(|o| o.downcast::<NSTextField>().ok()) {
+                (self.ivars().on_change)(field.stringValue().to_string());
+            }
+        }
+    }
+
+    unsafe impl NSTextFieldDelegate for TextDelegate {}
+);
+
+impl TextDelegate {
+    pub fn new(mtm: MainThreadMarker, on_change: impl Fn(String) + 'static) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(TextIvars { on_change: Box::new(on_change) });
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+// ── Délégué de fenêtre ──────────────────────────────────────────────────
+
+pub struct WindowIvars {
+    on_close: Box<dyn Fn()>,
+    on_resize: Box<dyn Fn(f64, f64)>,
+}
+
+define_class!(
+    #[unsafe(super = NSObject)]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = WindowIvars]
+    pub struct WindowDelegate;
+
+    unsafe impl NSObjectProtocol for WindowDelegate {}
+
+    unsafe impl NSWindowDelegate for WindowDelegate {
+        #[unsafe(method(windowShouldClose:))]
+        fn window_should_close(&self, _sender: &NSWindow) -> bool {
+            // La couche métier décide (et ferme via `Mutation::Close`).
+            (self.ivars().on_close)();
+            false
+        }
+
+        #[unsafe(method(windowDidResize:))]
+        fn window_did_resize(&self, notification: &NSNotification) {
+            if let Some(w) = notification.object().and_then(|o| o.downcast::<NSWindow>().ok()) {
+                let size = w.frame().size;
+                (self.ivars().on_resize)(size.width, size.height);
+            }
+        }
+    }
+);
+
+impl WindowDelegate {
+    pub fn new(
+        mtm: MainThreadMarker,
+        on_close: impl Fn() + 'static,
+        on_resize: impl Fn(f64, f64) + 'static,
+    ) -> Retained<Self> {
+        let this = Self::alloc(mtm)
+            .set_ivars(WindowIvars { on_close: Box::new(on_close), on_resize: Box::new(on_resize) });
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+// ── Source de la barre latérale (source list) ───────────────────────────
+
+pub struct SidebarIvars {
+    items: RefCell<Vec<NavItem>>,
+    on_select: Box<dyn Fn(String)>,
+    pub suppress: Cell<bool>,
+}
+
+define_class!(
+    #[unsafe(super = NSObject)]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = SidebarIvars]
+    pub struct SidebarSource;
+
+    unsafe impl NSObjectProtocol for SidebarSource {}
+
+    unsafe impl NSControlTextEditingDelegate for SidebarSource {}
+
+    unsafe impl NSTableViewDataSource for SidebarSource {
+        #[unsafe(method(numberOfRowsInTableView:))]
+        fn number_of_rows(&self, _table: &NSTableView) -> NSInteger {
+            self.ivars().items.borrow().len() as NSInteger
+        }
+    }
+
+    unsafe impl NSTableViewDelegate for SidebarSource {
+        #[unsafe(method_id(tableView:viewForTableColumn:row:))]
+        fn view_for_row(
+            &self,
+            _table: &NSTableView,
+            _column: Option<&NSTableColumn>,
+            row: NSInteger,
+        ) -> Option<Retained<NSView>> {
+            let item = self.ivars().items.borrow().get(row as usize).cloned();
+            item.map(|item| sidebar_cell(self.mtm(), &item))
+        }
+
+        #[unsafe(method(tableViewSelectionDidChange:))]
+        fn selection_did_change(&self, notification: &NSNotification) {
+            if self.ivars().suppress.get() {
+                return;
+            }
+            let Some(table) = notification.object().and_then(|o| o.downcast::<NSTableView>().ok()) else {
+                return;
+            };
+            let row = table.selectedRow();
+            if row < 0 {
+                return;
+            }
+            let id = self.ivars().items.borrow().get(row as usize).map(|i| i.id.clone());
+            if let Some(id) = id {
+                (self.ivars().on_select)(id);
+            }
+        }
+    }
+);
+
+impl SidebarSource {
+    pub fn new(mtm: MainThreadMarker, on_select: impl Fn(String) + 'static) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(SidebarIvars {
+            items: RefCell::new(Vec::new()),
+            on_select: Box::new(on_select),
+            suppress: Cell::new(false),
+        });
+        unsafe { msg_send![super(this), init] }
+    }
+
+    pub fn set_items(&self, items: Vec<NavItem>) {
+        *self.ivars().items.borrow_mut() = items;
+    }
+
+    pub fn index_of(&self, id: &str) -> Option<usize> {
+        self.ivars().items.borrow().iter().position(|i| i.id == id)
+    }
+
+    pub fn len(&self) -> usize {
+        self.ivars().items.borrow().len()
+    }
+
+    pub fn ivars_suppress(&self, v: bool) {
+        self.ivars().suppress.set(v);
+    }
+
+    pub fn item_id(&self, i: usize) -> Option<String> {
+        self.ivars().items.borrow().get(i).map(|x| x.id.clone())
+    }
+}
+
+fn sidebar_cell(mtm: MainThreadMarker, item: &NavItem) -> Retained<NSView> {
+    let cell = NSTableCellView::new(mtm);
+    let row = NSStackView::new(mtm);
+    row.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
+    row.setSpacing(6.0);
+    row.setTranslatesAutoresizingMaskIntoConstraints(false);
+
+    if let Some(img) = item.icon.and_then(|i| symbol(i.sf_symbol())) {
+        let iv = NSImageView::imageViewWithImage(&img, mtm);
+        row.addArrangedSubview(&iv);
+        unsafe { cell.setImageView(Some(&iv)) };
+    }
+    let tf = NSTextField::labelWithString(&ns(&item.title), mtm);
+    row.addArrangedSubview(&tf);
+    unsafe { cell.setTextField(Some(&tf)) };
+    if let Some(b) = &item.badge {
+        let spacer = NSView::new(mtm);
+        spacer.setContentHuggingPriority_forOrientation(1.0, objc2_app_kit::NSLayoutConstraintOrientation::Horizontal);
+        row.addArrangedSubview(&spacer);
+        let bl = NSTextField::labelWithString(&ns(b), mtm);
+        bl.setTextColor(Some(&objc2_app_kit::NSColor::secondaryLabelColor()));
+        row.addArrangedSubview(&bl);
+    }
+    cell.addSubview(&row);
+    NSLayoutConstraint::activateConstraints(&NSArray::from_retained_slice(&[
+        row.leadingAnchor().constraintEqualToAnchor_constant(&cell.leadingAnchor(), 2.0),
+        row.trailingAnchor().constraintEqualToAnchor_constant(&cell.trailingAnchor(), -6.0),
+        row.centerYAnchor().constraintEqualToAnchor(&cell.centerYAnchor()),
+    ]));
+    Retained::into_super(cell)
+}
+
+// ── Délégué de barre d'outils ───────────────────────────────────────────
+
+#[derive(Clone)]
+pub enum ToolbarEntry {
+    ToggleSidebar,
+    TrackingSeparator,
+    FlexibleSpace,
+    Action(ToolbarAction),
+    Search(String),
+}
+
+impl ToolbarEntry {
+    fn identifier(&self) -> Retained<NSString> {
+        unsafe {
+            match self {
+                ToolbarEntry::ToggleSidebar => NSToolbarToggleSidebarItemIdentifier.copy(),
+                ToolbarEntry::TrackingSeparator => NSToolbarSidebarTrackingSeparatorItemIdentifier.copy(),
+                ToolbarEntry::FlexibleSpace => NSToolbarFlexibleSpaceItemIdentifier.copy(),
+                ToolbarEntry::Action(a) => ns(&format!("nui.action.{}", a.id)),
+                ToolbarEntry::Search(_) => ns("nui.search"),
+            }
+        }
+    }
+}
+
+pub struct ToolbarIvars {
+    entries: RefCell<Vec<ToolbarEntry>>,
+    on_action: Rc<dyn Fn(String)>,
+    on_search: Rc<dyn Fn(String)>,
+    targets: RefCell<Vec<Retained<Target>>>,
+}
+
+define_class!(
+    #[unsafe(super = NSObject)]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = ToolbarIvars]
+    pub struct ToolbarDelegate;
+
+    unsafe impl NSObjectProtocol for ToolbarDelegate {}
+
+    unsafe impl NSToolbarDelegate for ToolbarDelegate {
+        #[unsafe(method_id(toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:))]
+        fn item_for_identifier(
+            &self,
+            _toolbar: &NSToolbar,
+            identifier: &NSString,
+            _flag: bool,
+        ) -> Option<Retained<NSToolbarItem>> {
+            self.make_item(identifier)
+        }
+
+        #[unsafe(method_id(toolbarDefaultItemIdentifiers:))]
+        fn default_identifiers(&self, _toolbar: &NSToolbar) -> Retained<NSArray<NSString>> {
+            self.identifiers()
+        }
+
+        #[unsafe(method_id(toolbarAllowedItemIdentifiers:))]
+        fn allowed_identifiers(&self, _toolbar: &NSToolbar) -> Retained<NSArray<NSString>> {
+            self.identifiers()
+        }
+    }
+);
+
+impl ToolbarDelegate {
+    pub fn new(
+        mtm: MainThreadMarker,
+        on_action: impl Fn(String) + 'static,
+        on_search: impl Fn(String) + 'static,
+    ) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(ToolbarIvars {
+            entries: RefCell::new(Vec::new()),
+            on_action: Rc::new(on_action),
+            on_search: Rc::new(on_search),
+            targets: RefCell::new(Vec::new()),
+        });
+        unsafe { msg_send![super(this), init] }
+    }
+
+    pub fn set_entries(&self, entries: Vec<ToolbarEntry>) {
+        self.ivars().targets.borrow_mut().clear();
+        *self.ivars().entries.borrow_mut() = entries;
+    }
+
+    fn make_item(&self, identifier: &NSString) -> Option<Retained<NSToolbarItem>> {
+        let entry = self.ivars().entries.borrow().iter().find(|e| &*e.identifier() == identifier).cloned();
+        let entry = entry?;
+        let mtm = self.mtm();
+        match entry {
+            ToolbarEntry::Action(a) => {
+                let item = NSToolbarItem::initWithItemIdentifier(NSToolbarItem::alloc(mtm), identifier);
+                item.setLabel(&ns(&a.title));
+                item.setToolTip(Some(&ns(&a.title)));
+                if let Some(img) = a.icon.and_then(|i| symbol(i.sf_symbol())) {
+                    item.setImage(Some(&img));
+                }
+                item.setBordered(true);
+                item.setEnabled(a.enabled);
+                let id = a.id.clone();
+                let cb = self.ivars().on_action.clone();
+                let target = Target::new(mtm, move |_| cb(id.clone()));
+                unsafe {
+                    item.setTarget(Some(&target));
+                    item.setAction(Some(Target::action()));
+                }
+                self.ivars().targets.borrow_mut().push(target);
+                Some(item)
+            }
+            ToolbarEntry::Search(placeholder) => {
+                let item = NSSearchToolbarItem::initWithItemIdentifier(NSSearchToolbarItem::alloc(mtm), identifier);
+                let field = item.searchField();
+                field.setPlaceholderString(Some(&ns(&placeholder)));
+                field.setSendsSearchStringImmediately(true);
+                let cb = self.ivars().on_search.clone();
+                let target = Target::new(mtm, move |sender| {
+                    if let Some(f) = sender.and_then(|s| s.downcast_ref::<NSTextField>()) {
+                        cb(f.stringValue().to_string());
+                    }
+                });
+                unsafe {
+                    field.setTarget(Some(&target));
+                    field.setAction(Some(Target::action()));
+                }
+                self.ivars().targets.borrow_mut().push(target);
+                Some(Retained::into_super(item))
+            }
+            // Éléments système : AppKit les fournit lui-même.
+            _ => None,
+        }
+    }
+
+    fn identifiers(&self) -> Retained<NSArray<NSString>> {
+        let ids: Vec<Retained<NSString>> = self.ivars().entries.borrow().iter().map(|e| e.identifier()).collect();
+        NSArray::from_retained_slice(&ids)
+    }
+}
+
+// ── Vue « retournée » (origine en haut) pour les zones défilantes ───────
+
+define_class!(
+    #[unsafe(super = NSView)]
+    #[thread_kind = MainThreadOnly]
+    pub struct FlippedView;
+
+    impl FlippedView {
+        #[unsafe(method(isFlipped))]
+        fn is_flipped(&self) -> bool {
+            true
+        }
+    }
+);
+
+impl FlippedView {
+    pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+// ── Délégué de texte multiligne ─────────────────────────────────────────
+
+pub struct TextViewIvars {
+    on_change: Box<dyn Fn(String)>,
+}
+
+define_class!(
+    #[unsafe(super = NSObject)]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = TextViewIvars]
+    pub struct TextViewDelegate;
+
+    unsafe impl NSObjectProtocol for TextViewDelegate {}
+
+    unsafe impl NSTextDelegate for TextViewDelegate {
+        #[unsafe(method(textDidChange:))]
+        fn text_did_change(&self, notification: &NSNotification) {
+            if let Some(tv) = notification.object().and_then(|o| o.downcast::<objc2_app_kit::NSTextView>().ok()) {
+                (self.ivars().on_change)(tv.string().to_string());
+            }
+        }
+    }
+
+    unsafe impl NSTextViewDelegate for TextViewDelegate {}
+);
+
+impl TextViewDelegate {
+    pub fn new(mtm: MainThreadMarker, on_change: impl Fn(String) + 'static) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(TextViewIvars { on_change: Box::new(on_change) });
+        unsafe { msg_send![super(this), init] }
+    }
+}

@@ -1,0 +1,357 @@
+//! Fenêtre GNOME conforme aux HIG :
+//!
+//! * sans navigation : `AdwWindow` › `AdwToolbarView` › `AdwHeaderBar` ;
+//! * avec navigation : `AdwOverlaySplitView` — barre latérale
+//!   `.navigation-sidebar` avec sa propre header bar (titre de l'app), contenu
+//!   avec header bar (bouton `sidebar-show`, titre de page, actions,
+//!   recherche) ; sous 600 sp la barre passe en superposition ;
+//! * recherche : bouton loupe + `GtkSearchBar` (capture du clavier).
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::glib;
+
+use nativeui_platform::{ActionRole, NavItem, ToolbarAction, UiEvent, WidgetId};
+
+type Emit = Rc<dyn Fn(UiEvent)>;
+
+struct Split {
+    view: adw::OverlaySplitView,
+    sidebar_title: adw::WindowTitle,
+    list: gtk::ListBox,
+    footer: gtk::ListBox,
+    ids: RefCell<Vec<String>>,
+    footer_ids: RefCell<Vec<String>>,
+}
+
+struct Search {
+    toggle: gtk::ToggleButton,
+    entry: gtk::SearchEntry,
+}
+
+pub(crate) struct GtkWindow {
+    id: WidgetId,
+    emit: Emit,
+    pub window: adw::Window,
+    header: adw::HeaderBar,
+    title: adw::WindowTitle,
+    toolbar: adw::ToolbarView,
+    app_title: RefCell<String>,
+    subtitle: RefCell<String>,
+    page_title: RefCell<String>,
+    explicit_sidebar_title: RefCell<Option<String>>,
+    split: RefCell<Option<Split>>,
+    actions: RefCell<Vec<gtk::Widget>>,
+    search: RefCell<Option<Search>>,
+    selected: RefCell<Option<String>>,
+    suppress: Rc<Cell<bool>>,
+}
+
+impl GtkWindow {
+    pub fn new(id: WidgetId, emit: Emit) -> Rc<Self> {
+        let title = adw::WindowTitle::new("", "");
+        let header = adw::HeaderBar::new();
+        header.set_title_widget(Some(&title));
+        let toolbar = adw::ToolbarView::new();
+        toolbar.add_top_bar(&header);
+        let window = adw::Window::new();
+        window.set_content(Some(&toolbar));
+        window.set_default_size(960, 640);
+        let e = emit.clone();
+        window.connect_close_request(move |_| {
+            e(UiEvent::CloseRequested(id));
+            glib::Propagation::Stop
+        });
+        Rc::new(Self {
+            id,
+            emit,
+            window,
+            header,
+            title,
+            toolbar,
+            app_title: RefCell::new(String::new()),
+            subtitle: RefCell::new(String::new()),
+            page_title: RefCell::new(String::new()),
+            explicit_sidebar_title: RefCell::new(None),
+            split: RefCell::new(None),
+            actions: RefCell::new(Vec::new()),
+            search: RefCell::new(None),
+            selected: RefCell::new(None),
+            suppress: Rc::new(Cell::new(false)),
+        })
+    }
+
+    pub fn widget(&self) -> gtk::Widget {
+        self.window.clone().upcast()
+    }
+
+    pub fn content_host(&self) -> gtk::Widget {
+        self.toolbar.clone().upcast()
+    }
+
+    pub fn set_content(&self, w: Option<&gtk::Widget>) {
+        self.toolbar.set_content(w);
+    }
+
+    // ── Titres ──
+
+    pub fn set_title(&self, t: &str) {
+        *self.app_title.borrow_mut() = t.to_string();
+        self.window.set_title(Some(t));
+        self.refresh_titles();
+    }
+
+    pub fn set_subtitle(&self, t: &str) {
+        *self.subtitle.borrow_mut() = t.to_string();
+        self.refresh_titles();
+    }
+
+    pub fn set_page_title(&self, t: &str) {
+        *self.page_title.borrow_mut() = t.to_string();
+        self.refresh_titles();
+    }
+
+    pub fn set_sidebar_title(&self, t: &str) {
+        *self.explicit_sidebar_title.borrow_mut() = Some(t.to_string());
+        self.refresh_titles();
+    }
+
+    fn refresh_titles(&self) {
+        let app = self.app_title.borrow().clone();
+        let sub = self.subtitle.borrow().clone();
+        match &*self.split.borrow() {
+            Some(split) => {
+                let st = self.explicit_sidebar_title.borrow().clone().unwrap_or(app);
+                split.sidebar_title.set_title(&st);
+                self.title.set_title(&self.page_title.borrow());
+                self.title.set_subtitle(&sub);
+            }
+            None => {
+                self.title.set_title(&app);
+                self.title.set_subtitle(&sub);
+            }
+        }
+    }
+
+    // ── Navigation ──
+
+    fn ensure_split(&self) {
+        if self.split.borrow().is_some() {
+            return;
+        }
+        let view = adw::OverlaySplitView::new();
+        view.set_min_sidebar_width(220.0);
+        view.set_max_sidebar_width(280.0);
+
+        // Barre latérale.
+        let sidebar_title = adw::WindowTitle::new("", "");
+        let side_header = adw::HeaderBar::new();
+        side_header.set_title_widget(Some(&sidebar_title));
+        let list = gtk::ListBox::new();
+        list.add_css_class("navigation-sidebar");
+        let scroll = gtk::ScrolledWindow::new();
+        scroll.set_hscrollbar_policy(gtk::PolicyType::Never);
+        scroll.set_vexpand(true);
+        scroll.set_child(Some(&list));
+        let footer = gtk::ListBox::new();
+        footer.add_css_class("navigation-sidebar");
+        let side_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        side_box.append(&scroll);
+        side_box.append(&footer);
+        let side_view = adw::ToolbarView::new();
+        side_view.add_top_bar(&side_header);
+        side_view.set_content(Some(&side_box));
+        view.set_sidebar(Some(&side_view));
+
+        // Bouton de bascule (convention GNOME : début de la header bar du contenu).
+        let toggle = gtk::ToggleButton::new();
+        toggle.set_icon_name("sidebar-show-symbolic");
+        toggle.set_tooltip_text(Some("Afficher la barre latérale"));
+        view.bind_property("show-sidebar", &toggle, "active").bidirectional().sync_create().build();
+        self.header.pack_start(&toggle);
+
+        // Le contenu existant passe à droite du séparateur.
+        self.window.set_content(gtk::Widget::NONE);
+        view.set_content(Some(&self.toolbar));
+        self.window.set_content(Some(&view));
+
+        // Adaptatif : superposition sous 600 sp.
+        if let Ok(cond) = adw::BreakpointCondition::parse("max-width: 600sp") {
+            let bp = adw::Breakpoint::new(cond);
+            bp.add_setter(&view, "collapsed", Some(&true.to_value()));
+            bp.add_setter(&view, "show-sidebar", Some(&false.to_value()));
+            self.window.add_breakpoint(bp);
+        }
+
+        let (id, e) = (self.id, self.emit.clone());
+        view.connect_show_sidebar_notify(move |v| e(UiEvent::SidebarToggled(id, v.shows_sidebar())));
+
+        for (lb, other_is_footer) in [(&list, true), (&footer, false)] {
+            let (id, e, sup) = (self.id, self.emit.clone(), self.suppress.clone());
+            let other = if other_is_footer { footer.clone() } else { list.clone() };
+            let v = view.clone();
+            lb.connect_row_selected(move |_, row| {
+                if sup.get() {
+                    return;
+                }
+                let Some(row) = row else { return };
+                sup.set(true);
+                other.unselect_all();
+                sup.set(false);
+                let page = row.widget_name().to_string();
+                if v.is_collapsed() {
+                    v.set_show_sidebar(false);
+                }
+                e(UiEvent::NavigationSelected(id, page));
+            });
+        }
+
+        *self.split.borrow_mut() =
+            Some(Split { view, sidebar_title, list, footer, ids: RefCell::new(vec![]), footer_ids: RefCell::new(vec![]) });
+        self.refresh_titles();
+    }
+
+    pub fn set_navigation(&self, items: &[NavItem], footer: &[NavItem]) {
+        self.ensure_split();
+        {
+            let guard = self.split.borrow();
+            let split = guard.as_ref().unwrap();
+            self.suppress.set(true);
+            fill_list(&split.list, items);
+            fill_list(&split.footer, footer);
+            split.footer.set_visible(!footer.is_empty());
+            *split.ids.borrow_mut() = items.iter().map(|i| i.id.clone()).collect();
+            *split.footer_ids.borrow_mut() = footer.iter().map(|i| i.id.clone()).collect();
+            self.suppress.set(false);
+        }
+        let selected = self.selected.borrow().clone();
+        if let Some(sel) = selected {
+            self.select(&sel);
+        }
+    }
+
+    pub fn select(&self, page: &str) {
+        *self.selected.borrow_mut() = Some(page.to_string());
+        let split = self.split.borrow();
+        let Some(split) = split.as_ref() else { return };
+        self.suppress.set(true);
+        let main = split.ids.borrow().iter().position(|i| i == page);
+        let foot = split.footer_ids.borrow().iter().position(|i| i == page);
+        match (main, foot) {
+            (Some(i), _) => {
+                split.footer.unselect_all();
+                split.list.select_row(split.list.row_at_index(i as i32).as_ref());
+            }
+            (None, Some(i)) => {
+                split.list.unselect_all();
+                split.footer.select_row(split.footer.row_at_index(i as i32).as_ref());
+            }
+            _ => {}
+        }
+        self.suppress.set(false);
+    }
+
+    pub fn set_sidebar_visible(&self, v: bool) {
+        if let Some(split) = &*self.split.borrow() {
+            split.view.set_show_sidebar(v);
+        }
+    }
+
+    // ── Actions ──
+
+    pub fn set_actions(&self, actions: &[ToolbarAction]) {
+        for w in self.actions.borrow_mut().drain(..) {
+            self.header.remove(&w);
+        }
+        for a in actions {
+            let b = match a.icon {
+                Some(icon) => {
+                    let b = gtk::Button::from_icon_name(icon.freedesktop_name());
+                    b.set_tooltip_text(Some(&a.title));
+                    b
+                }
+                None => gtk::Button::with_label(&a.title),
+            };
+            b.set_sensitive(a.enabled);
+            let (id, e, aid) = (self.id, self.emit.clone(), a.id.clone());
+            b.connect_clicked(move |_| e(UiEvent::ActionTriggered(id, aid.clone())));
+            match a.role {
+                ActionRole::Primary => self.header.pack_start(&b),
+                ActionRole::Secondary => self.header.pack_end(&b),
+            }
+            self.actions.borrow_mut().push(b.upcast());
+        }
+    }
+
+    // ── Recherche ──
+
+    pub fn set_search(&self, placeholder: Option<&str>) {
+        if self.search.borrow().is_none() {
+            let Some(ph) = placeholder else { return };
+            let entry = gtk::SearchEntry::new();
+            entry.set_search_delay(0);
+            entry.set_placeholder_text(Some(ph));
+            entry.set_hexpand(true);
+            let clamp = adw::Clamp::new();
+            clamp.set_maximum_size(420);
+            clamp.set_child(Some(&entry));
+            let bar = gtk::SearchBar::new();
+            bar.set_child(Some(&clamp));
+            bar.connect_entry(&entry);
+            bar.set_key_capture_widget(Some(&self.window));
+            let toggle = gtk::ToggleButton::new();
+            toggle.set_icon_name("system-search-symbolic");
+            toggle.set_tooltip_text(Some("Rechercher"));
+            toggle.bind_property("active", &bar, "search-mode-enabled").bidirectional().sync_create().build();
+            // La loupe reste au plus près des boutons de fenêtre.
+            self.header.pack_end(&toggle);
+            self.toolbar.add_top_bar(&bar);
+            let (id, e) = (self.id, self.emit.clone());
+            entry.connect_search_changed(move |w| e(UiEvent::SearchChanged(id, w.text().to_string())));
+            *self.search.borrow_mut() = Some(Search { toggle, entry });
+            return;
+        }
+        let s = self.search.borrow();
+        let s = s.as_ref().unwrap();
+        s.toggle.set_visible(placeholder.is_some());
+        if let Some(ph) = placeholder {
+            s.entry.set_placeholder_text(Some(ph));
+        }
+    }
+
+    /// Ouvre la barre de recherche et y place un texte (démo / tests).
+    pub fn open_search(&self, text: &str) {
+        if let Some(s) = &*self.search.borrow() {
+            s.toggle.set_active(true);
+            s.entry.set_text(text);
+        }
+    }
+}
+
+fn fill_list(list: &gtk::ListBox, items: &[NavItem]) {
+    while let Some(row) = list.row_at_index(0) {
+        list.remove(&row);
+    }
+    for item in items {
+        let b = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        if let Some(icon) = item.icon {
+            b.append(&gtk::Image::from_icon_name(icon.freedesktop_name()));
+        }
+        let l = gtk::Label::new(Some(&item.title));
+        l.set_xalign(0.0);
+        l.set_hexpand(true);
+        b.append(&l);
+        if let Some(badge) = &item.badge {
+            let c = gtk::Label::new(Some(badge));
+            c.add_css_class("dim-label");
+            c.add_css_class("numeric");
+            b.append(&c);
+        }
+        let row = gtk::ListBoxRow::new();
+        row.set_widget_name(&item.id);
+        row.set_child(Some(&b));
+        list.append(&row);
+    }
+}

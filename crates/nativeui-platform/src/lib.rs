@@ -1,0 +1,36 @@
+//! # nativeui-platform — couche contrats
+//!
+//! Cette crate ne contient **aucune logique** : uniquement les types échangés
+//! entre la couche métier (`nativeui-core`) et la couche d'accès natif
+//! (`nativeui-backend-*`).
+//!
+//! ```text
+//!   nativeui (API Qt-like)
+//!        │
+//!   nativeui-core (métier) ──► Mutation ──►  Backend (GTK4 / WinUI / AppKit)
+//!        ▲                                      │
+//!        └─────────────── UiEvent ◄─────────────┘
+//! ```
+//!
+//! Le métier ne connaît que le trait [`Backend`]. Chaque backend ne connaît
+//! que les DTO de ce module. Les deux côtés évoluent indépendamment.
+
+mod backend;
+mod capabilities;
+mod event;
+mod icon;
+mod material;
+mod mutation;
+mod navigation;
+mod types;
+
+pub use backend::{Backend, Dispatcher, EventSink, TimerToken};
+pub use capabilities::{Capabilities, OsVersion, Platform};
+pub use event::UiEvent;
+pub use icon::StandardIcon;
+pub use material::{GlassStyle, NativeMaterial, VibrancyKind};
+pub use mutation::{ImageData, ListItem, Mutation, Prop, WidgetKind};
+pub use navigation::{ActionRole, NavItem, SidebarCollapse, ToolbarAction};
+pub use types::{
+    Align, ButtonStyle, Color, ColorScheme, Margins, Orientation, Size, TextStyle, Tone, WidgetId,
+};

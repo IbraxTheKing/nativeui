@@ -1,0 +1,32 @@
+/* NativeUI — compléments au thème Adwaita.
+ * Aucun effet absent de GNOME (verre, flou, transparence) n'est ajouté :
+ * uniquement les classes nécessaires aux widgets NativeUI. */
+
+/* Badges (pastilles d'état) */
+.nui-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.82em;
+  font-weight: 700;
+  background-color: alpha(currentColor, 0.14);
+}
+.nui-badge.nui-tone-neutral { color: @window_fg_color; background-color: alpha(@window_fg_color, 0.10); }
+
+/* Tons sémantiques → couleurs Adwaita */
+.nui-tone-accent  { color: @accent_color; }
+.nui-tone-success { color: @success_color; }
+.nui-tone-warning { color: @warning_color; }
+.nui-tone-error   { color: @error_color; }
+.nui-tone-dim     { opacity: 0.55; }
+
+/* Boutons plats de navigation interne */
+button.nui-nav { padding: 6px 10px; }
+button.nui-nav.nui-selected { background-color: alpha(currentColor, 0.10); }
+
+/* Jauges */
+progressbar.nui-tone-success progress { background-color: @success_color; }
+progressbar.nui-tone-warning progress { background-color: @warning_color; }
+progressbar.nui-tone-error   progress { background-color: @error_color; }
+
+.nui-numeric { font-feature-settings: "tnum"; }
+.nui-large-title { font-size: 24pt; font-weight: 800; }

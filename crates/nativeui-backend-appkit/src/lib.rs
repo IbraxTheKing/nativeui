@@ -1,0 +1,1130 @@
+//! # nativeui-backend-appkit — couche d'accès natif macOS
+//!
+//! * **macOS 26** : barre latérale et barre d'outils en Liquid Glass
+//!   (fournies par AppKit), `NSGlassEffectView` pour les surfaces flottantes,
+//!   boutons `NSBezelStyle::Glass`.
+//! * **macOS ≤ 15** : `NSVisualEffectView` (Vibrancy).
+//! * Mise en page : `NSStackView` + Auto Layout, qui reproduit le modèle
+//!   « remplir / étendre / aligner » du contrat NativeUI.
+//! * Conventions : barre de menus standard (App, Édition, Présentation,
+//!   Fenêtre), couleur d'accent de l'utilisateur respectée (jamais forcée).
+
+#![cfg(any(target_os = "macos", feature = "gnustep-typecheck"))]
+
+mod classes;
+mod extra;
+mod util;
+mod window;
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::path::Path;
+use std::ptr::NonNull;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use block2::RcBlock;
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, NSObject};
+use objc2::{sel, MainThreadMarker, MainThreadOnly, Message};
+use objc2_app_kit::*;
+use objc2_foundation::{NSDictionary, NSEdgeInsets, NSPoint, NSProcessInfo, NSSize, NSTimer};
+
+use nativeui_platform::{
+    Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dispatcher, EventSink, GlassStyle,
+    Margins, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, TextStyle,
+    TimerToken, Tone, UiEvent, VibrancyKind, WidgetId, WidgetKind,
+};
+
+use classes::{FlippedView, Target, TextDelegate};
+use util::{activate, color, deactivate, macos_major, ns, pin_edges, symbol, tone_color};
+use window::MacWindow;
+
+/// Priorités de « hugging » volontairement **sous** 490
+/// (`NSLayoutPriorityDragThatCannotResizeWindow`) et 500
+/// (`WindowSizeStayPut`) : sinon Auto Layout rétrécit la fenêtre jusqu'à
+/// la taille minimale du contenu.
+const HUG_HIGH: f32 = 450.0;
+const HUG_LOW: f32 = 1.0;
+
+#[derive(Clone, Copy, Default)]
+struct Hints {
+    halign: Align,
+    valign: Align,
+    hexpand: bool,
+    vexpand: bool,
+    cell: (i32, i32, i32, i32),
+}
+
+struct Entry {
+    kind: WidgetKind,
+    /// Vue insérée chez le parent.
+    view: Retained<NSView>,
+    /// Vue qui reçoit les enfants (pile, document défilant, grille…).
+    host: Option<Retained<NSView>>,
+    window: Option<Rc<MacWindow>>,
+    /// Libellé interne (badge).
+    label: Option<Retained<NSTextField>>,
+    /// Fond d'une carte (NSBox, NSGlassEffectView, NSVisualEffectView).
+    bg: Option<Retained<NSView>>,
+    bg_constraints: Vec<Retained<objc2_app_kit::NSLayoutConstraint>>,
+    retain: Vec<Retained<NSObject>>,
+    hints: Hints,
+    parent: Option<WidgetId>,
+    children: Vec<WidgetId>,
+    parent_constraints: Vec<Retained<NSLayoutConstraint>>,
+    size_constraints: Vec<Retained<NSLayoutConstraint>>,
+    insets: Margins,
+    current_page: usize,
+    tone: Tone,
+    material: NativeMaterial,
+    radius: f64,
+    tint: Option<Color>,
+    /// Vue interne (NSTextView, NSTableView…) et source de données.
+    inner: Option<Retained<NSView>>,
+    source: Option<Retained<classes::SidebarSource>>,
+}
+
+impl Entry {
+    fn new(kind: WidgetKind, view: Retained<NSView>) -> Self {
+        Self {
+            kind,
+            view,
+            host: None,
+            window: None,
+            label: None,
+            bg: None,
+            bg_constraints: Vec::new(),
+            retain: Vec::new(),
+            hints: Hints { cell: (0, 0, 1, 1), ..Default::default() },
+            parent: None,
+            children: Vec::new(),
+            parent_constraints: Vec::new(),
+            size_constraints: Vec::new(),
+            insets: Margins::default(),
+            current_page: 0,
+            tone: Tone::Neutral,
+            material: NativeMaterial::Solid,
+            radius: 10.0,
+            tint: None,
+            inner: None,
+            source: None,
+        }
+    }
+
+    fn stack(&self) -> Option<&NSStackView> {
+        self.host.as_ref().and_then(|h| h.downcast_ref::<NSStackView>())
+    }
+}
+
+fn is_container(kind: WidgetKind) -> bool {
+    kind.is_container()
+}
+
+pub struct AppKitBackend {
+    mtm: MainThreadMarker,
+    app: Retained<NSApplication>,
+    entries: RefCell<HashMap<WidgetId, Entry>>,
+    sink: Rc<RefCell<Option<EventSink>>>,
+    timers: Rc<RefCell<HashMap<u64, Retained<NSTimer>>>>,
+    next_timer: Cell<u64>,
+    major: u32,
+}
+
+impl AppKitBackend {
+    pub fn new() -> Result<Rc<Self>, String> {
+        let mtm = MainThreadMarker::new().ok_or("NativeUI doit être initialisé sur le thread principal")?;
+        let app = NSApplication::sharedApplication(mtm);
+        app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+        Ok(Rc::new(Self {
+            mtm,
+            app,
+            entries: RefCell::new(HashMap::new()),
+            sink: Rc::new(RefCell::new(None)),
+            timers: Rc::new(RefCell::new(HashMap::new())),
+            next_timer: Cell::new(1),
+            major: macos_major(),
+        }))
+    }
+
+    fn emitter(&self) -> Rc<dyn Fn(UiEvent)> {
+        let sink = self.sink.clone();
+        Rc::new(move |ev| {
+            let s = sink.borrow().clone();
+            if let Some(s) = s {
+                s(ev);
+            }
+        })
+    }
+
+    fn target(&self, cb: impl Fn(Option<&AnyObject>) + 'static) -> Retained<Target> {
+        Target::new(self.mtm, cb)
+    }
+
+    // ── Création ─────────────────────────────────────────────────────────
+
+    fn create(&self, id: WidgetId, kind: WidgetKind) {
+        let mtm = self.mtm;
+        let emit = self.emitter();
+        let entry = match kind {
+            WidgetKind::Window => {
+                let w = MacWindow::new(mtm, id, emit);
+                let mut e = Entry::new(kind, w.host.clone());
+                e.window = Some(w);
+                e
+            }
+            WidgetKind::Box(o) => {
+                let s = new_stack(mtm, o);
+                let mut e = Entry::new(kind, Retained::into_super(s.clone()));
+                e.host = Some(Retained::into_super(s));
+                e
+            }
+            WidgetKind::Grid => {
+                let g = NSGridView::new(mtm);
+                g.setTranslatesAutoresizingMaskIntoConstraints(false);
+                let v: Retained<NSView> = Retained::into_super(g);
+                let mut e = Entry::new(kind, v.clone());
+                e.host = Some(v);
+                e
+            }
+            WidgetKind::Card => {
+                let root = NSView::new(mtm);
+                root.setTranslatesAutoresizingMaskIntoConstraints(false);
+                let inner = new_stack(mtm, Orientation::Vertical);
+                let mut e = Entry::new(kind, root);
+                e.host = Some(Retained::into_super(inner));
+                self.install_card_background(&mut e);
+                e
+            }
+            WidgetKind::Stack => {
+                let v = NSView::new(mtm);
+                v.setTranslatesAutoresizingMaskIntoConstraints(false);
+                let mut e = Entry::new(kind, v.clone());
+                e.host = Some(v);
+                e
+            }
+            WidgetKind::ScrollArea => {
+                let scroll = NSScrollView::new(mtm);
+                scroll.setTranslatesAutoresizingMaskIntoConstraints(false);
+                scroll.setHasVerticalScroller(true);
+                scroll.setAutohidesScrollers(true);
+                scroll.setDrawsBackground(false);
+                let doc = FlippedView::new(mtm);
+                doc.setTranslatesAutoresizingMaskIntoConstraints(false);
+                scroll.setDocumentView(Some(&doc));
+                let clip = scroll.contentView();
+                activate(vec![
+                    doc.leadingAnchor().constraintEqualToAnchor(&clip.leadingAnchor()),
+                    doc.topAnchor().constraintEqualToAnchor(&clip.topAnchor()),
+                    doc.widthAnchor().constraintEqualToAnchor(&clip.widthAnchor()),
+                    doc.heightAnchor().constraintGreaterThanOrEqualToAnchor(&clip.heightAnchor()),
+                ]);
+                let mut e = Entry::new(kind, Retained::into_super(scroll));
+                e.host = Some(Retained::into_super(doc));
+                e
+            }
+            WidgetKind::Label => {
+                let l = NSTextField::labelWithString(&ns(""), mtm);
+                l.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+                Entry::new(kind, Retained::into_super(Retained::into_super(l)))
+            }
+            WidgetKind::Badge => {
+                let b = NSBox::new(mtm);
+                b.setBoxType(NSBoxType::Custom);
+                b.setTitlePosition(NSTitlePosition::NoTitle);
+                b.setBorderWidth(0.0);
+                b.setCornerRadius(9.0);
+                b.setContentViewMargins(NSSize::new(8.0, 2.0));
+                let l = NSTextField::labelWithString(&ns(""), mtm);
+                l.setFont(Some(&NSFont::boldSystemFontOfSize(11.0)));
+                l.setAlignment(NSTextAlignment::Center);
+                b.setContentView(Some(&l));
+                b.setTranslatesAutoresizingMaskIntoConstraints(false);
+                let mut e = Entry::new(kind, Retained::into_super(b));
+                e.label = Some(l);
+                e.hints.halign = Align::Start;
+                self.apply_tone(&mut e, Tone::Neutral);
+                e
+            }
+            WidgetKind::Button => {
+                let em = emit.clone();
+                let t = self.target(move |_| em(UiEvent::Clicked(id)));
+                let b = unsafe { NSButton::buttonWithTitle_target_action(&ns(""), Some(&t), Some(sel!(fire:)), mtm) };
+                let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(b)));
+                e.retain.push(Retained::into_super(t));
+                e.hints.halign = Align::Start;
+                e
+            }
+            WidgetKind::LineEdit => {
+                let f = NSTextField::textFieldWithString(&ns(""), mtm);
+                let em = emit.clone();
+                let d = TextDelegate::new(mtm, move |s| em(UiEvent::TextChanged(id, s)));
+                unsafe { f.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*d))) };
+                let em = emit.clone();
+                let t = self.target(move |_| em(UiEvent::Activated(id)));
+                unsafe {
+                    f.setTarget(Some(&t));
+                    f.setAction(Some(sel!(fire:)));
+                }
+                let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(f)));
+                e.retain.push(Retained::into_super(d));
+                e.retain.push(Retained::into_super(t));
+                e
+            }
+            WidgetKind::PasswordField => {
+                let f = NSSecureTextField::new(mtm);
+                let em = emit.clone();
+                let d = TextDelegate::new(mtm, move |s| em(UiEvent::TextChanged(id, s)));
+                unsafe { f.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*d))) };
+                let em = emit.clone();
+                let t = self.target(move |_| em(UiEvent::Activated(id)));
+                unsafe {
+                    f.setTarget(Some(&t));
+                    f.setAction(Some(sel!(fire:)));
+                }
+                let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(Retained::into_super(f))));
+                e.retain.push(Retained::into_super(d));
+                e.retain.push(Retained::into_super(t));
+                e
+            }
+            WidgetKind::SearchField => {
+                let f = NSSearchField::new(mtm);
+                f.setSendsSearchStringImmediately(true);
+                let em = emit.clone();
+                let t = self.target(move |sender| {
+                    if let Some(f) = sender.and_then(|s| s.downcast_ref::<NSTextField>()) {
+                        em(UiEvent::TextChanged(id, f.stringValue().to_string()));
+                    }
+                });
+                unsafe {
+                    f.setTarget(Some(&t));
+                    f.setAction(Some(sel!(fire:)));
+                }
+                let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(Retained::into_super(f))));
+                e.retain.push(Retained::into_super(t));
+                e
+            }
+            WidgetKind::Switch => {
+                let s = NSSwitch::new(mtm);
+                let em = emit.clone();
+                let t = self.target(move |sender| {
+                    if let Some(s) = sender.and_then(|s| s.downcast_ref::<NSSwitch>()) {
+                        em(UiEvent::Toggled(id, s.state() == NSControlStateValueOn));
+                    }
+                });
+                unsafe {
+                    s.setTarget(Some(&t));
+                    s.setAction(Some(sel!(fire:)));
+                }
+                let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(s)));
+                e.retain.push(Retained::into_super(t));
+                e.hints.halign = Align::Start;
+                e
+            }
+            WidgetKind::ProgressBar => {
+                let p = NSProgressIndicator::new(mtm);
+                p.setStyle(NSProgressIndicatorStyle::Bar);
+                p.setIndeterminate(false);
+                p.setMinValue(0.0);
+                p.setMaxValue(1.0);
+                Entry::new(kind, Retained::into_super(p))
+            }
+            WidgetKind::Icon => {
+                let iv = NSImageView::new(mtm);
+                let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(iv)));
+                e.hints.halign = Align::Start;
+                e
+            }
+            WidgetKind::Separator => {
+                let b = NSBox::new(mtm);
+                b.setBoxType(NSBoxType::Separator);
+                Entry::new(kind, Retained::into_super(b))
+            }
+            WidgetKind::Spacer => Entry::new(kind, NSView::new(mtm)),
+            WidgetKind::TextEdit
+            | WidgetKind::Image
+            | WidgetKind::ComboBox
+            | WidgetKind::Segmented
+            | WidgetKind::ItemList => {
+                let b = match kind {
+                    WidgetKind::TextEdit => extra::text_edit(mtm, id, emit),
+                    WidgetKind::Image => extra::image(mtm),
+                    WidgetKind::ComboBox => extra::combo(mtm, id, emit),
+                    WidgetKind::Segmented => extra::segmented(mtm, id, emit),
+                    _ => extra::item_list(mtm, id, emit),
+                };
+                let mut e = Entry::new(kind, b.view);
+                e.inner = b.inner;
+                e.retain = b.retain;
+                e.source = b.source;
+                if kind == WidgetKind::Segmented || kind == WidgetKind::ComboBox {
+                    e.hints.halign = Align::Start;
+                }
+                e
+            }
+        };
+        entry.view.setTranslatesAutoresizingMaskIntoConstraints(false);
+        self.entries.borrow_mut().insert(id, entry);
+    }
+
+    // ── Cartes ───────────────────────────────────────────────────────────
+
+    /// (Ré)installe le fond d'une carte selon son matériau.
+    fn install_card_background(&self, e: &mut Entry) {
+        let mtm = self.mtm;
+        let inner = e.host.clone().unwrap();
+        deactivate(&e.bg_constraints);
+        e.bg_constraints.clear();
+        inner.removeFromSuperview();
+        if let Some(old) = e.bg.take() {
+            old.removeFromSuperview();
+        }
+        let root = e.view.clone();
+        let bg: Retained<NSView> = match e.material {
+            NativeMaterial::LiquidGlass(style) if self.major >= 26 => {
+                let g = NSGlassEffectView::new(mtm);
+                g.setStyle(match style {
+                    GlassStyle::Regular => NSGlassEffectViewStyle::Regular,
+                    GlassStyle::Clear => NSGlassEffectViewStyle::Clear,
+                });
+                g.setCornerRadius(e.radius.max(16.0));
+                if let Some(t) = e.tint {
+                    g.setTintColor(Some(&color(t)));
+                }
+                g.setContentView(Some(&inner));
+                Retained::into_super(g)
+            }
+            NativeMaterial::Vibrancy(kind) => {
+                let v = NSVisualEffectView::new(mtm);
+                v.setMaterial(match kind {
+                    VibrancyKind::Sidebar => NSVisualEffectMaterial::Sidebar,
+                    VibrancyKind::WindowBackground => NSVisualEffectMaterial::WindowBackground,
+                    VibrancyKind::HudWindow => NSVisualEffectMaterial::HUDWindow,
+                    VibrancyKind::Popover => NSVisualEffectMaterial::Popover,
+                    VibrancyKind::Menu => NSVisualEffectMaterial::Menu,
+                });
+                v.setBlendingMode(NSVisualEffectBlendingMode::WithinWindow);
+                v.setState(NSVisualEffectState::FollowsWindowActiveState);
+                v.setWantsLayer(true);
+                #[cfg(target_os = "macos")]
+                if let Some(layer) = v.layer() {
+                    layer.setCornerRadius(e.radius);
+                    layer.setMasksToBounds(true);
+                }
+                v.addSubview(&inner);
+                Retained::into_super(v)
+            }
+            _ => {
+                // Carte standard : boîte remplie, comme les groupes des Réglages.
+                let b = NSBox::new(mtm);
+                b.setBoxType(NSBoxType::Custom);
+                b.setTitlePosition(NSTitlePosition::NoTitle);
+                b.setBorderWidth(0.0);
+                b.setCornerRadius(e.radius);
+                let fill = match e.tint {
+                    Some(t) => color(t),
+                    None if self.major >= 14 => NSColor::quaternarySystemFillColor(),
+                    None => NSColor::controlBackgroundColor(),
+                };
+                b.setFillColor(&fill);
+                root.addSubview(&b);
+                root.addSubview(&inner);
+                e.bg_constraints.extend(pin_edges(&inner, &root));
+                e.bg_constraints.extend(pin_edges(&b, &root));
+                e.bg = Some(Retained::into_super(b));
+                return;
+            }
+        };
+        root.addSubview(&bg);
+        e.bg_constraints.extend(pin_edges(&bg, &root));
+        e.bg_constraints.extend(pin_edges(&inner, &bg));
+        e.bg = Some(bg);
+    }
+
+    // ── Propriétés ───────────────────────────────────────────────────────
+
+    fn apply_tone(&self, e: &mut Entry, t: Tone) {
+        e.tone = t;
+        let c = tone_color(t);
+        match e.kind {
+            WidgetKind::Badge => {
+                if let Some(b) = e.view.downcast_ref::<NSBox>() {
+                    let fill = if t == Tone::Neutral { NSColor::quaternaryLabelColor() } else { c.colorWithAlphaComponent(0.2) };
+                    b.setFillColor(&fill);
+                }
+                if let Some(l) = &e.label {
+                    l.setTextColor(Some(&c));
+                }
+            }
+            WidgetKind::Label => {
+                if let Some(l) = e.view.downcast_ref::<NSTextField>() {
+                    l.setTextColor(Some(&c));
+                }
+            }
+            WidgetKind::Icon => {
+                if let Some(i) = e.view.downcast_ref::<NSImageView>() {
+                    i.setContentTintColor(if t == Tone::Neutral { None } else { Some(&c) });
+                }
+            }
+            // macOS : les jauges suivent toujours l'accent de l'utilisateur.
+            _ => {}
+        }
+    }
+
+    fn set_prop(&self, id: WidgetId, prop: Prop) {
+        let mut entries = self.entries.borrow_mut();
+        let Some(e) = entries.get_mut(&id) else { return };
+        let v = e.view.clone();
+        let win = e.window.clone();
+
+        match prop {
+            Prop::Text(t) if e.kind == WidgetKind::TextEdit => {
+                if let Some(inner) = &e.inner {
+                    extra::set_text_view(inner, &t);
+                }
+            }
+            Prop::Text(t) => {
+                if let Some(l) = &e.label {
+                    l.setStringValue(&ns(&t));
+                } else if let Some(b) = v.downcast_ref::<NSButton>() {
+                    b.setTitle(&ns(&t));
+                } else if let Some(f) = v.downcast_ref::<NSTextField>() {
+                    if f.stringValue().to_string() != t {
+                        f.setStringValue(&ns(&t));
+                    }
+                }
+            }
+            Prop::Title(t) => {
+                if let Some(w) = win {
+                    w.set_title(&t);
+                }
+            }
+            Prop::Subtitle(t) => {
+                if let Some(w) = win {
+                    w.set_subtitle(&t);
+                }
+            }
+            Prop::PageTitle(t) => {
+                if let Some(w) = win {
+                    w.set_page_title(&t);
+                }
+            }
+            // macOS n'affiche pas de titre en tête de barre latérale.
+            Prop::SidebarTitle(_) => {}
+            Prop::Navigation { items, footer } => {
+                drop(entries);
+                if let Some(w) = win {
+                    w.set_navigation(&items, &footer);
+                }
+            }
+            Prop::SelectedNavigation(p) => {
+                drop(entries);
+                if let Some(w) = win {
+                    w.select(&p);
+                }
+            }
+            Prop::SidebarVisible(b) => {
+                if let Some(w) = win {
+                    w.set_sidebar_visible(b);
+                }
+            }
+            Prop::ToolbarActions(a) => {
+                if let Some(w) = win {
+                    w.set_actions(&a);
+                }
+            }
+            Prop::Search(p) => {
+                if let Some(w) = win {
+                    w.set_search(p.as_deref());
+                }
+            }
+            Prop::CurrentPage(i) => {
+                e.current_page = i;
+                let pages = e.children.clone();
+                drop(entries);
+                let entries = self.entries.borrow();
+                for (n, p) in pages.iter().enumerate() {
+                    if let Some(pe) = entries.get(p) {
+                        pe.view.setHidden(n != i);
+                    }
+                }
+            }
+            Prop::Placeholder(t) => {
+                if let Some(f) = v.downcast_ref::<NSTextField>() {
+                    f.setPlaceholderString(Some(&ns(&t)));
+                }
+            }
+            Prop::Tooltip(t) => {
+                let s = ns(&t);
+                v.setToolTip(if t.is_empty() { None } else { Some(&s) });
+            }
+            Prop::Icon(icon) => {
+                let img = symbol(icon.sf_symbol());
+                if let Some(b) = v.downcast_ref::<NSButton>() {
+                    b.setImage(img.as_deref());
+                    b.setImagePosition(NSCellImagePosition::ImageLeading);
+                } else if let Some(iv) = v.downcast_ref::<NSImageView>() {
+                    iv.setImage(img.as_deref());
+                }
+            }
+            Prop::IconSize(px) => {
+                let cfg = NSImageSymbolConfiguration::configurationWithPointSize_weight(px as f64 * 0.8, unsafe { NSFontWeightRegular });
+                if let Some(iv) = v.downcast_ref::<NSImageView>() {
+                    iv.setSymbolConfiguration(Some(&cfg));
+                    deactivate(&e.size_constraints);
+                    e.size_constraints = activate(vec![
+                        v.widthAnchor().constraintEqualToConstant(px as f64),
+                        v.heightAnchor().constraintEqualToConstant(px as f64),
+                    ]);
+                } else if let Some(b) = v.downcast_ref::<NSButton>() {
+                    b.setSymbolConfiguration(Some(&cfg));
+                }
+            }
+            Prop::Value(x) => {
+                if let Some(p) = v.downcast_ref::<NSProgressIndicator>() {
+                    p.setDoubleValue(x.clamp(0.0, 1.0));
+                }
+            }
+            Prop::Checked(c) => {
+                let state = if c { NSControlStateValueOn } else { NSControlStateValueOff };
+                if let Some(s) = v.downcast_ref::<NSSwitch>() {
+                    s.setState(state);
+                } else if let Some(b) = v.downcast_ref::<NSButton>() {
+                    b.setState(state);
+                }
+            }
+            Prop::Visible(b) => v.setHidden(!b),
+            Prop::Enabled(b) => {
+                if let Some(c) = v.downcast_ref::<NSControl>() {
+                    c.setEnabled(b);
+                }
+            }
+            Prop::Spacing(s) => {
+                if let Some(st) = e.stack() {
+                    st.setSpacing(s as f64);
+                } else if let Some(g) = v.downcast_ref::<NSGridView>() {
+                    g.setRowSpacing(s as f64);
+                    g.setColumnSpacing(s as f64);
+                }
+            }
+            Prop::RowSpacing(s) => {
+                if let Some(g) = v.downcast_ref::<NSGridView>() {
+                    g.setRowSpacing(s as f64);
+                }
+            }
+            Prop::ColumnSpacing(s) => {
+                if let Some(g) = v.downcast_ref::<NSGridView>() {
+                    g.setColumnSpacing(s as f64);
+                }
+            }
+            Prop::Homogeneous(h) => {
+                if let Some(st) = e.stack() {
+                    st.setDistribution(if h { NSStackViewDistribution::FillEqually } else { NSStackViewDistribution::Fill });
+                }
+            }
+            // Les marges d'un layout deviennent ses `edgeInsets`.
+            Prop::Margins(m) | Prop::Padding(m) => {
+                if let Some(st) = e.stack() {
+                    st.setEdgeInsets(NSEdgeInsets { top: m.top as f64, left: m.left as f64, bottom: m.bottom as f64, right: m.right as f64 });
+                    e.insets = m;
+                    let children = e.children.clone();
+                    drop(entries);
+                    for c in children {
+                        self.apply_fill(id, c);
+                    }
+                }
+            }
+            Prop::HExpand(b) => {
+                e.hints.hexpand = b;
+                drop(entries);
+                self.refill(id);
+            }
+            Prop::VExpand(b) => {
+                e.hints.vexpand = b;
+                drop(entries);
+                self.refill(id);
+            }
+            Prop::HAlign(a) => {
+                e.hints.halign = a;
+                if let Some(l) = v.downcast_ref::<NSTextField>() {
+                    l.setAlignment(match a {
+                        Align::Center => NSTextAlignment::Center,
+                        Align::End => NSTextAlignment::Right,
+                        _ => NSTextAlignment::Natural,
+                    });
+                }
+                drop(entries);
+                self.refill(id);
+            }
+            Prop::VAlign(a) => {
+                e.hints.valign = a;
+                drop(entries);
+                self.refill(id);
+            }
+            Prop::MinSize { width, height } => {
+                deactivate(&e.size_constraints);
+                let mut c = Vec::new();
+                if width > 0 {
+                    c.push(v.widthAnchor().constraintGreaterThanOrEqualToConstant(width as f64));
+                    let pref = v.widthAnchor().constraintEqualToConstant(width as f64);
+                    pref.setPriority(500.0);
+                    c.push(pref);
+                }
+                if height > 0 {
+                    c.push(v.heightAnchor().constraintGreaterThanOrEqualToConstant(height as f64));
+                }
+                if let Some(w) = &win {
+                    w.set_min_size(width as f64, height as f64);
+                } else {
+                    e.size_constraints = activate(c);
+                }
+            }
+            Prop::DefaultSize { width, height } => {
+                if let Some(w) = win {
+                    w.set_default_size(width as f64, height as f64);
+                }
+            }
+            Prop::GridCell { row, column, row_span, column_span } => {
+                e.hints.cell = (column, row, column_span.max(1), row_span.max(1));
+            }
+            Prop::TextStyle(TextStyle::Monospace) if e.kind == WidgetKind::TextEdit => {
+                if let Some(inner) = &e.inner {
+                    extra::set_monospace(inner);
+                }
+            }
+            Prop::TextStyle(s) => {
+                if let Some(l) = v.downcast_ref::<NSTextField>() {
+                    l.setFont(Some(&text_font(s)));
+                }
+            }
+            Prop::Tone(t) => self.apply_tone(e, t),
+            Prop::ButtonStyle(s) => {
+                if let Some(b) = v.downcast_ref::<NSButton>() {
+                    match s {
+                        ButtonStyle::Standard => {}
+                        ButtonStyle::Accent => b.setBezelColor(Some(&NSColor::controlAccentColor())),
+                        ButtonStyle::Flat => b.setBordered(false),
+                        ButtonStyle::Destructive => b.setHasDestructiveAction(true),
+                        ButtonStyle::Glass => {
+                            if self.major >= 26 {
+                                b.setBezelStyle(NSBezelStyle::Glass);
+                            }
+                        }
+                    }
+                }
+            }
+            Prop::Material(m) => {
+                if e.kind == WidgetKind::Card && e.material != m {
+                    e.material = m;
+                    self.install_card_background(e);
+                }
+            }
+            Prop::Tint(c) => {
+                if e.kind == WidgetKind::Card {
+                    e.tint = c;
+                    self.install_card_background(e);
+                }
+            }
+            Prop::CornerRadius(r) => {
+                if e.kind == WidgetKind::Card {
+                    e.radius = r as f64;
+                    self.install_card_background(e);
+                }
+            }
+            Prop::Wrap(w) => {
+                if let Some(l) = v.downcast_ref::<NSTextField>() {
+                    if w {
+                        l.setLineBreakMode(NSLineBreakMode::ByWordWrapping);
+                        l.setUsesSingleLineMode(false);
+                        l.setMaximumNumberOfLines(0);
+                        l.setContentCompressionResistancePriority_forOrientation(250.0, NSLayoutConstraintOrientation::Horizontal);
+                    } else {
+                        l.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+                        l.setMaximumNumberOfLines(1);
+                    }
+                }
+            }
+            Prop::StyleClass(_) => {}
+            Prop::Items(items) => extra::set_items(&v, &items),
+            Prop::ListItems(items) => {
+                if let (Some(inner), Some(src)) = (&e.inner, &e.source) {
+                    extra::set_list_items(inner, src, &items);
+                }
+            }
+            Prop::SelectedIndex(i) => extra::set_selected(&v, e.inner.as_deref(), e.source.as_deref(), i),
+            Prop::ImageData(img) => extra::set_image(self.mtm, &v, img.as_ref()),
+        }
+    }
+
+    // ── Mise en page ─────────────────────────────────────────────────────
+
+    fn refill(&self, child: WidgetId) {
+        let parent = self.entries.borrow().get(&child).and_then(|e| e.parent);
+        if let Some(p) = parent {
+            self.apply_fill(p, child);
+        }
+    }
+
+    /// Traduit remplir/étendre/aligner en contraintes Auto Layout.
+    fn apply_fill(&self, parent: WidgetId, child: WidgetId) {
+        let mut entries = self.entries.borrow_mut();
+        let Some(p) = entries.get(&parent) else { return };
+        let Some(stack) = p.stack().map(|s| s.retain()) else { return };
+        let ins = p.insets;
+        let Some(c) = entries.get_mut(&child) else { return };
+        deactivate(&c.parent_constraints);
+        let v = c.view.clone();
+        let h = c.hints;
+        let spacer = c.kind == WidgetKind::Spacer;
+        let container = is_container(c.kind);
+        let mut cons = Vec::new();
+        if stack.orientation() == NSUserInterfaceLayoutOrientation::Vertical {
+            match h.halign {
+                Align::Fill => cons.push(v.widthAnchor().constraintEqualToAnchor_constant(&stack.widthAnchor(), -((ins.left + ins.right) as f64))),
+                Align::Start => cons.push(v.leadingAnchor().constraintEqualToAnchor_constant(&stack.leadingAnchor(), ins.left as f64)),
+                Align::End => cons.push(v.trailingAnchor().constraintEqualToAnchor_constant(&stack.trailingAnchor(), -(ins.right as f64))),
+                Align::Center => {}
+            }
+            let hug = if h.vexpand || spacer { HUG_LOW } else { HUG_HIGH };
+            v.setContentHuggingPriority_forOrientation(hug, NSLayoutConstraintOrientation::Vertical);
+        } else {
+            match h.valign {
+                Align::Fill if container => cons.push(v.heightAnchor().constraintEqualToAnchor_constant(&stack.heightAnchor(), -((ins.top + ins.bottom) as f64))),
+                Align::Start => cons.push(v.topAnchor().constraintEqualToAnchor_constant(&stack.topAnchor(), ins.top as f64)),
+                Align::End => cons.push(v.bottomAnchor().constraintEqualToAnchor_constant(&stack.bottomAnchor(), -(ins.bottom as f64))),
+                _ => {}
+            }
+            let hug = if h.hexpand || spacer { HUG_LOW } else { HUG_HIGH };
+            v.setContentHuggingPriority_forOrientation(hug, NSLayoutConstraintOrientation::Horizontal);
+        }
+        c.parent_constraints = activate(cons);
+    }
+
+    fn insert(&self, parent: WidgetId, child: WidgetId, index: usize) {
+        let (pkind, host, win, cview, cell) = {
+            let entries = self.entries.borrow();
+            let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else { return };
+            (p.kind, p.host.clone(), p.window.clone(), c.view.clone(), c.hints.cell)
+        };
+        {
+            let mut entries = self.entries.borrow_mut();
+            if let Some(c) = entries.get_mut(&child) {
+                c.parent = Some(parent);
+            }
+            if let Some(p) = entries.get_mut(&parent) {
+                let i = index.min(p.children.len());
+                p.children.insert(i, child);
+            }
+        }
+        if let Some(w) = win {
+            w.set_content(Some(&cview));
+            return;
+        }
+        let Some(host) = host else { return };
+        match pkind {
+            WidgetKind::Box(_) | WidgetKind::Card => {
+                if let Some(s) = host.downcast_ref::<NSStackView>() {
+                    s.insertArrangedSubview_atIndex(&cview, index as _);
+                }
+                self.apply_fill(parent, child);
+            }
+            WidgetKind::Stack => {
+                host.addSubview(&cview);
+                let c = pin_edges(&cview, &host);
+                let current = self.entries.borrow().get(&parent).map(|p| p.current_page).unwrap_or(0);
+                let n = self.entries.borrow().get(&parent).map(|p| p.children.iter().position(|x| *x == child).unwrap_or(0)).unwrap_or(0);
+                cview.setHidden(n != current);
+                if let Some(e) = self.entries.borrow_mut().get_mut(&child) {
+                    e.parent_constraints = c;
+                }
+            }
+            WidgetKind::ScrollArea => {
+                for s in host.subviews().iter() {
+                    s.removeFromSuperview();
+                }
+                host.addSubview(&cview);
+                let c = pin_edges(&cview, &host);
+                if let Some(e) = self.entries.borrow_mut().get_mut(&child) {
+                    e.parent_constraints = c;
+                }
+            }
+            WidgetKind::Grid => {
+                if let Some(g) = host.downcast_ref::<NSGridView>() {
+                    let (col, row, cs, rs) = cell;
+                    while g.numberOfRows() <= (row + rs - 1) as isize {
+                        g.addRowWithViews(&objc2_foundation::NSArray::new());
+                    }
+                    while g.numberOfColumns() <= (col + cs - 1) as isize {
+                        g.addColumnWithViews(&objc2_foundation::NSArray::new());
+                    }
+                    g.cellAtColumnIndex_rowIndex(col as isize, row as isize).setContentView(Some(&cview));
+                    if cs > 1 || rs > 1 {
+                        g.mergeCellsInHorizontalRange_verticalRange(
+                            objc2_foundation::NSRange::new(col as usize, cs as usize),
+                            objc2_foundation::NSRange::new(row as usize, rs as usize),
+                        );
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn remove(&self, parent: WidgetId, child: WidgetId) {
+        let mut entries = self.entries.borrow_mut();
+        let pwin = entries.get(&parent).and_then(|p| p.window.clone());
+        if let Some(p) = entries.get_mut(&parent) {
+            p.children.retain(|c| *c != child);
+        }
+        let Some(c) = entries.get_mut(&child) else { return };
+        deactivate(&c.parent_constraints);
+        c.parent_constraints.clear();
+        c.parent = None;
+        let v = c.view.clone();
+        drop(entries);
+        if let Some(w) = pwin {
+            w.set_content(None);
+        } else if let Some(g) = unsafe { v.superview() }.and_then(|s| s.downcast::<NSGridView>().ok()) {
+            if let Some(cell) = g.cellForView(&v) {
+                cell.setContentView(None);
+            }
+        } else {
+            v.removeFromSuperview();
+        }
+    }
+
+    fn destroy(&self, id: WidgetId) {
+        let e = self.entries.borrow_mut().remove(&id);
+        if let Some(e) = e {
+            if let Some(w) = &e.window {
+                w.window.orderOut(None);
+            }
+        }
+    }
+
+    fn install_menu(&self) {
+        let mtm = self.mtm;
+        let name = NSProcessInfo::processInfo().processName().to_string();
+        let bar = NSMenu::new(mtm);
+        let item = |title: &str, action: Option<objc2::runtime::Sel>, key: &str| unsafe {
+            NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(title), action, &ns(key))
+        };
+        let submenu = |title: &str, items: Vec<Retained<NSMenuItem>>| {
+            let m = NSMenu::initWithTitle(NSMenu::alloc(mtm), &ns(title));
+            for i in items {
+                m.addItem(&i);
+            }
+            let holder = item(title, None, "");
+            holder.setSubmenu(Some(&m));
+            bar.addItem(&holder);
+            m
+        };
+        let sep = || NSMenuItem::separatorItem(mtm);
+        submenu(
+            &name,
+            vec![
+                item(&format!("À propos de {name}"), Some(sel!(orderFrontStandardAboutPanel:)), ""),
+                sep(),
+                item(&format!("Masquer {name}"), Some(sel!(hide:)), "h"),
+                sep(),
+                item(&format!("Quitter {name}"), Some(sel!(terminate:)), "q"),
+            ],
+        );
+        submenu(
+            "Édition",
+            vec![
+                item("Annuler", Some(sel!(undo:)), "z"),
+                item("Rétablir", Some(sel!(redo:)), "Z"),
+                sep(),
+                item("Couper", Some(sel!(cut:)), "x"),
+                item("Copier", Some(sel!(copy:)), "c"),
+                item("Coller", Some(sel!(paste:)), "v"),
+                item("Tout sélectionner", Some(sel!(selectAll:)), "a"),
+            ],
+        );
+        let view = submenu("Présentation", vec![item("Afficher la barre latérale", Some(sel!(toggleSidebar:)), "s"), item("Plein écran", Some(sel!(toggleFullScreen:)), "f")]);
+        for i in view.itemArray().iter() {
+            i.setKeyEquivalentModifierMask(NSEventModifierFlags::Control | NSEventModifierFlags::Command);
+        }
+        let windows = submenu("Fenêtre", vec![item("Réduire", Some(sel!(performMiniaturize:)), "m"), item("Zoom", Some(sel!(performZoom:)), "")]);
+        self.app.setMainMenu(Some(&bar));
+        self.app.setWindowsMenu(Some(&windows));
+    }
+}
+
+fn new_stack(mtm: MainThreadMarker, o: Orientation) -> Retained<NSStackView> {
+    let s = NSStackView::new(mtm);
+    s.setTranslatesAutoresizingMaskIntoConstraints(false);
+    s.setSpacing(0.0);
+    s.setDetachesHiddenViews(true);
+    s.setDistribution(NSStackViewDistribution::Fill);
+    match o {
+        Orientation::Vertical => {
+            s.setOrientation(NSUserInterfaceLayoutOrientation::Vertical);
+            s.setAlignment(NSLayoutAttribute::CenterX);
+        }
+        Orientation::Horizontal => {
+            s.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
+            s.setAlignment(NSLayoutAttribute::CenterY);
+        }
+    }
+    s
+}
+
+fn text_font(s: TextStyle) -> Retained<NSFont> {
+    unsafe {
+        let style = match s {
+            TextStyle::LargeTitle => NSFontTextStyleLargeTitle,
+            TextStyle::Title => NSFontTextStyleTitle2,
+            TextStyle::Heading => NSFontTextStyleHeadline,
+            TextStyle::Body => NSFontTextStyleBody,
+            TextStyle::Caption => NSFontTextStyleCaption1,
+            TextStyle::Numeric => return NSFont::monospacedDigitSystemFontOfSize_weight(26.0, NSFontWeightSemibold),
+            TextStyle::Monospace => return NSFont::monospacedSystemFontOfSize_weight(12.0, NSFontWeightRegular),
+        };
+        NSFont::preferredFontForTextStyle_options(style, &NSDictionary::new())
+    }
+}
+
+impl Backend for AppKitBackend {
+    fn capabilities(&self) -> Capabilities {
+        use NativeMaterial as N;
+        let mut surface = vec![
+            N::Vibrancy(VibrancyKind::Sidebar),
+            N::Vibrancy(VibrancyKind::WindowBackground),
+            N::Vibrancy(VibrancyKind::HudWindow),
+            N::Vibrancy(VibrancyKind::Popover),
+            N::Vibrancy(VibrancyKind::Menu),
+        ];
+        if self.major >= 26 {
+            surface.insert(0, N::LiquidGlass(GlassStyle::Regular));
+            surface.insert(1, N::LiquidGlass(GlassStyle::Clear));
+        }
+        let v = NSProcessInfo::processInfo().operatingSystemVersion();
+        Capabilities {
+            platform: Platform::MacOS,
+            os_version: OsVersion::new(v.majorVersion as u32, v.minorVersion as u32, v.patchVersion as u32),
+            toolkit: format!("AppKit (macOS {}.{})", v.majorVersion, v.minorVersion),
+            // Le fond de fenêtre standard est celui du système ; la barre
+            // latérale reçoit son matériau d'AppKit directement.
+            window_materials: vec![],
+            surface_materials: surface,
+            sidebar_collapse: SidebarCollapse::Hide,
+        }
+    }
+
+    fn set_event_sink(&self, sink: EventSink) {
+        *self.sink.borrow_mut() = Some(sink);
+    }
+
+    fn apply(&self, mutation: Mutation) {
+        match mutation {
+            Mutation::Create { id, kind } => self.create(id, kind),
+            Mutation::Set { id, prop } => self.set_prop(id, prop),
+            Mutation::Insert { parent, child, index } => self.insert(parent, child, index),
+            Mutation::Remove { parent, child } => self.remove(parent, child),
+            Mutation::Destroy { id } => self.destroy(id),
+            Mutation::Present { window } => {
+                let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
+                if let Some(w) = w {
+                    w.present();
+                }
+            }
+            Mutation::Close { window } => {
+                let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
+                if let Some(w) = w {
+                    w.window.orderOut(None);
+                }
+            }
+        }
+    }
+
+    fn set_color_scheme(&self, scheme: ColorScheme) {
+        let name = match scheme {
+            ColorScheme::System => None,
+            ColorScheme::Light => Some(unsafe { NSAppearanceNameAqua }),
+            ColorScheme::Dark => Some(unsafe { NSAppearanceNameDarkAqua }),
+        };
+        let appearance = name.and_then(NSAppearance::appearanceNamed);
+        self.app.setAppearance(appearance.as_deref());
+    }
+
+    /// Convention macOS : l'accent est choisi par l'utilisateur dans les
+    /// Réglages Système ; une app ne le remplace pas à l'exécution.
+    fn set_accent_color(&self, _color: Option<Color>) {}
+
+    fn run(&self) {
+        self.install_menu();
+        #[allow(deprecated)]
+        self.app.activateIgnoringOtherApps(true);
+        self.app.run();
+    }
+
+    fn quit(&self) {
+        self.app.stop(None);
+        // `stop:` n'agit qu'au prochain événement : on en poste un.
+        if let Some(ev) = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
+            NSEventType::ApplicationDefined,
+            NSPoint::new(0.0, 0.0),
+            NSEventModifierFlags::empty(),
+            0.0,
+            0,
+            None,
+            0,
+            0,
+            0,
+        ) {
+            self.app.postEvent_atStart(&ev, true);
+        }
+    }
+
+    fn start_timer(&self, interval_ms: u64, callback: Box<dyn FnMut() -> bool>) -> TimerToken {
+        let key = self.next_timer.get();
+        self.next_timer.set(key + 1);
+        let cb = RefCell::new(callback);
+        let timers = self.timers.clone();
+        let block = RcBlock::new(move |timer: NonNull<NSTimer>| {
+            let keep = (cb.borrow_mut())();
+            if !keep {
+                unsafe { timer.as_ref().invalidate() };
+                timers.borrow_mut().remove(&key);
+            }
+        });
+        let timer = unsafe {
+            NSTimer::scheduledTimerWithTimeInterval_repeats_block(interval_ms.max(1) as f64 / 1000.0, true, &block)
+        };
+        self.timers.borrow_mut().insert(key, timer);
+        TimerToken(key)
+    }
+
+    fn stop_timer(&self, token: TimerToken) {
+        if let Some(t) = self.timers.borrow_mut().remove(&token.0) {
+            t.invalidate();
+        }
+    }
+
+    fn dispatcher(&self) -> Arc<dyn Dispatcher> {
+        Arc::new(MainQueue)
+    }
+
+    fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
+        let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone()).ok_or("fenêtre inconnue")?;
+        let content = w.window.contentView().ok_or("pas de contenu")?;
+        // La vue de cadre inclut la barre de titre et la toolbar.
+        let frame = unsafe { content.superview() }.unwrap_or(content);
+        let bounds = frame.bounds();
+        let rep = frame.bitmapImageRepForCachingDisplayInRect(bounds).ok_or("rendu impossible")?;
+        frame.cacheDisplayInRect_toBitmapImageRep(bounds, &rep);
+        let data = unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) }
+            .ok_or("encodage PNG impossible")?;
+        std::fs::write(path, data.to_vec()).map_err(|e| e.to_string())
+    }
+}
+
+struct MainQueue;
+
+impl Dispatcher for MainQueue {
+    fn invoke(&self, f: Box<dyn FnOnce() + Send + 'static>) {
+        dispatch2::DispatchQueue::main().exec_async(f);
+    }
+}

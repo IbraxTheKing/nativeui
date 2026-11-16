@@ -1,0 +1,215 @@
+//! Saisie multiligne, images, listes déroulantes, segments et listes.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use nativeui_core::{Property, Signal};
+use nativeui_platform::{ImageData, ListItem, Prop, TextStyle, UiEvent, WidgetId, WidgetKind};
+
+use crate::widget::{ctx, impl_widget};
+
+type Selection = (WidgetId, Rc<RefCell<Option<usize>>>, Signal<Option<usize>>);
+
+fn selection_widget(kind: WidgetKind) -> Selection {
+    let c = ctx();
+    let id = c.create(kind);
+    let current = Rc::new(RefCell::new(None));
+    let changed = Signal::new();
+    let (cur, sig) = (current.clone(), changed.clone());
+    c.on_event(
+        id,
+        Rc::new(move |e| {
+            if let UiEvent::SelectionChanged(_, i) = e {
+                *cur.borrow_mut() = *i;
+                sig.emit(i);
+            }
+        }),
+    );
+    (id, current, changed)
+}
+
+// ── TextEdit ────────────────────────────────────────────────────────────
+
+/// Texte multiligne (`QPlainTextEdit`).
+#[derive(Clone)]
+pub struct TextEdit {
+    id: WidgetId,
+    text: Property<String>,
+    text_changed: Signal<String>,
+}
+
+impl TextEdit {
+    pub fn new() -> Self {
+        let c = ctx();
+        let id = c.create(WidgetKind::TextEdit);
+        let text = Property::new(String::new());
+        let text_changed = Signal::new();
+        let (t, s) = (text.clone(), text_changed.clone());
+        c.on_event(
+            id,
+            Rc::new(move |e| {
+                if let UiEvent::TextChanged(_, v) = e {
+                    t.set(v.clone());
+                    s.emit(v);
+                }
+            }),
+        );
+        Self { id, text, text_changed }
+    }
+
+    /// Éditeur de code : police à chasse fixe.
+    pub fn code() -> Self {
+        let t = Self::new();
+        ctx().set(t.id, Prop::TextStyle(TextStyle::Monospace));
+        t
+    }
+
+    pub fn set_plain_text(&self, t: impl Into<String>) {
+        let t = t.into();
+        self.text.set(t.clone());
+        ctx().set(self.id, Prop::Text(t));
+    }
+
+    pub fn to_plain_text(&self) -> String {
+        self.text.get()
+    }
+
+    /// Émis à chaque frappe de l'utilisateur.
+    pub fn text_changed(&self) -> &Signal<String> {
+        &self.text_changed
+    }
+}
+
+impl Default for TextEdit {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ── ImageView ───────────────────────────────────────────────────────────
+
+/// Affiche une image RGBA (`QLabel::setPixmap`).
+#[derive(Clone)]
+pub struct ImageView {
+    id: WidgetId,
+}
+
+impl ImageView {
+    pub fn new() -> Self {
+        Self { id: ctx().create(WidgetKind::Image) }
+    }
+
+    /// `rgba` : `width * height * 4` octets.
+    pub fn set_rgba(&self, width: u32, height: u32, rgba: Vec<u8>) {
+        ctx().set(self.id, Prop::ImageData(Some(ImageData { width, height, rgba: Arc::new(rgba) })));
+    }
+
+    pub fn clear(&self) {
+        ctx().set(self.id, Prop::ImageData(None));
+    }
+}
+
+impl Default for ImageView {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ── ComboBox & SegmentedControl ─────────────────────────────────────────
+
+macro_rules! choice_widget {
+    ($name:ident, $kind:expr, $doc:literal) => {
+        #[doc = $doc]
+        #[derive(Clone)]
+        pub struct $name {
+            id: WidgetId,
+            current: Rc<RefCell<Option<usize>>>,
+            changed: Signal<Option<usize>>,
+            items: Rc<RefCell<Vec<String>>>,
+        }
+
+        impl $name {
+            pub fn new(items: &[&str]) -> Self {
+                let (id, current, changed) = selection_widget($kind);
+                let w = Self { id, current, changed, items: Rc::new(RefCell::new(Vec::new())) };
+                w.set_items(items);
+                w
+            }
+
+            pub fn set_items(&self, items: &[&str]) {
+                let v: Vec<String> = items.iter().map(|s| s.to_string()).collect();
+                *self.items.borrow_mut() = v.clone();
+                ctx().set(self.id, Prop::Items(v));
+            }
+
+            pub fn set_current_index(&self, i: Option<usize>) {
+                *self.current.borrow_mut() = i;
+                ctx().set(self.id, Prop::SelectedIndex(i));
+            }
+
+            pub fn current_index(&self) -> Option<usize> {
+                *self.current.borrow()
+            }
+
+            pub fn current_text(&self) -> Option<String> {
+                self.current_index().and_then(|i| self.items.borrow().get(i).cloned())
+            }
+
+            /// Émis quand l'utilisateur change la sélection.
+            pub fn current_index_changed(&self) -> &Signal<Option<usize>> {
+                &self.changed
+            }
+        }
+    };
+}
+
+choice_widget!(ComboBox, WidgetKind::ComboBox, "Liste déroulante (`QComboBox`).");
+choice_widget!(
+    SegmentedControl,
+    WidgetKind::Segmented,
+    "Choix exclusif en segments : `NSSegmentedControl`, boutons liés GNOME, `SelectorBar` WinUI."
+);
+
+// ── ListWidget ──────────────────────────────────────────────────────────
+
+/// Liste de lignes sélectionnables (`QListWidget`), avec indentation pour
+/// représenter une arborescence.
+#[derive(Clone)]
+pub struct ListWidget {
+    id: WidgetId,
+    current: Rc<RefCell<Option<usize>>>,
+    changed: Signal<Option<usize>>,
+}
+
+impl ListWidget {
+    pub fn new() -> Self {
+        let (id, current, changed) = selection_widget(WidgetKind::ItemList);
+        Self { id, current, changed }
+    }
+
+    pub fn set_items(&self, items: Vec<ListItem>) {
+        ctx().set(self.id, Prop::ListItems(items));
+    }
+
+    pub fn set_current_row(&self, i: Option<usize>) {
+        *self.current.borrow_mut() = i;
+        ctx().set(self.id, Prop::SelectedIndex(i));
+    }
+
+    pub fn current_row(&self) -> Option<usize> {
+        *self.current.borrow()
+    }
+
+    pub fn current_row_changed(&self) -> &Signal<Option<usize>> {
+        &self.changed
+    }
+}
+
+impl Default for ListWidget {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl_widget!(TextEdit, ImageView, ComboBox, SegmentedControl, ListWidget);

@@ -1,0 +1,23 @@
+[package]
+name = "nativeui"
+description = "NativeUI — API publique façon Qt : une interface, des widgets natifs sur chaque OS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+nativeui-platform.workspace = true
+nativeui-core.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nativeui-backend-gtk.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+nativeui-backend-appkit.workspace = true
+
+[[example]]
+name = "orbit"
+
+[dev-dependencies]
+nativeui-core.workspace = true

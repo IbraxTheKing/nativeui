@@ -1,0 +1,58 @@
+//! # NativeUI — API publique
+//!
+//! Une API inspirée de Qt, rendue avec les widgets **natifs** de chaque OS :
+//! GTK 4/libadwaita sous Linux, WinUI 3 sous Windows, AppKit sous macOS.
+//! Chaque fenêtre suit les conventions de son système (barre latérale,
+//! barre d'outils, recherche, matériaux) sans code spécifique.
+//!
+//! ```no_run
+//! use nativeui::prelude::*;
+//!
+//! let app = Application::new("com.exemple.bonjour");
+//! let window = MainWindow::new();
+//! window.set_window_title("Bonjour");
+//! window.set_material(Material::Glass); // Liquid Glass / Acrylic / émulation
+//!
+//! let layout = VBoxLayout::new();
+//! let label = Label::new("Cliquez sur le bouton");
+//! let button = PushButton::new("Cliquer");
+//! layout.add_widget(&label);
+//! layout.add_widget(&button);
+//! window.set_central_widget(&layout);
+//!
+//! let clicks = Property::new(0);
+//! label.bind(&clicks, |n| format!("{n} clic(s)"));
+//! button.clicked().connect(move |_| clicks.update(|n| *n += 1));
+//!
+//! window.show();
+//! app.exec();
+//! ```
+
+mod app;
+mod containers;
+mod inputs;
+mod layout;
+mod list_view;
+mod timer;
+mod widget;
+mod widgets;
+
+pub use app::Application;
+pub use containers::{Action, Card, MainWindow, ScrollArea, StackedWidget};
+pub use inputs::{ComboBox, ImageView, ListWidget, SegmentedControl, TextEdit};
+pub use layout::{GridLayout, HBoxLayout, VBoxLayout};
+pub use list_view::ListView;
+pub use timer::Timer;
+pub use widget::{Widget, WidgetExt};
+pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, Separator, Switch};
+
+pub use nativeui_core::{channel, Connection, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
+pub use nativeui_platform::{
+    Align, ButtonStyle, Capabilities, Color, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
+    Platform, SidebarCollapse, StandardIcon, TextStyle, Tone, VibrancyKind,
+};
+
+/// `use nativeui::prelude::*;` importe tout le nécessaire.
+pub mod prelude {
+    pub use crate::*;
+}

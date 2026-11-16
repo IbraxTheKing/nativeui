@@ -1,0 +1,110 @@
+# NativeUI
+
+Librairie Rust pour créer des fenêtres **100 % natives** (pas de web, pas
+de rendu maison) à partir d'**une seule** description d'interface, via une
+API inspirée de Qt. Chaque fenêtre suit automatiquement les **codes de
+design de son système**.
+
+| OS      | Toolkit                | État                                                        |
+|---------|------------------------|-------------------------------------------------------------|
+| Linux   | GTK 4 + libadwaita     | ✅ testé (captures ci-dessous)                               |
+| macOS   | AppKit (26 et ≤ 15)    | 🧪 compile et s'ouvre sur Mac — mise en page en cours de validation |
+| Windows | WinUI 3                | 🔜 prochaine étape                                           |
+
+![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)
+![GNOME — barre latérale masquée](docs/screenshots/gnome-02-sidebar-masquee.png)
+
+## Une description, trois conventions
+
+```rust
+window.add_page(NavItem::new("overview", "Vue d'ensemble", StandardIcon::Dashboard), &overview);
+window.add_footer_page(NavItem::new("settings", "Paramètres", StandardIcon::Settings), &settings);
+window.add_action(&Action::new("add", "Ajouter").with_icon(StandardIcon::Add));
+window.enable_search("Rechercher…");
+```
+
+| Élément            | Windows 11 (WinUI 3)                       | macOS (AppKit)                                     | GNOME (libadwaita)                         |
+|--------------------|--------------------------------------------|----------------------------------------------------|--------------------------------------------|
+| Barre latérale     | `NavigationView`                           | `NSSplitViewController` + source list              | `AdwOverlaySplitView` + `.navigation-sidebar` |
+| Bouton de bascule  | ☰ dans la barre de titre → mode **compact** (icônes) | `toggleSidebar` dans la toolbar → **masquée** | `sidebar-show` dans la header bar → **masquée** |
+| Matériau sidebar   | Mica Alt                                   | Liquid Glass flottant (26) / Vibrancy (≤ 15)       | aucun (fond Adwaita)                        |
+| Titre de page      | en-tête de `NavigationView`                | titre de fenêtre + sous-titre                      | titre de la header bar du contenu           |
+| Actions            | barre de titre / `CommandBar`              | `NSToolbarItem` à droite                           | boutons de header bar                       |
+| Recherche          | `AutoSuggestBox` dans la barre de titre    | `NSSearchToolbarItem`                              | loupe + `GtkSearchBar` (Ctrl+F)             |
+| Fenêtre étroite    | pane en superposition                      | sidebar repliée                                    | superposition sous 600 sp                   |
+| Couleur d'accent   | celle du système                           | celle de l'utilisateur (jamais forcée)             | personnalisable par l'app                   |
+
+## Matériaux : uniquement ceux qui existent
+
+On exprime une intention ; la couche métier choisit le matériau **réel**
+de la plateforme. Rien n'est émulé : sous GNOME, qui n'a pas de matériau
+système, tout reste en apparence Adwaita.
+
+| Intention    | macOS 26           | macOS ≤ 15         | Windows 11 | Windows 10 | GNOME |
+|--------------|--------------------|--------------------|------------|------------|-------|
+| `Glass`      | Liquid Glass       | Vibrancy           | Acrylic    | Acrylic    | Solid |
+| `ClearGlass` | Liquid Glass Clear | Vibrancy HUD       | Acrylic    | Acrylic    | Solid |
+| `Surface`    | Solid              | Solid              | Mica       | Solid      | Solid |
+| `Sidebar`    | Liquid Glass       | Vibrancy Sidebar   | Mica Alt   | Acrylic    | Solid |
+
+Règle commune aux trois HIG : le verre est réservé à la couche
+**navigation / flottante** (barres, panneaux posés sur le contenu). Les
+cartes de contenu (`Card::new()`) prennent le style standard de l'OS.
+
+## Architecture N-Tier
+
+```
+nativeui                 API façon Qt : Application, MainWindow, Action, layouts, widgets, ListView<T>, Timer
+   │
+nativeui-core            Métier : Signal / Property / ListModel, arbre de widgets, routage d'événements,
+   │                     résolution des matériaux, pages & navigation — aucune ligne spécifique à un OS
+   │
+nativeui-platform        Contrats : Mutation, Prop, UiEvent, NavItem, ToolbarAction, Capabilities, trait Backend
+   │
+nativeui-backend-gtk  │  nativeui-backend-appkit  │  nativeui-backend-winui (à venir)
+```
+
+Le métier émet des `Mutation`, les backends les appliquent sur les vrais
+widgets et remontent des `UiEvent`. Un backend ne connaît que les contrats.
+Un événement natif émis *pendant* l'application d'une mutation est différé
+à la boucle suivante : jamais de ré-entrance dans la couche métier.
+
+Projets construits avec NativeUI : [`nativeui-designer`](../nativeui-designer)
+(créateur de fenêtres) et [`thermobox-native`](../thermobox-native).
+
+## Widgets
+
+`Label`, `Badge`, `PushButton`, `LineEdit` (normal, `password()`,
+`search()`), `TextEdit`, `Switch`, `ProgressBar`, `ComboBox`,
+`SegmentedControl`, `ListWidget`, `ImageView`, `Icon`, `Separator`,
+`Card`, `ScrollArea`, `StackedWidget`, `VBoxLayout`, `HBoxLayout`,
+`GridLayout`, `ListView<T>`, `MainWindow` (+ `Action`, pages, recherche).
+
+## Contenu dynamique
+
+* `Property<T>` (`bind`, `map`, `zip`), `ListModel<T>` + `ListView<T>`
+  (mises à jour ligne par ligne, filtre), `Timer`, `channel()` pour les
+  threads de travail. Les liaisons meurent avec leur widget.
+
+## Lancer
+
+```sh
+# Linux
+sudo apt install libgtk-4-dev libadwaita-1-dev librsvg2-common
+cargo run -p nativeui --example orbit
+
+# macOS (Xcode Command Line Tools)
+cargo run -p nativeui --example orbit
+ORBIT_SIDEBAR=hidden cargo run -p nativeui --example orbit
+
+cargo test
+# Vérifier le backend AppKit depuis Linux :
+cargo check -p nativeui-backend-appkit --features gnustep-typecheck
+```
+
+Capture de n'importe quelle application NativeUI :
+`NATIVEUI_AUTO_SCREENSHOT=capture.png` (première fenêtre, après 3 s).
+
+Capture d'Orbit : `NATIVEUI_SCREENSHOT=capture.png` (variables `ORBIT_PAGE`,
+`ORBIT_SIDEBAR=hidden`). `tools/present.py` pose la capture sur un fond
+neutre (coins arrondis, ombre) sans toucher au contenu de la fenêtre.

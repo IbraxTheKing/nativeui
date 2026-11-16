@@ -1,0 +1,9 @@
+[package]
+name = "nativeui-platform"
+description = "NativeUI — couche contrats : DTO et interface Backend partagées entre la couche métier et les backends natifs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

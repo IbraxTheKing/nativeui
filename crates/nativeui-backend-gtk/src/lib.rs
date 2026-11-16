@@ -1,0 +1,856 @@
+//! # nativeui-backend-gtk — couche d'accès natif Linux
+//!
+//! Traduit les [`Mutation`] de la couche métier en widgets GTK 4 /
+//! libadwaita, et remonte les signaux GTK sous forme de [`UiEvent`].
+//!
+//! Conventions GNOME : aucun matériau système n'existe sous GNOME, le
+//! backend n'en annonce donc aucun et rien n'est émulé — les intentions
+//! `Glass`/`Sidebar` se résolvent en apparence Adwaita standard. La
+//! structure de fenêtre (barre latérale, header bar, recherche) suit les HIG
+//! (voir `window.rs`).
+
+mod extra;
+mod window;
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use adw::prelude::*;
+use gtk::{gdk, glib, graphene};
+
+use nativeui_platform::{
+    Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dispatcher, EventSink, Margins,
+    Mutation, Orientation, OsVersion, Platform, Prop, SidebarCollapse, TextStyle, TimerToken, Tone,
+    UiEvent, WidgetId, WidgetKind,
+};
+
+use window::GtkWindow;
+
+const STYLE: &str = include_str!("style.css");
+
+struct ButtonParts {
+    image: gtk::Image,
+    label: gtk::Label,
+    content: gtk::Box,
+}
+
+struct Entry {
+    kind: WidgetKind,
+    widget: gtk::Widget,
+    window: Option<Rc<GtkWindow>>,
+    /// Pages d'un `Stack`, dans l'ordre.
+    pages: Vec<gtk::Widget>,
+    button: Option<ButtonParts>,
+    /// Classe CSS courante par « catégorie » (style de texte, ton…).
+    classes: HashMap<&'static str, Vec<&'static str>>,
+    grid_cell: (i32, i32, i32, i32),
+    /// Widget interne (TextView d'un TextEdit…).
+    inner: Option<gtk::Widget>,
+    /// Bloque les événements pendant une modification programmatique.
+    suppress: Rc<Cell<bool>>,
+}
+
+impl Entry {
+    fn new(kind: WidgetKind, widget: gtk::Widget) -> Self {
+        Self {
+            kind,
+            widget,
+            window: None,
+            pages: Vec::new(),
+            button: None,
+            classes: HashMap::new(),
+            grid_cell: (0, 0, 1, 1),
+            inner: None,
+            suppress: Rc::new(Cell::new(false)),
+        }
+    }
+
+    /// Remplace les classes d'une catégorie (ex. « tone ») par `new`.
+    fn set_classes(&mut self, category: &'static str, new: Vec<&'static str>) {
+        if let Some(old) = self.classes.remove(category) {
+            for c in old {
+                self.widget.remove_css_class(c);
+            }
+        }
+        for c in &new {
+            self.widget.add_css_class(c);
+        }
+        self.classes.insert(category, new);
+    }
+}
+
+pub struct GtkBackend {
+    entries: RefCell<HashMap<WidgetId, Entry>>,
+    sink: Rc<RefCell<Option<EventSink>>>,
+    /// Strictement positif pendant `apply` : les événements émis par GTK
+    /// pendant ce temps sont différés (pas de ré-entrance dans le métier).
+    applying: Rc<Cell<u32>>,
+    main_loop: glib::MainLoop,
+    timers: Rc<RefCell<HashMap<u64, glib::SourceId>>>,
+    next_timer: Cell<u64>,
+    accent_provider: gtk::CssProvider,
+    dynamic_provider: gtk::CssProvider,
+    /// Déclarations CSS par widget (padding, teinte, rayon…).
+    dynamic_rules: RefCell<HashMap<WidgetId, HashMap<&'static str, String>>>,
+}
+
+impl GtkBackend {
+    pub fn new() -> Result<Rc<Self>, String> {
+        gtk::init().map_err(|e| format!("GTK indisponible : {e}"))?;
+        adw::init().map_err(|e| format!("libadwaita indisponible : {e}"))?;
+        let display = gdk::Display::default().ok_or("aucun affichage")?;
+
+        let base = gtk::CssProvider::new();
+        base.load_from_string(STYLE);
+        gtk::style_context_add_provider_for_display(&display, &base, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+        let accent_provider = gtk::CssProvider::new();
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &accent_provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
+        );
+        let dynamic_provider = gtk::CssProvider::new();
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &dynamic_provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 2,
+        );
+
+        Ok(Rc::new(Self {
+            entries: RefCell::new(HashMap::new()),
+            sink: Rc::new(RefCell::new(None)),
+            applying: Rc::new(Cell::new(0)),
+            main_loop: glib::MainLoop::new(None, false),
+            timers: Rc::new(RefCell::new(HashMap::new())),
+            next_timer: Cell::new(1),
+            accent_provider,
+            dynamic_provider,
+            dynamic_rules: RefCell::new(HashMap::new()),
+        }))
+    }
+
+    fn emitter(&self) -> Rc<dyn Fn(UiEvent)> {
+        let sink = self.sink.clone();
+        let applying = self.applying.clone();
+        Rc::new(move |ev| {
+            let s = sink.borrow().clone();
+            let Some(s) = s else { return };
+            if applying.get() > 0 {
+                glib::idle_add_local_once(move || s(ev));
+            } else {
+                s(ev);
+            }
+        })
+    }
+
+    /// Accès à la fenêtre GTK (démo, tests d'intégration).
+    pub fn open_search(&self, window: WidgetId, text: &str) {
+        if let Some(Entry { window: Some(w), .. }) = self.entries.borrow().get(&window) {
+            w.open_search(text);
+        }
+    }
+
+    // ── Création ─────────────────────────────────────────────────────────
+
+    fn create(&self, id: WidgetId, kind: WidgetKind) {
+        let emit = self.emitter();
+        let suppress = Rc::new(Cell::new(false));
+        if let Some((w, inner)) = extra::create(kind, id, emit.clone(), suppress.clone()) {
+            let mut e = Entry::new(kind, w);
+            e.inner = inner;
+            e.suppress = suppress;
+            e.widget.add_css_class(&format!("nui-w{}", id.0));
+            self.entries.borrow_mut().insert(id, e);
+            return;
+        }
+        let entry = match kind {
+            WidgetKind::Window => {
+                let w = GtkWindow::new(id, emit.clone());
+                let mut entry = Entry::new(kind, w.widget());
+                entry.window = Some(w);
+                entry
+            }
+            WidgetKind::Stack => {
+                let s = gtk::Stack::new();
+                s.set_transition_type(gtk::StackTransitionType::Crossfade);
+                s.set_hhomogeneous(false);
+                s.set_vhomogeneous(false);
+                Entry::new(kind, s.upcast())
+            }
+            WidgetKind::Box(o) => {
+                let b = gtk::Box::new(gtk_orientation(o), 0);
+                Entry::new(kind, b.upcast())
+            }
+            WidgetKind::Grid => Entry::new(kind, gtk::Grid::new().upcast()),
+            WidgetKind::Card => {
+                let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
+                b.add_css_class("card");
+                Entry::new(kind, b.upcast())
+            }
+            WidgetKind::ScrollArea => {
+                let s = gtk::ScrolledWindow::new();
+                s.set_hscrollbar_policy(gtk::PolicyType::Never);
+                s.set_propagate_natural_height(false);
+                Entry::new(kind, s.upcast())
+            }
+            WidgetKind::Label => {
+                let l = gtk::Label::new(None);
+                l.set_xalign(0.0);
+                Entry::new(kind, l.upcast())
+            }
+            WidgetKind::Badge => {
+                let l = gtk::Label::new(None);
+                l.add_css_class("nui-badge");
+                l.set_halign(gtk::Align::Start);
+                l.set_valign(gtk::Align::Center);
+                let mut e = Entry::new(kind, l.upcast());
+                e.set_classes("tone", vec!["nui-tone-neutral"]);
+                e
+            }
+            WidgetKind::Button => {
+                let button = gtk::Button::new();
+                let content = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+                content.set_halign(gtk::Align::Center);
+                let image = gtk::Image::new();
+                image.set_visible(false);
+                let label = gtk::Label::new(None);
+                label.set_visible(false);
+                content.append(&image);
+                content.append(&label);
+                button.set_child(Some(&content));
+                let e = emit.clone();
+                button.connect_clicked(move |_| e(UiEvent::Clicked(id)));
+                let mut entry = Entry::new(kind, button.upcast());
+                entry.button = Some(ButtonParts { image, label, content });
+                entry
+            }
+            WidgetKind::LineEdit => {
+                let entry = gtk::Entry::new();
+                let (e, s) = (emit.clone(), suppress.clone());
+                entry.connect_changed(move |w| {
+                    if !s.get() {
+                        e(UiEvent::TextChanged(id, w.text().to_string()))
+                    }
+                });
+                let e = emit.clone();
+                entry.connect_activate(move |_| e(UiEvent::Activated(id)));
+                let mut en = Entry::new(kind, entry.upcast());
+                en.suppress = suppress.clone();
+                en
+            }
+            WidgetKind::PasswordField => {
+                let entry = gtk::PasswordEntry::new();
+                entry.set_show_peek_icon(true);
+                let (e, s) = (emit.clone(), suppress.clone());
+                entry.connect_changed(move |w| {
+                    if !s.get() {
+                        e(UiEvent::TextChanged(id, w.text().to_string()))
+                    }
+                });
+                let e = emit.clone();
+                entry.connect_activate(move |_| e(UiEvent::Activated(id)));
+                let mut en = Entry::new(kind, entry.upcast());
+                en.suppress = suppress.clone();
+                en
+            }
+            WidgetKind::SearchField => {
+                let entry = gtk::SearchEntry::new();
+                entry.set_search_delay(0);
+                let (e, s) = (emit.clone(), suppress.clone());
+                entry.connect_search_changed(move |w| {
+                    if !s.get() {
+                        e(UiEvent::TextChanged(id, w.text().to_string()))
+                    }
+                });
+                let e = emit.clone();
+                entry.connect_activate(move |_| e(UiEvent::Activated(id)));
+                let mut en = Entry::new(kind, entry.upcast());
+                en.suppress = suppress.clone();
+                en
+            }
+            WidgetKind::Switch => {
+                let s = gtk::Switch::new();
+                s.set_valign(gtk::Align::Center);
+                let (e, sup) = (emit.clone(), suppress.clone());
+                s.connect_active_notify(move |w| {
+                    if !sup.get() {
+                        e(UiEvent::Toggled(id, w.is_active()))
+                    }
+                });
+                let mut en = Entry::new(kind, s.upcast());
+                en.suppress = suppress.clone();
+                en
+            }
+            WidgetKind::ProgressBar => {
+                let p = gtk::ProgressBar::new();
+                
+                p.set_valign(gtk::Align::Center);
+                Entry::new(kind, p.upcast())
+            }
+            WidgetKind::Icon => {
+                let i = gtk::Image::new();
+                i.set_pixel_size(16);
+                Entry::new(kind, i.upcast())
+            }
+            WidgetKind::Separator => {
+                Entry::new(kind, gtk::Separator::new(gtk::Orientation::Horizontal).upcast())
+            }
+            WidgetKind::Spacer => Entry::new(kind, gtk::Box::new(gtk::Orientation::Horizontal, 0).upcast()),
+            _ => unreachable!("géré par extra::create"),
+        };
+        entry.widget.add_css_class(&format!("nui-w{}", id.0));
+        self.entries.borrow_mut().insert(id, entry);
+    }
+
+    // ── Propriétés ───────────────────────────────────────────────────────
+
+    fn set_prop(&self, id: WidgetId, prop: Prop) {
+        let mut entries = self.entries.borrow_mut();
+        let Some(e) = entries.get_mut(&id) else { return };
+        let w = e.widget.clone();
+
+        match prop {
+            Prop::Text(t) => {
+                if let Some(b) = &e.button {
+                    b.label.set_label(&t);
+                    b.label.set_visible(!t.is_empty());
+                } else if let Some(l) = w.downcast_ref::<gtk::Label>() {
+                    l.set_label(&t);
+                } else if e.kind == WidgetKind::TextEdit {
+                    if let Some(inner) = &e.inner {
+                        extra::set_text_edit(inner, &t, &e.suppress);
+                    }
+                } else if let Some(ed) = w.dynamic_cast_ref::<gtk::Editable>() {
+                    if ed.text() != t {
+                        e.suppress.set(true);
+                        ed.set_text(&t);
+                        e.suppress.set(false);
+                    }
+                } else if let Some(p) = w.downcast_ref::<gtk::ProgressBar>() {
+                    p.set_show_text(!t.is_empty());
+                    p.set_text(Some(&t));
+                }
+            }
+            Prop::Title(t) => {
+                if let Some(win) = &e.window {
+                    win.set_title(&t);
+                }
+            }
+            Prop::Subtitle(t) => {
+                if let Some(win) = &e.window {
+                    win.set_subtitle(&t);
+                }
+            }
+            Prop::PageTitle(t) => {
+                if let Some(win) = &e.window {
+                    win.set_page_title(&t);
+                }
+            }
+            Prop::SidebarTitle(t) => {
+                if let Some(win) = &e.window {
+                    win.set_sidebar_title(&t);
+                }
+            }
+            Prop::Navigation { items, footer } => {
+                if let Some(win) = e.window.clone() {
+                    drop(entries);
+                    win.set_navigation(&items, &footer);
+                }
+            }
+            Prop::SelectedNavigation(page) => {
+                if let Some(win) = e.window.clone() {
+                    drop(entries);
+                    win.select(&page);
+                }
+            }
+            Prop::SidebarVisible(v) => {
+                if let Some(win) = e.window.clone() {
+                    drop(entries);
+                    win.set_sidebar_visible(v);
+                }
+            }
+            Prop::ToolbarActions(actions) => {
+                if let Some(win) = e.window.clone() {
+                    drop(entries);
+                    win.set_actions(&actions);
+                }
+            }
+            Prop::Search(placeholder) => {
+                if let Some(win) = e.window.clone() {
+                    drop(entries);
+                    win.set_search(placeholder.as_deref());
+                }
+            }
+            Prop::CurrentPage(i) => {
+                if let (Some(s), Some(p)) = (w.downcast_ref::<gtk::Stack>(), e.pages.get(i)) {
+                    s.set_visible_child(p);
+                }
+            }
+            Prop::Placeholder(t) => {
+                if let Some(en) = w.downcast_ref::<gtk::Entry>() {
+                    en.set_placeholder_text(Some(&t));
+                } else if let Some(s) = w.downcast_ref::<gtk::SearchEntry>() {
+                    s.set_placeholder_text(Some(&t));
+                } else if let Some(p) = w.downcast_ref::<gtk::PasswordEntry>() {
+                    p.set_placeholder_text(Some(&t));
+                }
+            }
+            Prop::Tooltip(t) => w.set_tooltip_text(if t.is_empty() { None } else { Some(&t) }),
+            Prop::Icon(icon) => {
+                let name = icon.freedesktop_name();
+                if let Some(b) = &e.button {
+                    b.image.set_icon_name(Some(name));
+                    b.image.set_visible(true);
+                } else if let Some(i) = w.downcast_ref::<gtk::Image>() {
+                    i.set_icon_name(Some(name));
+                }
+            }
+            Prop::IconSize(px) => {
+                if let Some(b) = &e.button {
+                    b.image.set_pixel_size(px);
+                } else if let Some(i) = w.downcast_ref::<gtk::Image>() {
+                    i.set_pixel_size(px);
+                }
+            }
+            Prop::Value(v) => {
+                if let Some(p) = w.downcast_ref::<gtk::ProgressBar>() {
+                    p.set_fraction(v.clamp(0.0, 1.0));
+                }
+            }
+            Prop::Checked(c) => {
+                if let Some(s) = w.downcast_ref::<gtk::Switch>() {
+                    if s.is_active() != c {
+                        e.suppress.set(true);
+                        s.set_active(c);
+                        e.suppress.set(false);
+                    }
+                } else if e.kind == WidgetKind::Button {
+                    e.set_classes("checked", if c { vec!["nui-selected"] } else { vec![] });
+                }
+            }
+            Prop::Visible(v) => w.set_visible(v),
+            Prop::Enabled(v) => w.set_sensitive(v),
+            Prop::Spacing(s) => {
+                if let Some(b) = w.downcast_ref::<gtk::Box>() {
+                    b.set_spacing(s);
+                } else if let Some(g) = w.downcast_ref::<gtk::Grid>() {
+                    g.set_row_spacing(s.max(0) as u32);
+                    g.set_column_spacing(s.max(0) as u32);
+                }
+            }
+            Prop::RowSpacing(s) => {
+                if let Some(g) = w.downcast_ref::<gtk::Grid>() {
+                    g.set_row_spacing(s.max(0) as u32);
+                }
+            }
+            Prop::ColumnSpacing(s) => {
+                if let Some(g) = w.downcast_ref::<gtk::Grid>() {
+                    g.set_column_spacing(s.max(0) as u32);
+                }
+            }
+            Prop::Homogeneous(h) => {
+                if let Some(b) = w.downcast_ref::<gtk::Box>() {
+                    b.set_homogeneous(h);
+                } else if let Some(g) = w.downcast_ref::<gtk::Grid>() {
+                    g.set_row_homogeneous(h);
+                    g.set_column_homogeneous(h);
+                }
+            }
+            Prop::Margins(m) => {
+                let target = e.window.as_ref().map(|p| p.content_host()).unwrap_or(w);
+                apply_margins(&target, m);
+            }
+            Prop::Padding(m) => {
+                drop(entries);
+                self.set_rule(
+                    id,
+                    "padding",
+                    format!("padding: {}px {}px {}px {}px;", m.top, m.right, m.bottom, m.left),
+                );
+            }
+            Prop::HExpand(v) => w.set_hexpand(v),
+            Prop::VExpand(v) => w.set_vexpand(v),
+            Prop::HAlign(a) => {
+                w.set_halign(gtk_align(a));
+                if let Some(l) = w.downcast_ref::<gtk::Label>() {
+                    l.set_xalign(match a {
+                        Align::Center => 0.5,
+                        Align::End => 1.0,
+                        _ => 0.0,
+                    });
+                }
+            }
+            Prop::VAlign(a) => w.set_valign(gtk_align(a)),
+            Prop::MinSize { width, height } => w.set_size_request(width, height),
+            Prop::DefaultSize { width, height } => {
+                if let Some(win) = &e.window {
+                    win.window.set_default_size(width, height);
+                }
+            }
+            Prop::GridCell { row, column, row_span, column_span } => {
+                e.grid_cell = (column, row, column_span.max(1), row_span.max(1));
+                if let Some(g) = w.parent().and_then(|p| p.downcast::<gtk::Grid>().ok()) {
+                    g.remove(&w);
+                    let (c, r, cs, rs) = e.grid_cell;
+                    g.attach(&w, c, r, cs, rs);
+                }
+            }
+            Prop::TextStyle(TextStyle::Monospace) if e.kind == WidgetKind::TextEdit => {
+                if let Some(tv) = e.inner.as_ref().and_then(|i| i.downcast_ref::<gtk::TextView>()) {
+                    tv.set_monospace(true);
+                }
+            }
+            Prop::TextStyle(s) => {
+                let classes = match s {
+                    TextStyle::LargeTitle => vec!["nui-large-title"],
+                    TextStyle::Title => vec!["title-2"],
+                    TextStyle::Heading => vec!["heading"],
+                    TextStyle::Body => vec!["body"],
+                    TextStyle::Caption => vec!["caption"],
+                    TextStyle::Numeric => vec!["numeric", "nui-numeric", "title-1"],
+                    TextStyle::Monospace => vec!["monospace"],
+                };
+                e.set_classes("text-style", classes);
+            }
+            Prop::Tone(t) => {
+                let class = match t {
+                    Tone::Neutral => {
+                        if e.kind == WidgetKind::Badge {
+                            "nui-tone-neutral"
+                        } else {
+                            ""
+                        }
+                    }
+                    Tone::Accent => "nui-tone-accent",
+                    Tone::Success => "nui-tone-success",
+                    Tone::Warning => "nui-tone-warning",
+                    Tone::Error => "nui-tone-error",
+                    Tone::Dim => "nui-tone-dim",
+                };
+                e.set_classes("tone", if class.is_empty() { vec![] } else { vec![class] });
+            }
+            Prop::ButtonStyle(s) => {
+                let classes = match s {
+                    ButtonStyle::Standard => vec![],
+                    ButtonStyle::Accent => vec!["suggested-action"],
+                    ButtonStyle::Flat => vec!["flat", "nui-nav"],
+                    ButtonStyle::Destructive => vec!["destructive-action"],
+                    // Pas de verre sous GNOME : bouton standard.
+                    ButtonStyle::Glass => vec![],
+                };
+                if let Some(b) = &e.button {
+                    b.content.set_halign(if s == ButtonStyle::Flat { gtk::Align::Start } else { gtk::Align::Center });
+                }
+                e.set_classes("button-style", classes);
+            }
+            // GNOME n'annonce aucun matériau : seul `Solid` peut arriver ici.
+            Prop::Material(_) => {}
+            Prop::Tint(c) => {
+                drop(entries);
+                match c {
+                    Some(c) => self.set_rule(
+                        id,
+                        "tint",
+                        format!("background-color: {};", c.to_css()),
+                    ),
+                    None => self.clear_rule(id, "tint"),
+                }
+            }
+            Prop::CornerRadius(r) => {
+                drop(entries);
+                self.set_rule(id, "radius", format!("border-radius: {r}px;"));
+            }
+            Prop::Wrap(v) => {
+                if let Some(l) = w.downcast_ref::<gtk::Label>() {
+                    l.set_wrap(v);
+                    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+                }
+            }
+            Prop::StyleClass(c) => w.add_css_class(&c),
+            Prop::Items(items) => {
+                let emit = self.emitter();
+                extra::set_items(e.kind, &w, &items, id, emit, e.suppress.clone());
+            }
+            Prop::ListItems(items) => extra::set_list_items(&w, &items, &e.suppress),
+            Prop::SelectedIndex(i) => extra::set_selected(e.kind, &w, i, &e.suppress),
+            Prop::ImageData(img) => extra::set_image(&w, img.as_ref()),
+        }
+    }
+
+    fn set_rule(&self, id: WidgetId, key: &'static str, decl: String) {
+        self.dynamic_rules.borrow_mut().entry(id).or_default().insert(key, decl);
+        self.rebuild_dynamic_css();
+    }
+
+    fn clear_rule(&self, id: WidgetId, key: &'static str) {
+        if let Some(r) = self.dynamic_rules.borrow_mut().get_mut(&id) {
+            r.remove(key);
+        }
+        self.rebuild_dynamic_css();
+    }
+
+    fn rebuild_dynamic_css(&self) {
+        let mut css = String::new();
+        for (id, rules) in self.dynamic_rules.borrow().iter() {
+            if rules.is_empty() {
+                continue;
+            }
+            css.push_str(&format!(".nui-w{} {{ ", id.0));
+            for d in rules.values() {
+                css.push_str(d);
+                css.push(' ');
+            }
+            css.push_str("}\n");
+        }
+        self.dynamic_provider.load_from_string(&css);
+    }
+
+    // ── Arbre ────────────────────────────────────────────────────────────
+
+    fn insert(&self, parent: WidgetId, child: WidgetId, index: usize) {
+        let entries = self.entries.borrow();
+        let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else { return };
+        let cw = c.widget.clone();
+
+        // Les espaceurs/séparateurs s'orientent selon leur parent.
+        if let Some(pb) = p.widget.downcast_ref::<gtk::Box>() {
+            let horizontal = pb.orientation() == gtk::Orientation::Horizontal;
+            match c.kind {
+                WidgetKind::Spacer => {
+                    cw.set_hexpand(horizontal);
+                    cw.set_vexpand(!horizontal);
+                }
+                WidgetKind::Separator => {
+                    if let Some(s) = cw.downcast_ref::<gtk::Separator>() {
+                        s.set_orientation(if horizontal {
+                            gtk::Orientation::Vertical
+                        } else {
+                            gtk::Orientation::Horizontal
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if let Some(win) = &p.window {
+            win.set_content(Some(&cw));
+        } else if let Some(s) = p.widget.downcast_ref::<gtk::Stack>() {
+            s.add_child(&cw);
+            drop(entries);
+            if let Some(p) = self.entries.borrow_mut().get_mut(&parent) {
+                let i = index.min(p.pages.len());
+                p.pages.insert(i, cw);
+            }
+        } else if let Some(s) = p.widget.downcast_ref::<gtk::ScrolledWindow>() {
+            s.set_child(Some(&cw));
+        } else if let Some(g) = p.widget.downcast_ref::<gtk::Grid>() {
+            let (col, row, cs, rs) = c.grid_cell;
+            g.attach(&cw, col, row, cs, rs);
+        } else if let Some(b) = p.widget.downcast_ref::<gtk::Box>() {
+            if index == 0 {
+                b.prepend(&cw);
+            } else {
+                let mut sib = b.first_child();
+                for _ in 1..index {
+                    sib = sib.and_then(|s| s.next_sibling());
+                }
+                match sib {
+                    Some(s) => b.insert_child_after(&cw, Some(&s)),
+                    None => b.append(&cw),
+                }
+            }
+        }
+    }
+
+    fn remove(&self, parent: WidgetId, child: WidgetId) {
+        let entries = self.entries.borrow();
+        let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else { return };
+        if let Some(win) = &p.window {
+            win.set_content(None);
+        } else if let Some(s) = p.widget.downcast_ref::<gtk::Stack>() {
+            let cw = c.widget.clone();
+            s.remove(&cw);
+            drop(entries);
+            if let Some(p) = self.entries.borrow_mut().get_mut(&parent) {
+                p.pages.retain(|x| *x != cw);
+            }
+        } else if let Some(s) = p.widget.downcast_ref::<gtk::ScrolledWindow>() {
+            s.set_child(gtk::Widget::NONE);
+        } else if let Some(g) = p.widget.downcast_ref::<gtk::Grid>() {
+            g.remove(&c.widget);
+        } else if let Some(b) = p.widget.downcast_ref::<gtk::Box>() {
+            b.remove(&c.widget);
+        }
+    }
+
+    fn destroy(&self, id: WidgetId) {
+        let removed = self.entries.borrow_mut().remove(&id);
+        if self.dynamic_rules.borrow_mut().remove(&id).is_some() {
+            self.rebuild_dynamic_css();
+        }
+        if let Some(Entry { window: Some(w), .. }) = removed {
+            w.window.destroy();
+        }
+    }
+}
+
+impl GtkBackend {
+    fn apply_inner(&self, mutation: Mutation) {
+        match mutation {
+            Mutation::Create { id, kind } => self.create(id, kind),
+            Mutation::Set { id, prop } => self.set_prop(id, prop),
+            Mutation::Insert { parent, child, index } => self.insert(parent, child, index),
+            Mutation::Remove { parent, child } => self.remove(parent, child),
+            Mutation::Destroy { id } => self.destroy(id),
+            Mutation::Present { window } => {
+                let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
+                if let Some(w) = w {
+                    w.window.present();
+                }
+            }
+            Mutation::Close { window } => {
+                let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
+                if let Some(w) = w {
+                    w.window.set_visible(false);
+                }
+            }
+        }
+    }
+}
+
+impl Backend for GtkBackend {
+    fn capabilities(&self) -> Capabilities {
+        Capabilities {
+            platform: Platform::Linux,
+            os_version: OsVersion::new(gtk::major_version(), gtk::minor_version(), gtk::micro_version()),
+            toolkit: format!(
+                "GTK {}.{} / libadwaita {}.{}",
+                gtk::major_version(),
+                gtk::minor_version(),
+                adw::major_version(),
+                adw::minor_version()
+            ),
+            window_materials: vec![],
+            surface_materials: vec![],
+            sidebar_collapse: SidebarCollapse::Hide,
+        }
+    }
+
+    fn set_event_sink(&self, sink: EventSink) {
+        *self.sink.borrow_mut() = Some(sink);
+    }
+
+    fn apply(&self, mutation: Mutation) {
+        self.applying.set(self.applying.get() + 1);
+        self.apply_inner(mutation);
+        self.applying.set(self.applying.get() - 1);
+    }
+
+    fn set_color_scheme(&self, scheme: ColorScheme) {
+        adw::StyleManager::default().set_color_scheme(match scheme {
+            ColorScheme::System => adw::ColorScheme::Default,
+            ColorScheme::Light => adw::ColorScheme::ForceLight,
+            ColorScheme::Dark => adw::ColorScheme::ForceDark,
+        });
+    }
+
+    fn set_accent_color(&self, color: Option<Color>) {
+        let css = match color {
+            Some(c) => format!(
+                "@define-color accent_bg_color {0};\n@define-color accent_color {0};\n@define-color accent_fg_color #ffffff;\n",
+                c.to_hex()
+            ),
+            None => String::new(),
+        };
+        self.accent_provider.load_from_string(&css);
+    }
+
+    fn run(&self) {
+        self.main_loop.run();
+    }
+
+    fn quit(&self) {
+        self.main_loop.quit();
+    }
+
+    fn start_timer(&self, interval_ms: u64, mut callback: Box<dyn FnMut() -> bool>) -> TimerToken {
+        let key = self.next_timer.get();
+        self.next_timer.set(key + 1);
+        let timers = self.timers.clone();
+        let sid = glib::timeout_add_local(Duration::from_millis(interval_ms.max(1)), move || {
+            if callback() {
+                glib::ControlFlow::Continue
+            } else {
+                timers.borrow_mut().remove(&key);
+                glib::ControlFlow::Break
+            }
+        });
+        self.timers.borrow_mut().insert(key, sid);
+        TimerToken(key)
+    }
+
+    fn stop_timer(&self, token: TimerToken) {
+        if let Some(sid) = self.timers.borrow_mut().remove(&token.0) {
+            sid.remove();
+        }
+    }
+
+    fn dispatcher(&self) -> Arc<dyn Dispatcher> {
+        Arc::new(GlibDispatcher)
+    }
+
+    fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
+        let entries = self.entries.borrow();
+        let parts = entries.get(&window).and_then(|e| e.window.as_ref()).ok_or("fenêtre inconnue")?;
+        let w = parts.widget();
+        let (width, height) = (w.width(), w.height());
+        if width <= 0 || height <= 0 {
+            return Err("fenêtre non affichée".into());
+        }
+        let paintable = gtk::WidgetPaintable::new(Some(&w));
+        let snapshot = gtk::Snapshot::new();
+        paintable.snapshot(&snapshot, width as f64, height as f64);
+        let node = snapshot.to_node().ok_or("rendu vide")?;
+        let renderer = w.native().and_then(|n| n.renderer()).ok_or("aucun renderer")?;
+        let texture =
+            renderer.render_texture(&node, Some(&graphene::Rect::new(0.0, 0.0, width as f32, height as f32)));
+        texture.save_to_png(path).map_err(|e| e.to_string())
+    }
+}
+
+struct GlibDispatcher;
+
+impl Dispatcher for GlibDispatcher {
+    fn invoke(&self, f: Box<dyn FnOnce() + Send + 'static>) {
+        glib::MainContext::default().invoke(f);
+    }
+}
+
+fn gtk_orientation(o: Orientation) -> gtk::Orientation {
+    match o {
+        Orientation::Horizontal => gtk::Orientation::Horizontal,
+        Orientation::Vertical => gtk::Orientation::Vertical,
+    }
+}
+
+fn gtk_align(a: Align) -> gtk::Align {
+    match a {
+        Align::Fill => gtk::Align::Fill,
+        Align::Start => gtk::Align::Start,
+        Align::Center => gtk::Align::Center,
+        Align::End => gtk::Align::End,
+    }
+}
+
+fn apply_margins(w: &gtk::Widget, m: Margins) {
+    w.set_margin_top(m.top);
+    w.set_margin_end(m.right);
+    w.set_margin_bottom(m.bottom);
+    w.set_margin_start(m.left);
+}

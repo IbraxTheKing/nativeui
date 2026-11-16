@@ -1,0 +1,33 @@
+[package]
+name = "nativeui-backend-appkit"
+description = "NativeUI — couche d'accès natif macOS : AppKit (Liquid Glass sur macOS 26, Vibrancy sur macOS ≤ 15)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[features]
+# Vérification de types depuis Linux (runtime GNUstep) — ne produit pas
+# d'exécutable utilisable, sert uniquement à la CI hors macOS.
+gnustep-typecheck = [
+    "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit", "dep:block2", "dep:dispatch2",
+    "objc2/gnustep-2-1", "block2/gnustep-2-1", "objc2-foundation/gnustep-2-1", "objc2-app-kit/gnustep-2-1",
+]
+
+[dependencies]
+nativeui-platform.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2-quartz-core = "0.3"
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-foundation = { version = "0.3", optional = true }
+objc2-app-kit = { version = "0.3", optional = true }
+block2 = { version = "0.6", optional = true }
+dispatch2 = { version = "0.3", optional = true }

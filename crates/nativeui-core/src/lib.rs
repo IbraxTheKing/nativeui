@@ -1,0 +1,28 @@
+//! # nativeui-core — couche métier
+//!
+//! Indépendante de tout système d'exploitation. Elle contient :
+//!
+//! * la **réactivité** : [`Signal`] (signaux/slots façon Qt), [`Property`]
+//!   (valeur observable), [`ListModel`] (QAbstractListModel simplifié) ;
+//! * l'**arbre de widgets logique** ([`Context`]) qui traduit chaque
+//!   modification en [`Mutation`](nativeui_platform::Mutation) pour le backend ;
+//! * la **résolution des matériaux** ([`Material`]) : « je veux du verre »
+//!   devient Liquid Glass, Acrylic, Vibrancy ou une émulation selon l'OS ;
+//! * les **minuteurs** et le **canal inter-threads** ([`channel`]).
+
+mod channel;
+mod context;
+mod list_model;
+mod material;
+mod property;
+mod signal;
+pub mod testing;
+
+pub use channel::{channel, Receiver, SendError, Sender};
+pub use context::{Context, EventHandler};
+pub use list_model::{ListChange, ListModel};
+pub use material::{Material, MaterialTarget};
+pub use property::Property;
+pub use signal::{Connection, Signal};
+
+pub use nativeui_platform as platform;

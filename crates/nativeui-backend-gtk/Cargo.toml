@@ -1,0 +1,12 @@
+[package]
+name = "nativeui-backend-gtk"
+description = "NativeUI — couche d'accès natif Linux : GTK 4 + libadwaita"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+nativeui-platform.workspace = true
+gtk = { package = "gtk4", version = "0.9", features = ["v4_14"] }
+adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }

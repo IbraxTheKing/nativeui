@@ -1,0 +1,446 @@
+//! Conteneurs : fenêtre, pile de pages, carte, zone défilante.
+
+use std::cell::{Cell, RefCell};
+use std::path::Path;
+use std::rc::Rc;
+
+use nativeui_core::{Material, Property, Signal};
+use nativeui_platform::{
+    ActionRole, Margins, NavItem, Prop, StandardIcon, ToolbarAction, UiEvent, WidgetId, WidgetKind,
+};
+
+use crate::widget::{bind, ctx, impl_widget, Widget};
+
+// ── Action ──────────────────────────────────────────────────────────────
+
+/// Action de barre d'outils (`QAction`). Placée par chaque backend selon
+/// la convention de l'OS (toolbar macOS, header bar GNOME, barre de titre /
+/// CommandBar WinUI).
+#[derive(Clone)]
+pub struct Action {
+    def: Rc<RefCell<ToolbarAction>>,
+    triggered: Signal<()>,
+}
+
+impl Action {
+    pub fn new(id: &str, title: &str) -> Self {
+        Self {
+            def: Rc::new(RefCell::new(ToolbarAction {
+                id: id.into(),
+                title: title.into(),
+                icon: None,
+                role: ActionRole::Primary,
+                enabled: true,
+            })),
+            triggered: Signal::new(),
+        }
+    }
+
+    pub fn with_icon(self, icon: StandardIcon) -> Self {
+        self.def.borrow_mut().icon = Some(icon);
+        self
+    }
+
+    /// Action annexe (placée à l'écart de l'action principale).
+    pub fn secondary(self) -> Self {
+        self.def.borrow_mut().role = ActionRole::Secondary;
+        self
+    }
+
+    pub fn id(&self) -> String {
+        self.def.borrow().id.clone()
+    }
+
+    pub fn triggered(&self) -> &Signal<()> {
+        &self.triggered
+    }
+
+    pub fn trigger(&self) {
+        self.triggered.emit(&());
+    }
+}
+
+// ── MainWindow ──────────────────────────────────────────────────────────
+
+#[derive(Default)]
+struct WindowState {
+    nav: Vec<NavItem>,
+    footer: Vec<NavItem>,
+    stack: Option<StackedWidget>,
+    /// Id des pages dans l'ordre de la pile.
+    pages: Vec<String>,
+    current: Option<String>,
+    actions: Vec<Action>,
+}
+
+/// Fenêtre principale (`QMainWindow`).
+///
+/// Avec [`MainWindow::add_page`], la fenêtre adopte la structure de
+/// navigation native de chaque OS (barre latérale repliable, titre de page,
+/// actions et recherche placées selon les conventions).
+#[derive(Clone)]
+pub struct MainWindow {
+    id: WidgetId,
+    state: Rc<RefCell<WindowState>>,
+    sidebar_visible: Rc<Cell<bool>>,
+    close_requested: Signal<()>,
+    resized: Signal<(i32, i32)>,
+    current_page_changed: Signal<String>,
+    sidebar_toggled: Signal<bool>,
+    search_changed: Signal<String>,
+}
+
+impl MainWindow {
+    pub fn new() -> Self {
+        let c = ctx();
+        let id = c.create(WidgetKind::Window);
+        let w = Self {
+            id,
+            state: Rc::new(RefCell::new(WindowState::default())),
+            sidebar_visible: Rc::new(Cell::new(true)),
+            close_requested: Signal::new(),
+            resized: Signal::new(),
+            current_page_changed: Signal::new(),
+            sidebar_toggled: Signal::new(),
+            search_changed: Signal::new(),
+        };
+        // Le gestionnaire ne garde qu'une copie « faible » de l'état utile.
+        let me = w.clone();
+        c.on_event(
+            id,
+            Rc::new(move |e| match e {
+                UiEvent::CloseRequested(_) => me.close_requested.emit(&()),
+                UiEvent::Resized { width, height, .. } => me.resized.emit(&(*width, *height)),
+                UiEvent::NavigationSelected(_, page) => me.set_current_page(page),
+                UiEvent::SidebarToggled(_, v) => {
+                    me.sidebar_visible.set(*v);
+                    me.sidebar_toggled.emit(v);
+                }
+                UiEvent::ActionTriggered(_, aid) => {
+                    let action = me.state.borrow().actions.iter().find(|a| a.id() == *aid).cloned();
+                    if let Some(a) = action {
+                        a.trigger();
+                    }
+                }
+                UiEvent::SearchChanged(_, text) => me.search_changed.emit(text),
+                _ => {}
+            }),
+        );
+        w
+    }
+
+    pub fn set_window_title(&self, title: &str) {
+        ctx().set(self.id, Prop::Title(title.into()));
+    }
+
+    /// Sous-titre (sous le titre GNOME, `subtitle` macOS, en-tête WinUI).
+    pub fn set_subtitle(&self, subtitle: &str) {
+        ctx().set(self.id, Prop::Subtitle(subtitle.into()));
+    }
+
+    pub fn bind_subtitle(&self, p: &Property<String>) {
+        bind(self.id, p, |s| Prop::Subtitle(s.clone()));
+    }
+
+    pub fn resize(&self, width: i32, height: i32) {
+        ctx().set(self.id, Prop::DefaultSize { width, height });
+    }
+
+    pub fn set_minimum_window_size(&self, width: i32, height: i32) {
+        ctx().set(self.id, Prop::MinSize { width, height });
+    }
+
+    /// Contenu unique (fenêtre sans navigation).
+    pub fn set_central_widget(&self, w: &impl Widget) {
+        ctx().append(self.id, w.widget_id());
+    }
+
+    // ── Navigation ──
+
+    /// Ajoute une page accessible depuis la barre latérale.
+    pub fn add_page(&self, item: NavItem, page: &impl Widget) {
+        self.push_page(item, page, false);
+    }
+
+    /// Ajoute une page en pied de barre latérale (Paramètres, Compte…).
+    pub fn add_footer_page(&self, item: NavItem, page: &impl Widget) {
+        self.push_page(item, page, true);
+    }
+
+    fn push_page(&self, item: NavItem, page: &impl Widget, footer: bool) {
+        let first = {
+            let mut s = self.state.borrow_mut();
+            if s.stack.is_none() {
+                let stack = StackedWidget::new();
+                ctx().append(self.id, stack.widget_id());
+                s.stack = Some(stack);
+            }
+            s.stack.as_ref().unwrap().add_widget(page);
+            s.pages.push(item.id.clone());
+            let first = s.current.is_none();
+            if footer {
+                s.footer.push(item.clone());
+            } else {
+                s.nav.push(item.clone());
+            }
+            first
+        };
+        self.push_navigation();
+        if first {
+            self.set_current_page(&item.id);
+        }
+    }
+
+    fn push_navigation(&self) {
+        let (items, footer) = {
+            let s = self.state.borrow();
+            (s.nav.clone(), s.footer.clone())
+        };
+        ctx().set(self.id, Prop::Navigation { items, footer });
+    }
+
+    /// Affiche la page `id` et la sélectionne dans la barre latérale.
+    pub fn set_current_page(&self, page: &str) {
+        let (index, title, changed) = {
+            let mut s = self.state.borrow_mut();
+            let Some(index) = s.pages.iter().position(|p| p == page) else { return };
+            let title = s.nav.iter().chain(s.footer.iter()).find(|i| i.id == page).map(|i| i.title.clone());
+            let changed = s.current.as_deref() != Some(page);
+            s.current = Some(page.to_string());
+            (index, title.unwrap_or_default(), changed)
+        };
+        if let Some(stack) = self.state.borrow().stack.clone() {
+            stack.set_current_index(index);
+        }
+        let c = ctx();
+        c.set(self.id, Prop::SelectedNavigation(page.into()));
+        c.set(self.id, Prop::PageTitle(title));
+        if changed {
+            self.current_page_changed.emit(&page.to_string());
+        }
+    }
+
+    pub fn current_page(&self) -> Option<String> {
+        self.state.borrow().current.clone()
+    }
+
+    pub fn current_page_changed(&self) -> &Signal<String> {
+        &self.current_page_changed
+    }
+
+    /// Pastille d'une entrée de navigation (`None` pour l'effacer).
+    pub fn set_page_badge(&self, page: &str, badge: Option<&str>) {
+        let changed = {
+            let mut s = self.state.borrow_mut();
+            let s = &mut *s;
+            let mut changed = false;
+            for i in s.nav.iter_mut().chain(s.footer.iter_mut()) {
+                if i.id == page && i.badge.as_deref() != badge {
+                    i.badge = badge.map(str::to_string);
+                    changed = true;
+                }
+            }
+            changed
+        };
+        if changed {
+            self.push_navigation();
+        }
+    }
+
+    /// Titre affiché en tête de la barre latérale (GNOME, macOS ≤ 15).
+    pub fn set_sidebar_title(&self, title: &str) {
+        ctx().set(self.id, Prop::SidebarTitle(title.into()));
+    }
+
+    /// Affiche ou replie la barre latérale (masquée sur macOS/GNOME,
+    /// mode compact sous Windows).
+    pub fn set_sidebar_visible(&self, v: bool) {
+        self.sidebar_visible.set(v);
+        ctx().set(self.id, Prop::SidebarVisible(v));
+    }
+
+    pub fn is_sidebar_visible(&self) -> bool {
+        self.sidebar_visible.get()
+    }
+
+    pub fn sidebar_toggled(&self) -> &Signal<bool> {
+        &self.sidebar_toggled
+    }
+
+    // ── Actions & recherche ──
+
+    pub fn add_action(&self, action: &Action) {
+        self.state.borrow_mut().actions.push(action.clone());
+        self.push_actions();
+    }
+
+    pub fn set_action_enabled(&self, id: &str, enabled: bool) {
+        for a in self.state.borrow().actions.iter() {
+            if a.id() == id {
+                a.def.borrow_mut().enabled = enabled;
+            }
+        }
+        self.push_actions();
+    }
+
+    fn push_actions(&self) {
+        let defs = self.state.borrow().actions.iter().map(|a| a.def.borrow().clone()).collect();
+        ctx().set(self.id, Prop::ToolbarActions(defs));
+    }
+
+    /// Active la recherche native de la fenêtre.
+    pub fn enable_search(&self, placeholder: &str) {
+        ctx().set(self.id, Prop::Search(Some(placeholder.into())));
+    }
+
+    pub fn search_changed(&self) -> &Signal<String> {
+        &self.search_changed
+    }
+
+    // ── Cycle de vie ──
+
+    pub fn show(&self) {
+        ctx().present(self.id);
+    }
+
+    pub fn close(&self) {
+        ctx().close_window(self.id);
+    }
+
+    pub fn close_requested(&self) -> &Signal<()> {
+        &self.close_requested
+    }
+
+    pub fn resized(&self) -> &Signal<(i32, i32)> {
+        &self.resized
+    }
+
+    /// Capture le contenu de la fenêtre en PNG (`QWidget::grab`).
+    pub fn grab(&self, path: impl AsRef<Path>) -> Result<(), String> {
+        ctx().grab_to_png(self.id, path.as_ref())
+    }
+}
+
+impl Default for MainWindow {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ── StackedWidget ───────────────────────────────────────────────────────
+
+/// Pile de pages, une seule visible (`QStackedWidget`).
+#[derive(Clone)]
+pub struct StackedWidget {
+    id: WidgetId,
+    current: Rc<Cell<usize>>,
+}
+
+impl StackedWidget {
+    pub fn new() -> Self {
+        Self { id: ctx().create(WidgetKind::Stack), current: Rc::new(Cell::new(0)) }
+    }
+
+    /// Ajoute une page ; renvoie son index.
+    pub fn add_widget(&self, w: &impl Widget) -> usize {
+        let c = ctx();
+        c.append(self.id, w.widget_id());
+        c.children(self.id).len() - 1
+    }
+
+    pub fn set_current_index(&self, i: usize) {
+        self.current.set(i);
+        ctx().set(self.id, Prop::CurrentPage(i));
+    }
+
+    pub fn current_index(&self) -> usize {
+        self.current.get()
+    }
+
+    pub fn count(&self) -> usize {
+        ctx().children(self.id).len()
+    }
+}
+
+impl Default for StackedWidget {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ── Card ────────────────────────────────────────────────────────────────
+
+/// Surface arrondie au style de la plateforme (carte Adwaita, carte
+/// Fluent, boîte AppKit), éventuellement en verre là où il existe.
+#[derive(Clone)]
+pub struct Card {
+    id: WidgetId,
+}
+
+impl Card {
+    pub fn new() -> Self {
+        let id = ctx().create(WidgetKind::Card);
+        ctx().set(id, Prop::Padding(Margins::all(16)));
+        Self { id }
+    }
+
+    /// Carte en verre là où l'OS en propose (Liquid Glass, Acrylic,
+    /// Vibrancy) ; carte standard ailleurs.
+    pub fn glass() -> Self {
+        let c = Self::new();
+        ctx().set_material(c.id, &Material::Glass);
+        c
+    }
+
+    pub fn set_layout(&self, l: &impl Widget) {
+        let c = ctx();
+        for child in c.children(self.id) {
+            c.remove(self.id, child);
+        }
+        c.append(self.id, l.widget_id());
+    }
+
+    pub fn set_padding(&self, px: i32) {
+        ctx().set(self.id, Prop::Padding(Margins::all(px)));
+    }
+
+    pub fn set_padding_margins(&self, m: Margins) {
+        ctx().set(self.id, Prop::Padding(m));
+    }
+
+    pub fn set_corner_radius(&self, px: i32) {
+        ctx().set(self.id, Prop::CornerRadius(px));
+    }
+}
+
+impl Default for Card {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ── ScrollArea ──────────────────────────────────────────────────────────
+
+/// Zone défilante (`QScrollArea`).
+#[derive(Clone)]
+pub struct ScrollArea {
+    id: WidgetId,
+}
+
+impl ScrollArea {
+    pub fn new() -> Self {
+        Self { id: ctx().create(WidgetKind::ScrollArea) }
+    }
+
+    pub fn set_widget(&self, w: &impl Widget) {
+        ctx().append(self.id, w.widget_id());
+    }
+}
+
+impl Default for ScrollArea {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl_widget!(MainWindow, StackedWidget, Card, ScrollArea);
