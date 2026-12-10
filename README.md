@@ -80,6 +80,29 @@ Projets construits avec NativeUI : [`nativeui-designer`](../nativeui-designer)
 `Card`, `ScrollArea`, `StackedWidget`, `VBoxLayout`, `HBoxLayout`,
 `GridLayout`, `ListView<T>`, `MainWindow` (+ `Action`, pages, recherche).
 
+### Atelier (IDE, éditeurs)
+
+| Élément         | Windows 11 (WinUI 3)                         | macOS (AppKit)                                  | GNOME (libadwaita)                         |
+|-----------------|----------------------------------------------|-------------------------------------------------|--------------------------------------------|
+| `Splitter`      | `Grid` + poignée déplaçable (curseur ↔/↕)    | `NSSplitView` (séparateur fin)                  | `GtkPaned`                                 |
+| `TabWidget`     | `TabView`                                    | barre d'onglets « recessed » + `NSTabView`      | `AdwTabBar` + `AdwTabView`                 |
+| `Menu` + raccourcis | `MenuBar` sous la barre de titre, `KeyboardAccelerator` | barre de menus, `keyEquivalent` (⌘)   | menu principal ☰, `GtkShortcutController` |
+
+```rust
+let save = Action::new("file.save", "Enregistrer").with_shortcut("Primary+S"); // Ctrl / ⌘
+window.set_menu_bar(&[Menu::new("Fichier").action(&save)]);
+
+let split = Splitter::new(Orientation::Horizontal);
+split.set_start(&explorer);
+split.set_end(&editors);
+split.set_position(280);          // largeur du volet gardé (début par défaut)
+
+let editors = TabWidget::new();
+let i = editors.add_tab(&editor, "main.rs");
+editors.set_tab_modified(i, true);
+editors.close_requested().connect(move |i| { /* proposer d'enregistrer, puis remove_tab */ });
+```
+
 ## Animations
 
 Chaque backend garde les transitions de son système, et toutes se coupent
