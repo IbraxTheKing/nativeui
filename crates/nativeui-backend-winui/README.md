@@ -17,6 +17,9 @@ non empaquetée, appelée depuis Rust via `windows-rs`.
 | Textes, icônes, badges   | Rampe typographique Fluent, glyphes Segoe Fluent Icons                   |
 | Saisie                   | `TextBox`, `PasswordBox`, `AutoSuggestBox`, `ToggleSwitch`, `ComboBox`   |
 | Segments, listes         | `SelectorBar`, `ListView`                                                |
+| Volets scindés           | `Grid` à trois pistes + poignée (capture du pointeur, curseur ↔/↕)      |
+| Onglets de documents     | `TabView` (fermeture demandée à l'application)                          |
+| Menus, raccourcis        | `MenuBar` sous la barre de titre, `KeyboardAccelerator`                  |
 | Images                   | `SoftwareBitmapSource` (RGBA → BGRA prémultiplié)                        |
 | Minuteries, autre thread | `DispatcherQueueTimer`, `DispatcherQueue::TryEnqueue`                    |
 | Capture PNG              | `PrintWindow(PW_RENDERFULLCONTENT)` + encodeur PNG interne               |

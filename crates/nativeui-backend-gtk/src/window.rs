@@ -11,9 +11,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::glib;
+use gtk::{gio, glib};
 
-use nativeui_platform::{ActionRole, NavItem, ToolbarAction, UiEvent, WidgetId};
+use nativeui_platform::{ActionRole, Menu, MenuEntry, NavItem, ToolbarAction, UiEvent, WidgetId};
 
 type Emit = Rc<dyn Fn(UiEvent)>;
 
@@ -47,6 +47,8 @@ pub(crate) struct GtkWindow {
     search: RefCell<Option<Search>>,
     selected: RefCell<Option<String>>,
     suppress: Rc<Cell<bool>>,
+    /// Menu principal (☰) et raccourcis de ses entrées.
+    menu: RefCell<Option<(gtk::MenuButton, gtk::ShortcutController)>>,
 }
 
 impl GtkWindow {
@@ -100,6 +102,7 @@ impl GtkWindow {
             search: RefCell::new(None),
             selected: RefCell::new(None),
             suppress: Rc::new(Cell::new(false)),
+            menu: RefCell::new(None),
         })
     }
 
@@ -303,6 +306,81 @@ impl GtkWindow {
             }
             self.actions.borrow_mut().push(b.upcast());
         }
+    }
+
+    // ── Menus ──
+
+    /// Convention GNOME : pas de barre de menus, mais un menu principal (☰)
+    /// au bout de la header bar ; chaque menu de premier niveau y devient un
+    /// sous-menu. Les raccourcis sont affichés dans le menu et actifs dans
+    /// toute la fenêtre.
+    pub fn set_menu_bar(&self, menus: &[Menu]) {
+        if let Some((button, ctl)) = self.menu.borrow_mut().take() {
+            self.header.remove(&button);
+            self.window.remove_controller(&ctl);
+        }
+        self.window.insert_action_group("nui-menu", None::<&gio::ActionGroup>);
+        if menus.is_empty() {
+            return;
+        }
+        let group = gio::SimpleActionGroup::new();
+        let ctl = gtk::ShortcutController::new();
+        let root = gio::Menu::new();
+        let mut n = 0usize;
+        for m in menus {
+            root.append_submenu(Some(&m.title), &self.build_menu(m, &group, &ctl, &mut n));
+        }
+        self.window.insert_action_group("nui-menu", Some(&group));
+        self.window.add_controller(ctl.clone());
+        let button = gtk::MenuButton::new();
+        button.set_icon_name("open-menu-symbolic");
+        button.set_tooltip_text(Some("Menu principal"));
+        button.set_primary(true);
+        button.set_menu_model(Some(&root));
+        self.header.pack_end(&button);
+        *self.menu.borrow_mut() = Some((button, ctl));
+    }
+
+    fn build_menu(&self, m: &Menu, group: &gio::SimpleActionGroup, ctl: &gtk::ShortcutController, n: &mut usize) -> gio::Menu {
+        let menu = gio::Menu::new();
+        // Les séparateurs deviennent des sections (rendu GNOME).
+        let mut section = gio::Menu::new();
+        for entry in &m.entries {
+            match entry {
+                MenuEntry::Separator => {
+                    if section.n_items() > 0 {
+                        menu.append_section(None, &section);
+                        section = gio::Menu::new();
+                    }
+                }
+                MenuEntry::Submenu(sub) => {
+                    section.append_submenu(Some(&sub.title), &self.build_menu(sub, group, ctl, n));
+                }
+                MenuEntry::Item(item) => {
+                    let name = format!("i{n}");
+                    *n += 1;
+                    let action = gio::SimpleAction::new(&name, None);
+                    action.set_enabled(item.enabled);
+                    let (id, e, aid) = (self.id, self.emit.clone(), item.id.clone());
+                    action.connect_activate(move |_, _| e(UiEvent::ActionTriggered(id, aid.clone())));
+                    group.add_action(&action);
+                    let detailed = format!("nui-menu.{name}");
+                    let mi = gio::MenuItem::new(Some(&item.title), Some(&detailed));
+                    if let Some(sc) = item.shortcut {
+                        let accel = sc.to_gtk();
+                        mi.set_attribute_value("accel", Some(&accel.to_variant()));
+                        if let Some(trigger) = gtk::ShortcutTrigger::parse_string(&accel) {
+                            ctl.add_shortcut(gtk::Shortcut::new(Some(trigger), Some(gtk::NamedAction::new(&detailed))));
+                        }
+                    }
+                    section.append_item(&mi);
+                }
+            }
+        }
+        if section.n_items() > 0 {
+            menu.append_section(None, &section);
+        }
+        menu
     }
 
     // ── Recherche ──

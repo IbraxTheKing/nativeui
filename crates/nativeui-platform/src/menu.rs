@@ -1,0 +1,152 @@
+//! Menus d'application, raccourcis clavier et onglets de documents.
+//!
+//! | Élément    | Windows 11 (WinUI 3)                 | macOS (AppKit)                    | GNOME (libadwaita)                      |
+//! |------------|--------------------------------------|-----------------------------------|-----------------------------------------|
+//! | Menus      | `MenuBar` sous la barre de titre      | barre de menus du système         | menu principal (☰) de la header bar     |
+//! | Raccourcis | `KeyboardAccelerator` (Ctrl)          | `keyEquivalent` (⌘)               | `GtkShortcutController` (Ctrl)          |
+//! | Onglets    | `TabView`                             | barre d'onglets au-dessus des pages | `AdwTabBar` + `AdwTabView`            |
+
+use crate::StandardIcon;
+
+/// Touche d'un raccourci.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Key {
+    /// Lettre, chiffre ou ponctuation (minuscule pour les lettres).
+    Char(char),
+    /// F1 à F24.
+    F(u8),
+    Enter,
+    Escape,
+    Tab,
+    Delete,
+    Backspace,
+    Space,
+}
+
+/// Raccourci clavier. `primary` est la touche de commande de l'OS :
+/// Ctrl sous Windows et Linux, ⌘ sous macOS.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Shortcut {
+    pub primary: bool,
+    pub shift: bool,
+    pub alt: bool,
+    pub key: Key,
+}
+
+impl Shortcut {
+    /// `"Primary+S"`, `"Primary+Shift+P"`, `"F5"`, `"Shift+F5"`, `"Alt+Enter"`.
+    /// Renvoie `None` si la touche est inconnue.
+    pub fn parse(s: &str) -> Option<Self> {
+        let mut sc = Shortcut { primary: false, shift: false, alt: false, key: Key::Space };
+        let mut key = None;
+        for part in s.split('+').map(str::trim) {
+            match part.to_ascii_lowercase().as_str() {
+                "primary" | "ctrl" | "control" | "cmd" | "command" => sc.primary = true,
+                "shift" => sc.shift = true,
+                "alt" | "option" => sc.alt = true,
+                "enter" | "return" => key = Some(Key::Enter),
+                "escape" | "esc" => key = Some(Key::Escape),
+                "tab" => key = Some(Key::Tab),
+                "delete" | "del" => key = Some(Key::Delete),
+                "backspace" => key = Some(Key::Backspace),
+                "space" => key = Some(Key::Space),
+                p if p.len() > 1 && p.starts_with('f') && p[1..].parse::<u8>().is_ok() => {
+                    key = Some(Key::F(p[1..].parse().unwrap()))
+                }
+                p if p.chars().count() == 1 => key = Some(Key::Char(p.chars().next().unwrap())),
+                _ => return None,
+            }
+        }
+        sc.key = key?;
+        Some(sc)
+    }
+
+    /// Notation GTK (`<Control><Shift>p`).
+    pub fn to_gtk(&self) -> String {
+        let mut s = String::new();
+        if self.primary {
+            s.push_str("<Control>");
+        }
+        if self.shift {
+            s.push_str("<Shift>");
+        }
+        if self.alt {
+            s.push_str("<Alt>");
+        }
+        s.push_str(&match self.key {
+            Key::Char(c) => match c {
+                ',' => "comma".into(),
+                '.' => "period".into(),
+                '/' => "slash".into(),
+                '\\' => "backslash".into(),
+                '`' => "grave".into(),
+                '-' => "minus".into(),
+                '=' => "equal".into(),
+                ';' => "semicolon".into(),
+                '[' => "bracketleft".into(),
+                ']' => "bracketright".into(),
+                c => c.to_ascii_lowercase().to_string(),
+            },
+            Key::F(n) => format!("F{n}"),
+            Key::Enter => "Return".into(),
+            Key::Escape => "Escape".into(),
+            Key::Tab => "Tab".into(),
+            Key::Delete => "Delete".into(),
+            Key::Backspace => "BackSpace".into(),
+            Key::Space => "space".into(),
+        });
+        s
+    }
+}
+
+/// Entrée cliquable d'un menu. Déclenchée, elle remonte
+/// `UiEvent::ActionTriggered(fenêtre, id)`.
+#[derive(Clone, PartialEq, Debug)]
+pub struct MenuItem {
+    pub id: String,
+    pub title: String,
+    pub shortcut: Option<Shortcut>,
+    pub enabled: bool,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum MenuEntry {
+    Item(MenuItem),
+    Separator,
+    Submenu(Menu),
+}
+
+/// Menu de premier niveau (« Fichier », « Édition »…) ou sous-menu.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Menu {
+    pub title: String,
+    pub entries: Vec<MenuEntry>,
+}
+
+/// Onglet d'un `TabView`.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct TabItem {
+    pub title: String,
+    pub tooltip: Option<String>,
+    pub icon: Option<StandardIcon>,
+    /// Affiche le bouton de fermeture.
+    pub closable: bool,
+    /// Document modifié non enregistré (point ou indicateur de l'OS).
+    pub modified: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_shortcuts() {
+        let s = Shortcut::parse("Primary+Shift+P").unwrap();
+        assert!(s.primary && s.shift && !s.alt);
+        assert_eq!(s.key, Key::Char('p'));
+        assert_eq!(s.to_gtk(), "<Control><Shift>p");
+        assert_eq!(Shortcut::parse("F5").unwrap().key, Key::F(5));
+        assert_eq!(Shortcut::parse("Primary+,").unwrap().to_gtk(), "<Control>comma");
+        assert!(Shortcut::parse("Primary+Bogus").is_none());
+    }
+}

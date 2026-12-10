@@ -44,6 +44,8 @@ mod widgets;
 #[allow(non_snake_case)]
 mod window;
 #[cfg(windows)]
+mod workbench;
+#[cfg(windows)]
 mod xaml;
 
 #[cfg(windows)]

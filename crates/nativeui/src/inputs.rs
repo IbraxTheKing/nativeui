@@ -65,6 +65,17 @@ impl TextEdit {
         t
     }
 
+    /// Retour à la ligne automatique (activé par défaut).
+    pub fn set_wrap(&self, wrap: bool) {
+        ctx().set(self.id, Prop::Wrap(wrap));
+    }
+
+    /// Cadre autour du texte (activé par défaut) ; `false` pour un éditeur
+    /// qui occupe tout son volet.
+    pub fn set_framed(&self, framed: bool) {
+        ctx().set(self.id, Prop::Framed(framed));
+    }
+
     pub fn set_plain_text(&self, t: impl Into<String>) {
         let t = t.into();
         self.text.set(t.clone());

@@ -275,7 +275,12 @@ impl WinUiBackend {
         }
 
         let p = entries.get(&parent).unwrap();
-        if let Some(w) = &p.window {
+        if pkind == WidgetKind::TabView {
+            let item = crate::workbench::insert_tab(&p.element, &element, index)?;
+            let p = entries.get_mut(&parent).unwrap();
+            let i = index.min(p.tab_items.len());
+            p.tab_items.insert(i, item);
+        } else if let Some(w) = &p.window {
             w.set_content(Some(&element))?;
         } else if let Some(s) = &p.scroll {
             s.cast::<IContentControl>()?.SetContent(&element)?;
@@ -295,7 +300,15 @@ impl WinUiBackend {
         let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else {
             return Ok(());
         };
-        if let Some(w) = &p.window {
+        if p.kind == WidgetKind::TabView {
+            let pos = p.children.iter().position(|x| *x == child);
+            if let Some(pos) = pos {
+                if let Some(item) = p.tab_items.get(pos).cloned() {
+                    crate::workbench::remove_tab(&p.element, &item)?;
+                }
+                entries.get_mut(&parent).unwrap().tab_items.remove(pos);
+            }
+        } else if let Some(w) = &p.window {
             w.set_content(None)?;
         } else if let Some(s) = &p.scroll {
             s.cast::<IContentControl>()?

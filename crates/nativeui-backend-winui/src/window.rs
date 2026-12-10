@@ -17,7 +17,7 @@ use std::rc::Rc;
 use windows_core::{EventRevoker, IInspectable, Interface, Result};
 
 use nativeui_platform::{
-    ActionRole, ColorScheme, Margins, NativeMaterial, NavItem, ToolbarAction, UiEvent, WidgetId,
+    ActionRole, ColorScheme, Margins, Menu, NativeMaterial, NavItem, ToolbarAction, UiEvent, WidgetId,
 };
 
 use crate::bindings::*;
@@ -41,6 +41,9 @@ pub(crate) struct WinWindow {
     root: Grid,
     title_bar: TitleBar,
     body: Grid,
+    /// Barre de menus sous la barre de titre (masquée sans menus).
+    menu_bar: MenuBar,
+    menu_revokers: RefCell<Vec<EventRevoker>>,
     page: Grid,
     header: Grid,
     page_title: TextBlock,
@@ -61,13 +64,13 @@ impl WinWindow {
         let window = Window::new()?;
         let w = window.cast::<IWindow>()?;
 
-        // Racine : barre de titre (Auto) + corps (*).
+        // Racine : barre de titre (Auto) + menus (Auto) + corps (*).
         let root = Grid::new()?;
         let rows = root
             .cast::<IGrid>()?
             .RowDefinitions()?
             .cast::<windows_collections::IVector<RowDefinition>>()?;
-        for h in [xaml::auto(), xaml::star(1.0)] {
+        for h in [xaml::auto(), xaml::auto(), xaml::star(1.0)] {
             let r = RowDefinition::new()?;
             r.cast::<IRowDefinition>()?.SetHeight(h)?;
             rows.Append(&r)?;
@@ -76,8 +79,13 @@ impl WinWindow {
         let title_bar = TitleBar::new()?;
         xaml::append(&root, &title_bar)?;
 
+        let menu_bar = MenuBar::new()?;
+        Grid::SetRow(&menu_bar, 1)?;
+        xaml::ui(&menu_bar)?.SetVisibility(Visibility::Collapsed)?;
+        xaml::append(&root, &menu_bar)?;
+
         let body = Grid::new()?;
-        Grid::SetRow(&body, 1)?;
+        Grid::SetRow(&body, 2)?;
         xaml::append(&root, &body)?;
 
         // Page : en-tête (titre + actions) puis contenu.
@@ -148,6 +156,8 @@ impl WinWindow {
             root,
             title_bar,
             body,
+            menu_bar,
+            menu_revokers: RefCell::new(Vec::new()),
             page,
             header,
             page_title,
@@ -472,6 +482,17 @@ impl WinWindow {
             nav.view.cast::<INavigationView>()?.SetIsPaneOpen(v)?;
         }
         Ok(())
+    }
+
+    // ── Menus ──
+
+    /// `MenuBar` sous la barre de titre (comme le Bloc-notes de Windows 11) ;
+    /// les raccourcis sont des `KeyboardAccelerator`, actifs dans toute la
+    /// fenêtre et affichés dans les menus.
+    pub fn set_menu_bar(&self, menus: &[Menu]) -> Result<()> {
+        let rv = crate::workbench::fill_menu_bar(&self.menu_bar, menus, self.id)?;
+        *self.menu_revokers.borrow_mut() = rv;
+        xaml::ui(&self.menu_bar)?.SetVisibility(if menus.is_empty() { Visibility::Collapsed } else { Visibility::Visible })
     }
 
     // ── Actions ──

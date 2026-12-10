@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use crate::{
-    Align, ButtonStyle, Color, Margins, NativeMaterial, NavItem, Orientation, StandardIcon, TextStyle,
+    Menu, TabItem, Align, ButtonStyle, Color, Margins, NativeMaterial, NavItem, Orientation, StandardIcon, TextStyle,
     Tone, ToolbarAction, WidgetId,
 };
 
@@ -47,6 +47,13 @@ pub enum WidgetKind {
     /// Liste d'éléments sélectionnables (QListWidget).
     ItemList,
     Separator,
+    /// Deux volets séparés par une poignée déplaçable (GtkPaned,
+    /// NSSplitView, grille WinUI avec poignée) : premier enfant au début,
+    /// second à la fin.
+    Splitter(Orientation),
+    /// Onglets de documents (AdwTabView + AdwTabBar, TabView WinUI, barre
+    /// d'onglets AppKit) : un enfant par onglet, décrit par [`Prop::Tabs`].
+    TabView,
     /// Espace extensible (QSpacerItem / `addStretch`).
     Spacer,
 }
@@ -61,6 +68,8 @@ impl WidgetKind {
                 | WidgetKind::Card
                 | WidgetKind::ScrollArea
                 | WidgetKind::Stack
+                | WidgetKind::Splitter(_)
+                | WidgetKind::TabView
         )
     }
 }
@@ -115,8 +124,23 @@ pub enum Prop {
     ToolbarActions(Vec<ToolbarAction>),
     /// `Some(placeholder)` active la recherche native de la fenêtre.
     Search(Option<String>),
-    /// Page visible d'un [`WidgetKind::Stack`].
+    /// Page visible d'un [`WidgetKind::Stack`] ou onglet actif d'un
+    /// [`WidgetKind::TabView`].
     CurrentPage(usize),
+    /// Barre de menus de la fenêtre (menu principal GNOME, `MenuBar` WinUI,
+    /// barre de menus macOS). Les entrées remontent en
+    /// [`crate::UiEvent::ActionTriggered`].
+    MenuBar(Vec<Menu>),
+
+    // ── Volets & onglets ────────────────────────────────────
+    /// Taille du volet gardé (voir [`Prop::SplitKeep`]) d'un
+    /// [`WidgetKind::Splitter`], en pixels logiques.
+    SplitPosition(i32),
+    /// Volet qui garde sa taille quand le `Splitter` change de taille
+    /// (barre latérale : `Start` ; panneau du bas : `End`). `Start` par défaut.
+    SplitKeep(SplitPane),
+    /// Onglets d'un [`WidgetKind::TabView`], dans l'ordre des enfants.
+    Tabs(Vec<TabItem>),
 
     // ── Listes & images ─────────────────────────────────────
     /// Entrées d'une `ComboBox` ou d'un `Segmented`.
@@ -135,6 +159,9 @@ pub enum Prop {
     Tint(Option<Color>),
     CornerRadius(i32),
     Wrap(bool),
+    /// Cadre autour d'un `TextEdit` (carte) ; `false` pour un éditeur qui
+    /// occupe tout son volet.
+    Framed(bool),
     /// Classes de style libres (échappatoire spécifique au backend).
     StyleClass(String),
 }
@@ -150,6 +177,14 @@ pub enum Mutation {
     Destroy { id: WidgetId },
     Present { window: WidgetId },
     Close { window: WidgetId },
+}
+
+/// Volet d'un [`WidgetKind::Splitter`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum SplitPane {
+    #[default]
+    Start,
+    End,
 }
 
 /// Ligne d'une [`WidgetKind::ItemList`].

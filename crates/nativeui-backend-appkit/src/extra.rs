@@ -218,3 +218,19 @@ pub(crate) fn set_monospace(inner: &NSView) {
         tv.setFont(Some(&f));
     }
 }
+
+/// Retour à la ligne d'un `NSTextView` ; sans retour, défilement horizontal.
+pub(crate) fn set_text_wrap(scroll: &objc2_app_kit::NSScrollView, tv: &NSTextView, wrap: bool) {
+    scroll.setHasHorizontalScroller(!wrap);
+    tv.setHorizontallyResizable(!wrap);
+    if let Some(tc) = unsafe { tv.textContainer() } {
+        tc.setWidthTracksTextView(wrap);
+        if !wrap {
+            tc.setContainerSize(objc2_foundation::NSSize::new(f64::MAX, f64::MAX));
+        }
+    }
+    if !wrap {
+        tv.setMaxSize(objc2_foundation::NSSize::new(f64::MAX, f64::MAX));
+        tv.setAutoresizingMask(objc2_app_kit::NSAutoresizingMaskOptions::ViewWidthSizable | objc2_app_kit::NSAutoresizingMaskOptions::ViewHeightSizable);
+    }
+}

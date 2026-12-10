@@ -22,6 +22,12 @@ pub enum UiEvent {
     SearchChanged(WidgetId, String),
     /// Sélection d'une liste, d'une liste déroulante ou de segments.
     SelectionChanged(WidgetId, Option<usize>),
+    /// L'utilisateur a déplacé la poignée d'un `Splitter` (nouvelle taille
+    /// du volet gardé, comme `Prop::SplitPosition`).
+    SplitMoved(WidgetId, i32),
+    /// Bouton de fermeture d'un onglet : la couche métier décide (document
+    /// modifié…) et retire l'onglet elle-même.
+    TabCloseRequested(WidgetId, usize),
 }
 
 impl UiEvent {
@@ -36,7 +42,9 @@ impl UiEvent {
             | UiEvent::SidebarToggled(id, _)
             | UiEvent::ActionTriggered(id, _)
             | UiEvent::SearchChanged(id, _)
-            | UiEvent::SelectionChanged(id, _) => *id,
+            | UiEvent::SelectionChanged(id, _)
+            | UiEvent::SplitMoved(id, _)
+            | UiEvent::TabCloseRequested(id, _) => *id,
             UiEvent::Resized { window, .. } => *window,
         }
     }

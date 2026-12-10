@@ -155,3 +155,75 @@ fn list_view_asks_for_native_row_animations() {
     let log = b.take_log();
     assert!(log.contains(&Mutation::Set { id: view.widget_id(), prop: Prop::AnimatedChildren(true) }));
 }
+
+#[test]
+fn tab_widget_tracks_tabs_and_selection() {
+    let (_app, b) = app();
+    let tabs = TabWidget::new();
+    let (a, z) = (Label::new("a"), Label::new("z"));
+    assert_eq!(tabs.add_tab(&a, "a.rs"), 0);
+    assert_eq!(tabs.current_index(), Some(0));
+    assert_eq!(tabs.add_tab(&z, "z.rs"), 1);
+    tabs.set_current_index(1);
+    tabs.set_tab_modified(1, true);
+    let log = b.take_log();
+    assert!(log.iter().any(|m| matches!(m, Mutation::Set { prop: Prop::Tabs(t), .. } if t.len() == 2 && t[1].modified)));
+
+    // La fermeture est seulement demandée : l'application décide.
+    let asked = std::rc::Rc::new(std::cell::Cell::new(None));
+    let a2 = asked.clone();
+    tabs.close_requested().connect(move |i| a2.set(Some(*i)));
+    b.fire(UiEvent::TabCloseRequested(tabs.widget_id(), 1));
+    assert_eq!(asked.get(), Some(1));
+    assert_eq!(tabs.count(), 2);
+
+    tabs.remove_tab(1);
+    assert_eq!(tabs.count(), 1);
+    assert_eq!(tabs.current_index(), Some(0));
+    b.fire(UiEvent::SelectionChanged(tabs.widget_id(), Some(0)));
+    assert_eq!(tabs.index_of(&a), Some(0));
+}
+
+#[test]
+fn splitter_has_two_slots() {
+    let (_app, b) = app();
+    let s = Splitter::new(Orientation::Horizontal);
+    let (a, z, y) = (Label::new("a"), Label::new("z"), Label::new("y"));
+    s.set_start(&a);
+    s.set_end(&z);
+    s.set_end(&y);
+    s.set_position(240);
+    let log = b.take_log();
+    assert!(log.iter().any(|m| matches!(m, Mutation::Create { kind: WidgetKind::Splitter(_), .. })));
+    assert!(log.iter().any(|m| matches!(m, Mutation::Remove { child, .. } if *child == z.widget_id())));
+    b.fire(UiEvent::SplitMoved(s.widget_id(), 300));
+    assert_eq!(s.position(), 300);
+}
+
+#[test]
+fn menu_actions_are_routed_and_greyed() {
+    let (_app, b) = app();
+    let w = MainWindow::new();
+    let save = Action::new("file.save", "Enregistrer").with_shortcut("Primary+S");
+    let hits = std::rc::Rc::new(std::cell::Cell::new(0));
+    let h = hits.clone();
+    save.triggered().connect(move |_| h.set(h.get() + 1));
+    w.set_menu_bar(&[Menu::new("Fichier").action(&save).separator().submenu(Menu::new("Récents"))]);
+    b.fire(UiEvent::ActionTriggered(w.widget_id(), "file.save".into()));
+    assert_eq!(hits.get(), 1);
+    b.take_log();
+    w.set_action_enabled("file.save", false);
+    let log = b.take_log();
+    let menu = log.iter().find_map(|m| match m {
+        Mutation::Set { prop: Prop::MenuBar(m), .. } => Some(m.clone()),
+        _ => None,
+    });
+    let menu = menu.expect("menus renvoyés");
+    match &menu[0].entries[0] {
+        nativeui_platform::MenuEntry::Item(i) => {
+            assert!(!i.enabled);
+            assert!(i.shortcut.unwrap().primary);
+        }
+        other => panic!("{other:?}"),
+    }
+}

@@ -6,8 +6,10 @@ use std::rc::Rc;
 
 use nativeui_core::{Material, Property, Signal};
 use nativeui_platform::{
-    ActionRole, Margins, NavItem, Prop, StandardIcon, ToolbarAction, UiEvent, WidgetId, WidgetKind,
+    ActionRole, Margins, NavItem, Prop, Shortcut, StandardIcon, ToolbarAction, UiEvent, WidgetId, WidgetKind,
 };
+
+use crate::workbench::Menu;
 
 use crate::widget::{bind, ctx, impl_widget, Widget};
 
@@ -19,6 +21,7 @@ use crate::widget::{bind, ctx, impl_widget, Widget};
 #[derive(Clone)]
 pub struct Action {
     def: Rc<RefCell<ToolbarAction>>,
+    shortcut: Rc<Cell<Option<Shortcut>>>,
     triggered: Signal<()>,
 }
 
@@ -32,6 +35,7 @@ impl Action {
                 role: ActionRole::Primary,
                 enabled: true,
             })),
+            shortcut: Rc::new(Cell::new(None)),
             triggered: Signal::new(),
         }
     }
@@ -47,8 +51,28 @@ impl Action {
         self
     }
 
+    /// Raccourci clavier, ex. `"Primary+S"` (Ctrl sous Windows et Linux,
+    /// ⌘ sous macOS), `"F5"`, `"Primary+Shift+P"`. Affiché et actif quand
+    /// l'action est dans un menu ([`MainWindow::set_menu_bar`]).
+    ///
+    /// # Panics
+    /// Si le raccourci est mal formé (erreur de programmation).
+    pub fn with_shortcut(self, shortcut: &str) -> Self {
+        let sc = Shortcut::parse(shortcut).unwrap_or_else(|| panic!("raccourci invalide : {shortcut:?}"));
+        self.shortcut.set(Some(sc));
+        self
+    }
+
+    pub fn shortcut(&self) -> Option<Shortcut> {
+        self.shortcut.get()
+    }
+
     pub fn id(&self) -> String {
         self.def.borrow().id.clone()
+    }
+
+    pub(crate) fn definition(&self) -> ToolbarAction {
+        self.def.borrow().clone()
     }
 
     pub fn triggered(&self) -> &Signal<()> {
@@ -71,6 +95,8 @@ struct WindowState {
     pages: Vec<String>,
     current: Option<String>,
     actions: Vec<Action>,
+    menus: Vec<Menu>,
+    menu_actions: Vec<Action>,
 }
 
 /// Point de rupture : `apply(true)` sous `max_width`, `apply(false)` au-dessus.
@@ -132,7 +158,10 @@ impl MainWindow {
                     me.sidebar_toggled.emit(v);
                 }
                 UiEvent::ActionTriggered(_, aid) => {
-                    let action = me.state.borrow().actions.iter().find(|a| a.id() == *aid).cloned();
+                    let action = {
+                        let s = me.state.borrow();
+                        s.actions.iter().chain(s.menu_actions.iter()).find(|a| a.id() == *aid).cloned()
+                    };
                     if let Some(a) = action {
                         a.trigger();
                     }
@@ -339,13 +368,55 @@ impl MainWindow {
         self.push_actions();
     }
 
+    /// Active ou grise une action, dans la barre d'outils comme dans les
+    /// menus.
     pub fn set_action_enabled(&self, id: &str, enabled: bool) {
-        for a in self.state.borrow().actions.iter() {
-            if a.id() == id {
-                a.def.borrow_mut().enabled = enabled;
+        let (mut toolbar, mut menu) = (false, false);
+        {
+            let s = self.state.borrow();
+            for (a, in_menu) in s.actions.iter().map(|a| (a, false)).chain(s.menu_actions.iter().map(|a| (a, true))) {
+                if a.id() == id && a.def.borrow().enabled != enabled {
+                    a.def.borrow_mut().enabled = enabled;
+                    if in_menu {
+                        menu = true;
+                    } else {
+                        toolbar = true;
+                    }
+                }
             }
+            // Une même action peut figurer aux deux endroits.
+            toolbar |= menu && s.actions.iter().any(|a| a.id() == id);
+            menu |= toolbar && s.menu_actions.iter().any(|a| a.id() == id);
         }
-        self.push_actions();
+        if toolbar {
+            self.push_actions();
+        }
+        if menu {
+            self.push_menus();
+        }
+    }
+
+    /// Menus de l'application, placés selon la convention de l'OS : barre
+    /// de menus macOS, `MenuBar` sous la barre de titre WinUI, menu
+    /// principal (☰) de la header bar GNOME. Les raccourcis des actions
+    /// sont actifs dans toute la fenêtre.
+    pub fn set_menu_bar(&self, menus: &[Menu]) {
+        {
+            let mut s = self.state.borrow_mut();
+            s.menus = menus.to_vec();
+            s.menu_actions.clear();
+            let mut all = Vec::new();
+            for m in menus {
+                m.actions(&mut all);
+            }
+            s.menu_actions = all;
+        }
+        self.push_menus();
+    }
+
+    fn push_menus(&self) {
+        let menus = self.state.borrow().menus.iter().map(Menu::to_platform).collect();
+        ctx().set(self.id, Prop::MenuBar(menus));
     }
 
     fn push_actions(&self) {

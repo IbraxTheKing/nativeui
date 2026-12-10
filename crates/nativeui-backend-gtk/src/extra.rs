@@ -151,7 +151,9 @@ pub(crate) fn set_list_items(w: &gtk::Widget, items: &[ListItem], suppress: &Cel
             b.append(&gtk::Image::from_icon_name(icon.freedesktop_name()));
         }
         let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        col.set_valign(gtk::Align::Center);
         let t = gtk::Label::new(Some(&it.title));
+        t.set_ellipsize(gtk::pango::EllipsizeMode::End);
         t.set_xalign(0.0);
         col.append(&t);
         if let Some(s) = &it.subtitle {
