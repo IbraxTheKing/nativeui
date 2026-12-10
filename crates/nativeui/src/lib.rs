@@ -36,6 +36,7 @@ mod list_view;
 mod timer;
 mod widget;
 mod widgets;
+mod workbench;
 
 pub use app::Application;
 pub use containers::{Action, Card, MainWindow, ScrollArea, StackedWidget};
@@ -44,12 +45,13 @@ pub use layout::{GridLayout, HBoxLayout, VBoxLayout};
 pub use list_view::ListView;
 pub use timer::Timer;
 pub use widget::{Widget, WidgetExt};
+pub use workbench::{Menu, Splitter, TabWidget};
 pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, Separator, Switch};
 
 pub use nativeui_core::{channel, Connection, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
 pub use nativeui_platform::{
     Align, ButtonStyle, Capabilities, Color, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
-    Platform, SidebarCollapse, StandardIcon, TextStyle, Tone, VibrancyKind,
+    Orientation, Platform, Shortcut, SidebarCollapse, SplitPane, StandardIcon, TabItem, TextStyle, Tone, VibrancyKind,
 };
 
 /// `use nativeui::prelude::*;` importe tout le nécessaire.

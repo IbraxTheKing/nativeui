@@ -20,6 +20,7 @@ mod capabilities;
 mod event;
 mod icon;
 mod material;
+mod menu;
 mod mutation;
 mod navigation;
 mod types;
@@ -29,7 +30,8 @@ pub use capabilities::{Capabilities, OsVersion, Platform};
 pub use event::UiEvent;
 pub use icon::StandardIcon;
 pub use material::{GlassStyle, NativeMaterial, VibrancyKind};
-pub use mutation::{ImageData, ListItem, Mutation, Prop, WidgetKind};
+pub use menu::{Key, Menu, MenuEntry, MenuItem, Shortcut, TabItem};
+pub use mutation::{ImageData, ListItem, Mutation, Prop, SplitPane, WidgetKind};
 pub use navigation::{ActionRole, NavItem, SidebarCollapse, ToolbarAction};
 pub use types::{
     Align, ButtonStyle, Color, ColorScheme, Margins, Orientation, Size, TextStyle, Tone, WidgetId,

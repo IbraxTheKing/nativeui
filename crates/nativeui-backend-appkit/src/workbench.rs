@@ -1,0 +1,203 @@
+//! Widgets d'atelier AppKit : volets scindés (`NSSplitView`, séparateur
+//! fin comme Xcode) et onglets de documents (`NSTabView` sans onglets, sous
+//! une barre d'onglets faite de boutons « recessed » avec bouton ×).
+//!
+//! La barre d'onglets native de macOS appartient aux **fenêtres**
+//! (`NSWindowTabGroup`) ; un éditeur à onglets dans une fenêtre (Xcode, Nova)
+//! dessine sa propre barre : on en reprend la forme avec des contrôles
+//! standard.
+
+use objc2::rc::Retained;
+use objc2::MainThreadMarker;
+use objc2_app_kit::*;
+use objc2_foundation::NSString;
+
+use nativeui_platform::{Orientation, SplitPane, TabItem, UiEvent, WidgetId};
+
+use crate::classes::Target;
+use crate::util::{ns, symbol};
+
+pub(crate) type Emit = std::rc::Rc<dyn Fn(UiEvent)>;
+
+// ── Volets ──────────────────────────────────────────────────────────────
+
+pub(crate) fn splitter(mtm: MainThreadMarker, o: Orientation) -> Retained<NSSplitView> {
+    let s = NSSplitView::new(mtm);
+    s.setTranslatesAutoresizingMaskIntoConstraints(false);
+    // `vertical` = séparateur vertical = volets côte à côte.
+    s.setVertical(o == Orientation::Horizontal);
+    s.setDividerStyle(NSSplitViewDividerStyle::Thin);
+    s
+}
+
+pub(crate) fn insert_split(s: &NSSplitView, child: &NSView, index: usize) {
+    // NSSplitView place ses volets par leur cadre.
+    child.setTranslatesAutoresizingMaskIntoConstraints(true);
+    let n = s.arrangedSubviews().count();
+    s.insertArrangedSubview_atIndex(child, index.min(n) as isize);
+}
+
+/// Le volet gardé résiste au redimensionnement (priorité de maintien plus
+/// haute que l'autre).
+pub(crate) fn set_keep(s: &NSSplitView, keep: SplitPane) {
+    let n = s.arrangedSubviews().count() as isize;
+    for i in 0..n.min(2) {
+        let kept = (i == 0) == (keep == SplitPane::Start);
+        s.setHoldingPriority_forSubviewAtIndex(if kept { 260.0 } else { 250.0 }, i);
+    }
+}
+
+/// Place la poignée ; renvoie `false` tant que la vue n'a pas de taille.
+pub(crate) fn place(s: &NSSplitView, keep: SplitPane, size: i32) -> bool {
+    let b = s.bounds();
+    let total = if s.isVertical() { b.size.width } else { b.size.height };
+    let pos = match keep {
+        SplitPane::Start => size as f64,
+        SplitPane::End if total > 0.0 => total - size as f64 - s.dividerThickness(),
+        SplitPane::End => return false,
+    };
+    s.setPosition_ofDividerAtIndex(pos.max(0.0), 0);
+    true
+}
+
+// ── Onglets ─────────────────────────────────────────────────────────────
+
+pub(crate) struct Tabs {
+    pub outer: Retained<NSStackView>,
+    pub strip: Retained<NSStackView>,
+    pub view: Retained<NSTabView>,
+}
+
+pub(crate) fn tab_view(mtm: MainThreadMarker) -> Tabs {
+    let outer = NSStackView::new(mtm);
+    outer.setTranslatesAutoresizingMaskIntoConstraints(false);
+    outer.setOrientation(NSUserInterfaceLayoutOrientation::Vertical);
+    outer.setSpacing(0.0);
+    outer.setAlignment(NSLayoutAttribute::Leading);
+    let strip = NSStackView::new(mtm);
+    strip.setTranslatesAutoresizingMaskIntoConstraints(false);
+    strip.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
+    strip.setSpacing(2.0);
+    strip.setEdgeInsets(objc2_foundation::NSEdgeInsets { top: 4.0, left: 6.0, bottom: 4.0, right: 6.0 });
+    let view = NSTabView::new(mtm);
+    view.setTranslatesAutoresizingMaskIntoConstraints(false);
+    view.setTabViewType(NSTabViewType::NoTabsNoBorder);
+    outer.addArrangedSubview(&strip);
+    let sep = NSBox::new(mtm);
+    sep.setBoxType(NSBoxType::Separator);
+    outer.addArrangedSubview(&sep);
+    outer.addArrangedSubview(&view);
+    sep.widthAnchor().constraintEqualToAnchor(&outer.widthAnchor()).setActive(true);
+    view.widthAnchor().constraintEqualToAnchor(&outer.widthAnchor()).setActive(true);
+    view.setContentHuggingPriority_forOrientation(1.0, NSLayoutConstraintOrientation::Vertical);
+    Tabs { outer, strip, view }
+}
+
+pub(crate) fn insert_tab(t: &NSTabView, child: &NSView, index: usize) {
+    child.setTranslatesAutoresizingMaskIntoConstraints(true);
+    let item = NSTabViewItem::new();
+    item.setView(Some(child));
+    let n = t.numberOfTabViewItems();
+    t.insertTabViewItem_atIndex(&item, (index as isize).min(n));
+}
+
+pub(crate) fn remove_tab(mtm: MainThreadMarker, t: &NSTabView, child: &NSView) {
+    for item in t.tabViewItems().iter() {
+        if item.view(mtm).as_deref() == Some(child) {
+            t.removeTabViewItem(&item);
+            return;
+        }
+    }
+}
+
+/// Reconstruit la barre d'onglets ; renvoie les cibles à garder en vie.
+pub(crate) fn fill_strip(
+    mtm: MainThreadMarker,
+    strip: &NSStackView,
+    tabs: &[TabItem],
+    current: usize,
+    id: WidgetId,
+    emit: &Emit,
+) -> Vec<Retained<Target>> {
+    for v in strip.arrangedSubviews().iter() {
+        strip.removeArrangedSubview(&v);
+        v.removeFromSuperview();
+    }
+    let mut targets = Vec::new();
+    for (i, t) in tabs.iter().enumerate() {
+        let group = NSStackView::new(mtm);
+        group.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
+        group.setSpacing(0.0);
+        let e = emit.clone();
+        let select = Target::new(mtm, move |_| e(UiEvent::SelectionChanged(id, Some(i))));
+        // Document modifié : point devant le titre, comme Xcode.
+        let title: Retained<NSString> = ns(&if t.modified { format!("● {}", t.title) } else { t.title.clone() });
+        let b = unsafe { NSButton::buttonWithTitle_target_action(&title, Some(&select), Some(Target::action()), mtm) };
+        b.setBezelStyle(NSBezelStyle::AccessoryBarAction);
+        b.setButtonType(NSButtonType::PushOnPushOff);
+        b.setState(if i == current { NSControlStateValueOn } else { NSControlStateValueOff });
+        if let Some(img) = t.icon.and_then(|icon| symbol(icon.sf_symbol())) {
+            b.setImage(Some(&img));
+            b.setImagePosition(NSCellImagePosition::ImageLeading);
+        }
+        if let Some(tip) = &t.tooltip {
+            b.setToolTip(Some(&ns(tip)));
+        }
+        group.addArrangedSubview(&b);
+        targets.push(select);
+        if t.closable {
+            let e = emit.clone();
+            let close = Target::new(mtm, move |_| e(UiEvent::TabCloseRequested(id, i)));
+            if let Some(img) = symbol("xmark") {
+                let c = unsafe { NSButton::buttonWithImage_target_action(&img, Some(&close), Some(Target::action()), mtm) };
+                c.setBordered(false);
+                c.setToolTip(Some(&ns("Fermer")));
+                group.addArrangedSubview(&c);
+            }
+            targets.push(close);
+        }
+        strip.addArrangedSubview(&group);
+    }
+    targets
+}
+
+pub(crate) fn select(t: &NSTabView, strip: &NSStackView, index: usize) {
+    if (index as isize) < t.numberOfTabViewItems() {
+        t.selectTabViewItemAtIndex(index as isize);
+    }
+    for (i, g) in strip.arrangedSubviews().iter().enumerate() {
+        if let Some(b) = g.subviews().iter().next().and_then(|v| v.downcast::<NSButton>().ok()) {
+            b.setState(if i == index { NSControlStateValueOn } else { NSControlStateValueOff });
+        }
+    }
+}
+
+// ── Menus ───────────────────────────────────────────────────────────────
+
+/// `keyEquivalent` et masque de modificateurs d'un raccourci (⌘ pour
+/// `primary`).
+pub(crate) fn key_equivalent(sc: nativeui_platform::Shortcut) -> Option<(String, NSEventModifierFlags)> {
+    use nativeui_platform::Key;
+    let key = match sc.key {
+        Key::Char(c) => c.to_lowercase().to_string(),
+        Key::F(n) if (1..=24).contains(&n) => char::from_u32(0xF704 + n as u32 - 1)?.to_string(),
+        Key::F(_) => return None,
+        Key::Enter => "\r".into(),
+        Key::Escape => "\u{1b}".into(),
+        Key::Tab => "\t".into(),
+        Key::Delete => char::from_u32(0xF728)?.to_string(),
+        Key::Backspace => "\u{8}".into(),
+        Key::Space => " ".into(),
+    };
+    let mut m = NSEventModifierFlags::empty();
+    if sc.primary {
+        m |= NSEventModifierFlags::Command;
+    }
+    if sc.shift {
+        m |= NSEventModifierFlags::Shift;
+    }
+    if sc.alt {
+        m |= NSEventModifierFlags::Option;
+    }
+    Some((key, m))
+}

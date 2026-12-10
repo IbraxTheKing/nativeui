@@ -20,7 +20,7 @@ use nativeui_platform::{
 
 use crate::bindings::*;
 use crate::window::WinWindow;
-use crate::{emit, style, xaml};
+use crate::{emit, style, workbench, xaml};
 
 thread_local! {
     /// Dernier texte écrit par programme, par widget.
@@ -76,6 +76,10 @@ pub(crate) struct Entry {
     /// Icône et libellé d'un bouton, texte d'un badge.
     icon: Option<FontIcon>,
     label: Option<TextBlock>,
+    /// Volet scindé : volet gardé et taille (partagés avec la poignée).
+    pub split: Option<workbench::SplitInfo>,
+    /// Onglets d'un `TabView`, dans l'ordre des enfants.
+    pub tab_items: Vec<TabViewItem>,
     _revokers: Vec<EventRevoker>,
 }
 
@@ -102,6 +106,8 @@ impl Entry {
             checked: false,
             icon: None,
             label: None,
+            split: None,
+            tab_items: Vec::new(),
             _revokers: Vec::new(),
         })
     }
@@ -396,6 +402,22 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             Entry::new(kind, b)?
         }
         WidgetKind::Spacer => Entry::new(kind, Border::new()?)?,
+        WidgetKind::Splitter(o) => {
+            let (g, info, rv) = workbench::splitter(o, id)?;
+            workbench::apply_tracks(&g, o == Orientation::Horizontal, info.keep(), info.size.load(std::sync::atomic::Ordering::Relaxed))?;
+            let mut e = Entry::new(kind, g.clone())?;
+            e.host = Some(g);
+            e.split = Some(info);
+            e.orientation = o;
+            e._revokers.extend(rv);
+            e
+        }
+        WidgetKind::TabView => {
+            let (t, rv) = workbench::tab_view(id)?;
+            let mut e = Entry::new(kind, t)?;
+            e._revokers.extend(rv);
+            e
+        }
         WidgetKind::Window => unreachable!("fenêtres créées par le backend"),
     };
     apply_alignment(&e)?;
@@ -515,6 +537,7 @@ pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
         Prop::DefaultSize { width, height } => w.set_default_size(width, height),
         Prop::MinSize { width, height } => w.set_min_size(width, height),
         Prop::Material(m) => w.set_material(m),
+        Prop::MenuBar(m) => w.set_menu_bar(&m),
         _ => Ok(()),
     }
 }
@@ -720,9 +743,34 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             );
             return Ok(Effect::RelayoutParent);
         }
+        Prop::CurrentPage(i) if e.kind == WidgetKind::TabView => {
+            e.current_page = i;
+            workbench::select_tab(&el, i)?;
+        }
         Prop::CurrentPage(i) => {
             e.current_page = i;
             return Ok(Effect::RelayoutSelf);
+        }
+        Prop::Tabs(tabs) => workbench::set_tabs(&e.tab_items, &tabs)?,
+        Prop::SplitPosition(px) => {
+            if let (Some(info), Some(g)) = (&e.split, &e.host) {
+                info.size.store(px, std::sync::atomic::Ordering::Relaxed);
+                workbench::apply_tracks(g, e.orientation == Orientation::Horizontal, info.keep(), px)?;
+            }
+        }
+        Prop::SplitKeep(keep) => {
+            if let (Some(info), Some(g)) = (&e.split, &e.host) {
+                info.set_keep(keep);
+                let px = info.size.load(std::sync::atomic::Ordering::Relaxed);
+                workbench::apply_tracks(g, e.orientation == Orientation::Horizontal, keep, px)?;
+            }
+        }
+        Prop::Framed(f) if e.kind == WidgetKind::TextEdit => {
+            // Éditeur plein volet : ni bordure ni coins arrondis du TextBox.
+            let c = el.cast::<IControl>()?;
+            c.SetBorderThickness(xaml::uniform(if f { 1.0 } else { 0.0 }))?;
+            c.SetCornerRadius(xaml::corner(if f { 4.0 } else { 0.0 }))?;
+            xaml::fe(&el)?.SetMinHeight(if f { 80.0 } else { 0.0 })?;
         }
         Prop::TextStyle(s) => match e.kind {
             WidgetKind::Label => {
@@ -788,6 +836,14 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             } else if let Ok(g) = el.cast::<IGrid>() {
                 g.SetCornerRadius(cr)?;
             }
+        }
+        Prop::Wrap(v) if e.kind == WidgetKind::TextEdit => {
+            let tb = el.cast::<ITextBox>()?;
+            tb.SetTextWrapping(if v { TextWrapping::Wrap } else { TextWrapping::NoWrap })?;
+            ScrollViewer::SetHorizontalScrollBarVisibility(
+                &el.cast::<DependencyObject>()?,
+                if v { ScrollBarVisibility::Disabled } else { ScrollBarVisibility::Auto },
+            )?;
         }
         Prop::Wrap(v) => {
             if let Ok(t) = el.cast::<ITextBlock>() {
@@ -1048,6 +1104,18 @@ fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result<()> {
                     Grid::SetRowSpan(&ce.element.cast::<FrameworkElement>()?, rs)?;
                     Grid::SetColumnSpan(&ce.element.cast::<FrameworkElement>()?, cs)?;
                 }
+            }
+        }
+        WidgetKind::Splitter(_) => {
+            let horizontal = e.orientation == Orientation::Horizontal;
+            for (i, c) in e.children.iter().take(2).enumerate() {
+                let Some(ce) = entries.get(c) else { continue };
+                let f = ce.element.cast::<FrameworkElement>()?;
+                let slot = if i == 0 { 0 } else { 2 };
+                Grid::SetRow(&f, if horizontal { 0 } else { slot })?;
+                Grid::SetColumn(&f, if horizontal { slot } else { 0 })?;
+                Grid::SetRowSpan(&f, 1)?;
+                Grid::SetColumnSpan(&f, 1)?;
             }
         }
         WidgetKind::Stack => {
