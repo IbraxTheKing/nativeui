@@ -118,7 +118,12 @@ impl WinWindow {
         // d'elle-même ses actions dans « … » quand la fenêtre rétrécit.
         cb.SetIsDynamicOverflowEnabled(true)?;
         xaml::fe(&command_bar)?.SetHorizontalAlignment(HorizontalAlignment::Right)?;
-        xaml::fe(&command_bar)?.SetMargin(Thickness { left: 12.0, top: 0.0, right: 0.0, bottom: 0.0 })?;
+        xaml::fe(&command_bar)?.SetMargin(Thickness {
+            left: 12.0,
+            top: 0.0,
+            right: 0.0,
+            bottom: 0.0,
+        })?;
         xaml::fe(&command_bar)?.SetVerticalAlignment(VerticalAlignment::Center)?;
         command_bar
             .cast::<IControl>()?
