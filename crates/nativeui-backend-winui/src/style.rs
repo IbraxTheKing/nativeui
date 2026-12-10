@@ -10,6 +10,7 @@
 //! * `Nui.Badge.<Ton>` (Border) + `Nui.BadgeText.<Ton>` (TextBlock) ;
 //! * `Nui.Card`, `Nui.Card.Acrylic`, `Nui.Card.Clear` (Border) ;
 //! * `Nui.Button.*` (Button, dérivés des styles WinUI).
+#![cfg_attr(not(windows), allow(dead_code))]
 
 use nativeui_platform::{ButtonStyle, TextStyle, Tone};
 

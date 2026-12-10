@@ -113,6 +113,8 @@ const FILTERS: &[&str] = &[
     "Microsoft.UI.WindowId",
     "Microsoft.UI.Windowing.AppWindow",
     "Microsoft.UI.Windowing.AppWindowClosingEventArgs",
+    "Microsoft.UI.Windowing.AppWindowPresenter",
+    "Microsoft.UI.Windowing.OverlappedPresenter",
     "Microsoft.UI.Dispatching.DispatcherQueue",
     "Microsoft.UI.Dispatching.DispatcherQueueTimer",
     "Microsoft.UI.Dispatching.DispatcherQueueHandler",

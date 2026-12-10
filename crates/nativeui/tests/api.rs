@@ -99,3 +99,50 @@ fn pages_drive_navigation_and_titles() {
     b.fire(UiEvent::ActionTriggered(w.widget_id(), "add".into()));
     assert_eq!(hits.get(), 1);
 }
+
+#[test]
+fn breakpoints_cascade_like_media_queries() {
+    let (_app, b) = app();
+    let w = MainWindow::new();
+    w.resize(1200, 800);
+    let columns = Property::new(4);
+    let (c1, c2) = (columns.clone(), columns.clone());
+    w.add_breakpoint(900, move |narrow| c1.set(if narrow { 2 } else { 4 }));
+    w.add_breakpoint(560, move |narrow| c2.set(if narrow { 1 } else { 2 }));
+    assert_eq!(columns.get(), 4, "fenêtre large : rien n'est appliqué");
+
+    let resize = |width| b.fire(UiEvent::Resized { window: w.widget_id(), width, height: 600 });
+    resize(800);
+    assert_eq!(columns.get(), 2);
+    resize(500);
+    assert_eq!(columns.get(), 1);
+    resize(1000);
+    assert_eq!(columns.get(), 4, "le plus étroit est défait en premier");
+    resize(400);
+    assert_eq!(columns.get(), 1, "le plus étroit a le dernier mot");
+    resize(700);
+    assert_eq!(columns.get(), 2);
+
+    // Ajouté alors que la fenêtre est déjà étroite : appliqué tout de suite.
+    let late = Property::new(false);
+    let l = late.clone();
+    w.add_breakpoint(720, move |narrow| l.set(narrow));
+    assert!(late.get());
+}
+
+#[test]
+fn grid_set_cell_moves_child_in_place() {
+    let (_app, b) = app();
+    let g = GridLayout::new();
+    let (a, c) = (Label::new("a"), Label::new("c"));
+    g.add_widget(&a, 0, 0);
+    g.add_widget(&c, 0, 1);
+    b.take_log();
+    g.set_cell(&c, 1, 0, 1, 1);
+    let log = b.take_log();
+    assert!(log.contains(&Mutation::Set {
+        id: c.widget_id(),
+        prop: Prop::GridCell { row: 1, column: 0, row_span: 1, column_span: 1 }
+    }));
+    assert!(log.contains(&Mutation::Insert { parent: g.widget_id(), child: c.widget_id(), index: 1 }));
+}

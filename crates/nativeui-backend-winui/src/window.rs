@@ -96,7 +96,7 @@ impl WinWindow {
             .cast::<IGrid>()?
             .ColumnDefinitions()?
             .cast::<windows_collections::IVector<ColumnDefinition>>()?;
-        for c in [xaml::star(1.0), xaml::auto()] {
+        for c in [xaml::auto(), xaml::star(1.0)] {
             let d = ColumnDefinition::new()?;
             d.cast::<IColumnDefinition>()?.SetWidth(c)?;
             hcols.Append(&d)?;
@@ -114,6 +114,11 @@ impl WinWindow {
         let command_bar = CommandBar::new()?;
         let cb = command_bar.cast::<ICommandBar>()?;
         cb.SetDefaultLabelPosition(CommandBarDefaultLabelPosition::Right)?;
+        // Colonne « * » : la CommandBar reçoit la largeur restante et range
+        // d'elle-même ses actions dans « … » quand la fenêtre rétrécit.
+        cb.SetIsDynamicOverflowEnabled(true)?;
+        xaml::fe(&command_bar)?.SetHorizontalAlignment(HorizontalAlignment::Right)?;
+        xaml::fe(&command_bar)?.SetMargin(Thickness { left: 12.0, top: 0.0, right: 0.0, bottom: 0.0 })?;
         xaml::fe(&command_bar)?.SetVerticalAlignment(VerticalAlignment::Center)?;
         command_bar
             .cast::<IControl>()?
@@ -236,6 +241,19 @@ impl WinWindow {
             width: (width as f64 * s).round() as i32,
             height: (height as f64 * s).round() as i32,
         })
+    }
+
+    /// Taille minimale de la fenêtre (pixels logiques, ≤ 0 : pas de limite).
+    pub fn set_min_size(&self, width: i32, height: i32) -> Result<()> {
+        let s = self.scale();
+        let app_window = self.window.cast::<IWindow2>()?.AppWindow()?;
+        let presenter = app_window.cast::<IAppWindow>()?.Presenter()?;
+        let Ok(p) = presenter.cast::<IOverlappedPresenter3>() else {
+            return Ok(());
+        };
+        let px = |v: i32| (v > 0).then(|| (v as f64 * s).round() as i32);
+        p.SetPreferredMinimumWidth(px(width))?;
+        p.SetPreferredMinimumHeight(px(height))
     }
 
     pub fn present(&self) -> Result<()> {

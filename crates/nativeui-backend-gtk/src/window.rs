@@ -64,6 +64,26 @@ impl GtkWindow {
             e(UiEvent::CloseRequested(id));
             glib::Propagation::Stop
         });
+        // Taille de la fenêtre pour les points de rupture de la couche métier :
+        // la surface signale chaque redimensionnement, la largeur allouée
+        // (sans l'ombre des décorations) est lue une fois la mise en page faite.
+        let e = emit.clone();
+        window.connect_realize(move |w| {
+            let Some(surface) = w.surface() else { return };
+            let last = Rc::new(Cell::new((0, 0)));
+            let (w, e) = (w.downgrade(), e.clone());
+            surface.connect_layout(move |_, _, _| {
+                let (w, e, last) = (w.clone(), e.clone(), last.clone());
+                glib::idle_add_local_once(move || {
+                    let Some(w) = w.upgrade() else { return };
+                    let size = (w.width(), w.height());
+                    if size.0 > 0 && size != last.get() {
+                        last.set(size);
+                        e(UiEvent::Resized { window: id, width: size.0, height: size.1 });
+                    }
+                });
+            });
+        });
         Rc::new(Self {
             id,
             emit,

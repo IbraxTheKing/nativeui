@@ -496,6 +496,7 @@ pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
         Prop::Search(p) => w.set_search(p.as_deref()),
         Prop::Margins(m) => w.set_margins(m),
         Prop::DefaultSize { width, height } => w.set_default_size(width, height),
+        Prop::MinSize { width, height } => w.set_min_size(width, height),
         Prop::Material(m) => w.set_material(m),
         _ => Ok(()),
     }

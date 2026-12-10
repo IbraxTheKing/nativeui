@@ -126,6 +126,19 @@ impl GridLayout {
         c.append(self.id, w.widget_id());
     }
 
+    /// Déplace un widget déjà placé dans la grille (mise en page adaptative,
+    /// voir [`crate::MainWindow::add_breakpoint`]). L'ordre des enfants est conservé.
+    pub fn set_cell(&self, w: &impl Widget, row: i32, column: i32, row_span: i32, column_span: i32) {
+        let c = ctx();
+        let id = w.widget_id();
+        let index = c.children(self.id).iter().position(|x| *x == id);
+        if index.is_some() {
+            c.remove(self.id, id);
+        }
+        c.set(id, Prop::GridCell { row, column, row_span, column_span });
+        c.insert(self.id, id, index.unwrap_or(usize::MAX).min(c.children(self.id).len()));
+    }
+
     pub fn set_spacing(&self, s: i32) {
         ctx().set(self.id, Prop::Spacing(s));
     }

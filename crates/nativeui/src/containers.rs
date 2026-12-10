@@ -73,6 +73,13 @@ struct WindowState {
     actions: Vec<Action>,
 }
 
+/// Point de rupture : `apply(true)` sous `max_width`, `apply(false)` au-dessus.
+struct Breakpoint {
+    max_width: i32,
+    active: Cell<bool>,
+    apply: Box<dyn Fn(bool)>,
+}
+
 /// Fenêtre principale (`QMainWindow`).
 ///
 /// Avec [`MainWindow::add_page`], la fenêtre adopte la structure de
@@ -85,6 +92,9 @@ pub struct MainWindow {
     sidebar_visible: Rc<Cell<bool>>,
     close_requested: Signal<()>,
     resized: Signal<(i32, i32)>,
+    /// Dernière largeur connue (demandée par `resize` ou signalée par l'OS).
+    width: Rc<Cell<i32>>,
+    breakpoints: Rc<RefCell<Vec<Rc<Breakpoint>>>>,
     current_page_changed: Signal<String>,
     sidebar_toggled: Signal<bool>,
     search_changed: Signal<String>,
@@ -100,6 +110,8 @@ impl MainWindow {
             sidebar_visible: Rc::new(Cell::new(true)),
             close_requested: Signal::new(),
             resized: Signal::new(),
+            width: Rc::new(Cell::new(0)),
+            breakpoints: Rc::new(RefCell::new(Vec::new())),
             current_page_changed: Signal::new(),
             sidebar_toggled: Signal::new(),
             search_changed: Signal::new(),
@@ -110,7 +122,10 @@ impl MainWindow {
             id,
             Rc::new(move |e| match e {
                 UiEvent::CloseRequested(_) => me.close_requested.emit(&()),
-                UiEvent::Resized { width, height, .. } => me.resized.emit(&(*width, *height)),
+                UiEvent::Resized { width, height, .. } => {
+                    me.update_width(*width);
+                    me.resized.emit(&(*width, *height));
+                }
                 UiEvent::NavigationSelected(_, page) => me.set_current_page(page),
                 UiEvent::SidebarToggled(_, v) => {
                     me.sidebar_visible.set(*v);
@@ -144,6 +159,56 @@ impl MainWindow {
 
     pub fn resize(&self, width: i32, height: i32) {
         ctx().set(self.id, Prop::DefaultSize { width, height });
+        self.update_width(width);
+    }
+
+    /// Largeur actuelle de la fenêtre en pixels logiques (0 tant qu'elle est
+    /// inconnue).
+    pub fn width(&self) -> i32 {
+        self.width.get()
+    }
+
+    /// Point de rupture adaptatif, comme `AdwBreakpoint` (GNOME),
+    /// `AdaptiveTrigger` (WinUI) ou une media query CSS : `apply(true)` est
+    /// appelé quand la largeur de la fenêtre passe à `max_width` ou moins,
+    /// `apply(false)` quand elle repasse au-dessus. L'interface est décrite pour
+    /// une fenêtre large ; `apply(true)` est appelé tout de suite si la fenêtre
+    /// est déjà plus étroite.
+    ///
+    /// ```ignore
+    /// window.add_breakpoint(720, move |narrow| stats.set_cell(&card, ...));
+    /// ```
+    pub fn add_breakpoint(&self, max_width: i32, apply: impl Fn(bool) + 'static) {
+        let bp = Rc::new(Breakpoint { max_width, active: Cell::new(false), apply: Box::new(apply) });
+        self.breakpoints.borrow_mut().push(bp.clone());
+        Self::evaluate(&bp, self.width.get());
+    }
+
+    fn update_width(&self, width: i32) {
+        if width <= 0 || width == self.width.get() {
+            return;
+        }
+        self.width.set(width);
+        // Copie : un point de rupture peut en ajouter d'autres.
+        let mut bps: Vec<_> = self.breakpoints.borrow().clone();
+        // Comme des media queries en cascade : on défait d'abord les plus
+        // étroits, puis on applique les plus larges en premier, pour que le
+        // point le plus étroit actif ait toujours le dernier mot.
+        bps.sort_by_key(|b| b.max_width);
+        for bp in bps.iter().filter(|b| b.active.get()) {
+            Self::evaluate(bp, width);
+        }
+        for bp in bps.iter().rev() {
+            Self::evaluate(bp, width);
+        }
+    }
+
+    fn evaluate(bp: &Breakpoint, width: i32) {
+        let narrow = width > 0 && width <= bp.max_width;
+        if narrow != bp.active.get() {
+            bp.active.set(narrow);
+            (bp.apply)(narrow);
+        }
     }
 
     pub fn set_minimum_window_size(&self, width: i32, height: i32) {
