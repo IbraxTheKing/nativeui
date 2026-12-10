@@ -278,6 +278,15 @@ fn virtual_key(k: Key) -> Option<VirtualKey> {
         Key::Delete => VirtualKey::Delete,
         Key::Backspace => VirtualKey::Back,
         Key::Space => VirtualKey::Space,
+        Key::Left => VirtualKey::Left,
+        Key::Right => VirtualKey::Right,
+        Key::Up => VirtualKey::Up,
+        Key::Down => VirtualKey::Down,
+        Key::Home => VirtualKey::Home,
+        Key::End => VirtualKey::End,
+        Key::PageUp => VirtualKey::PageUp,
+        Key::PageDown => VirtualKey::PageDown,
+        Key::Insert => VirtualKey::Insert,
     })
 }
 

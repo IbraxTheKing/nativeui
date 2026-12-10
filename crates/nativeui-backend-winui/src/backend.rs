@@ -508,6 +508,14 @@ impl Backend for WinUiBackend {
         self.dispatcher.clone()
     }
 
+    fn set_clipboard_text(&self, text: &str) {
+        crate::canvas::clipboard_set(self.any_hwnd(), text);
+    }
+
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
+        callback(crate::canvas::clipboard_get(self.any_hwnd()))
+    }
+
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
         let w = self
             .entries
@@ -522,6 +530,17 @@ impl Backend for WinUiBackend {
 }
 
 /// Copie la zone client d'une fenêtre (`PrintWindow`, rendu composé inclus).
+impl WinUiBackend {
+    /// Fenêtre propriétaire du presse-papiers (n'importe quelle fenêtre de l'app).
+    fn any_hwnd(&self) -> HWND {
+        self.entries
+            .borrow()
+            .values()
+            .find_map(|e| e.window.as_ref().and_then(|w| w.hwnd().ok()))
+            .unwrap_or(std::ptr::null_mut())
+    }
+}
+
 unsafe fn capture(hwnd: HWND) -> Result<(u32, u32, Vec<u8>), String> {
     const PW_CLIENTONLY: u32 = 1;
     let mut rc = RECT::default();

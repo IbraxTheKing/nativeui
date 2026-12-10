@@ -1,0 +1,138 @@
+//! Surface de dessin (« canvas ») pour les vues dessinées par l'application :
+//! éditeur de code, terminal, minimap…
+//!
+//! La couche métier envoie une liste d'opérations ([`DrawOp`]) qui remplace
+//! la précédente ; le backend la rend avec le moteur natif de l'OS :
+//!
+//! | Plateforme | Widget                                  | Texte                     |
+//! |------------|-----------------------------------------|---------------------------|
+//! | GNOME      | `GtkDrawingArea` + `GtkIMMulticontext`   | Pango (via Cairo)         |
+//! | Windows    | `Canvas` XAML dans un `UserControl`      | `TextBlock` (DirectWrite) |
+//! | macOS      | `NSView` dessinée (`drawRect:`)          | Core Text (`NSAttributedString`) |
+//!
+//! Le texte est rendu dans **une** police (souvent monospace) dont le
+//! backend mesure les dimensions ([`CanvasMetrics`]) : l'application place
+//! elle-même chaque ligne. Les coordonnées sont en pixels logiques, origine
+//! en haut à gauche.
+
+use crate::{Color, Key};
+
+/// Famille de police d'un canvas.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub enum FontFamily {
+    /// Police à chasse fixe de l'OS (Cascadia Mono, SF Mono, Monospace).
+    #[default]
+    Monospace,
+    /// Police d'interface de l'OS.
+    Ui,
+    /// Police nommée ; repli sur la police monospace si elle est absente.
+    Named(String),
+}
+
+/// Police d'un canvas : famille et taille en pixels logiques.
+#[derive(Clone, PartialEq, Debug)]
+pub struct CanvasFont {
+    pub family: FontFamily,
+    pub size: f32,
+}
+
+impl Default for CanvasFont {
+    fn default() -> Self {
+        Self { family: FontFamily::Monospace, size: 14.0 }
+    }
+}
+
+/// Dimensions de la police d'un canvas, mesurées par le backend.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct CanvasMetrics {
+    /// Avance d'un caractère (police à chasse fixe).
+    pub char_width: f32,
+    /// Hauteur d'une ligne (interligne de la police).
+    pub line_height: f32,
+    /// Distance du haut de la ligne à la ligne de base.
+    pub ascent: f32,
+}
+
+/// Apparence du système, pour que les vues dessinées suivent l'OS.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct CanvasAppearance {
+    /// Thème sombre actif.
+    pub dark: bool,
+    /// Couleur d'accentuation de l'utilisateur (sélection, curseur).
+    pub accent: Color,
+}
+
+impl Default for CanvasAppearance {
+    fn default() -> Self {
+        Self { dark: false, accent: Color::rgb(0x35, 0x84, 0xe4) }
+    }
+}
+
+/// Opération de dessin. Les opérations sont rendues dans l'ordre.
+#[derive(Clone, PartialEq, Debug)]
+pub enum DrawOp {
+    /// Rectangle plein.
+    Rect { x: f32, y: f32, width: f32, height: f32, color: Color },
+    /// Texte sur une ligne ; `y` est le **haut** de la ligne (la ligne de base
+    /// est à `y + ascent`).
+    Text { x: f32, y: f32, text: String, color: Color, bold: bool, italic: bool },
+}
+
+/// Forme du pointeur au-dessus d'un canvas.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum CursorShape {
+    #[default]
+    Default,
+    /// Barre en I (texte).
+    Text,
+    /// Main (lien).
+    Pointer,
+}
+
+/// Touches de modification. `primary` : Ctrl (Windows, Linux) ou ⌘ (macOS).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Modifiers {
+    pub primary: bool,
+    pub shift: bool,
+    pub alt: bool,
+}
+
+/// Touche pressée dans un canvas qui a le focus.
+///
+/// Le texte tapé (lettres, accents, méthodes de saisie) arrive séparément en
+/// [`crate::UiEvent::TextInput`] ; une touche de caractère n'est remontée ici
+/// qu'avec `primary` ou `alt` (raccourci), jamais pour AltGr.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct KeyEvent {
+    pub key: Key,
+    pub modifiers: Modifiers,
+}
+
+/// Phase d'un événement de pointeur.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PointerPhase {
+    Down,
+    Move,
+    Up,
+}
+
+/// Bouton de souris.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MouseButton {
+    None,
+    Primary,
+    Middle,
+    Secondary,
+}
+
+/// Événement de pointeur (souris, stylet, toucher) sur un canvas.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct PointerEvent {
+    pub phase: PointerPhase,
+    pub x: f32,
+    pub y: f32,
+    pub button: MouseButton,
+    /// Nombre de clics (1 simple, 2 double, 3 triple) pour `Down`.
+    pub clicks: u8,
+    pub modifiers: Modifiers,
+}

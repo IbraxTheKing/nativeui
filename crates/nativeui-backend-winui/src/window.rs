@@ -41,8 +41,13 @@ pub(crate) struct WinWindow {
     root: Grid,
     title_bar: TitleBar,
     body: Grid,
+    /// Ligne des menus : `MenuBar` à gauche ; la `CommandBar` y est placée à
+    /// droite quand la page n'a pas de titre (évite une ligne d'en-tête vide).
+    menu_row: Grid,
     /// Barre de menus sous la barre de titre (masquée sans menus).
     menu_bar: MenuBar,
+    has_menus: Cell<bool>,
+    actions_in_menu_row: Cell<bool>,
     menu_revokers: RefCell<Vec<EventRevoker>>,
     page: Grid,
     header: Grid,
@@ -79,10 +84,22 @@ impl WinWindow {
         let title_bar = TitleBar::new()?;
         xaml::append(&root, &title_bar)?;
 
+        let menu_row = Grid::new()?;
+        let mcols = menu_row
+            .cast::<IGrid>()?
+            .ColumnDefinitions()?
+            .cast::<windows_collections::IVector<ColumnDefinition>>()?;
+        for c in [xaml::auto(), xaml::star(1.0)] {
+            let d = ColumnDefinition::new()?;
+            d.cast::<IColumnDefinition>()?.SetWidth(c)?;
+            mcols.Append(&d)?;
+        }
+        Grid::SetRow(&menu_row, 1)?;
+        xaml::ui(&menu_row)?.SetVisibility(Visibility::Collapsed)?;
+        xaml::append(&root, &menu_row)?;
         let menu_bar = MenuBar::new()?;
-        Grid::SetRow(&menu_bar, 1)?;
-        xaml::ui(&menu_bar)?.SetVisibility(Visibility::Collapsed)?;
-        xaml::append(&root, &menu_bar)?;
+        xaml::fe(&menu_bar)?.SetVerticalAlignment(VerticalAlignment::Center)?;
+        xaml::append(&menu_row, &menu_bar)?;
 
         let body = Grid::new()?;
         Grid::SetRow(&body, 2)?;
@@ -156,7 +173,10 @@ impl WinWindow {
             root,
             title_bar,
             body,
+            menu_row,
             menu_bar,
+            has_menus: Cell::new(false),
+            actions_in_menu_row: Cell::new(false),
             menu_revokers: RefCell::new(Vec::new()),
             page,
             header,
@@ -364,7 +384,17 @@ impl WinWindow {
         } else {
             Visibility::Collapsed
         })?;
-        let visible = title || self.has_actions.get();
+        // Avec une barre de menus et sans titre de page, les actions vont sur
+        // la ligne des menus (comme les IDE Windows) au lieu d'un en-tête vide.
+        let in_menu_row = self.has_menus.get() && !title;
+        if in_menu_row != self.actions_in_menu_row.get() {
+            let (from, to) = if in_menu_row { (&self.header, &self.menu_row) } else { (&self.menu_row, &self.header) };
+            xaml::detach(from, &self.command_bar)?;
+            xaml::append(to, &self.command_bar)?;
+            self.actions_in_menu_row.set(in_menu_row);
+        }
+        xaml::ui(&self.menu_row)?.SetVisibility(if self.has_menus.get() { Visibility::Visible } else { Visibility::Collapsed })?;
+        let visible = title || (self.has_actions.get() && !in_menu_row);
         xaml::ui(&self.header)?.SetVisibility(if visible {
             Visibility::Visible
         } else {
@@ -492,7 +522,8 @@ impl WinWindow {
     pub fn set_menu_bar(&self, menus: &[Menu]) -> Result<()> {
         let rv = crate::workbench::fill_menu_bar(&self.menu_bar, menus, self.id)?;
         *self.menu_revokers.borrow_mut() = rv;
-        xaml::ui(&self.menu_bar)?.SetVisibility(if menus.is_empty() { Visibility::Collapsed } else { Visibility::Visible })
+        self.has_menus.set(!menus.is_empty());
+        self.refresh_header()
     }
 
     // ── Actions ──

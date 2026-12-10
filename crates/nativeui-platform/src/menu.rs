@@ -21,6 +21,15 @@ pub enum Key {
     Delete,
     Backspace,
     Space,
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    Insert,
 }
 
 /// Raccourci clavier. `primary` est la touche de commande de l'OS :
@@ -50,6 +59,15 @@ impl Shortcut {
                 "delete" | "del" => key = Some(Key::Delete),
                 "backspace" => key = Some(Key::Backspace),
                 "space" => key = Some(Key::Space),
+                "left" => key = Some(Key::Left),
+                "right" => key = Some(Key::Right),
+                "up" => key = Some(Key::Up),
+                "down" => key = Some(Key::Down),
+                "home" => key = Some(Key::Home),
+                "end" => key = Some(Key::End),
+                "pageup" => key = Some(Key::PageUp),
+                "pagedown" => key = Some(Key::PageDown),
+                "insert" | "ins" => key = Some(Key::Insert),
                 p if p.len() > 1 && p.starts_with('f') && p[1..].parse::<u8>().is_ok() => {
                     key = Some(Key::F(p[1..].parse().unwrap()))
                 }
@@ -94,6 +112,15 @@ impl Shortcut {
             Key::Delete => "Delete".into(),
             Key::Backspace => "BackSpace".into(),
             Key::Space => "space".into(),
+            Key::Left => "Left".into(),
+            Key::Right => "Right".into(),
+            Key::Up => "Up".into(),
+            Key::Down => "Down".into(),
+            Key::Home => "Home".into(),
+            Key::End => "End".into(),
+            Key::PageUp => "Page_Up".into(),
+            Key::PageDown => "Page_Down".into(),
+            Key::Insert => "Insert".into(),
         });
         s
     }
@@ -148,5 +175,7 @@ mod tests {
         assert_eq!(Shortcut::parse("F5").unwrap().key, Key::F(5));
         assert_eq!(Shortcut::parse("Primary+,").unwrap().to_gtk(), "<Control>comma");
         assert!(Shortcut::parse("Primary+Bogus").is_none());
+        assert_eq!(Shortcut::parse("Primary+Shift+PageDown").unwrap().to_gtk(), "<Control><Shift>Page_Down");
+        assert_eq!(Shortcut::parse("Primary+Left").unwrap().key, Key::Left);
     }
 }

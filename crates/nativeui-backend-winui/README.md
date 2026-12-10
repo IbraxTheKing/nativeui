@@ -20,6 +20,8 @@ non empaquetée, appelée depuis Rust via `windows-rs`.
 | Volets scindés           | `Grid` à trois pistes + poignée (capture du pointeur, curseur ↔/↕)      |
 | Onglets de documents     | `TabView` (fermeture demandée à l'application)                          |
 | Menus, raccourcis        | `MenuBar` sous la barre de titre, `KeyboardAccelerator`                  |
+| Canvas (vues dessinées)  | `UserControl` focalisable + `Canvas` XAML (`Rectangle`, `TextBlock`)     |
+| Presse-papiers           | API Win32 (`CF_UNICODETEXT`)                                             |
 | Images                   | `SoftwareBitmapSource` (RGBA → BGRA prémultiplié)                        |
 | Minuteries, autre thread | `DispatcherQueueTimer`, `DispatcherQueue::TryEnqueue`                    |
 | Capture PNG              | `PrintWindow(PW_RENDERFULLCONTENT)` + encodeur PNG interne               |

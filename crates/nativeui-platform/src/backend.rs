@@ -45,4 +45,13 @@ pub trait Backend {
 
     /// Rend le contenu d'une fenêtre dans un PNG (QWidget::grab).
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String>;
+
+    /// Place du texte dans le presse-papiers du système.
+    fn set_clipboard_text(&self, _text: &str) {}
+
+    /// Lit le texte du presse-papiers ; `callback` est appelé sur le thread UI,
+    /// éventuellement plus tard (lecture asynchrone sous GNOME et Windows).
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
+        callback(None)
+    }
 }

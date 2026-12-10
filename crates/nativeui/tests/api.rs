@@ -227,3 +227,43 @@ fn menu_actions_are_routed_and_greyed() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn canvas_draws_once_and_routes_input() {
+    let (_app, b) = app();
+    let canvas = Canvas::new();
+    let id = canvas.widget_id();
+    canvas.set_font(CanvasFont { family: FontFamily::Monospace, size: 13.0 });
+    canvas.capture_shortcuts(&["Primary+Z", "Primary+Shift+Left"]);
+    b.take_log();
+
+    let ops = vec![DrawOp::Rect { x: 0.0, y: 0.0, width: 4.0, height: 4.0, color: Color::hex("#ff0000") }];
+    canvas.draw(ops.clone());
+    canvas.draw(ops);
+    let sent = b.take_log().iter().filter(|m| matches!(m, Mutation::Set { prop: Prop::DrawOps(_), .. })).count();
+    assert_eq!(sent, 1, "liste identique : pas de nouvel envoi");
+
+    let typed = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+    let t = typed.clone();
+    canvas.text_input().connect(move |s| t.borrow_mut().push_str(s));
+    let keys = std::rc::Rc::new(std::cell::Cell::new(0));
+    let k = keys.clone();
+    canvas.key_pressed().connect(move |_| k.set(k.get() + 1));
+    b.fire(UiEvent::TextInput(id, "é".into()));
+    b.fire(UiEvent::KeyPressed(id, KeyEvent { key: Key::Left, modifiers: Modifiers::default() }));
+    b.fire(UiEvent::CanvasResized(id, 300.0, 200.0));
+    b.fire(UiEvent::CanvasMetrics(id, CanvasMetrics { char_width: 8.0, line_height: 18.0, ascent: 14.0 }));
+    b.fire(UiEvent::FocusChanged(id, true));
+    assert_eq!(&*typed.borrow(), "é");
+    assert_eq!(keys.get(), 1);
+    assert_eq!(canvas.size(), (300.0, 200.0));
+    assert_eq!(canvas.metrics().line_height, 18.0);
+    assert!(canvas.has_focus());
+
+    clipboard::set_text("copié");
+    let got = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let g = got.clone();
+    clipboard::request_text(move |t| *g.borrow_mut() = t);
+    assert_eq!(got.borrow().as_deref(), Some("copié"));
+    let _ = WidgetKind::Canvas;
+}

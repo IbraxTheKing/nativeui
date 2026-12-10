@@ -16,6 +16,7 @@
 //! que les DTO de ce module. Les deux côtés évoluent indépendamment.
 
 mod backend;
+mod canvas;
 mod capabilities;
 mod event;
 mod icon;
@@ -26,6 +27,9 @@ mod navigation;
 mod types;
 
 pub use backend::{Backend, Dispatcher, EventSink, TimerToken};
+pub use canvas::{
+    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase,
+};
 pub use capabilities::{Capabilities, OsVersion, Platform};
 pub use event::UiEvent;
 pub use icon::StandardIcon;

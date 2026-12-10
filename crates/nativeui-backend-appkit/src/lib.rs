@@ -11,6 +11,7 @@
 
 #![cfg(any(target_os = "macos", feature = "gnustep-typecheck"))]
 
+mod canvas;
 mod classes;
 mod extra;
 mod util;
@@ -93,6 +94,8 @@ struct Entry {
     tabs: Option<workbench::Tabs>,
     tab_items: Vec<TabItem>,
     tab_targets: Vec<Retained<Target>>,
+    /// Surface dessinée (`WidgetKind::Canvas`).
+    canvas: Option<Retained<canvas::NuiCanvas>>,
 }
 
 impl Entry {
@@ -124,6 +127,7 @@ impl Entry {
             tabs: None,
             tab_items: Vec::new(),
             tab_targets: Vec::new(),
+            canvas: None,
         }
     }
 
@@ -223,6 +227,15 @@ impl AppKitBackend {
                 let mut e = Entry::new(kind, v.clone());
                 e.host = Some(v);
                 e.split = Some((SplitPane::Start, None));
+                e
+            }
+            WidgetKind::Canvas => {
+                let c = canvas::NuiCanvas::new(mtm, id, emit.clone());
+                c.setTranslatesAutoresizingMaskIntoConstraints(false);
+                let mut e = Entry::new(kind, Retained::into_super(c.clone()));
+                e.hints.hexpand = true;
+                e.hints.vexpand = true;
+                e.canvas = Some(c);
                 e
             }
             WidgetKind::TabView => {
@@ -833,6 +846,35 @@ impl AppKitBackend {
             }
             Prop::SelectedIndex(i) => extra::set_selected(&v, e.inner.as_deref(), e.source.as_deref(), i),
             Prop::ImageData(img) => extra::set_image(self.mtm, &v, img.as_ref()),
+            Prop::DrawOps(ops) => {
+                if let Some(c) = &e.canvas {
+                    c.set_ops(ops);
+                }
+            }
+            Prop::CanvasFont(f) => {
+                if let Some(c) = &e.canvas {
+                    c.set_font(&f);
+                }
+            }
+            Prop::Cursor(shape) => {
+                if let Some(c) = &e.canvas {
+                    c.set_cursor(shape);
+                }
+            }
+            Prop::CapturedShortcuts(list) => {
+                if let Some(c) = &e.canvas {
+                    c.set_captured(list);
+                }
+            }
+            Prop::CaretRect(..) => {}
+            Prop::Focus => match &e.canvas {
+                Some(c) => c.focus(),
+                None => {
+                    if let Some(w) = v.window() {
+                        w.makeFirstResponder(Some(&v));
+                    }
+                }
+            },
         }
     }
 
@@ -1158,6 +1200,14 @@ fn text_font(s: TextStyle) -> Retained<NSFont> {
 }
 
 impl Backend for AppKitBackend {
+    fn set_clipboard_text(&self, text: &str) {
+        canvas::clipboard_set(text);
+    }
+
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
+        callback(canvas::clipboard_get())
+    }
+
     fn capabilities(&self) -> Capabilities {
         use NativeMaterial as N;
         let mut surface = vec![

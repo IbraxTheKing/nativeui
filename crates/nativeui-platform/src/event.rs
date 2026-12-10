@@ -1,6 +1,6 @@
 //! Événements remontés par un backend vers la couche métier.
 
-use crate::WidgetId;
+use crate::{CanvasAppearance, CanvasMetrics, KeyEvent, PointerEvent, WidgetId};
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum UiEvent {
@@ -28,6 +28,21 @@ pub enum UiEvent {
     /// Bouton de fermeture d'un onglet : la couche métier décide (document
     /// modifié…) et retire l'onglet elle-même.
     TabCloseRequested(WidgetId, usize),
+
+    // ── Canvas ──────────────────────────────────────────────
+    /// Nouvelle taille du canvas, en pixels logiques.
+    CanvasResized(WidgetId, f32, f32),
+    /// Dimensions de la police (après `Prop::CanvasFont` ou changement d'échelle).
+    CanvasMetrics(WidgetId, CanvasMetrics),
+    /// Thème et accent du système (à la création, puis à chaque changement).
+    CanvasAppearance(WidgetId, CanvasAppearance),
+    Pointer(WidgetId, PointerEvent),
+    /// Défilement en pixels logiques (`dx`, `dy` positifs : droite, bas).
+    Scroll(WidgetId, f32, f32),
+    KeyPressed(WidgetId, KeyEvent),
+    /// Texte saisi (clavier ou méthode de saisie), déjà composé.
+    TextInput(WidgetId, String),
+    FocusChanged(WidgetId, bool),
 }
 
 impl UiEvent {
@@ -44,7 +59,15 @@ impl UiEvent {
             | UiEvent::SearchChanged(id, _)
             | UiEvent::SelectionChanged(id, _)
             | UiEvent::SplitMoved(id, _)
-            | UiEvent::TabCloseRequested(id, _) => *id,
+            | UiEvent::TabCloseRequested(id, _)
+            | UiEvent::CanvasResized(id, _, _)
+            | UiEvent::CanvasMetrics(id, _)
+            | UiEvent::CanvasAppearance(id, _)
+            | UiEvent::Pointer(id, _)
+            | UiEvent::Scroll(id, _, _)
+            | UiEvent::KeyPressed(id, _)
+            | UiEvent::TextInput(id, _)
+            | UiEvent::FocusChanged(id, _) => *id,
             UiEvent::Resized { window, .. } => *window,
         }
     }
