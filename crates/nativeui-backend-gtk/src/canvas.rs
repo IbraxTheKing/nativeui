@@ -294,7 +294,9 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
     {
         let (e, w) = (emit.clone(), widget.clone());
         legacy.connect_event(move |_, ev| {
-            let Some((x, y)) = ev.position() else { return glib::Propagation::Proceed };
+            let Some((sx, sy)) = ev.position() else { return glib::Propagation::Proceed };
+            // Position relative à la surface : on la ramène au canvas.
+            let Some((x, y)) = surface_to_widget(&w, sx, sy) else { return glib::Propagation::Proceed };
             let modifiers = modifiers(ev.modifier_state());
             match ev.event_type() {
                 gdk::EventType::ButtonPress | gdk::EventType::ButtonRelease => {
@@ -397,6 +399,15 @@ pub(crate) fn set_cursor(s: &CanvasState, shape: CursorShape) {
 
 pub(crate) fn set_captured(s: &CanvasState, list: Vec<Shortcut>) {
     *s.captured.borrow_mut() = list;
+}
+
+/// Coordonnées d'un évènement (relatives à la surface de la fenêtre) →
+/// coordonnées dans `w`.
+fn surface_to_widget(w: &impl IsA<gtk::Widget>, x: f64, y: f64) -> Option<(f64, f64)> {
+    let native = w.native()?;
+    let (ox, oy) = native.surface_transform();
+    let p = native.compute_point(w, &graphene::Point::new((x - ox) as f32, (y - oy) as f32))?;
+    Some((p.x() as f64, p.y() as f64))
 }
 
 pub(crate) fn set_caret(s: &CanvasState, x: f32, y: f32, w: f32, h: f32) {
