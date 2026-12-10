@@ -1,0 +1,14 @@
+# Générateur des liaisons Rust de WinUI 3 (hors workspace).
+#
+#   python3 crates/nativeui-backend-winui/tools/fetch_winmd.py
+#   cargo run --manifest-path crates/nativeui-backend-winui/tools/bindgen/Cargo.toml
+[package]
+name = "nativeui-winui-bindgen"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+windows-bindgen = "0.103"

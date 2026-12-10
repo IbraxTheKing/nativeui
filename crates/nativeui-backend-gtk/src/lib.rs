@@ -11,6 +11,7 @@
 
 mod extra;
 mod window;
+mod workbench;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -48,10 +49,14 @@ struct Entry {
     /// Classe CSS courante par « catégorie » (style de texte, ton…).
     classes: HashMap<&'static str, Vec<&'static str>>,
     grid_cell: (i32, i32, i32, i32),
+    /// Les nouveaux enfants apparaissent en fondu (`Prop::AnimatedChildren`).
+    animated: bool,
     /// Widget interne (TextView d'un TextEdit…).
     inner: Option<gtk::Widget>,
     /// Bloque les événements pendant une modification programmatique.
     suppress: Rc<Cell<bool>>,
+    /// État d'un `Splitter`.
+    split: Option<Rc<workbench::SplitState>>,
 }
 
 impl Entry {
@@ -64,8 +69,10 @@ impl Entry {
             button: None,
             classes: HashMap::new(),
             grid_cell: (0, 0, 1, 1),
+            animated: false,
             inner: None,
             suppress: Rc::new(Cell::new(false)),
+            split: None,
         }
     }
 
@@ -169,6 +176,20 @@ impl GtkBackend {
             return;
         }
         let entry = match kind {
+            WidgetKind::Splitter(o) => {
+                let (w, state) = workbench::splitter(o, id, emit.clone(), suppress.clone());
+                let mut e = Entry::new(kind, w);
+                e.split = Some(state);
+                e.suppress = suppress.clone();
+                e
+            }
+            WidgetKind::TabView => {
+                let (w, inner) = workbench::tab_view(id, emit.clone(), suppress.clone());
+                let mut e = Entry::new(kind, w);
+                e.inner = Some(inner);
+                e.suppress = suppress.clone();
+                e
+            }
             WidgetKind::Window => {
                 let w = GtkWindow::new(id, emit.clone());
                 let mut entry = Entry::new(kind, w.widget());
@@ -386,6 +407,35 @@ impl GtkBackend {
                     win.set_search(placeholder.as_deref());
                 }
             }
+            Prop::CurrentPage(i) if e.kind == WidgetKind::TabView => {
+                workbench::select_tab(e.inner.as_ref(), i, &e.suppress);
+            }
+            Prop::Tabs(tabs) => workbench::set_tabs(e.inner.as_ref(), &tabs),
+            Prop::SplitPosition(px) => {
+                if let Some(st) = &e.split {
+                    workbench::set_position(&w, st, px, &e.suppress);
+                }
+            }
+            Prop::SplitKeep(keep) => {
+                if let Some(st) = &e.split {
+                    workbench::set_keep(&w, st, keep);
+                }
+            }
+            Prop::MenuBar(menus) => {
+                if let Some(win) = e.window.clone() {
+                    drop(entries);
+                    win.set_menu_bar(&menus);
+                }
+            }
+            Prop::Framed(f) => {
+                if e.kind == WidgetKind::TextEdit {
+                    if f {
+                        w.add_css_class("card");
+                    } else {
+                        w.remove_css_class("card");
+                    }
+                }
+            }
             Prop::CurrentPage(i) => {
                 if let (Some(s), Some(p)) = (w.downcast_ref::<gtk::Stack>(), e.pages.get(i)) {
                     s.set_visible_child(p);
@@ -453,6 +503,7 @@ impl GtkBackend {
                     g.set_column_spacing(s.max(0) as u32);
                 }
             }
+            Prop::AnimatedChildren(a) => e.animated = a,
             Prop::Homogeneous(h) => {
                 if let Some(b) = w.downcast_ref::<gtk::Box>() {
                     b.set_homogeneous(h);
@@ -565,6 +616,11 @@ impl GtkBackend {
                 drop(entries);
                 self.set_rule(id, "radius", format!("border-radius: {r}px;"));
             }
+            Prop::Wrap(v) if e.kind == WidgetKind::TextEdit => {
+                if let Some(tv) = e.inner.as_ref().and_then(|i| i.downcast_ref::<gtk::TextView>()) {
+                    tv.set_wrap_mode(if v { gtk::WrapMode::WordChar } else { gtk::WrapMode::None });
+                }
+            }
             Prop::Wrap(v) => {
                 if let Some(l) = w.downcast_ref::<gtk::Label>() {
                     l.set_wrap(v);
@@ -640,6 +696,10 @@ impl GtkBackend {
 
         if let Some(win) = &p.window {
             win.set_content(Some(&cw));
+        } else if matches!(p.kind, WidgetKind::Splitter(_)) {
+            workbench::insert_split(&p.widget, &cw, index);
+        } else if p.kind == WidgetKind::TabView {
+            workbench::insert_tab(p.inner.as_ref(), &cw, index, &p.suppress);
         } else if let Some(s) = p.widget.downcast_ref::<gtk::Stack>() {
             s.add_child(&cw);
             drop(entries);
@@ -653,6 +713,17 @@ impl GtkBackend {
             let (col, row, cs, rs) = c.grid_cell;
             g.attach(&cw, col, row, cs, rs);
         } else if let Some(b) = p.widget.downcast_ref::<gtk::Box>() {
+            // Fondu court (animation CSS, coupée par GTK quand l'utilisateur
+            // désactive les animations) pour une ligne ajoutée à l'écran.
+            if p.animated && b.is_mapped() {
+                cw.add_css_class("nui-appear");
+                let weak = cw.downgrade();
+                glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
+                    if let Some(w) = weak.upgrade() {
+                        w.remove_css_class("nui-appear");
+                    }
+                });
+            }
             if index == 0 {
                 b.prepend(&cw);
             } else {
@@ -673,6 +744,10 @@ impl GtkBackend {
         let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else { return };
         if let Some(win) = &p.window {
             win.set_content(None);
+        } else if matches!(p.kind, WidgetKind::Splitter(_)) {
+            workbench::remove_split(&p.widget, &c.widget);
+        } else if p.kind == WidgetKind::TabView {
+            workbench::remove_tab(p.inner.as_ref(), &c.widget, &p.suppress);
         } else if let Some(s) = p.widget.downcast_ref::<gtk::Stack>() {
             let cw = c.widget.clone();
             s.remove(&cw);

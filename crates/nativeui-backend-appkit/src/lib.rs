@@ -15,6 +15,7 @@ mod classes;
 mod extra;
 mod util;
 mod window;
+mod workbench;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -32,7 +33,7 @@ use objc2_foundation::{NSDictionary, NSEdgeInsets, NSPoint, NSProcessInfo, NSSiz
 
 use nativeui_platform::{
     Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dispatcher, EventSink, GlassStyle,
-    Margins, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, TextStyle,
+    Margins, Menu, MenuEntry, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, SplitPane, TabItem, TextStyle,
     TimerToken, Tone, UiEvent, VibrancyKind, WidgetId, WidgetKind,
 };
 
@@ -76,6 +77,8 @@ struct Entry {
     size_constraints: Vec<Retained<NSLayoutConstraint>>,
     insets: Margins,
     current_page: usize,
+    /// Les nouveaux enfants apparaissent en fondu (`Prop::AnimatedChildren`).
+    animated: bool,
     tone: Tone,
     material: NativeMaterial,
     radius: f64,
@@ -83,6 +86,13 @@ struct Entry {
     /// Vue interne (NSTextView, NSTableView…) et source de données.
     inner: Option<Retained<NSView>>,
     source: Option<Retained<classes::SidebarSource>>,
+    /// Volet scindé : volet gardé et taille voulue (appliquée dès que la vue
+    /// a une taille).
+    split: Option<(SplitPane, Option<i32>)>,
+    /// Onglets : vues, description et cibles des boutons.
+    tabs: Option<workbench::Tabs>,
+    tab_items: Vec<TabItem>,
+    tab_targets: Vec<Retained<Target>>,
 }
 
 impl Entry {
@@ -103,12 +113,17 @@ impl Entry {
             size_constraints: Vec::new(),
             insets: Margins::default(),
             current_page: 0,
+            animated: false,
             tone: Tone::Neutral,
             material: NativeMaterial::Solid,
             radius: 10.0,
             tint: None,
             inner: None,
             source: None,
+            split: None,
+            tabs: None,
+            tab_items: Vec::new(),
+            tab_targets: Vec::new(),
         }
     }
 
@@ -129,6 +144,10 @@ pub struct AppKitBackend {
     timers: Rc<RefCell<HashMap<u64, Retained<NSTimer>>>>,
     next_timer: Cell<u64>,
     major: u32,
+    /// Menus de l'application (fenêtre qui reçoit les actions, menus) et
+    /// cibles de leurs entrées (`NSMenuItem.target` est une référence faible).
+    menus: RefCell<Option<(WidgetId, Vec<Menu>)>>,
+    menu_targets: RefCell<Vec<Retained<Target>>>,
 }
 
 impl AppKitBackend {
@@ -144,6 +163,8 @@ impl AppKitBackend {
             timers: Rc::new(RefCell::new(HashMap::new())),
             next_timer: Cell::new(1),
             major: macos_major(),
+            menus: RefCell::new(None),
+            menu_targets: RefCell::new(Vec::new()),
         }))
     }
 
@@ -194,6 +215,20 @@ impl AppKitBackend {
                 let mut e = Entry::new(kind, root);
                 e.host = Some(Retained::into_super(inner));
                 self.install_card_background(&mut e);
+                e
+            }
+            WidgetKind::Splitter(o) => {
+                let sv = workbench::splitter(mtm, o);
+                let v: Retained<NSView> = Retained::into_super(sv);
+                let mut e = Entry::new(kind, v.clone());
+                e.host = Some(v);
+                e.split = Some((SplitPane::Start, None));
+                e
+            }
+            WidgetKind::TabView => {
+                let t = workbench::tab_view(mtm);
+                let mut e = Entry::new(kind, Retained::into_super(t.outer.clone()));
+                e.tabs = Some(t);
                 e
             }
             WidgetKind::Stack => {
@@ -538,6 +573,50 @@ impl AppKitBackend {
                     w.set_search(p.as_deref());
                 }
             }
+            Prop::CurrentPage(i) if e.kind == WidgetKind::TabView => {
+                e.current_page = i;
+                if let Some(t) = &e.tabs {
+                    workbench::select(&t.view, &t.strip, i);
+                }
+            }
+            Prop::Tabs(items) => {
+                e.tab_items = items;
+                if let Some(t) = &e.tabs {
+                    let emit = self.emitter();
+                    e.tab_targets = workbench::fill_strip(self.mtm, &t.strip, &e.tab_items, e.current_page, id, &emit);
+                }
+            }
+            Prop::SplitKeep(keep) => {
+                if let (Some((k, size)), Some(sv)) = (&mut e.split, v.downcast_ref::<NSSplitView>()) {
+                    *k = keep;
+                    workbench::set_keep(sv, keep);
+                    if let Some(px) = *size {
+                        if workbench::place(sv, keep, px) {
+                            *size = None;
+                        }
+                    }
+                }
+            }
+            Prop::SplitPosition(px) => {
+                if let (Some((keep, size)), Some(sv)) = (&mut e.split, v.downcast_ref::<NSSplitView>()) {
+                    *size = (!workbench::place(sv, *keep, px)).then_some(px);
+                }
+            }
+            Prop::MenuBar(menus) => {
+                *self.menus.borrow_mut() = Some((id, menus));
+                drop(entries);
+                self.install_menu();
+            }
+            Prop::Framed(f) => {
+                if let (WidgetKind::TextEdit, Some(sc)) = (e.kind, v.downcast_ref::<NSScrollView>()) {
+                    sc.setBorderType(if f { NSBorderType::BezelBorder } else { NSBorderType::NoBorder });
+                }
+            }
+            Prop::Wrap(w) if e.kind == WidgetKind::TextEdit => {
+                if let (Some(sc), Some(tv)) = (v.downcast_ref::<NSScrollView>(), e.inner.as_ref().and_then(|i| i.downcast_ref::<NSTextView>())) {
+                    extra::set_text_wrap(sc, tv, w);
+                }
+            }
             Prop::CurrentPage(i) => {
                 e.current_page = i;
                 let pages = e.children.clone();
@@ -617,6 +696,7 @@ impl AppKitBackend {
                     g.setColumnSpacing(s as f64);
                 }
             }
+            Prop::AnimatedChildren(a) => e.animated = a,
             Prop::Homogeneous(h) => {
                 if let Some(st) = e.stack() {
                     st.setDistribution(if h { NSStackViewDistribution::FillEqually } else { NSStackViewDistribution::Fill });
@@ -820,6 +900,13 @@ impl AppKitBackend {
             w.set_content(Some(&cview));
             return;
         }
+        if pkind == WidgetKind::TabView {
+            let tv = self.entries.borrow().get(&parent).and_then(|p| p.tabs.as_ref().map(|t| t.view.clone()));
+            if let Some(tv) = tv {
+                workbench::insert_tab(&tv, &cview, index);
+            }
+            return;
+        }
         let Some(host) = host else { return };
         match pkind {
             WidgetKind::Box(_) | WidgetKind::Card => {
@@ -827,6 +914,26 @@ impl AppKitBackend {
                     s.insertArrangedSubview_atIndex(&cview, index as _);
                 }
                 self.apply_fill(parent, child);
+                let animated = self.entries.borrow().get(&parent).map(|p| p.animated).unwrap_or(false);
+                if animated && host.window().is_some() {
+                    appear(&cview, &host);
+                }
+            }
+            WidgetKind::Splitter(_) => {
+                if let Some(sv) = host.downcast_ref::<NSSplitView>() {
+                    workbench::insert_split(sv, &cview, index);
+                    let split = self.entries.borrow().get(&parent).and_then(|p| p.split);
+                    if let Some((keep, size)) = split {
+                        workbench::set_keep(sv, keep);
+                        if let Some(px) = size {
+                            if workbench::place(sv, keep, px) {
+                                if let Some(p) = self.entries.borrow_mut().get_mut(&parent) {
+                                    p.split = Some((keep, None));
+                                }
+                            }
+                        }
+                    }
+                }
             }
             WidgetKind::Stack => {
                 host.addSubview(&cview);
@@ -873,6 +980,7 @@ impl AppKitBackend {
     fn remove(&self, parent: WidgetId, child: WidgetId) {
         let mut entries = self.entries.borrow_mut();
         let pwin = entries.get(&parent).and_then(|p| p.window.clone());
+        let ptabs = entries.get(&parent).and_then(|p| p.tabs.as_ref().map(|t| t.view.clone()));
         if let Some(p) = entries.get_mut(&parent) {
             p.children.retain(|c| *c != child);
         }
@@ -884,6 +992,8 @@ impl AppKitBackend {
         drop(entries);
         if let Some(w) = pwin {
             w.set_content(None);
+        } else if let Some(tv) = ptabs {
+            workbench::remove_tab(self.mtm, &tv, &v);
         } else if let Some(g) = unsafe { v.superview() }.and_then(|s| s.downcast::<NSGridView>().ok()) {
             if let Some(cell) = g.cellForView(&v) {
                 cell.setContentView(None);
@@ -898,6 +1008,52 @@ impl AppKitBackend {
         if let Some(e) = e {
             if let Some(w) = &e.window {
                 w.window.orderOut(None);
+            }
+        }
+    }
+
+    fn fill_menu(&self, menu: &NSMenu, entries: &[MenuEntry], window: WidgetId, targets: &mut Vec<Retained<Target>>) {
+        let mtm = self.mtm;
+        for e in entries {
+            match e {
+                MenuEntry::Separator => menu.addItem(&NSMenuItem::separatorItem(mtm)),
+                MenuEntry::Submenu(m) => {
+                    let sub = NSMenu::initWithTitle(NSMenu::alloc(mtm), &ns(&m.title));
+                    self.fill_menu(&sub, &m.entries, window, targets);
+                    let holder = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&m.title), None, &ns("")) };
+                    holder.setSubmenu(Some(&sub));
+                    menu.addItem(&holder);
+                }
+                MenuEntry::Item(it) => {
+                    let emit = self.emitter();
+                    let aid = it.id.clone();
+                    let t = self.target(move |_| emit(UiEvent::ActionTriggered(window, aid.clone())));
+                    let (key, mask) = it.shortcut.and_then(workbench::key_equivalent).unwrap_or((String::new(), NSEventModifierFlags::empty()));
+                    let mi = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&it.title), Some(Target::action()), &ns(&key)) };
+                    if !key.is_empty() {
+                        mi.setKeyEquivalentModifierMask(mask);
+                    }
+                    unsafe { mi.setTarget(Some(&t)) };
+                    mi.setEnabled(it.enabled);
+                    menu.addItem(&mi);
+                    targets.push(t);
+                }
+            }
+        }
+        // Les entrées grisées le restent : pas de validation automatique.
+        menu.setAutoenablesItems(false);
+    }
+
+    /// Volets dont la poignée attendait une taille (volet gardé en fin).
+    fn place_pending_splits(&self, w: &MacWindow) {
+        if let Some(c) = w.window.contentView() {
+            c.layoutSubtreeIfNeeded();
+        }
+        for e in self.entries.borrow_mut().values_mut() {
+            if let (Some((keep, Some(px))), Some(sv)) = (e.split, e.view.downcast_ref::<NSSplitView>()) {
+                if workbench::place(sv, keep, px) {
+                    e.split = Some((keep, None));
+                }
             }
         }
     }
@@ -930,7 +1086,7 @@ impl AppKitBackend {
                 item(&format!("Quitter {name}"), Some(sel!(terminate:)), "q"),
             ],
         );
-        submenu(
+        let edit = submenu(
             "Édition",
             vec![
                 item("Annuler", Some(sel!(undo:)), "z"),
@@ -942,6 +1098,21 @@ impl AppKitBackend {
                 item("Tout sélectionner", Some(sel!(selectAll:)), "a"),
             ],
         );
+        // Menus de l'application ; un menu « Édition » complète le menu
+        // standard (Annuler, Copier… restent gérés par AppKit).
+        let mut targets = Vec::new();
+        if let Some((window, menus)) = self.menus.borrow().clone() {
+            for m in &menus {
+                if m.title == "Édition" || m.title == "Edit" {
+                    edit.addItem(&sep());
+                    self.fill_menu(&edit, &m.entries, window, &mut targets);
+                } else {
+                    let menu = submenu(&m.title, vec![]);
+                    self.fill_menu(&menu, &m.entries, window, &mut targets);
+                }
+            }
+        }
+        *self.menu_targets.borrow_mut() = targets;
         let view = submenu("Présentation", vec![item("Afficher la barre latérale", Some(sel!(toggleSidebar:)), "s"), item("Plein écran", Some(sel!(toggleFullScreen:)), "f")]);
         for i in view.itemArray().iter() {
             i.setKeyEquivalentModifierMask(NSEventModifierFlags::Control | NSEventModifierFlags::Command);
@@ -1028,6 +1199,7 @@ impl Backend for AppKitBackend {
                 let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
                 if let Some(w) = w {
                     w.present();
+                    self.place_pending_splits(&w);
                 }
             }
             Mutation::Close { window } => {
@@ -1127,4 +1299,23 @@ impl Dispatcher for MainQueue {
     fn invoke(&self, f: Box<dyn FnOnce() + Send + 'static>) {
         dispatch2::DispatchQueue::main().exec_async(f);
     }
+}
+
+/// Apparition d'une ligne dans une liste vivante, à la manière d'AppKit :
+/// fondu et voisins qui glissent (animations implicites de mise en page).
+/// Rien quand « Réduire les animations » est activé.
+fn appear(view: &NSView, host: &NSView) {
+    if NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion() {
+        return;
+    }
+    view.setAlphaValue(0.0);
+    let (view, host) = (view.retain(), host.retain());
+    let block = RcBlock::new(move |ctx: NonNull<NSAnimationContext>| {
+        let ctx = unsafe { ctx.as_ref() };
+        ctx.setDuration(0.25);
+        ctx.setAllowsImplicitAnimation(true);
+        view.animator().setAlphaValue(1.0);
+        host.layoutSubtreeIfNeeded();
+    });
+    NSAnimationContext::runAnimationGroup(&block);
 }

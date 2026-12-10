@@ -9,7 +9,7 @@ design de son système**.
 |---------|------------------------|-------------------------------------------------------------|
 | Linux   | GTK 4 + libadwaita     | ✅ testé (captures ci-dessous)                               |
 | macOS   | AppKit (26 et ≤ 15)    | 🧪 compile et s'ouvre sur Mac — mise en page en cours de validation |
-| Windows | WinUI 3                | 🔜 prochaine étape                                           |
+| Windows | WinUI 3 (App SDK 2.7)  | 🧪 compile (vérifié depuis Linux) — à lancer sur Windows      |
 
 ![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)
 ![GNOME — barre latérale masquée](docs/screenshots/gnome-02-sidebar-masquee.png)
@@ -61,7 +61,7 @@ nativeui-core            Métier : Signal / Property / ListModel, arbre de widge
    │
 nativeui-platform        Contrats : Mutation, Prop, UiEvent, NavItem, ToolbarAction, Capabilities, trait Backend
    │
-nativeui-backend-gtk  │  nativeui-backend-appkit  │  nativeui-backend-winui (à venir)
+nativeui-backend-gtk  │  nativeui-backend-appkit  │  nativeui-backend-winui
 ```
 
 Le métier émet des `Mutation`, les backends les appliquent sur les vrais
@@ -80,6 +80,41 @@ Projets construits avec NativeUI : [`nativeui-designer`](../nativeui-designer)
 `Card`, `ScrollArea`, `StackedWidget`, `VBoxLayout`, `HBoxLayout`,
 `GridLayout`, `ListView<T>`, `MainWindow` (+ `Action`, pages, recherche).
 
+### Atelier (IDE, éditeurs)
+
+| Élément         | Windows 11 (WinUI 3)                         | macOS (AppKit)                                  | GNOME (libadwaita)                         |
+|-----------------|----------------------------------------------|-------------------------------------------------|--------------------------------------------|
+| `Splitter`      | `Grid` + poignée déplaçable (curseur ↔/↕)    | `NSSplitView` (séparateur fin)                  | `GtkPaned`                                 |
+| `TabWidget`     | `TabView`                                    | barre d'onglets « recessed » + `NSTabView`      | `AdwTabBar` + `AdwTabView`                 |
+| `Menu` + raccourcis | `MenuBar` sous la barre de titre, `KeyboardAccelerator` | barre de menus, `keyEquivalent` (⌘)   | menu principal ☰, `GtkShortcutController` |
+
+```rust
+let save = Action::new("file.save", "Enregistrer").with_shortcut("Primary+S"); // Ctrl / ⌘
+window.set_menu_bar(&[Menu::new("Fichier").action(&save)]);
+
+let split = Splitter::new(Orientation::Horizontal);
+split.set_start(&explorer);
+split.set_end(&editors);
+split.set_position(280);          // largeur du volet gardé (début par défaut)
+
+let editors = TabWidget::new();
+let i = editors.add_tab(&editor, "main.rs");
+editors.set_tab_modified(i, true);
+editors.close_requested().connect(move |i| { /* proposer d'enregistrer, puis remove_tab */ });
+```
+
+## Animations
+
+Chaque backend garde les transitions de son système, et toutes se coupent
+quand l'utilisateur réduit les animations :
+
+| Transition              | Windows (WinUI 3)                        | macOS (AppKit)                         | GNOME (libadwaita)              |
+|-------------------------|------------------------------------------|----------------------------------------|---------------------------------|
+| Changement de page      | entrée Fluent (fondu + glissement)       | immédiat, comme les apps Apple         | fondu enchaîné (`GtkStack`)     |
+| Barre latérale          | `NavigationView`                         | `NSSplitView`                          | `AdwOverlaySplitView`           |
+| Liste vivante (`ListView<T>`) | ajout/retrait + glissement des voisins | fondu + voisins qui glissent           | fondu                           |
+| Interrupteurs, boutons… | natifs                                   | natifs                                 | natifs                          |
+
 ## Contenu dynamique
 
 * `Property<T>` (`bind`, `map`, `zip`), `ListModel<T>` + `ListView<T>`
@@ -97,9 +132,16 @@ cargo run -p nativeui --example orbit
 cargo run -p nativeui --example orbit
 ORBIT_SIDEBAR=hidden cargo run -p nativeui --example orbit
 
+# Windows 10 1809+ / 11 (Rust MSVC + Windows App Runtime 2.7, voir
+# crates/nativeui-backend-winui/README.md)
+cargo run -p nativeui --example orbit
+
 cargo test
 # Vérifier le backend AppKit depuis Linux :
 cargo check -p nativeui-backend-appkit --features gnustep-typecheck
+# Vérifier le backend WinUI depuis Linux :
+rustup target add x86_64-pc-windows-msvc
+cargo check -p nativeui --examples --target x86_64-pc-windows-msvc
 ```
 
 Capture de n'importe quelle application NativeUI :

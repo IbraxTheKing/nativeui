@@ -146,7 +146,7 @@ fn stat_card(
     card
 }
 
-fn device_row(d: &Device) -> VBoxLayout {
+fn device_row(d: &Device, show_badge: &Property<bool>) -> VBoxLayout {
     let wrap = VBoxLayout::new();
     let row = HBoxLayout::with_spacing(14);
     row.set_contents_margins(4, 10, 4, 10);
@@ -174,6 +174,8 @@ fn device_row(d: &Device) -> VBoxLayout {
     let badge = Badge::new("", Tone::Neutral);
     badge.bind(&d.status, |s| s.badge());
     badge.set_minimum_size(86, -1);
+    // En fenêtre étroite, l'icône colorée suffit à donner l'état.
+    badge.bind_visible(show_badge);
     row.add_widget(&badge);
 
     let sw = Switch::new(true);
@@ -207,7 +209,12 @@ fn event_row(e: &Event) -> HBoxLayout {
 }
 
 /// Liste d'équipements filtrée par la recherche de la fenêtre.
-fn devices_card(devices: &ListModel<Device>, query: &Property<String>, online: &Property<usize>) -> Card {
+fn devices_card(
+    devices: &ListModel<Device>,
+    query: &Property<String>,
+    online: &Property<usize>,
+    show_badges: &Property<bool>,
+) -> Card {
     let card = Card::new();
     card.set_padding_margins(Margins::new(16, 20, 8, 20));
     card.set_hexpand(true);
@@ -221,7 +228,8 @@ fn devices_card(devices: &ListModel<Device>, query: &Property<String>, online: &
     head.add_widget(&dim("Surveillance", TextStyle::Caption));
     col.add_widget(&head);
 
-    let list = ListView::new(devices, device_row);
+    let show = show_badges.clone();
+    let list = ListView::new(devices, move |d: &Device| device_row(d, &show));
     list.set_spacing(0);
     {
         let list = list.clone();
@@ -311,22 +319,31 @@ fn main() {
     let online = Property::new(0usize);
     let ticks = Property::new(0u64);
     let query = Property::new(String::new());
+    let show_badges = Property::new(true);
 
     window.bind_subtitle(&ticks.map(|n| format!("En direct · {n} mesures")));
 
     // ── Page « Vue d'ensemble » ──
     let overview = VBoxLayout::with_spacing(18);
     overview.set_contents_margins(24, 20, 24, 24);
-    let stats = HBoxLayout::with_spacing(16);
+    let stats = GridLayout::new();
+    stats.set_spacing(16);
     stats.set_homogeneous(true);
-    stats.add_widget(&stat_card(StandardIcon::Performance, "Processeur", &cpu, (0.0, 100.0), |v| format!("{v:.0} %"), "6 hôtes · 48 cœurs"));
-    stats.add_widget(&stat_card(StandardIcon::Memory, "Mémoire", &mem, (0.0, 64.0), |v| format!("{v:.1} Go"), "sur 64 Go"));
-    stats.add_widget(&stat_card(StandardIcon::Network, "Débit WAN", &wan, (0.0, 1000.0), |v| format!("{v:.0} Mb/s"), "Fibre 1 Gb/s"));
-    stats.add_widget(&stat_card(StandardIcon::Warning, "Alertes", &alert_count, (0.0, 6.0), |v| format!("{v:.0}"), "dernières 24 h"));
+    let stat_cards = [
+        stat_card(StandardIcon::Performance, "Processeur", &cpu, (0.0, 100.0), |v| format!("{v:.0} %"), "6 hôtes · 48 cœurs"),
+        stat_card(StandardIcon::Memory, "Mémoire", &mem, (0.0, 64.0), |v| format!("{v:.1} Go"), "sur 64 Go"),
+        stat_card(StandardIcon::Network, "Débit WAN", &wan, (0.0, 1000.0), |v| format!("{v:.0} Mb/s"), "Fibre 1 Gb/s"),
+        stat_card(StandardIcon::Warning, "Alertes", &alert_count, (0.0, 6.0), |v| format!("{v:.0}"), "dernières 24 h"),
+    ];
+    for (i, c) in stat_cards.iter().enumerate() {
+        stats.add_widget(c, 0, i as i32);
+    }
     overview.add_widget(&stats);
 
-    let row = HBoxLayout::with_spacing(16);
-    row.add_widget(&devices_card(&devices, &query, &online));
+    let row = GridLayout::new();
+    row.set_spacing(16);
+    let dev_card = devices_card(&devices, &query, &online, &show_badges);
+    row.add_widget(&dev_card, 0, 0);
     let act = Card::new();
     act.set_fixed_width(330);
     act.set_padding_margins(Margins::new(16, 18, 16, 18));
@@ -336,13 +353,42 @@ fn main() {
     feed.set_spacing(2);
     act_col.add_widget(&feed);
     act.set_layout(&act_col);
-    row.add_widget(&act);
+    row.add_widget(&act, 0, 1);
     overview.add_widget(&row);
+
+    // ── Mise en page adaptative (largeur de la fenêtre, barre latérale comprise) ──
+    // Les points de rupture s'appliquent en cascade, comme des media queries.
+    let place_stats = {
+        let (stats, cards) = (stats.clone(), stat_cards.clone());
+        move |columns: i32| {
+            for (i, c) in cards.iter().enumerate() {
+                stats.set_cell(c, i as i32 / columns, i as i32 % columns, 1, 1);
+            }
+        }
+    };
+    let (row2, act2, p) = (row.clone(), act.clone(), place_stats.clone());
+    window.add_breakpoint(1120, move |narrow| {
+        // Cartes de mesure sur deux colonnes, activité sous les équipements.
+        p(if narrow { 2 } else { 4 });
+        if narrow {
+            row2.set_cell(&act2, 1, 0, 1, 1);
+            act2.set_fixed_width(-1);
+        } else {
+            row2.set_cell(&act2, 0, 1, 1, 1);
+            act2.set_fixed_width(330);
+        }
+    });
+    let b = show_badges.clone();
+    window.add_breakpoint(700, move |narrow| {
+        // Une colonne ; l'icône colorée suffit alors à donner l'état.
+        place_stats(if narrow { 1 } else { 2 });
+        b.set(!narrow);
+    });
 
     // ── Page « Équipements » (même modèle, autre vue) ──
     let dev_page = VBoxLayout::with_spacing(16);
     dev_page.set_contents_margins(24, 20, 24, 24);
-    dev_page.add_widget(&devices_card(&devices, &query, &online));
+    dev_page.add_widget(&devices_card(&devices, &query, &online, &show_badges));
 
     // ── Page « Alertes » ──
     let alert_page = VBoxLayout::with_spacing(16);

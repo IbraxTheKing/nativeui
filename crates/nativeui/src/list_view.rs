@@ -38,6 +38,7 @@ impl<T: Clone + 'static> ListView<T> {
         let c = ctx();
         let id = c.create(WidgetKind::Box(Orientation::Vertical));
         c.set(id, Prop::Spacing(8));
+        c.set(id, Prop::AnimatedChildren(true));
         let delegate: Delegate<T> = Rc::new(move |item| delegate(item).widget_id());
         let state = Rc::new(RefCell::new(State { model: model.clone(), delegate, rows: Vec::new(), filter: None }));
         let view = Self { id, state: state.clone() };

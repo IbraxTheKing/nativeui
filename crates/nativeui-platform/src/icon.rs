@@ -35,6 +35,18 @@ pub enum StandardIcon {
     Page,
     ArrowUp,
     ArrowDown,
+    Document,
+    FolderOpen,
+    Terminal,
+    Bug,
+    Branch,
+    Extensions,
+    ChevronRight,
+    ChevronDown,
+    Stop,
+    Close,
+    Build,
+    SplitView,
 }
 
 impl StandardIcon {
@@ -72,6 +84,18 @@ impl StandardIcon {
             Page => "document-new-symbolic",
             ArrowUp => "go-up-symbolic",
             ArrowDown => "go-down-symbolic",
+            Document => "text-x-generic-symbolic",
+            FolderOpen => "folder-open-symbolic",
+            Terminal => "utilities-terminal-symbolic",
+            Bug => "applications-engineering-symbolic",
+            Branch => "media-playlist-shuffle-symbolic",
+            Extensions => "application-x-addon-symbolic",
+            ChevronRight => "pan-end-symbolic",
+            ChevronDown => "pan-down-symbolic",
+            Stop => "media-playback-stop-symbolic",
+            Close => "window-close-symbolic",
+            Build => "system-run-symbolic",
+            SplitView => "view-dual-symbolic",
         }
     }
 
@@ -109,6 +133,18 @@ impl StandardIcon {
             Page => "doc.badge.plus",
             ArrowUp => "arrow.up",
             ArrowDown => "arrow.down",
+            Document => "doc.text",
+            FolderOpen => "folder.fill",
+            Terminal => "terminal",
+            Bug => "ladybug",
+            Branch => "arrow.triangle.branch",
+            Extensions => "puzzlepiece.extension",
+            ChevronRight => "chevron.right",
+            ChevronDown => "chevron.down",
+            Stop => "stop.fill",
+            Close => "xmark",
+            Build => "hammer",
+            SplitView => "rectangle.split.2x1",
         }
     }
 
@@ -146,6 +182,18 @@ impl StandardIcon {
             Page => '\u{E8A5}',
             ArrowUp => '\u{E74A}',
             ArrowDown => '\u{E74B}',
+            Document => '\u{E8A5}',
+            FolderOpen => '\u{E838}',
+            Terminal => '\u{E756}',
+            Bug => '\u{EBE8}',
+            Branch => '\u{F003}',
+            Extensions => '\u{EA86}',
+            ChevronRight => '\u{E76C}',
+            ChevronDown => '\u{E70D}',
+            Stop => '\u{E71A}',
+            Close => '\u{E711}',
+            Build => '\u{E90F}',
+            SplitView => '\u{E89F}',
         }
     }
 }

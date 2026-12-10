@@ -99,7 +99,15 @@ fn default_backend() -> Rc<dyn Backend> {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(windows)]
+fn default_backend() -> Rc<dyn Backend> {
+    match nativeui_backend_winui::WinUiBackend::new() {
+        Ok(b) => b,
+        Err(e) => panic!("NativeUI : {e}"),
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn default_backend() -> Rc<dyn Backend> {
     panic!(
         "NativeUI : le backend natif de cette plateforme n'est pas encore disponible \
