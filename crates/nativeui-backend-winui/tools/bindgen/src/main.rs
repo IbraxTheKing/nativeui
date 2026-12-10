@@ -1,0 +1,166 @@
+//! Régénère `crates/nativeui-backend-winui/src/bindings.rs`.
+//!
+//! Sélection volontairement étroite : seules les classes WinUI 3 et les
+//! fonctions Win32 réellement utilisées par le backend sont générées.
+
+use std::path::PathBuf;
+
+const SDK_VERSION: &str = "2.7.2";
+
+const FILTERS: &[&str] = &[
+    // ── Application & fenêtres ──────────────────────────────────────────
+    "Microsoft.UI.Xaml.Application",
+    "Microsoft.UI.Xaml.IApplicationFactory",
+    "Microsoft.UI.Xaml.IApplicationOverrides",
+    "Microsoft.UI.Xaml.ApplicationInitializationCallback",
+    "Microsoft.UI.Xaml.ApplicationInitializationCallbackParams",
+    "Microsoft.UI.Xaml.LaunchActivatedEventArgs::{}",
+    "!Windows.ApplicationModel.Activation",
+    "Microsoft.UI.Xaml.Window",
+    "Microsoft.UI.Xaml.WindowSizeChangedEventArgs",
+    "Microsoft.UI.Xaml.ResourceDictionary",
+    "Microsoft.UI.Xaml.Style",
+    "Microsoft.UI.Xaml.UIElement",
+    "Microsoft.UI.Xaml.FrameworkElement",
+    "Microsoft.UI.Xaml.DependencyObject",
+    "Microsoft.UI.Xaml.Thickness",
+    "Microsoft.UI.Xaml.CornerRadius",
+    "Microsoft.UI.Xaml.GridLength",
+    "Microsoft.UI.Xaml.GridUnitType",
+    "Microsoft.UI.Xaml.HorizontalAlignment",
+    "Microsoft.UI.Xaml.VerticalAlignment",
+    "Microsoft.UI.Xaml.Visibility",
+    "Microsoft.UI.Xaml.TextWrapping",
+    "Microsoft.UI.Xaml.ElementTheme",
+    "Microsoft.UI.Xaml.RoutedEventHandler",
+    "Microsoft.UI.Xaml.RoutedEventArgs",
+    "Microsoft.UI.Xaml.XamlRoot",
+    "Microsoft.UI.Xaml.Markup.XamlReader",
+    "Microsoft.UI.Xaml.Markup.IXamlMetadataProvider",
+    "Microsoft.UI.Xaml.Markup.IXamlType",
+    "Microsoft.UI.Xaml.Markup.XmlnsDefinition",
+    "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider",
+    "Microsoft.UI.Xaml.Input.KeyRoutedEventArgs",
+    "Microsoft.UI.Xaml.Input.KeyEventHandler",
+    // ── Contrôles ───────────────────────────────────────────────────────
+    "Microsoft.UI.Xaml.Controls.XamlControlsResources",
+    "Microsoft.UI.Xaml.Controls.Control",
+    "Microsoft.UI.Xaml.Controls.ContentControl",
+    "Microsoft.UI.Xaml.Controls.Panel",
+    "Microsoft.UI.Xaml.Controls.UIElementCollection",
+    "Microsoft.UI.Xaml.Controls.Grid",
+    "Microsoft.UI.Xaml.Controls.ColumnDefinition",
+    "Microsoft.UI.Xaml.Controls.RowDefinition",
+    "Microsoft.UI.Xaml.Controls.ColumnDefinitionCollection",
+    "Microsoft.UI.Xaml.Controls.RowDefinitionCollection",
+    "Microsoft.UI.Xaml.Controls.StackPanel",
+    "Microsoft.UI.Xaml.Controls.Border",
+    "Microsoft.UI.Xaml.Controls.ScrollViewer",
+    "Microsoft.UI.Xaml.Controls.ScrollBarVisibility",
+    "Microsoft.UI.Xaml.Controls.Orientation",
+    "Microsoft.UI.Xaml.Controls.TextBlock",
+    "Microsoft.UI.Xaml.Controls.TextBox",
+    "Microsoft.UI.Xaml.Controls.TextChangedEventHandler",
+    "Microsoft.UI.Xaml.Controls.TextChangedEventArgs",
+    "Microsoft.UI.Xaml.Controls.PasswordBox",
+    "Microsoft.UI.Xaml.Controls.AutoSuggestBox",
+    "Microsoft.UI.Xaml.Controls.AutoSuggestBoxTextChangedEventArgs",
+    "Microsoft.UI.Xaml.Controls.AutoSuggestBoxQuerySubmittedEventArgs",
+    "Microsoft.UI.Xaml.Controls.Button",
+    "Microsoft.UI.Xaml.Controls.ToggleSwitch",
+    "Microsoft.UI.Xaml.Controls.ProgressBar",
+    "Microsoft.UI.Xaml.Controls.FontIcon",
+    "Microsoft.UI.Xaml.Controls.SymbolIcon",
+    "Microsoft.UI.Xaml.Controls.FontIconSource",
+    "Microsoft.UI.Xaml.Controls.IconElement",
+    "Microsoft.UI.Xaml.Controls.Image",
+    "Microsoft.UI.Xaml.Controls.ComboBox",
+    "Microsoft.UI.Xaml.Controls.ItemsControl",
+    "Microsoft.UI.Xaml.Controls.ItemCollection",
+    "Microsoft.UI.Xaml.Controls.SelectionChangedEventHandler",
+    "Microsoft.UI.Xaml.Controls.SelectionChangedEventArgs",
+    "Microsoft.UI.Xaml.Controls.Primitives.Selector",
+    "Microsoft.UI.Xaml.Controls.ListView",
+    "Microsoft.UI.Xaml.Controls.ListViewBase",
+    "Microsoft.UI.Xaml.Controls.ListViewSelectionMode",
+    "Microsoft.UI.Xaml.Controls.SelectorBar",
+    "Microsoft.UI.Xaml.Controls.SelectorBarItem",
+    "Microsoft.UI.Xaml.Controls.SelectorBarSelectionChangedEventArgs",
+    "Microsoft.UI.Xaml.Controls.NavigationView",
+    "Microsoft.UI.Xaml.Controls.NavigationViewItem",
+    "Microsoft.UI.Xaml.Controls.NavigationViewItemBase",
+    "Microsoft.UI.Xaml.Controls.NavigationViewPaneDisplayMode",
+    "Microsoft.UI.Xaml.Controls.NavigationViewBackButtonVisible",
+    "Microsoft.UI.Xaml.Controls.NavigationViewSelectionChangedEventArgs",
+    "Microsoft.UI.Xaml.Controls.NavigationViewDisplayMode",
+    "Microsoft.UI.Xaml.Controls.NavigationViewPaneClosingEventArgs",
+    "Microsoft.UI.Xaml.Controls.InfoBadge",
+    "Microsoft.UI.Xaml.Controls.TitleBar",
+    "Microsoft.UI.Xaml.Controls.CommandBar",
+    "Microsoft.UI.Xaml.Controls.AppBarButton",
+    "Microsoft.UI.Xaml.Controls.ToolTipService",
+    "Microsoft.UI.Xaml.Media.Brush",
+    "Microsoft.UI.Xaml.Media.SolidColorBrush",
+    "Microsoft.UI.Xaml.Media.AcrylicBrush",
+    "Microsoft.UI.Xaml.Media.FontFamily",
+    "Microsoft.UI.Xaml.Media.SystemBackdrop",
+    "Microsoft.UI.Xaml.Media.MicaBackdrop",
+    "Microsoft.UI.Xaml.Media.DesktopAcrylicBackdrop",
+    "Microsoft.UI.Xaml.Media.ImageSource",
+    "Microsoft.UI.Xaml.Media.Imaging.SoftwareBitmapSource",
+    "Microsoft.UI.Composition.SystemBackdrops.MicaKind",
+    // ── Fenêtrage, file d'attente UI ────────────────────────────────────
+    "Microsoft.UI.WindowId",
+    "Microsoft.UI.Windowing.AppWindow",
+    "Microsoft.UI.Windowing.AppWindowClosingEventArgs",
+    "Microsoft.UI.Dispatching.DispatcherQueue",
+    "Microsoft.UI.Dispatching.DispatcherQueueTimer",
+    "Microsoft.UI.Dispatching.DispatcherQueueHandler",
+    // ── Windows (WinRT) ─────────────────────────────────────────────────
+    "Windows.Foundation.TypedEventHandler",
+    "Windows.Foundation.PropertyValue::{CreateString}",
+    "Windows.Graphics.SizeInt32",
+    "Windows.Graphics.Imaging.SoftwareBitmap",
+    "Windows.Security.Cryptography.CryptographicBuffer",
+    "Windows.System.VirtualKey",
+    "Windows.System.Profile.AnalyticsInfo",
+    "Windows.System.Profile.AnalyticsVersionInfo",
+    "Windows.UI.Color",
+    // ── Win32 ───────────────────────────────────────────────────────────
+    "RoInitialize",
+    "SetProcessDpiAwarenessContext",
+    "DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2",
+    "LoadLibraryW",
+    "GetProcAddress",
+    "GetDpiForWindow",
+    "PrintWindow",
+    "GetClientRect",
+    "GetDC",
+    "ReleaseDC",
+    "CreateCompatibleDC",
+    "CreateCompatibleBitmap",
+    "SelectObject",
+    "GetDIBits",
+    "DeleteObject",
+    "DeleteDC",
+    "BITMAPINFO",
+    "BI_RGB",
+    "DIB_RGB_COLORS",
+    "PW_RENDERFULLCONTENT",
+];
+
+fn main() {
+    let crate_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let winmd = crate_dir.join("..").join("..").join("target").join("winmd").join(SDK_VERSION);
+    assert!(winmd.is_dir(), "{} absent : lancez d'abord tools/fetch_winmd.py", winmd.display());
+    let mut b = windows_bindgen::builder();
+    b.input(&winmd)
+        .input_default()
+        .filters(FILTERS)
+        .implement("Microsoft.UI.Xaml.IApplicationOverrides")
+        .implement("Microsoft.UI.Xaml.Markup.IXamlMetadataProvider")
+        .compose("Microsoft.UI.Xaml.Application")
+        .output(crate_dir.join("src").join("bindings.rs"));
+    b.write();
+    println!("bindings.rs régénéré ({})", SDK_VERSION);
+}

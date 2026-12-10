@@ -9,7 +9,7 @@ design de son système**.
 |---------|------------------------|-------------------------------------------------------------|
 | Linux   | GTK 4 + libadwaita     | ✅ testé (captures ci-dessous)                               |
 | macOS   | AppKit (26 et ≤ 15)    | 🧪 compile et s'ouvre sur Mac — mise en page en cours de validation |
-| Windows | WinUI 3                | 🔜 prochaine étape                                           |
+| Windows | WinUI 3 (App SDK 2.7)  | 🧪 compile (vérifié depuis Linux) — à lancer sur Windows      |
 
 ![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)
 ![GNOME — barre latérale masquée](docs/screenshots/gnome-02-sidebar-masquee.png)
@@ -61,7 +61,7 @@ nativeui-core            Métier : Signal / Property / ListModel, arbre de widge
    │
 nativeui-platform        Contrats : Mutation, Prop, UiEvent, NavItem, ToolbarAction, Capabilities, trait Backend
    │
-nativeui-backend-gtk  │  nativeui-backend-appkit  │  nativeui-backend-winui (à venir)
+nativeui-backend-gtk  │  nativeui-backend-appkit  │  nativeui-backend-winui
 ```
 
 Le métier émet des `Mutation`, les backends les appliquent sur les vrais
@@ -97,9 +97,16 @@ cargo run -p nativeui --example orbit
 cargo run -p nativeui --example orbit
 ORBIT_SIDEBAR=hidden cargo run -p nativeui --example orbit
 
+# Windows 10 1809+ / 11 (Rust MSVC + Windows App Runtime 2.7, voir
+# crates/nativeui-backend-winui/README.md)
+cargo run -p nativeui --example orbit
+
 cargo test
 # Vérifier le backend AppKit depuis Linux :
 cargo check -p nativeui-backend-appkit --features gnustep-typecheck
+# Vérifier le backend WinUI depuis Linux :
+rustup target add x86_64-pc-windows-msvc
+cargo check -p nativeui --examples --target x86_64-pc-windows-msvc
 ```
 
 Capture de n'importe quelle application NativeUI :

@@ -16,6 +16,9 @@ nativeui-backend-gtk.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 nativeui-backend-appkit.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+nativeui-backend-winui.workspace = true
+
 [[example]]
 name = "orbit"
 

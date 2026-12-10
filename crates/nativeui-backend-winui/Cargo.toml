@@ -1,0 +1,19 @@
+[package]
+name = "nativeui-backend-winui"
+description = "NativeUI — couche d'accès natif Windows : WinUI 3 (Windows App SDK 2.x, Mica / Acrylic)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+nativeui-platform.workspace = true
+
+# Liaisons WinUI 3 générées (src/bindings.rs, voir tools/bindgen).
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.101"
+windows-collections = "0.101"
+windows-future = "0.101"
+windows-numerics = "0.101"
+windows-time = "0.101"
+windows-reference = "0.101"
