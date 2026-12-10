@@ -1037,6 +1037,24 @@ fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result<()> {
     let Some(e) = entries.get(&id) else {
         return Ok(());
     };
+    // La pile de pages n'a pas de grille hôte : son contenu est la page courante.
+    if e.kind == WidgetKind::Stack {
+        let cc = e.element.cast::<IContentControl>()?;
+        let page = e
+            .children
+            .get(e.current_page)
+            .and_then(|c| entries.get(c))
+            .map(|ce| ce.element.clone());
+        let current = cc.Content().ok();
+        match (&page, &current) {
+            // Même page : ne pas rejouer la transition.
+            (Some(p), Some(c)) if xaml::same(p, c) => {}
+            (Some(p), _) => cc.SetContent(p)?,
+            (None, Some(_)) => cc.SetContent(None::<&IInspectable>)?,
+            (None, None) => {}
+        }
+        return Ok(());
+    }
     let Some(host) = &e.host else { return Ok(()) };
     match e.kind {
         WidgetKind::Box(_) | WidgetKind::Card => {
@@ -1116,18 +1134,6 @@ fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result<()> {
                 Grid::SetColumn(&f, if horizontal { slot } else { 0 })?;
                 Grid::SetRowSpan(&f, 1)?;
                 Grid::SetColumnSpan(&f, 1)?;
-            }
-        }
-        WidgetKind::Stack => {
-            let cc = e.element.cast::<IContentControl>()?;
-            let page = e.children.get(e.current_page).and_then(|c| entries.get(c)).map(|ce| ce.element.clone());
-            let current = cc.Content().ok();
-            match (&page, &current) {
-                // Même page : ne pas rejouer la transition.
-                (Some(p), Some(c)) if xaml::same(p, c) => {}
-                (Some(p), _) => cc.SetContent(p)?,
-                (None, Some(_)) => cc.SetContent(None::<&IInspectable>)?,
-                (None, None) => {}
             }
         }
         _ => {}
