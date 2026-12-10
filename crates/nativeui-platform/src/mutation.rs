@@ -5,6 +5,8 @@
 
 use std::sync::Arc;
 
+use crate::{CanvasFont, CursorShape, DrawOp, Shortcut};
+
 use crate::{
     Menu, TabItem, Align, ButtonStyle, Color, Margins, NativeMaterial, NavItem, Orientation, StandardIcon, TextStyle,
     Tone, ToolbarAction, WidgetId,
@@ -54,6 +56,8 @@ pub enum WidgetKind {
     /// Onglets de documents (AdwTabView + AdwTabBar, TabView WinUI, barre
     /// d'onglets AppKit) : un enfant par onglet, décrit par [`Prop::Tabs`].
     TabView,
+    /// Surface dessinée par l'application (voir `canvas.rs`), focalisable.
+    Canvas,
     /// Espace extensible (QSpacerItem / `addStretch`).
     Spacer,
 }
@@ -162,6 +166,23 @@ pub enum Prop {
     /// Cadre autour d'un `TextEdit` (carte) ; `false` pour un éditeur qui
     /// occupe tout son volet.
     Framed(bool),
+
+    // ── Canvas (voir `canvas.rs`) ───────────────────────────
+    /// Opérations de dessin : remplacent les précédentes.
+    DrawOps(Arc<Vec<DrawOp>>),
+    /// Police du texte ; le backend répond par `UiEvent::CanvasMetrics`.
+    CanvasFont(CanvasFont),
+    /// Forme du pointeur au-dessus du widget.
+    Cursor(CursorShape),
+    /// Raccourcis avec Ctrl/⌘ ou Alt que le canvas garde pour lui (sinon ils
+    /// vont aux menus) ; les touches sans modificateur lui reviennent toujours.
+    CapturedShortcuts(Vec<Shortcut>),
+    /// Rectangle du curseur de texte, pour placer la fenêtre de la méthode de
+    /// saisie (accents, CJK) : `x, y, largeur, hauteur`.
+    CaretRect(f32, f32, f32, f32),
+    /// Donne le focus clavier au widget (action ponctuelle).
+    Focus,
+
     /// Classes de style libres (échappatoire spécifique au backend).
     StyleClass(String),
 }

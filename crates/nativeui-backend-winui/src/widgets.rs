@@ -80,6 +80,8 @@ pub(crate) struct Entry {
     pub split: Option<workbench::SplitInfo>,
     /// Onglets d'un `TabView`, dans l'ordre des enfants.
     pub tab_items: Vec<TabViewItem>,
+    /// Surface dessinée (`WidgetKind::Canvas`).
+    pub canvas: Option<std::rc::Rc<crate::canvas::WinCanvas>>,
     _revokers: Vec<EventRevoker>,
 }
 
@@ -108,6 +110,7 @@ impl Entry {
             label: None,
             split: None,
             tab_items: Vec::new(),
+            canvas: None,
             _revokers: Vec::new(),
         })
     }
@@ -409,6 +412,13 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             e.host = Some(g);
             e.split = Some(info);
             e.orientation = o;
+            e._revokers.extend(rv);
+            e
+        }
+        WidgetKind::Canvas => {
+            let (c, rv) = crate::canvas::WinCanvas::new(id)?;
+            let mut e = Entry::new(kind, c.element().clone())?;
+            e.canvas = Some(c);
             e._revokers.extend(rv);
             e
         }
@@ -863,6 +873,34 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         Prop::ListItems(items) => set_list_items(&el, &items)?,
         Prop::SelectedIndex(i) => set_selected(e.kind, &el, i)?,
         Prop::ImageData(img) => set_image(&el, img.as_ref())?,
+        Prop::DrawOps(ops) => {
+            if let Some(c) = &e.canvas {
+                c.set_ops(&ops)?;
+            }
+        }
+        Prop::CanvasFont(f) => {
+            if let Some(c) = &e.canvas {
+                c.set_font(id, f)?;
+            }
+        }
+        Prop::Cursor(shape) => {
+            if let Some(c) = &e.canvas {
+                c.set_cursor(shape);
+            }
+        }
+        Prop::CapturedShortcuts(list) => {
+            if let Some(c) = &e.canvas {
+                c.set_captured(list);
+            }
+        }
+        Prop::Focus => match &e.canvas {
+            Some(c) => c.focus()?,
+            None => {
+                if let Ok(u) = el.cast::<IUIElement>() {
+                    let _ = u.Focus(FocusState::Programmatic);
+                }
+            }
+        },
         // Propriétés de fenêtre : voir `set_window_prop`.
         _ => {}
     }

@@ -130,6 +130,14 @@ pub(crate) fn remove_split(w: &gtk::Widget, child: &gtk::Widget) {
 /// (boîte extérieure, `AdwTabView` interne).
 pub(crate) fn tab_view(id: WidgetId, emit: Emit, suppress: Rc<Cell<bool>>) -> (gtk::Widget, gtk::Widget) {
     let view = adw::TabView::new();
+    // Ctrl(+Maj)+Début/Fin restent aux éditeurs (début/fin du document) ;
+    // Ctrl+PgPréc/PgSuiv et Alt+chiffre changent toujours d'onglet.
+    view.remove_shortcuts(
+        adw::TabViewShortcuts::CONTROL_HOME
+            | adw::TabViewShortcuts::CONTROL_END
+            | adw::TabViewShortcuts::CONTROL_SHIFT_HOME
+            | adw::TabViewShortcuts::CONTROL_SHIFT_END,
+    );
     view.set_vexpand(true);
     let bar = adw::TabBar::new();
     bar.set_view(Some(&view));

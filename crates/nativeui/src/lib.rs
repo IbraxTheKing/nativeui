@@ -29,6 +29,7 @@
 //! ```
 
 mod app;
+mod canvas;
 mod containers;
 mod inputs;
 mod layout;
@@ -39,6 +40,7 @@ mod widgets;
 mod workbench;
 
 pub use app::Application;
+pub use canvas::{clipboard, Canvas};
 pub use containers::{Action, Card, MainWindow, ScrollArea, StackedWidget};
 pub use inputs::{ComboBox, ImageView, ListWidget, SegmentedControl, TextEdit};
 pub use layout::{GridLayout, HBoxLayout, VBoxLayout};
@@ -50,7 +52,8 @@ pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, Separat
 
 pub use nativeui_core::{channel, Connection, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
 pub use nativeui_platform::{
-    Align, ButtonStyle, Capabilities, Color, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
+    Align, ButtonStyle, CanvasAppearance, CanvasFont, CanvasMetrics, Capabilities, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent,
+    Modifiers, MouseButton, PointerEvent, PointerPhase, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
     Orientation, Platform, Shortcut, SidebarCollapse, SplitPane, StandardIcon, TabItem, TextStyle, Tone, VibrancyKind,
 };
 

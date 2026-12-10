@@ -87,6 +87,8 @@ Projets construits avec NativeUI : [`nativeui-designer`](../nativeui-designer)
 | `Splitter`      | `Grid` + poignée déplaçable (curseur ↔/↕)    | `NSSplitView` (séparateur fin)                  | `GtkPaned`                                 |
 | `TabWidget`     | `TabView`                                    | barre d'onglets « recessed » + `NSTabView`      | `AdwTabBar` + `AdwTabView`                 |
 | `Menu` + raccourcis | `MenuBar` sous la barre de titre, `KeyboardAccelerator` | barre de menus, `keyEquivalent` (⌘)   | menu principal ☰, `GtkShortcutController` |
+| `Canvas`        | `UserControl` + `Canvas` XAML (`TextBlock` DirectWrite, éléments recyclés) | `NSView` dessinée (Core Text)   | widget GSK + Pango, `GtkIMMulticontext` |
+| `clipboard`     | presse-papiers Win32 (texte Unicode)         | `NSPasteboard`                                  | `GdkClipboard`                             |
 
 ```rust
 let save = Action::new("file.save", "Enregistrer").with_shortcut("Primary+S"); // Ctrl / ⌘
@@ -101,7 +103,21 @@ let editors = TabWidget::new();
 let i = editors.add_tab(&editor, "main.rs");
 editors.set_tab_modified(i, true);
 editors.close_requested().connect(move |i| { /* proposer d'enregistrer, puis remove_tab */ });
+
+// Vue dessinée par l'application (éditeur de code, terminal) : rendu et
+// saisie natifs, dessin décrit par une liste d'opérations.
+let canvas = Canvas::new();
+canvas.set_font(CanvasFont { family: FontFamily::Monospace, size: 14.0 });
+canvas.capture_shortcuts(&["Primary+Z", "Primary+Left"]); // les autres vont aux menus
+canvas.text_input().connect(move |text| { /* insérer */ });
+canvas.draw(vec![DrawOp::Text { x: 8.0, y: 0.0, text: "fn main() {}".into(), color, bold: false, italic: false }]);
 ```
+
+Le `Canvas` remonte la taille, les dimensions de la police (`CanvasMetrics`),
+le thème sombre/clair et l'accent du système, souris (nombre de clics de
+l'OS), molette en pixels, touches et texte saisi (accents, AltGr, touches
+mortes). Limite actuelle : la composition des méthodes de saisie CJK n'est
+reliée que sous GNOME.
 
 ## Animations
 

@@ -9,6 +9,7 @@
 //! structure de fenêtre (barre latérale, header bar, recherche) suit les HIG
 //! (voir `window.rs`).
 
+mod canvas;
 mod extra;
 mod window;
 mod workbench;
@@ -57,6 +58,8 @@ struct Entry {
     suppress: Rc<Cell<bool>>,
     /// État d'un `Splitter`.
     split: Option<Rc<workbench::SplitState>>,
+    /// État d'un `Canvas`.
+    canvas: Option<Rc<canvas::CanvasState>>,
 }
 
 impl Entry {
@@ -73,6 +76,7 @@ impl Entry {
             inner: None,
             suppress: Rc::new(Cell::new(false)),
             split: None,
+            canvas: None,
         }
     }
 
@@ -176,6 +180,12 @@ impl GtkBackend {
             return;
         }
         let entry = match kind {
+            WidgetKind::Canvas => {
+                let (w, state) = canvas::canvas(id, emit.clone());
+                let mut e = Entry::new(kind, w);
+                e.canvas = Some(state);
+                e
+            }
             WidgetKind::Splitter(o) => {
                 let (w, state) = workbench::splitter(o, id, emit.clone(), suppress.clone());
                 let mut e = Entry::new(kind, w);
@@ -635,6 +645,37 @@ impl GtkBackend {
             Prop::ListItems(items) => extra::set_list_items(&w, &items, &e.suppress),
             Prop::SelectedIndex(i) => extra::set_selected(e.kind, &w, i, &e.suppress),
             Prop::ImageData(img) => extra::set_image(&w, img.as_ref()),
+            Prop::DrawOps(ops) => {
+                if let Some(c) = &e.canvas {
+                    canvas::set_ops(c, ops);
+                }
+            }
+            Prop::CanvasFont(f) => {
+                if let Some(c) = &e.canvas {
+                    canvas::set_font(c, f);
+                }
+            }
+            Prop::Cursor(shape) => {
+                if let Some(c) = &e.canvas {
+                    canvas::set_cursor(c, shape);
+                }
+            }
+            Prop::CapturedShortcuts(list) => {
+                if let Some(c) = &e.canvas {
+                    canvas::set_captured(c, list);
+                }
+            }
+            Prop::CaretRect(x, y, cw, ch) => {
+                if let Some(c) = &e.canvas {
+                    canvas::set_caret(c, x, y, cw, ch);
+                }
+            }
+            Prop::Focus => match &e.canvas {
+                Some(c) => canvas::focus(c),
+                None => {
+                    w.grab_focus();
+                }
+            },
         }
     }
 
@@ -878,6 +919,19 @@ impl Backend for GtkBackend {
 
     fn dispatcher(&self) -> Arc<dyn Dispatcher> {
         Arc::new(GlibDispatcher)
+    }
+
+    fn set_clipboard_text(&self, text: &str) {
+        if let Some(d) = gdk::Display::default() {
+            d.clipboard().set_text(text);
+        }
+    }
+
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
+        let Some(d) = gdk::Display::default() else { return callback(None) };
+        d.clipboard().read_text_async(None::<&gtk::gio::Cancellable>, move |r| {
+            callback(r.ok().flatten().map(|t| t.to_string()));
+        });
     }
 
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {

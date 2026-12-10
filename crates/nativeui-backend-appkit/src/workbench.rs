@@ -188,6 +188,15 @@ pub(crate) fn key_equivalent(sc: nativeui_platform::Shortcut) -> Option<(String,
         Key::Delete => char::from_u32(0xF728)?.to_string(),
         Key::Backspace => "\u{8}".into(),
         Key::Space => " ".into(),
+        Key::Left => char::from_u32(0xF702)?.to_string(),
+        Key::Right => char::from_u32(0xF703)?.to_string(),
+        Key::Up => char::from_u32(0xF700)?.to_string(),
+        Key::Down => char::from_u32(0xF701)?.to_string(),
+        Key::Home => char::from_u32(0xF729)?.to_string(),
+        Key::End => char::from_u32(0xF72B)?.to_string(),
+        Key::PageUp => char::from_u32(0xF72C)?.to_string(),
+        Key::PageDown => char::from_u32(0xF72D)?.to_string(),
+        Key::Insert => char::from_u32(0xF727)?.to_string(),
     };
     let mut m = NSEventModifierFlags::empty();
     if sc.primary {

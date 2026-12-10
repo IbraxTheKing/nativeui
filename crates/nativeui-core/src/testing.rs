@@ -14,11 +14,13 @@ pub struct RecordingBackend {
     pub log: RefCell<Vec<Mutation>>,
     sink: RefCell<Option<EventSink>>,
     next_timer: Cell<u64>,
+    /// Presse-papiers simulé.
+    pub clipboard: RefCell<Option<String>>,
 }
 
 impl RecordingBackend {
     pub fn new(caps: Capabilities) -> Rc<Self> {
-        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1) })
+        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None) })
     }
 
     /// Simule une action utilisateur.
@@ -64,6 +66,13 @@ impl Backend for RecordingBackend {
     }
     fn grab_to_png(&self, _: WidgetId, _: &Path) -> Result<(), String> {
         Err("headless".into())
+    }
+    fn set_clipboard_text(&self, text: &str) {
+        *self.clipboard.borrow_mut() = Some(text.into());
+    }
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
+        let text = self.clipboard.borrow().clone();
+        callback(text)
     }
 }
 
