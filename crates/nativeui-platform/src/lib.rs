@@ -18,6 +18,7 @@
 mod backend;
 mod canvas;
 mod capabilities;
+mod dialog;
 mod event;
 mod icon;
 mod material;
@@ -31,6 +32,7 @@ pub use canvas::{
     CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase,
 };
 pub use capabilities::{Capabilities, OsVersion, Platform};
+pub use dialog::{ButtonRole, Dialog, DialogButton, DialogInput, DialogKind, DialogResponse, FileDialog, FileDialogMode};
 pub use event::UiEvent;
 pub use icon::StandardIcon;
 pub use material::{GlassStyle, NativeMaterial, VibrancyKind};

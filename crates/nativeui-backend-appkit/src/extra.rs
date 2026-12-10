@@ -105,6 +105,17 @@ pub(crate) fn item_list(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Buil
         table.setDataSource(Some(ProtocolObject::from_ref(&*src)));
         table.setDelegate(Some(ProtocolObject::from_ref(&*src)));
     }
+    // Menu contextuel (clic droit, Contrôle-clic) : rempli à l'ouverture
+    // par la couche métier (`crate::context_menu_opening`).
+    let menu = objc2_app_kit::NSMenu::new(mtm);
+    let t = table.clone();
+    let delegate = crate::classes::MenuDelegate::new(mtm, move |menu| {
+        let row = t.clickedRow();
+        let p = t.window().map(|w| t.convertPoint_fromView(w.mouseLocationOutsideOfEventStream(), None)).unwrap_or_default();
+        crate::context_menu_opening(id, menu, (row >= 0).then_some(row as usize), p.x as f32, p.y as f32);
+    });
+    menu.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    unsafe { table.setMenu(Some(&menu)) };
     let scroll = NSScrollView::new(mtm);
     scroll.setDocumentView(Some(&table));
     scroll.setHasVerticalScroller(true);
@@ -112,7 +123,7 @@ pub(crate) fn item_list(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Buil
     Built {
         view: Retained::into_super(scroll),
         inner: Some(Retained::into_super(Retained::into_super(table))),
-        retain: vec![],
+        retain: vec![Retained::into_super(delegate)],
         source: Some(src),
     }
 }

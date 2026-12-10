@@ -443,6 +443,14 @@ impl MainWindow {
         ctx().close_window(self.id);
     }
 
+    /// Avec `true`, fermer la fenêtre (bouton de la barre de titre, Alt+F4,
+    /// ⌘W) émet seulement [`MainWindow::close_requested`] : l'application
+    /// demande quoi faire des documents non enregistrés puis appelle
+    /// [`MainWindow::close`].
+    pub fn set_confirm_close(&self, confirm: bool) {
+        ctx().set_close_guard(self.id, confirm);
+    }
+
     pub fn close_requested(&self) -> &Signal<()> {
         &self.close_requested
     }

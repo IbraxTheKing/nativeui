@@ -1,10 +1,10 @@
 //! Le contrat que tout backend natif doit implémenter.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::{Capabilities, Color, ColorScheme, Mutation, UiEvent, WidgetId};
+use crate::{Capabilities, Color, ColorScheme, Dialog, DialogResponse, FileDialog, Mutation, UiEvent, WidgetId};
 
 /// Callback installé par la couche métier pour recevoir les événements.
 pub type EventSink = Rc<dyn Fn(UiEvent)>;
@@ -53,5 +53,29 @@ pub trait Backend {
     /// éventuellement plus tard (lecture asynchrone sous GNOME et Windows).
     fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
         callback(None)
+    }
+
+    /// Affiche un dialogue modal attaché à `parent` (fenêtre) ; `done` est
+    /// appelé sur le thread UI une fois le dialogue fermé, jamais pendant
+    /// l'appel (les backends natifs sont asynchrones).
+    fn show_dialog(&self, _parent: Option<WidgetId>, _dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
+        done(DialogResponse::default())
+    }
+
+    /// Sélecteur de fichiers ou de dossiers ; `done` reçoit les chemins
+    /// choisis (vide si l'utilisateur renonce).
+    fn show_file_dialog(&self, _parent: Option<WidgetId>, _dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+        done(Vec::new())
+    }
+
+    /// Met un fichier ou un dossier à la corbeille du système (récupérable).
+    fn move_to_trash(&self, _path: &Path) -> Result<(), String> {
+        Err("corbeille indisponible sur cette plateforme".into())
+    }
+
+    /// Montre le fichier dans le gestionnaire de fichiers (Explorateur,
+    /// Finder, Fichiers).
+    fn reveal_in_file_manager(&self, _path: &Path) -> Result<(), String> {
+        Err("gestionnaire de fichiers indisponible".into())
     }
 }

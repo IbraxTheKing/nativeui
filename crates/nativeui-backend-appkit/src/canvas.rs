@@ -340,6 +340,11 @@ impl NuiCanvas {
             iv.id,
             PointerEvent { phase, x: p.x as f32, y: p.y as f32, button, clicks, modifiers: modifiers(event.modifierFlags()) },
         ));
+        // Clic droit, ou Contrôle-clic (convention macOS) : menu contextuel.
+        let control = event.modifierFlags().contains(objc2_app_kit::NSEventModifierFlags::Control);
+        if phase == PointerPhase::Down && (button == MouseButton::Secondary || (button == MouseButton::Primary && control)) {
+            (iv.emit)(UiEvent::ContextMenuRequested { id: iv.id, row: None, x: p.x as f32, y: p.y as f32 });
+        }
     }
 }
 

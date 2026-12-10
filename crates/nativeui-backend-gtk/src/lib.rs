@@ -11,12 +11,13 @@
 
 mod canvas;
 mod extra;
+mod system;
 mod window;
 mod workbench;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,7 +26,7 @@ use adw::prelude::*;
 use gtk::{gdk, glib, graphene};
 
 use nativeui_platform::{
-    Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dispatcher, EventSink, Margins,
+    Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, Margins,
     Mutation, Orientation, OsVersion, Platform, Prop, SidebarCollapse, TextStyle, TimerToken, Tone,
     UiEvent, WidgetId, WidgetKind,
 };
@@ -118,6 +119,7 @@ impl GtkBackend {
         let base = gtk::CssProvider::new();
         base.load_from_string(STYLE);
         gtk::style_context_add_provider_for_display(&display, &base, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        system::install_icons(&display);
 
         let accent_provider = gtk::CssProvider::new();
         gtk::style_context_add_provider_for_display(
@@ -670,6 +672,14 @@ impl GtkBackend {
                     canvas::set_caret(c, x, y, cw, ch);
                 }
             }
+            Prop::PopupMenu { menu, x, y } => system::popup_menu(&w, id, self.emitter(), &menu, x, y),
+            Prop::Compact(on) => {
+                if on {
+                    w.add_css_class("nui-compact");
+                } else {
+                    w.remove_css_class("nui-compact");
+                }
+            }
             Prop::Focus => match &e.canvas {
                 Some(c) => canvas::focus(c),
                 None => {
@@ -817,6 +827,15 @@ impl GtkBackend {
 }
 
 impl GtkBackend {
+    /// Fenêtre native de `id`, sinon la première fenêtre ouverte.
+    fn parent_window(&self, id: Option<WidgetId>) -> Option<gtk::Window> {
+        let entries = self.entries.borrow();
+        id.and_then(|id| entries.get(&id))
+            .and_then(|e| e.window.clone())
+            .or_else(|| entries.values().find_map(|e| e.window.clone()))
+            .map(|w| w.window.clone().upcast())
+    }
+
     fn apply_inner(&self, mutation: Mutation) {
         match mutation {
             Mutation::Create { id, kind } => self.create(id, kind),
@@ -932,6 +951,23 @@ impl Backend for GtkBackend {
         d.clipboard().read_text_async(None::<&gtk::gio::Cancellable>, move |r| {
             callback(r.ok().flatten().map(|t| t.to_string()));
         });
+    }
+
+    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
+        let w = self.parent_window(parent).map(|w| w.upcast::<gtk::Widget>());
+        system::show_dialog(w, dialog, done);
+    }
+
+    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+        system::show_file_dialog(self.parent_window(parent), dialog, done);
+    }
+
+    fn move_to_trash(&self, path: &Path) -> Result<(), String> {
+        system::move_to_trash(path)
+    }
+
+    fn reveal_in_file_manager(&self, path: &Path) -> Result<(), String> {
+        system::reveal(self.parent_window(None), path)
     }
 
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {

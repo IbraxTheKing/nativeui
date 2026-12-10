@@ -7,7 +7,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSControlTextEditingDelegate, NSImageView, NSLayoutConstraint, NSSearchToolbarItem,
+    NSControlTextEditingDelegate, NSMenu, NSMenuDelegate, NSImageView, NSLayoutConstraint, NSSearchToolbarItem,
     NSStackView, NSTableCellView, NSTableColumn, NSTableView, NSTableViewDataSource,
     NSTableViewDelegate, NSTextDelegate, NSTextField, NSTextFieldDelegate, NSTextViewDelegate, NSToolbar, NSToolbarDelegate,
     NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarSidebarTrackingSeparatorItemIdentifier,
@@ -441,6 +441,37 @@ define_class!(
 impl TextViewDelegate {
     pub fn new(mtm: MainThreadMarker, on_change: impl Fn(String) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(TextViewIvars { on_change: Box::new(on_change) });
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+// ── Délégué de menu contextuel ──────────────────────────────────────────
+
+pub struct MenuDelegateIvars {
+    /// Appelé juste avant l'affichage : la couche métier remplit le menu.
+    on_open: Box<dyn Fn(&NSMenu)>,
+}
+
+define_class!(
+    #[unsafe(super = NSObject)]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = MenuDelegateIvars]
+    pub struct MenuDelegate;
+
+    unsafe impl NSObjectProtocol for MenuDelegate {}
+
+    unsafe impl NSMenuDelegate for MenuDelegate {
+        #[unsafe(method(menuNeedsUpdate:))]
+        fn menu_needs_update(&self, menu: &NSMenu) {
+            menu.removeAllItems();
+            (self.ivars().on_open)(menu);
+        }
+    }
+);
+
+impl MenuDelegate {
+    pub fn new(mtm: MainThreadMarker, on_open: impl Fn(&NSMenu) + 'static) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(MenuDelegateIvars { on_open: Box::new(on_open) });
         unsafe { msg_send![super(this), init] }
     }
 }

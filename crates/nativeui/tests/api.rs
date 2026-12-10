@@ -267,3 +267,48 @@ fn canvas_draws_once_and_routes_input() {
     assert_eq!(got.borrow().as_deref(), Some("copié"));
     let _ = WidgetKind::Canvas;
 }
+
+#[test]
+fn context_menu_dialogs_and_close_guard() {
+    use nativeui::system::{self, DialogInput};
+    use nativeui_core::testing::{presets, RecordingBackend};
+    use nativeui_platform::{Mutation, Prop, UiEvent};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    let b = RecordingBackend::new(presets::linux_gtk());
+    let _app = Application::with_backend("test.system", b.clone());
+    let list = ListWidget::new();
+    let window = MainWindow::new();
+
+    // Clic droit : la liste signale la ligne, l'application ouvre un menu
+    // dont l'entrée choisie déclenche son action.
+    let asked = Rc::new(RefCell::new(None));
+    let a = asked.clone();
+    list.context_menu_requested().connect(move |&(row, _, _)| *a.borrow_mut() = Some(row));
+    b.fire(UiEvent::ContextMenuRequested { id: list.widget_id(), row: Some(2), x: 4.0, y: 5.0 });
+    assert_eq!(*asked.borrow(), Some(Some(2)));
+    let hit = Rc::new(RefCell::new(false));
+    let h = hit.clone();
+    let rename = Action::new("ctx.rename", "Renommer");
+    rename.triggered().connect(move |_| *h.borrow_mut() = true);
+    list.popup_menu(&Menu::new("").action(&rename), 4.0, 5.0);
+    assert!(b.take_log().iter().any(|m| matches!(m, Mutation::Set { prop: Prop::PopupMenu { .. }, .. })));
+    b.fire(UiEvent::ActionTriggered(list.widget_id(), "ctx.rename".into()));
+    assert!(*hit.borrow());
+
+    // Dialogue avec saisie.
+    let got = Rc::new(RefCell::new(None));
+    let g = got.clone();
+    system::ask_text(Some(&window), "Renommer", "", "OK", DialogInput { text: "a.txt".into(), ..Default::default() }, move |t| *g.borrow_mut() = Some(t));
+    assert!(b.answer_dialog(Some(0), "b.txt"));
+    assert_eq!(*got.borrow(), Some(Some("b.txt".to_string())));
+
+    // Fermeture gardée : la fenêtre reste ouverte jusqu'à `close()`.
+    window.set_confirm_close(true);
+    b.take_log();
+    b.fire(UiEvent::CloseRequested(window.widget_id()));
+    assert!(!b.take_log().iter().any(|m| matches!(m, Mutation::Close { .. })));
+    window.close();
+    assert!(b.take_log().iter().any(|m| matches!(m, Mutation::Close { .. })));
+}

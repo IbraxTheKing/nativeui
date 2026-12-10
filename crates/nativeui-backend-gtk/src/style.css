@@ -37,3 +37,7 @@ progressbar.nui-tone-error   progress { background-color: @error_color; }
   to   { opacity: 1; }
 }
 .nui-appear { animation: nui-appear 250ms ease-out; }
+
+/* Listes compactes (arborescences d'IDE, Prop::Compact) */
+list.navigation-sidebar.nui-compact > row { min-height: 26px; padding: 2px 8px; margin: 0 6px 1px 6px; }
+list.navigation-sidebar.nui-compact > row image { opacity: 0.8; }

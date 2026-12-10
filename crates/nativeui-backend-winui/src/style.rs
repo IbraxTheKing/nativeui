@@ -196,6 +196,7 @@ pub(crate) fn button_dictionary() -> String {
     let mut x = String::from(HEADER);
     x.push_str(r#"<Style x:Key="Nui.Button.Flat" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="10,6,10,6"/></Style>"#);
     x.push_str(r#"<Style x:Key="Nui.Button.Flat.Checked" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}"><Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="10,6,10,6"/></Style>"#);
+    x.push_str(r#"<Style x:Key="Nui.ListItem.Compact" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}"><Setter Property="MinHeight" Value="28"/><Setter Property="Padding" Value="12,0,12,0"/></Style>"#);
     x.push_str(r#"<Style x:Key="Nui.Button.Checked" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}"><Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/></Style>"#);
     x.push_str(r#"<Style x:Key="Nui.Button.Destructive" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}"><Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}"/></Style>"#);
     x.push_str("</ResourceDictionary>");

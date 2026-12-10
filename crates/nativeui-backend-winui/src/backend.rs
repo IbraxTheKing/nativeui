@@ -3,14 +3,14 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 
 use windows_core::{EventRevoker, Interface};
 
 use nativeui_platform::{
-    Backend, Capabilities, Color, ColorScheme, Dispatcher, EventSink, Mutation, NativeMaterial,
+    Backend, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, Mutation, NativeMaterial,
     Orientation, OsVersion, Platform, SidebarCollapse, TimerToken, UiEvent, WidgetId, WidgetKind,
 };
 
@@ -19,7 +19,11 @@ use crate::widgets::{self, Entry};
 use crate::window::WinWindow;
 use crate::{app, style, xaml};
 
+type FileDone = Box<dyn FnOnce(Vec<PathBuf>)>;
+
 thread_local! {
+    /// Fin d'un sélecteur de fichiers, rappelée après sa fermeture.
+    static FILE_DONE: RefCell<Option<FileDone>> = const { RefCell::new(None) };
     static CURRENT: RefCell<Weak<WinUiBackend>> = const { RefCell::new(Weak::new()) };
     static APPLICATION: RefCell<Option<Application>> = const { RefCell::new(None) };
 }
@@ -38,6 +42,13 @@ pub(crate) fn applying() -> bool {
 pub(crate) fn emit(ev: UiEvent) {
     if let Some(b) = current() {
         b.emit(ev);
+    }
+}
+
+/// Exécute `f` plus tard sur le thread UI (file du répartiteur).
+pub(crate) fn post(f: Box<dyn FnOnce() + Send + 'static>) {
+    if let Some(b) = current() {
+        b.dispatcher.invoke(f);
     }
 }
 
@@ -516,6 +527,33 @@ impl Backend for WinUiBackend {
         callback(crate::canvas::clipboard_get(self.any_hwnd()))
     }
 
+    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
+        let root = self.parent_window(parent).and_then(|w| xaml::ui(w.root()).ok()?.XamlRoot().ok());
+        if let Err(e) = crate::system::show_dialog(root, dialog, done) {
+            eprintln!("NativeUI : dialogue impossible : {e}");
+        }
+    }
+
+    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+        let owner = self.parent_window(parent).and_then(|w| w.hwnd().ok()).unwrap_or_else(|| self.any_hwnd());
+        // Boîte modale : la boucle de messages tourne pendant `Show`.
+        let paths = crate::system::pick(owner, &dialog);
+        FILE_DONE.with(|d| *d.borrow_mut() = Some(done));
+        post(Box::new(move || {
+            if let Some(done) = FILE_DONE.with(|d| d.borrow_mut().take()) {
+                done(paths);
+            }
+        }));
+    }
+
+    fn move_to_trash(&self, path: &Path) -> Result<(), String> {
+        crate::system::move_to_trash(self.any_hwnd(), path)
+    }
+
+    fn reveal_in_file_manager(&self, path: &Path) -> Result<(), String> {
+        crate::system::reveal(path)
+    }
+
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
         let w = self
             .entries
@@ -531,6 +569,14 @@ impl Backend for WinUiBackend {
 
 /// Copie la zone client d'une fenêtre (`PrintWindow`, rendu composé inclus).
 impl WinUiBackend {
+    /// Fenêtre de `id`, sinon la première fenêtre ouverte.
+    fn parent_window(&self, id: Option<WidgetId>) -> Option<Rc<WinWindow>> {
+        let entries = self.entries.borrow();
+        id.and_then(|id| entries.get(&id))
+            .and_then(|e| e.window.clone())
+            .or_else(|| entries.values().find_map(|e| e.window.clone()))
+    }
+
     /// Fenêtre propriétaire du presse-papiers (n'importe quelle fenêtre de l'app).
     fn any_hwnd(&self) -> HWND {
         self.entries

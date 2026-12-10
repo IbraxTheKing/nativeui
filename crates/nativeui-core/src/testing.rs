@@ -2,11 +2,14 @@
 //! jeux de capacités représentatifs de chaque OS.
 
 use std::cell::{Cell, RefCell};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use nativeui_platform::*;
+
+pub type DialogDone = Box<dyn FnOnce(DialogResponse)>;
+pub type FileDialogDone = Box<dyn FnOnce(Vec<PathBuf>)>;
 
 /// Backend sans affichage : enregistre tout ce qu'il reçoit.
 pub struct RecordingBackend {
@@ -16,11 +19,17 @@ pub struct RecordingBackend {
     next_timer: Cell<u64>,
     /// Presse-papiers simulé.
     pub clipboard: RefCell<Option<String>>,
+    /// Dialogues ouverts, en attente d'une réponse ([`RecordingBackend::answer_dialog`]).
+    pub dialogs: RefCell<Vec<(Dialog, DialogDone)>>,
+    /// Sélecteurs de fichiers ouverts ([`RecordingBackend::answer_file_dialog`]).
+    pub file_dialogs: RefCell<Vec<(FileDialog, FileDialogDone)>>,
+    /// Chemins mis à la corbeille (supprimés pour de bon par ce backend).
+    pub trashed: RefCell<Vec<PathBuf>>,
 }
 
 impl RecordingBackend {
     pub fn new(caps: Capabilities) -> Rc<Self> {
-        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None) })
+        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()) })
     }
 
     /// Simule une action utilisateur.
@@ -28,6 +37,34 @@ impl RecordingBackend {
         let sink = self.sink.borrow().clone();
         if let Some(s) = sink {
             s(event);
+        }
+    }
+
+    /// Titre du plus ancien dialogue ouvert.
+    pub fn dialog_title(&self) -> Option<String> {
+        self.dialogs.borrow().first().map(|(d, _)| d.title.clone())
+    }
+
+    /// Répond au plus ancien dialogue ouvert. Renvoie `false` s'il n'y en a pas.
+    pub fn answer_dialog(&self, button: Option<usize>, text: &str) -> bool {
+        let first = { let mut d = self.dialogs.borrow_mut(); (!d.is_empty()).then(|| d.remove(0)) };
+        match first {
+            Some((_, done)) => {
+                done(DialogResponse { button, text: text.into() });
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn answer_file_dialog(&self, paths: Vec<PathBuf>) -> bool {
+        let first = { let mut d = self.file_dialogs.borrow_mut(); (!d.is_empty()).then(|| d.remove(0)) };
+        match first {
+            Some((_, done)) => {
+                done(paths);
+                true
+            }
+            None => false,
         }
     }
 
@@ -73,6 +110,21 @@ impl Backend for RecordingBackend {
     fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
         let text = self.clipboard.borrow().clone();
         callback(text)
+    }
+    fn show_dialog(&self, _parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
+        self.dialogs.borrow_mut().push((dialog, done));
+    }
+    fn show_file_dialog(&self, _parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+        self.file_dialogs.borrow_mut().push((dialog, done));
+    }
+    fn move_to_trash(&self, path: &Path) -> Result<(), String> {
+        let r = if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
+        r.map_err(|e| e.to_string())?;
+        self.trashed.borrow_mut().push(path.to_path_buf());
+        Ok(())
+    }
+    fn reveal_in_file_manager(&self, _path: &Path) -> Result<(), String> {
+        Ok(())
     }
 }
 

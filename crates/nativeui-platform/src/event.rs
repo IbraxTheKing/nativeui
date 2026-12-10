@@ -28,6 +28,10 @@ pub enum UiEvent {
     /// Bouton de fermeture d'un onglet : la couche métier décide (document
     /// modifié…) et retire l'onglet elle-même.
     TabCloseRequested(WidgetId, usize),
+    /// Clic droit (ou touche Menu, Maj+F10) sur une `ItemList` ou un
+    /// `Canvas` : ligne visée (listes) et point en pixels logiques du widget.
+    /// La couche métier répond par `Prop::PopupMenu`.
+    ContextMenuRequested { id: WidgetId, row: Option<usize>, x: f32, y: f32 },
 
     // ── Canvas ──────────────────────────────────────────────
     /// Nouvelle taille du canvas, en pixels logiques.
@@ -69,6 +73,7 @@ impl UiEvent {
             | UiEvent::TextInput(id, _)
             | UiEvent::FocusChanged(id, _) => *id,
             UiEvent::Resized { window, .. } => *window,
+            UiEvent::ContextMenuRequested { id, .. } => *id,
         }
     }
 }

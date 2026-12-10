@@ -16,11 +16,12 @@ mod classes;
 mod extra;
 mod util;
 mod window;
+mod system;
 mod workbench;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -33,7 +34,7 @@ use objc2_app_kit::*;
 use objc2_foundation::{NSDictionary, NSEdgeInsets, NSPoint, NSProcessInfo, NSSize, NSTimer};
 
 use nativeui_platform::{
-    Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dispatcher, EventSink, GlassStyle,
+    Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, GlassStyle,
     Margins, Menu, MenuEntry, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, SplitPane, TabItem, TextStyle,
     TimerToken, Tone, UiEvent, VibrancyKind, WidgetId, WidgetKind,
 };
@@ -152,6 +153,24 @@ pub struct AppKitBackend {
     /// cibles de leurs entrées (`NSMenuItem.target` est une référence faible).
     menus: RefCell<Option<(WidgetId, Vec<Menu>)>>,
     menu_targets: RefCell<Vec<Retained<Target>>>,
+    /// Cibles du dernier menu contextuel.
+    popup_targets: RefCell<Vec<Retained<Target>>>,
+}
+
+thread_local! {
+    /// Menu contextuel en cours d'ouverture (`menuNeedsUpdate:`) : un
+    /// `Prop::PopupMenu` reçu pendant ce temps le remplit au lieu d'ouvrir
+    /// un second menu.
+    static OPENING: RefCell<Option<(WidgetId, Retained<NSMenu>)>> = const { RefCell::new(None) };
+    static SINK: RefCell<Option<Rc<dyn Fn(UiEvent)>>> = const { RefCell::new(None) };
+}
+
+/// Appelé par le délégué du menu d'une liste juste avant son affichage.
+pub(crate) fn context_menu_opening(id: WidgetId, menu: &NSMenu, row: Option<usize>, x: f32, y: f32) {
+    let Some(emit) = SINK.with(|s| s.borrow().clone()) else { return };
+    OPENING.with(|o| *o.borrow_mut() = Some((id, menu.retain())));
+    emit(UiEvent::ContextMenuRequested { id, row, x, y });
+    OPENING.with(|o| *o.borrow_mut() = None);
 }
 
 impl AppKitBackend {
@@ -169,7 +188,17 @@ impl AppKitBackend {
             major: macos_major(),
             menus: RefCell::new(None),
             menu_targets: RefCell::new(Vec::new()),
+            popup_targets: RefCell::new(Vec::new()),
         }))
+    }
+
+    /// Fenêtre de `id`, sinon la première fenêtre ouverte.
+    fn parent_window(&self, id: Option<WidgetId>) -> Option<Retained<NSWindow>> {
+        let entries = self.entries.borrow();
+        id.and_then(|id| entries.get(&id))
+            .and_then(|e| e.window.clone())
+            .or_else(|| entries.values().find_map(|e| e.window.clone()))
+            .map(|w| w.window.retain())
     }
 
     fn emitter(&self) -> Rc<dyn Fn(UiEvent)> {
@@ -867,6 +896,17 @@ impl AppKitBackend {
                 }
             }
             Prop::CaretRect(..) => {}
+            Prop::PopupMenu { menu, x, y } => {
+                let target = e.inner.clone().unwrap_or_else(|| v.clone());
+                drop(entries);
+                self.popup_menu(id, &target, &menu, x, y);
+                return;
+            }
+            Prop::Compact(on) => {
+                if let Some(t) = e.inner.as_deref().and_then(|i| i.downcast_ref::<NSTableView>()) {
+                    t.setRowHeight(if on { 22.0 } else { 26.0 });
+                }
+            }
             Prop::Focus => match &e.canvas {
                 Some(c) => c.focus(),
                 None => {
@@ -1054,6 +1094,27 @@ impl AppKitBackend {
         }
     }
 
+    /// Remplit le menu contextuel en cours d'ouverture, ou ouvre `menu` au
+    /// point `(x, y)` de `view` au tour suivant de la boucle (le suivi d'un
+    /// menu est bloquant : pas pendant le traitement d'un évènement).
+    fn popup_menu(&self, id: WidgetId, view: &NSView, menu: &Menu, x: f32, y: f32) {
+        let mut targets = Vec::new();
+        let opening = OPENING.with(|o| o.borrow().clone()).filter(|(w, _)| *w == id);
+        match opening {
+            Some((_, m)) => self.fill_menu(&m, &menu.entries, id, &mut targets),
+            None => {
+                let m = NSMenu::new(self.mtm);
+                self.fill_menu(&m, &menu.entries, id, &mut targets);
+                let view = view.retain();
+                let block = RcBlock::new(move |_t: NonNull<NSTimer>| {
+                    m.popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(x as f64, y as f64), Some(&view));
+                });
+                unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
+            }
+        }
+        *self.popup_targets.borrow_mut() = targets;
+    }
+
     fn fill_menu(&self, menu: &NSMenu, entries: &[MenuEntry], window: WidgetId, targets: &mut Vec<Retained<Target>>) {
         let mtm = self.mtm;
         for e in entries {
@@ -1236,6 +1297,7 @@ impl Backend for AppKitBackend {
 
     fn set_event_sink(&self, sink: EventSink) {
         *self.sink.borrow_mut() = Some(sink);
+        SINK.with(|s| *s.borrow_mut() = Some(self.emitter()));
     }
 
     fn apply(&self, mutation: Mutation) {
@@ -1298,6 +1360,22 @@ impl Backend for AppKitBackend {
         ) {
             self.app.postEvent_atStart(&ev, true);
         }
+    }
+
+    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
+        system::show_dialog(self.mtm, self.parent_window(parent), dialog, done);
+    }
+
+    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+        system::show_file_dialog(self.mtm, self.parent_window(parent), dialog, done);
+    }
+
+    fn move_to_trash(&self, path: &Path) -> Result<(), String> {
+        system::move_to_trash(path)
+    }
+
+    fn reveal_in_file_manager(&self, path: &Path) -> Result<(), String> {
+        system::reveal(path)
     }
 
     fn start_timer(&self, interval_ms: u64, callback: Box<dyn FnMut() -> bool>) -> TimerToken {
