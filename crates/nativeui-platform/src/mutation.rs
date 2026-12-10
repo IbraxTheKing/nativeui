@@ -183,6 +183,15 @@ pub enum Prop {
     /// Donne le focus clavier au widget (action ponctuelle).
     Focus,
 
+    // ── Menus contextuels ───────────────────────────────────
+    /// Ouvre un menu contextuel natif au point `(x, y)` du widget, en pixels
+    /// logiques (action ponctuelle, en général en réponse à
+    /// `UiEvent::ContextMenuRequested`). Les entrées remontent en
+    /// `UiEvent::ActionTriggered(widget, id)`.
+    PopupMenu { menu: Menu, x: f32, y: f32 },
+    /// Lignes d'une `ItemList` serrées (arborescences d'IDE) plutôt qu'aérées.
+    Compact(bool),
+
     /// Classes de style libres (échappatoire spécifique au backend).
     StyleClass(String),
 }

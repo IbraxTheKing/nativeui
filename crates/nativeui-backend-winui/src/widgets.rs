@@ -394,8 +394,10 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                     ));
                 }
             })?;
+            let context = crate::system::list_context(&l, id)?;
             let mut e = Entry::new(kind, l)?;
             e._revokers.push(changed);
+            e._revokers.push(context);
             e
         }
         WidgetKind::Separator => {
@@ -893,6 +895,19 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 c.set_captured(list);
             }
         }
+        Prop::PopupMenu { menu, x, y } => {
+            if let Ok(u) = el.cast::<UIElement>() {
+                crate::system::popup_menu(&u, id, &menu, x, y)?;
+            }
+        }
+        Prop::Compact(on) => {
+            if let Ok(ic) = el.cast::<IItemsControl>() {
+                match on.then(|| xaml::style("Nui.ListItem.Compact")).flatten() {
+                    Some(st) => ic.SetItemContainerStyle(&st)?,
+                    None => ic.SetItemContainerStyle(None::<&Style>)?,
+                }
+            }
+        }
         Prop::Focus => match &e.canvas {
             Some(c) => c.focus()?,
             None => {
@@ -937,16 +952,18 @@ fn set_list_items(el: &UIElement, items: &[ListItem]) -> Result<()> {
     let selected = sel.SelectedIndex()?;
     let v = xaml::items(el)?;
     v.Clear()?;
-    for it in items {
+    for (n, it) in items.iter().enumerate() {
         let row = StackPanel::new()?;
+        // Repère de ligne pour les menus contextuels (`system::row_of`).
+        xaml::fe(&row)?.SetName(&format!("nuirow-{n}"))?;
         let sp = row.cast::<IStackPanel>()?;
         sp.SetOrientation(crate::bindings::Orientation::Horizontal)?;
         sp.SetSpacing(12.0)?;
         xaml::fe(&row)?.SetMargin(Thickness {
-            left: it.indent as f64 * 18.0,
-            top: 4.0,
+            left: it.indent as f64 * 16.0,
+            top: 2.0,
             right: 0.0,
-            bottom: 4.0,
+            bottom: 2.0,
         })?;
         if let Some(icon) = it.icon {
             let i = xaml::icon(icon.segoe_fluent_glyph(), 16.0)?;

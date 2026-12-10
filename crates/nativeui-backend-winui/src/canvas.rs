@@ -438,6 +438,9 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
         };
         sh.pressed.store(button_code(button), Ordering::Relaxed);
         emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Down, x, y, button, clicks, modifiers: mods(&a) }));
+        if button == MouseButton::Secondary {
+            emit(UiEvent::ContextMenuRequested { id, row: None, x, y });
+        }
         let _ = a.SetHandled(true);
     })?);
     let sh = shared.clone();

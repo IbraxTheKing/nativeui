@@ -70,6 +70,7 @@ pub(crate) fn create(
         WidgetKind::ItemList => {
             let l = gtk::ListBox::new();
             l.add_css_class("navigation-sidebar");
+            crate::system::list_context(&l, id, emit.clone());
             let (e, s) = (emit, suppress);
             l.connect_row_selected(move |_, row| {
                 if !s.get() {

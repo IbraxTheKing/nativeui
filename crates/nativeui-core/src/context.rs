@@ -37,6 +37,8 @@ struct Inner {
     handlers: RefCell<HashMap<WidgetId, EventHandler>>,
     windows: RefCell<Vec<WidgetId>>,
     quit_on_last_window_closed: Cell<bool>,
+    /// Fenêtres dont la fermeture est décidée par la couche métier.
+    guarded: RefCell<Vec<WidgetId>>,
 }
 
 #[derive(Clone)]
@@ -61,6 +63,7 @@ impl Context {
                 handlers: RefCell::new(HashMap::new()),
                 windows: RefCell::new(Vec::new()),
                 quit_on_last_window_closed: Cell::new(true),
+                guarded: RefCell::new(Vec::new()),
             }),
         };
         let weak = Rc::downgrade(&ctx.inner);
@@ -268,7 +271,9 @@ impl Context {
             h(&event);
         }
         if let UiEvent::CloseRequested(w) = event {
-            self.close_window(w);
+            if !self.inner.guarded.borrow().contains(&w) {
+                self.close_window(w);
+            }
         }
     }
 
@@ -278,7 +283,19 @@ impl Context {
         self.inner.backend.apply(Mutation::Present { window });
     }
 
+    /// Avec `true`, une demande de fermeture de `window` par l'utilisateur
+    /// ne ferme plus la fenêtre : la couche métier décide (documents non
+    /// enregistrés…) et appelle [`Context::close_window`].
+    pub fn set_close_guard(&self, window: WidgetId, guarded: bool) {
+        let mut g = self.inner.guarded.borrow_mut();
+        g.retain(|w| *w != window);
+        if guarded {
+            g.push(window);
+        }
+    }
+
     pub fn close_window(&self, window: WidgetId) {
+        self.inner.guarded.borrow_mut().retain(|w| *w != window);
         if !self.exists(window) {
             return;
         }

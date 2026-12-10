@@ -191,12 +191,51 @@ pub struct ListWidget {
     id: WidgetId,
     current: Rc<RefCell<Option<usize>>>,
     changed: Signal<Option<usize>>,
+    context_menu: Signal<(Option<usize>, f32, f32)>,
+    popup: crate::system::PopupActions,
 }
 
 impl ListWidget {
     pub fn new() -> Self {
-        let (id, current, changed) = selection_widget(WidgetKind::ItemList);
-        Self { id, current, changed }
+        let c = ctx();
+        let id = c.create(WidgetKind::ItemList);
+        let current = Rc::new(RefCell::new(None));
+        let changed = Signal::new();
+        let context_menu = Signal::new();
+        let popup = crate::system::PopupActions::default();
+        let (cur, sig, menu, pop) = (current.clone(), changed.clone(), context_menu.clone(), popup.clone());
+        c.on_event(
+            id,
+            Rc::new(move |e| match e {
+                UiEvent::SelectionChanged(_, i) => {
+                    *cur.borrow_mut() = *i;
+                    sig.emit(i);
+                }
+                UiEvent::ContextMenuRequested { row, x, y, .. } => menu.emit(&(*row, *x, *y)),
+                UiEvent::ActionTriggered(_, aid) => {
+                    pop.trigger(aid);
+                }
+                _ => {}
+            }),
+        );
+        Self { id, current, changed, context_menu, popup }
+    }
+
+    /// Clic droit, touche Menu ou Maj+F10 : ligne visée et point dans la
+    /// liste ; répondre par [`ListWidget::popup_menu`]. La sélection ne
+    /// change pas.
+    pub fn context_menu_requested(&self) -> &Signal<(Option<usize>, f32, f32)> {
+        &self.context_menu
+    }
+
+    /// Ouvre un menu contextuel natif au point `(x, y)` de la liste.
+    pub fn popup_menu(&self, menu: &crate::Menu, x: f32, y: f32) {
+        self.popup.popup(self.id, menu, x, y);
+    }
+
+    /// Lignes serrées, pour les arborescences d'IDE.
+    pub fn set_compact(&self, compact: bool) {
+        ctx().set(self.id, Prop::Compact(compact));
     }
 
     pub fn set_items(&self, items: Vec<ListItem>) {

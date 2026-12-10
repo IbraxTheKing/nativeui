@@ -44,6 +44,8 @@ struct CanvasState {
     key_pressed: Signal<KeyEvent>,
     text_input: Signal<String>,
     focus_changed: Signal<bool>,
+    context_menu: Signal<(f32, f32)>,
+    popup: crate::system::PopupActions,
     last_ops: RefCell<Option<Arc<Vec<DrawOp>>>>,
 }
 
@@ -82,10 +84,25 @@ impl Canvas {
                     s.focused.set(*f);
                     s.focus_changed.emit(f);
                 }
+                UiEvent::ContextMenuRequested { x, y, .. } => s.context_menu.emit(&(*x, *y)),
+                UiEvent::ActionTriggered(_, aid) => {
+                    s.popup.trigger(aid);
+                }
                 _ => {}
             }),
         );
         Self { id, state }
+    }
+
+    /// Clic droit (ou touche Menu) : point visé ; répondre par
+    /// [`Canvas::popup_menu`].
+    pub fn context_menu_requested(&self) -> &Signal<(f32, f32)> {
+        &self.state.context_menu
+    }
+
+    /// Ouvre un menu contextuel natif au point `(x, y)`.
+    pub fn popup_menu(&self, menu: &crate::Menu, x: f32, y: f32) {
+        self.state.popup.popup(self.id, menu, x, y);
     }
 
     /// Police du texte (une seule par canvas). Les dimensions mesurées

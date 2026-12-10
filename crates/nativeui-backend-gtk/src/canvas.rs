@@ -332,6 +332,9 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
                             modifiers,
                         },
                     ));
+                    if down && button == MouseButton::Secondary {
+                        e(UiEvent::ContextMenuRequested { id, row: None, x: x as f32, y: y as f32 });
+                    }
                     glib::Propagation::Stop
                 }
                 gdk::EventType::MotionNotify => {

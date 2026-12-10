@@ -47,6 +47,18 @@ pub enum StandardIcon {
     Close,
     Build,
     SplitView,
+    /// Fichier source (code).
+    FileCode,
+    FileImage,
+    /// Fichier de configuration ou de données (JSON, TOML, YAML, XML…).
+    FileConfig,
+    /// Texte, Markdown, documentation.
+    FileText,
+    FileArchive,
+    NewFolder,
+    Copy,
+    /// Tout replier (arborescences).
+    CollapseAll,
 }
 
 impl StandardIcon {
@@ -96,6 +108,14 @@ impl StandardIcon {
             Close => "window-close-symbolic",
             Build => "system-run-symbolic",
             SplitView => "view-dual-symbolic",
+            FileCode => "nativeui-file-code-symbolic",
+            FileImage => "image-x-generic-symbolic",
+            FileConfig => "nativeui-file-config-symbolic",
+            FileText => "x-office-document-symbolic",
+            FileArchive => "package-x-generic-symbolic",
+            NewFolder => "folder-new-symbolic",
+            Copy => "edit-copy-symbolic",
+            CollapseAll => "nativeui-collapse-all-symbolic",
         }
     }
 
@@ -145,6 +165,14 @@ impl StandardIcon {
             Close => "xmark",
             Build => "hammer",
             SplitView => "rectangle.split.2x1",
+            FileCode => "chevron.left.forwardslash.chevron.right",
+            FileImage => "photo",
+            FileConfig => "gearshape.2",
+            FileText => "doc.plaintext",
+            FileArchive => "archivebox",
+            NewFolder => "folder.badge.plus",
+            Copy => "doc.on.doc",
+            CollapseAll => "arrow.up.and.line.horizontal.and.arrow.down",
         }
     }
 
@@ -194,6 +222,14 @@ impl StandardIcon {
             Close => '\u{E711}',
             Build => '\u{E90F}',
             SplitView => '\u{E89F}',
+            FileCode => '\u{E943}',
+            FileImage => '\u{EB9F}',
+            FileConfig => '\u{E713}',
+            FileText => '\u{E7C3}',
+            FileArchive => '\u{E7B8}',
+            NewFolder => '\u{E8F4}',
+            Copy => '\u{E8C8}',
+            CollapseAll => '\u{E70E}',
         }
     }
 }

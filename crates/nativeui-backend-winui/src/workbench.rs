@@ -290,6 +290,40 @@ fn virtual_key(k: Key) -> Option<VirtualKey> {
     })
 }
 
+/// « Ctrl+Maj+P » : libellé d'un raccourci affiché dans un menu.
+fn shortcut_label(sc: Shortcut) -> String {
+    let mut s = String::new();
+    if sc.primary {
+        s.push_str("Ctrl+");
+    }
+    if sc.shift {
+        s.push_str("Maj+");
+    }
+    if sc.alt {
+        s.push_str("Alt+");
+    }
+    s.push_str(&match sc.key {
+        Key::Char(c) => c.to_uppercase().to_string(),
+        Key::F(n) => format!("F{n}"),
+        Key::Enter => "Entrée".into(),
+        Key::Escape => "Échap".into(),
+        Key::Tab => "Tab".into(),
+        Key::Delete => "Suppr".into(),
+        Key::Backspace => "Retour arrière".into(),
+        Key::Space => "Espace".into(),
+        Key::Left => "Gauche".into(),
+        Key::Right => "Droite".into(),
+        Key::Up => "Haut".into(),
+        Key::Down => "Bas".into(),
+        Key::Home => "Début".into(),
+        Key::End => "Fin".into(),
+        Key::PageUp => "Pg préc".into(),
+        Key::PageDown => "Pg suiv".into(),
+        Key::Insert => "Inser".into(),
+    });
+    s
+}
+
 fn accelerator(sc: Shortcut) -> Result<Option<KeyboardAccelerator>> {
     let Some(key) = virtual_key(sc.key) else { return Ok(None) };
     let a = KeyboardAccelerator::new()?;
@@ -315,6 +349,27 @@ fn fill_flyout(
     window: WidgetId,
     rv: &mut Vec<EventRevoker>,
 ) -> Result<()> {
+    fill_flyout_with(out, entries, window, rv, true)
+}
+
+/// Menu contextuel : raccourcis affichés mais pas actifs (ils le sont déjà
+/// dans la barre de menus ou dans le widget).
+pub(crate) fn fill_flyout_display(
+    out: &IVector<MenuFlyoutItemBase>,
+    entries: &[MenuEntry],
+    target: WidgetId,
+    rv: &mut Vec<EventRevoker>,
+) -> Result<()> {
+    fill_flyout_with(out, entries, target, rv, false)
+}
+
+fn fill_flyout_with(
+    out: &IVector<MenuFlyoutItemBase>,
+    entries: &[MenuEntry],
+    window: WidgetId,
+    rv: &mut Vec<EventRevoker>,
+    live_shortcuts: bool,
+) -> Result<()> {
     for e in entries {
         match e {
             MenuEntry::Separator => out.Append(&MenuFlyoutSeparator::new()?.cast::<MenuFlyoutItemBase>()?)?,
@@ -322,7 +377,7 @@ fn fill_flyout(
                 let sub = MenuFlyoutSubItem::new()?;
                 let si = sub.cast::<IMenuFlyoutSubItem>()?;
                 si.SetText(&m.title)?;
-                fill_flyout(&si.Items()?, &m.entries, window, rv)?;
+                fill_flyout_with(&si.Items()?, &m.entries, window, rv, live_shortcuts)?;
                 out.Append(&sub.cast::<MenuFlyoutItemBase>()?)?;
             }
             MenuEntry::Item(item) => {
@@ -333,8 +388,12 @@ fn fill_flyout(
                 let aid = item.id.clone();
                 rv.push(i.Click(move |_, _| emit(UiEvent::ActionTriggered(window, aid.clone())))?);
                 if let Some(sc) = item.shortcut {
-                    if let Some(a) = accelerator(sc)? {
-                        xaml::ui(&mi)?.KeyboardAccelerators()?.Append(&a)?;
+                    if live_shortcuts {
+                        if let Some(a) = accelerator(sc)? {
+                            xaml::ui(&mi)?.KeyboardAccelerators()?.Append(&a)?;
+                        }
+                    } else {
+                        i.SetKeyboardAcceleratorTextOverride(&shortcut_label(sc))?;
                     }
                 }
                 out.Append(&mi.cast::<MenuFlyoutItemBase>()?)?;
