@@ -968,6 +968,9 @@ fn set_list_items(el: &UIElement, items: &[ListItem]) -> Result<()> {
         if let Some(icon) = it.icon {
             let i = xaml::icon(icon.segoe_fluent_glyph(), 16.0)?;
             xaml::fe(&i)?.SetVerticalAlignment(VerticalAlignment::Center)?;
+            if let Some(c) = it.tint {
+                i.cast::<crate::bindings::IIconElement>()?.SetForeground(&xaml::solid(c)?)?;
+            }
             xaml::append(&row, &i)?;
         }
         let col = StackPanel::new()?;

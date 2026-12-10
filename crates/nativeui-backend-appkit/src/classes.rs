@@ -231,6 +231,9 @@ fn sidebar_cell(mtm: MainThreadMarker, item: &NavItem) -> Retained<NSView> {
 
     if let Some(img) = item.icon.and_then(|i| symbol(i.sf_symbol())) {
         let iv = NSImageView::imageViewWithImage(&img, mtm);
+        if let Some(c) = item.tint {
+            iv.setContentTintColor(Some(&crate::util::color(c)));
+        }
         row.addArrangedSubview(&iv);
         unsafe { cell.setImageView(Some(&iv)) };
     }
