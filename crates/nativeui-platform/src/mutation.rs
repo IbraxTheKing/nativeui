@@ -99,6 +99,10 @@ pub enum Prop {
     GridCell { row: i32, column: i32, row_span: i32, column_span: i32 },
     RowSpacing(i32),
     ColumnSpacing(i32),
+    /// Ajouts et retraits d'enfants animés selon la convention de l'OS
+    /// (listes vivantes) : glissement Fluent sous Windows, fondu sous macOS
+    /// et GNOME. Ignoré quand l'utilisateur a réduit les animations.
+    AnimatedChildren(bool),
 
     // ── Structure de fenêtre (voir `navigation.rs`) ──────────
     /// Entrées de la barre latérale (haut) et de pied (bas).

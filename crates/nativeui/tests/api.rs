@@ -146,3 +146,12 @@ fn grid_set_cell_moves_child_in_place() {
     }));
     assert!(log.contains(&Mutation::Insert { parent: g.widget_id(), child: c.widget_id(), index: 1 }));
 }
+
+#[test]
+fn list_view_asks_for_native_row_animations() {
+    let (_app, b) = app();
+    let model = ListModel::from_vec(vec!["a".to_string()]);
+    let view = ListView::new(&model, |s: &String| Label::new(s));
+    let log = b.take_log();
+    assert!(log.contains(&Mutation::Set { id: view.widget_id(), prop: Prop::AnimatedChildren(true) }));
+}

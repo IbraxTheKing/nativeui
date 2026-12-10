@@ -191,3 +191,13 @@ pub(crate) fn same(a: &impl Interface, b: &impl Interface) -> bool {
         _ => false,
     }
 }
+
+/// Collection de transitions XAML (`TransitionCollection`).
+pub(crate) fn transitions(list: &[Transition]) -> Result<TransitionCollection> {
+    let c = TransitionCollection::new()?;
+    let v: windows_collections::IVector<Transition> = c.cast()?;
+    for t in list {
+        v.Append(t)?;
+    }
+    Ok(c)
+}

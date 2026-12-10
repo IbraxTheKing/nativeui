@@ -219,6 +219,52 @@ impl windows_core::RuntimeName for AcrylicBrush {
 }
 unsafe impl Send for AcrylicBrush {}
 unsafe impl Sync for AcrylicBrush {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AddDeleteThemeTransition(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    AddDeleteThemeTransition,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(AddDeleteThemeTransition, Transition, DependencyObject);
+impl AddDeleteThemeTransition {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<
+        R,
+        F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            AddDeleteThemeTransition,
+            windows_core::imp::IGenericFactory,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for AddDeleteThemeTransition {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IAddDeleteThemeTransition>();
+}
+unsafe impl windows_core::Interface for AddDeleteThemeTransition {
+    type Vtable = <IAddDeleteThemeTransition as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IAddDeleteThemeTransition as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for AddDeleteThemeTransition {
+    type Target = IAddDeleteThemeTransition;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for AddDeleteThemeTransition {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Media.Animation.AddDeleteThemeTransition";
+}
+unsafe impl Send for AddDeleteThemeTransition {}
+unsafe impl Sync for AddDeleteThemeTransition {}
 pub struct AnalyticsInfo;
 impl AnalyticsInfo {
     pub fn VersionInfo() -> windows_core::Result<AnalyticsVersionInfo> {
@@ -3378,6 +3424,84 @@ impl windows_core::RuntimeName for ContentIslandEnvironment {
 }
 unsafe impl Send for ContentIslandEnvironment {}
 unsafe impl Sync for ContentIslandEnvironment {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContentThemeTransition(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    ContentThemeTransition,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(ContentThemeTransition, Transition, DependencyObject);
+impl ContentThemeTransition {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<
+        R,
+        F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            ContentThemeTransition,
+            windows_core::imp::IGenericFactory,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    pub fn HorizontalOffsetProperty() -> windows_core::Result<DependencyProperty> {
+        Self::IContentThemeTransitionStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).HorizontalOffsetProperty)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    pub fn VerticalOffsetProperty() -> windows_core::Result<DependencyProperty> {
+        Self::IContentThemeTransitionStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).VerticalOffsetProperty)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IContentThemeTransitionStatics<
+        R,
+        F: FnOnce(&IContentThemeTransitionStatics) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            ContentThemeTransition,
+            IContentThemeTransitionStatics,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for ContentThemeTransition {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IContentThemeTransition>();
+}
+unsafe impl windows_core::Interface for ContentThemeTransition {
+    type Vtable = <IContentThemeTransition as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IContentThemeTransition as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ContentThemeTransition {
+    type Target = IContentThemeTransition;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ContentThemeTransition {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Media.Animation.ContentThemeTransition";
+}
+unsafe impl Send for ContentThemeTransition {}
+unsafe impl Sync for ContentThemeTransition {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ContextMenuEventArgs(windows_core::IUnknown);
@@ -7346,6 +7470,15 @@ pub struct IAcrylicBrushStatics2_Vtbl {
         *mut core::ffi::c_void,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IAddDeleteThemeTransition,
+    IAddDeleteThemeTransition_Vtbl,
+    0x3728595e_0ea2_524b_9348_86cfb860a0ff
+);
+#[repr(C)]
+pub struct IAddDeleteThemeTransition_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
 }
 windows_core::imp::define_winrt_interface!(
     IAnalyticsInfoStatics,
@@ -12179,6 +12312,80 @@ windows_core::imp::define_winrt_interface!(
 #[repr(C)]
 pub struct IContentIslandEnvironment_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IContentThemeTransition,
+    IContentThemeTransition_Vtbl,
+    0xdff47071_cc51_556c_a3fe_8bbb4cba6195
+);
+impl IContentThemeTransition {
+    pub fn HorizontalOffset(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).HorizontalOffset)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetHorizontalOffset(&self, value: f64) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetHorizontalOffset)(
+                windows_core::Interface::as_raw(self),
+                value,
+            )
+            .ok()
+        }
+    }
+    pub fn VerticalOffset(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).VerticalOffset)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetVerticalOffset(&self, value: f64) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetVerticalOffset)(
+                windows_core::Interface::as_raw(self),
+                value,
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IContentThemeTransition_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub HorizontalOffset:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetHorizontalOffset:
+        unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub VerticalOffset:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetVerticalOffset:
+        unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IContentThemeTransitionStatics,
+    IContentThemeTransitionStatics_Vtbl,
+    0x95cda8b1_6667_56e3_be40_866eef53663c
+);
+#[repr(C)]
+pub struct IContentThemeTransitionStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub HorizontalOffsetProperty: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub VerticalOffsetProperty: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IContextMenuEventArgs,
@@ -23450,6 +23657,53 @@ windows_core::imp::define_winrt_interface!(
 #[repr(C)]
 pub struct IRectangleGeometry_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IRepositionThemeTransition,
+    IRepositionThemeTransition_Vtbl,
+    0x7728e3f0_24b1_5484_824a_c0b41c2745d5
+);
+impl IRepositionThemeTransition {
+    pub fn IsStaggeringEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsStaggeringEnabled)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetIsStaggeringEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsStaggeringEnabled)(
+                windows_core::Interface::as_raw(self),
+                value,
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IRepositionThemeTransition_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub IsStaggeringEnabled:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsStaggeringEnabled:
+        unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IRepositionThemeTransitionStatics,
+    IRepositionThemeTransitionStatics_Vtbl,
+    0xc70a0f9a_485e_53bb_ad3c_8b41b6788bf9
+);
+#[repr(C)]
+pub struct IRepositionThemeTransitionStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub IsStaggeringEnabledProperty: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IResourceDictionary,
@@ -41010,6 +41264,74 @@ impl windows_core::RuntimeName for RectangleGeometry {
 unsafe impl Send for RectangleGeometry {}
 unsafe impl Sync for RectangleGeometry {}
 #[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RepositionThemeTransition(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    RepositionThemeTransition,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(RepositionThemeTransition, Transition, DependencyObject);
+impl RepositionThemeTransition {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<
+        R,
+        F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            RepositionThemeTransition,
+            windows_core::imp::IGenericFactory,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    pub fn IsStaggeringEnabledProperty() -> windows_core::Result<DependencyProperty> {
+        Self::IRepositionThemeTransitionStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IsStaggeringEnabledProperty)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IRepositionThemeTransitionStatics<
+        R,
+        F: FnOnce(&IRepositionThemeTransitionStatics) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            RepositionThemeTransition,
+            IRepositionThemeTransitionStatics,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for RepositionThemeTransition {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IRepositionThemeTransition>();
+}
+unsafe impl windows_core::Interface for RepositionThemeTransition {
+    type Vtable = <IRepositionThemeTransition as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IRepositionThemeTransition as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for RepositionThemeTransition {
+    type Target = IRepositionThemeTransition;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for RepositionThemeTransition {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Media.Animation.RepositionThemeTransition";
+}
+unsafe impl Send for RepositionThemeTransition {}
+unsafe impl Sync for RepositionThemeTransition {}
+#[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RequiresPointer(pub i32);
 impl RequiresPointer {
@@ -46319,6 +46641,27 @@ windows_core::imp::interface_hierarchy!(
     windows_core::IInspectable,
     windows_collections::IVector<Transition>
 );
+windows_core::imp::required_hierarchy!(
+    TransitionCollection,
+    windows_collections::IIterable<Transition>
+);
+impl TransitionCollection {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<
+        R,
+        F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            TransitionCollection,
+            windows_core::imp::IGenericFactory,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
 impl windows_core::RuntimeType for TransitionCollection {
     const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<
         Self,

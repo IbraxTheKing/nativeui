@@ -76,6 +76,8 @@ struct Entry {
     size_constraints: Vec<Retained<NSLayoutConstraint>>,
     insets: Margins,
     current_page: usize,
+    /// Les nouveaux enfants apparaissent en fondu (`Prop::AnimatedChildren`).
+    animated: bool,
     tone: Tone,
     material: NativeMaterial,
     radius: f64,
@@ -103,6 +105,7 @@ impl Entry {
             size_constraints: Vec::new(),
             insets: Margins::default(),
             current_page: 0,
+            animated: false,
             tone: Tone::Neutral,
             material: NativeMaterial::Solid,
             radius: 10.0,
@@ -617,6 +620,7 @@ impl AppKitBackend {
                     g.setColumnSpacing(s as f64);
                 }
             }
+            Prop::AnimatedChildren(a) => e.animated = a,
             Prop::Homogeneous(h) => {
                 if let Some(st) = e.stack() {
                     st.setDistribution(if h { NSStackViewDistribution::FillEqually } else { NSStackViewDistribution::Fill });
@@ -827,6 +831,10 @@ impl AppKitBackend {
                     s.insertArrangedSubview_atIndex(&cview, index as _);
                 }
                 self.apply_fill(parent, child);
+                let animated = self.entries.borrow().get(&parent).map(|p| p.animated).unwrap_or(false);
+                if animated && host.window().is_some() {
+                    appear(&cview, &host);
+                }
             }
             WidgetKind::Stack => {
                 host.addSubview(&cview);
@@ -1127,4 +1135,23 @@ impl Dispatcher for MainQueue {
     fn invoke(&self, f: Box<dyn FnOnce() + Send + 'static>) {
         dispatch2::DispatchQueue::main().exec_async(f);
     }
+}
+
+/// Apparition d'une ligne dans une liste vivante, à la manière d'AppKit :
+/// fondu et voisins qui glissent (animations implicites de mise en page).
+/// Rien quand « Réduire les animations » est activé.
+fn appear(view: &NSView, host: &NSView) {
+    if NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion() {
+        return;
+    }
+    view.setAlphaValue(0.0);
+    let (view, host) = (view.retain(), host.retain());
+    let block = RcBlock::new(move |ctx: NonNull<NSAnimationContext>| {
+        let ctx = unsafe { ctx.as_ref() };
+        ctx.setDuration(0.25);
+        ctx.setAllowsImplicitAnimation(true);
+        view.animator().setAlphaValue(1.0);
+        host.layoutSubtreeIfNeeded();
+    });
+    NSAnimationContext::runAnimationGroup(&block);
 }

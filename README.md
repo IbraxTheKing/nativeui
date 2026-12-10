@@ -80,6 +80,18 @@ Projets construits avec NativeUI : [`nativeui-designer`](../nativeui-designer)
 `Card`, `ScrollArea`, `StackedWidget`, `VBoxLayout`, `HBoxLayout`,
 `GridLayout`, `ListView<T>`, `MainWindow` (+ `Action`, pages, recherche).
 
+## Animations
+
+Chaque backend garde les transitions de son système, et toutes se coupent
+quand l'utilisateur réduit les animations :
+
+| Transition              | Windows (WinUI 3)                        | macOS (AppKit)                         | GNOME (libadwaita)              |
+|-------------------------|------------------------------------------|----------------------------------------|---------------------------------|
+| Changement de page      | entrée Fluent (fondu + glissement)       | immédiat, comme les apps Apple         | fondu enchaîné (`GtkStack`)     |
+| Barre latérale          | `NavigationView`                         | `NSSplitView`                          | `AdwOverlaySplitView`           |
+| Liste vivante (`ListView<T>`) | ajout/retrait + glissement des voisins | fondu + voisins qui glissent           | fondu                           |
+| Interrupteurs, boutons… | natifs                                   | natifs                                 | natifs                          |
+
 ## Contenu dynamique
 
 * `Property<T>` (`bind`, `map`, `zip`), `ListModel<T>` + `ListView<T>`

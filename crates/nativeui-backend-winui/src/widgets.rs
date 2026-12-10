@@ -131,11 +131,28 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             e.orientation = o;
             e
         }
-        WidgetKind::Grid | WidgetKind::Stack => {
+        WidgetKind::Grid => {
             let g = Grid::new()?;
             let mut e = Entry::new(kind, g.clone())?;
             e.host = Some(g);
             e
+        }
+        // Pile de pages : un ContentControl dont le contenu est la page
+        // courante ; ContentThemeTransition joue l'entrée de page Fluent
+        // (fondu + glissement vers le haut), coupée par Windows quand
+        // « Effets d'animation » est désactivé.
+        WidgetKind::Stack => {
+            let c = ContentControl::new()?;
+            let cc = c.cast::<IContentControl>()?;
+            let ctl = c.cast::<IControl>()?;
+            ctl.SetHorizontalContentAlignment(HorizontalAlignment::Stretch)?;
+            ctl.SetVerticalContentAlignment(VerticalAlignment::Stretch)?;
+            let t = ContentThemeTransition::new()?;
+            let ti = t.cast::<IContentThemeTransition>()?;
+            ti.SetHorizontalOffset(0.0)?;
+            ti.SetVerticalOffset(40.0)?;
+            cc.SetContentTransitions(&xaml::transitions(&[t.cast()?])?)?;
+            Entry::new(kind, c)?
         }
         WidgetKind::Card => {
             let b = Border::new()?;
@@ -630,6 +647,22 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 h.cast::<IGrid>()?.SetColumnSpacing(s.max(0) as f64)?;
             }
         }
+        // Listes vivantes : apparition / disparition et glissement des voisins
+        // Fluent (les mêmes transitions que ListView).
+        Prop::AnimatedChildren(a) => {
+            if let Some(h) = &e.host {
+                let p = h.cast::<IPanel>()?;
+                if a {
+                    let list = [
+                        AddDeleteThemeTransition::new()?.cast::<Transition>()?,
+                        RepositionThemeTransition::new()?.cast::<Transition>()?,
+                    ];
+                    p.SetChildrenTransitions(&xaml::transitions(&list)?)?;
+                } else {
+                    p.SetChildrenTransitions(None::<&TransitionCollection>)?;
+                }
+            }
+        }
         Prop::Homogeneous(h) => {
             e.homogeneous = h;
             return Ok(Effect::RelayoutSelf);
@@ -1018,14 +1051,15 @@ fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result<()> {
             }
         }
         WidgetKind::Stack => {
-            for (i, c) in e.children.iter().enumerate() {
-                if let Some(ce) = entries.get(c) {
-                    xaml::ui(&ce.element)?.SetVisibility(if i == e.current_page {
-                        Visibility::Visible
-                    } else {
-                        Visibility::Collapsed
-                    })?;
-                }
+            let cc = e.element.cast::<IContentControl>()?;
+            let page = e.children.get(e.current_page).and_then(|c| entries.get(c)).map(|ce| ce.element.clone());
+            let current = cc.Content().ok();
+            match (&page, &current) {
+                // Même page : ne pas rejouer la transition.
+                (Some(p), Some(c)) if xaml::same(p, c) => {}
+                (Some(p), _) => cc.SetContent(p)?,
+                (None, Some(_)) => cc.SetContent(None::<&IInspectable>)?,
+                (None, None) => {}
             }
         }
         _ => {}

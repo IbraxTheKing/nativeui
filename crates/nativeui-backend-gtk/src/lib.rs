@@ -48,6 +48,8 @@ struct Entry {
     /// Classe CSS courante par « catégorie » (style de texte, ton…).
     classes: HashMap<&'static str, Vec<&'static str>>,
     grid_cell: (i32, i32, i32, i32),
+    /// Les nouveaux enfants apparaissent en fondu (`Prop::AnimatedChildren`).
+    animated: bool,
     /// Widget interne (TextView d'un TextEdit…).
     inner: Option<gtk::Widget>,
     /// Bloque les événements pendant une modification programmatique.
@@ -64,6 +66,7 @@ impl Entry {
             button: None,
             classes: HashMap::new(),
             grid_cell: (0, 0, 1, 1),
+            animated: false,
             inner: None,
             suppress: Rc::new(Cell::new(false)),
         }
@@ -453,6 +456,7 @@ impl GtkBackend {
                     g.set_column_spacing(s.max(0) as u32);
                 }
             }
+            Prop::AnimatedChildren(a) => e.animated = a,
             Prop::Homogeneous(h) => {
                 if let Some(b) = w.downcast_ref::<gtk::Box>() {
                     b.set_homogeneous(h);
@@ -653,6 +657,17 @@ impl GtkBackend {
             let (col, row, cs, rs) = c.grid_cell;
             g.attach(&cw, col, row, cs, rs);
         } else if let Some(b) = p.widget.downcast_ref::<gtk::Box>() {
+            // Fondu court (animation CSS, coupée par GTK quand l'utilisateur
+            // désactive les animations) pour une ligne ajoutée à l'écran.
+            if p.animated && b.is_mapped() {
+                cw.add_css_class("nui-appear");
+                let weak = cw.downgrade();
+                glib::timeout_add_local_once(std::time::Duration::from_millis(400), move || {
+                    if let Some(w) = weak.upgrade() {
+                        w.remove_css_class("nui-appear");
+                    }
+                });
+            }
             if index == 0 {
                 b.prepend(&cw);
             } else {
