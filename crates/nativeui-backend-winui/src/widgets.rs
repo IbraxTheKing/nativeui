@@ -905,6 +905,13 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 crate::backend::install_compact_density();
             }
         }
+        Prop::Compact(on) if e.kind == WidgetKind::Button => {
+            // Bouton de barre d'état : petit, aligné sur le texte.
+            let c = el.cast::<IControl>()?;
+            c.SetPadding(if on { Thickness { left: 6.0, top: 1.0, right: 6.0, bottom: 1.0 } } else { Thickness { left: 11.0, top: 5.0, right: 11.0, bottom: 6.0 } })?;
+            c.SetFontSize(if on { 12.0 } else { 14.0 })?;
+            xaml::fe(&el)?.SetMinHeight(0.0)?;
+        }
         Prop::Compact(on) => {
             if let Ok(ic) = el.cast::<IItemsControl>() {
                 match on.then(|| xaml::style("Nui.ListItem.Compact")).flatten() {

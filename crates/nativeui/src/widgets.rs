@@ -158,6 +158,12 @@ impl PushButton {
         ctx().set(self.id, Prop::ButtonStyle(s));
     }
 
+    /// Bouton petit (barre d'état) : hauteur et marges réduites, texte
+    /// plus petit et non gras.
+    pub fn set_compact(&self, compact: bool) {
+        ctx().set(self.id, Prop::Compact(compact));
+    }
+
     /// État « sélectionné » (navigation latérale, bouton bascule).
     pub fn set_checked(&self, v: bool) {
         ctx().set(self.id, Prop::Checked(v));
