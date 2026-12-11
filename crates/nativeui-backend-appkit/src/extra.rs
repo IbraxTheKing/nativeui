@@ -151,6 +151,7 @@ pub(crate) fn set_list_items(table: &NSView, src: &SidebarSource, items: &[ListI
             title: format!("{}{}", "    ".repeat(it.indent as usize), it.title),
             icon: it.icon,
             badge: it.subtitle.clone(),
+            tint: it.tint,
         })
         .collect();
     src.ivars_suppress(true);

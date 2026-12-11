@@ -240,6 +240,14 @@ impl MainWindow {
         }
     }
 
+    /// Densité compacte (outils, IDE) : barres, boutons, onglets, champs et
+    /// lignes de liste plus serrés, texte un peu plus petit. Densité
+    /// « Compact » de WinUI 3 ; règles CSS sous GNOME ; AppKit est déjà
+    /// dense et ne change pas.
+    pub fn set_compact(&self, compact: bool) {
+        ctx().set(self.id, Prop::Compact(compact));
+    }
+
     pub fn set_minimum_window_size(&self, width: i32, height: i32) {
         ctx().set(self.id, Prop::MinSize { width, height });
     }

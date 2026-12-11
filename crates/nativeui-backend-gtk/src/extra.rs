@@ -4,13 +4,14 @@
 //! Les modifications programmatiques passent sous `suppress` : elles
 //! n'émettent pas d'événement (pas de ré-entrance dans la couche métier).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gdk, glib};
 
-use nativeui_platform::{ImageData, ListItem, UiEvent, WidgetId, WidgetKind};
+use nativeui_platform::{Color, ImageData, ListItem, UiEvent, WidgetId, WidgetKind};
 
 pub(crate) type Emit = Rc<dyn Fn(UiEvent)>;
 
@@ -138,6 +139,33 @@ pub(crate) fn set_items(
     suppress.set(false);
 }
 
+thread_local! {
+    static TINTS: RefCell<(Option<gtk::CssProvider>, HashSet<Color>, String)> = RefCell::new((None, HashSet::new(), String::new()));
+}
+
+/// Classe CSS qui colore une icône symbolique (une règle par couleur).
+fn tint_class(c: Color) -> String {
+    let name = format!("nui-tint-{:02x}{:02x}{:02x}{:02x}", c.r, c.g, c.b, c.a);
+    TINTS.with(|t| {
+        let mut t = t.borrow_mut();
+        if t.1.insert(c) {
+            t.2.push_str(&format!(".{name} {{ color: rgba({}, {}, {}, {:.3}); }}\n", c.r, c.g, c.b, c.a as f32 / 255.0));
+            if t.0.is_none() {
+                let p = gtk::CssProvider::new();
+                if let Some(d) = gdk::Display::default() {
+                    gtk::style_context_add_provider_for_display(&d, &p, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
+                }
+                t.0 = Some(p);
+            }
+            let css = t.2.clone();
+            if let Some(p) = &t.0 {
+                p.load_from_string(&css);
+            }
+        }
+    });
+    name
+}
+
 pub(crate) fn set_list_items(w: &gtk::Widget, items: &[ListItem], suppress: &Cell<bool>) {
     let Some(l) = w.downcast_ref::<gtk::ListBox>() else { return };
     let selected = l.selected_row().map(|r| r.index());
@@ -149,7 +177,11 @@ pub(crate) fn set_list_items(w: &gtk::Widget, items: &[ListItem], suppress: &Cel
         let b = gtk::Box::new(gtk::Orientation::Horizontal, 10);
         b.set_margin_start(it.indent as i32 * 18);
         if let Some(icon) = it.icon {
-            b.append(&gtk::Image::from_icon_name(icon.freedesktop_name()));
+            let img = gtk::Image::from_icon_name(icon.freedesktop_name());
+            if let Some(c) = it.tint {
+                img.add_css_class(&tint_class(c));
+            }
+            b.append(&img);
         }
         let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
         col.set_valign(gtk::Align::Center);

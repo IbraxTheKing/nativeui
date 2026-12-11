@@ -413,6 +413,27 @@ fn install_resources() -> windows_core::Result<()> {
     Ok(())
 }
 
+/// Densité « Compact » de WinUI 3 (dictionnaire du framework) ; une seule
+/// fois, un échec n'est pas fatal (la densité normale reste).
+pub(crate) fn install_compact_density() {
+    thread_local! { static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    if DONE.with(|d| d.replace(true)) {
+        return;
+    }
+    let r = (|| -> windows_core::Result<()> {
+        let app = APPLICATION.with(|a| a.borrow().clone()).map(Ok).unwrap_or_else(Application::Current)?;
+        let merged = app.cast::<IApplication>()?.Resources()?.cast::<IResourceDictionary>()?.MergedDictionaries()?;
+        let merged: windows_collections::IVector<ResourceDictionary> = merged.cast()?;
+        let xaml = r#"<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="ms-appx:///Microsoft.UI.Xaml/DensityStyles/Compact.xaml"/></ResourceDictionary.MergedDictionaries><x:Double xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Key="ControlContentThemeFontSize">13</x:Double></ResourceDictionary>"#;
+        let d = XamlReader::Load(&xaml.to_string())?;
+        merged.Append(&d.cast::<ResourceDictionary>()?)?;
+        Ok(())
+    })();
+    if let Err(e) = r {
+        eprintln!("NativeUI (WinUI) : densité compacte ignorée : {e}");
+    }
+}
+
 /// Version de Windows (`AnalyticsInfo.VersionInfo.DeviceFamilyVersion`).
 fn os_version() -> OsVersion {
     let v = AnalyticsInfo::VersionInfo()

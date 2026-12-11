@@ -12,7 +12,7 @@
 //! | Actions            | `CommandBar` / boutons de la barre de titre | `NSToolbarItem`                   | boutons de header bar                 |
 //! | Recherche          | `AutoSuggestBox` dans la barre de titre | `NSSearchToolbarItem`                 | bouton loupe + `GtkSearchBar` (Ctrl+F)|
 
-use crate::StandardIcon;
+use crate::{Color, StandardIcon};
 
 /// Entrée de la barre latérale (correspond à une page).
 #[derive(Clone, PartialEq, Debug)]
@@ -22,11 +22,13 @@ pub struct NavItem {
     pub icon: Option<StandardIcon>,
     /// Pastille (compteur, « Nouveau »…).
     pub badge: Option<String>,
+    /// Couleur de l'icône ; `None` : couleur du système.
+    pub tint: Option<Color>,
 }
 
 impl NavItem {
     pub fn new(id: &str, title: &str, icon: StandardIcon) -> Self {
-        Self { id: id.into(), title: title.into(), icon: Some(icon), badge: None }
+        Self { id: id.into(), title: title.into(), icon: Some(icon), badge: None, tint: None }
     }
 }
 

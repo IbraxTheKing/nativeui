@@ -225,6 +225,9 @@ pub struct ListItem {
     pub icon: Option<StandardIcon>,
     /// Niveau d'indentation (arborescences).
     pub indent: u32,
+    /// Couleur de l'icône (dossiers de sources, de tests… d'un IDE) ;
+    /// `None` : couleur du thème.
+    pub tint: Option<Color>,
 }
 
 /// Image RGBA 8 bits, non prémultipliée, lignes contiguës.
