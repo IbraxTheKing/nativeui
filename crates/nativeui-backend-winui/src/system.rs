@@ -33,6 +33,9 @@ thread_local! {
     static POPUP: RefCell<Vec<EventRevoker>> = const { RefCell::new(Vec::new()) };
     static DIALOGS: RefCell<HashMap<u64, PendingDialog>> = RefCell::new(HashMap::new());
     static NEXT: Cell<u64> = const { Cell::new(1) };
+    /// Dialogues en attente : WinUI n'ouvre qu'un ContentDialog à la fois
+    /// (ShowAsync échoue sinon, et le dialogue serait perdu).
+    static QUEUED: RefCell<std::collections::VecDeque<(Option<XamlRoot>, Dialog, Box<dyn FnOnce(DialogResponse)>)>> = RefCell::new(std::collections::VecDeque::new());
 }
 
 // ── Menus contextuels ───────────────────────────────────────────────────
@@ -87,6 +90,10 @@ fn row_of(src: &IInspectable) -> Option<usize> {
 /// `ContentDialog` : boutons non-Annuler en principal puis secondaire,
 /// Annuler en bouton de fermeture (Échap), à droite comme le veut Windows.
 pub(crate) fn show_dialog(root: Option<XamlRoot>, d: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> Result<()> {
+    if DIALOGS.with(|m| !m.borrow().is_empty()) {
+        QUEUED.with(|q| q.borrow_mut().push_back((root, d, done)));
+        return Ok(());
+    }
     let dialog = ContentDialog::new()?;
     let cd = dialog.cast::<IContentDialog>()?;
     cd.SetTitle(&xaml::boxed(&d.title)?)?;
@@ -188,6 +195,14 @@ fn finish_dialog(key: u64, result: i32) {
         _ => p.close,
     };
     (p.done)(DialogResponse { button, text });
+    // Dialogue suivant, s'il y en a un en attente.
+    if DIALOGS.with(|m| m.borrow().is_empty()) {
+        if let Some((root, d, done)) = QUEUED.with(|q| q.borrow_mut().pop_front()) {
+            if let Err(e) = show_dialog(root, d, done) {
+                eprintln!("NativeUI : dialogue impossible : {e}");
+            }
+        }
+    }
 }
 
 // ── Sélecteurs de fichiers ──────────────────────────────────────────────

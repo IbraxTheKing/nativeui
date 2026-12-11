@@ -55,3 +55,4 @@ window.nui-compact list.navigation-sidebar > row { min-height: 26px; padding: 2p
 window.nui-compact list.navigation-sidebar.nui-compact > row { min-height: 20px; padding: 1px 6px; margin: 0 4px; }
 window.nui-compact list.navigation-sidebar.nui-compact > row image { -gtk-icon-size: 14px; }
 window.nui-compact .linked > button, window.nui-compact .linked > togglebutton { min-height: 22px; padding: 1px 10px; }
+button.nui-compact, window.nui-compact button.nui-compact { min-height: 18px; min-width: 0; padding: 0 6px; font-size: 0.9em; font-weight: normal; }
