@@ -900,6 +900,11 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 crate::system::popup_menu(&u, id, &menu, x, y)?;
             }
         }
+        Prop::Compact(on) if e.kind == WidgetKind::Window => {
+            if on {
+                crate::backend::install_compact_density();
+            }
+        }
         Prop::Compact(on) => {
             if let Ok(ic) = el.cast::<IItemsControl>() {
                 match on.then(|| xaml::style("Nui.ListItem.Compact")).flatten() {
