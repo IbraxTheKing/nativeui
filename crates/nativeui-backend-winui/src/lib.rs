@@ -41,6 +41,8 @@ mod backend;
 #[cfg(windows)]
 mod canvas;
 #[cfg(windows)]
+mod dnd;
+#[cfg(windows)]
 mod system;
 #[cfg(windows)]
 mod widgets;

@@ -68,6 +68,11 @@ pub(crate) fn list_context(list: &ListView, id: WidgetId) -> Result<EventRevoker
     })
 }
 
+/// Ligne d'une liste visée par `src` (glisser-déposer).
+pub(crate) fn row_of_pub(src: &IInspectable) -> Option<usize> {
+    row_of(src)
+}
+
 /// Remonte l'arbre visuel depuis `src` jusqu'au contenu d'une ligne.
 fn row_of(src: &IInspectable) -> Option<usize> {
     let mut cur: DependencyObject = src.cast().ok()?;

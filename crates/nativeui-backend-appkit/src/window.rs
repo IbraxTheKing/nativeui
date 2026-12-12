@@ -63,6 +63,13 @@ pub(crate) struct MacWindow {
 }
 
 impl MacWindow {
+    /// Fichiers déposés sur la fenêtre.
+    pub fn accept_file_drops(&self, f: Box<dyn Fn(Vec<std::path::PathBuf>)>) {
+        *self._delegate.ivars().on_files.borrow_mut() = Some(f);
+        let types = objc2_foundation::NSArray::from_slice(&[unsafe { objc2_app_kit::NSPasteboardTypeFileURL }]);
+        self.window.registerForDraggedTypes(&types);
+    }
+
     pub fn new(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Rc<Self> {
         let style = NSWindowStyleMask::Titled
             | NSWindowStyleMask::Closable

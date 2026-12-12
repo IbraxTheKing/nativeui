@@ -251,6 +251,10 @@ impl WinWindow {
         }
     }
 
+    pub fn id(&self) -> WidgetId {
+        self.id
+    }
+
     pub fn root(&self) -> &Grid {
         &self.root
     }

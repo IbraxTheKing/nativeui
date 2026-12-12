@@ -10,6 +10,7 @@
 //! (voir `window.rs`).
 
 mod canvas;
+mod dnd;
 mod extra;
 mod system;
 mod window;
@@ -61,6 +62,10 @@ struct Entry {
     split: Option<Rc<workbench::SplitState>>,
     /// État d'un `Canvas`.
     canvas: Option<Rc<canvas::CanvasState>>,
+    /// Glisser-déposer installé (`Prop::AcceptDrops`).
+    drops: bool,
+    /// Suivi de la fin installé (`Prop::FollowEnd`).
+    follows: bool,
 }
 
 impl Entry {
@@ -78,6 +83,8 @@ impl Entry {
             suppress: Rc::new(Cell::new(false)),
             split: None,
             canvas: None,
+            drops: false,
+            follows: false,
         }
     }
 
@@ -673,6 +680,21 @@ impl GtkBackend {
                 }
             }
             Prop::PopupMenu { menu, x, y } => system::popup_menu(&w, id, self.emitter(), &menu, x, y),
+            Prop::AcceptDrops(on) => {
+                if on && !e.drops {
+                    e.drops = true;
+                    // Fenêtre : la cible couvre tout son contenu.
+                    let emit = self.emitter();
+                    drop(entries);
+                    dnd::install(&w, id, emit);
+                }
+            }
+            Prop::FollowEnd(on) => {
+                if let (true, false, Some(s)) = (on, e.follows, w.downcast_ref::<gtk::ScrolledWindow>()) {
+                    e.follows = true;
+                    dnd::follow_end(s);
+                }
+            }
             Prop::Compact(on) => {
                 if on {
                     w.add_css_class("nui-compact");
