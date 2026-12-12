@@ -28,8 +28,10 @@
 //! app.exec();
 //! ```
 
+mod animation;
 mod app;
 mod canvas;
+mod extra;
 mod containers;
 mod inputs;
 mod layout;
@@ -40,7 +42,12 @@ mod widget;
 mod widgets;
 mod workbench;
 
+pub use animation::{durations, Animation, AnimationHandle};
 pub use app::Application;
+pub use extra::{
+    set_button_menu, CheckBox, Date, DatePicker, Dialog, Expander, FlowLayout, InfoBar, NumberField, Overlay, Popover, Slider, Spinner,
+    TreeView,
+};
 pub use canvas::{clipboard, Canvas};
 pub use containers::{Action, Card, MainWindow, ScrollArea, StackedWidget};
 pub use inputs::{ComboBox, ImageView, ListWidget, SegmentedControl, TextEdit};
@@ -56,6 +63,12 @@ pub use nativeui_platform::{
     Align, ButtonStyle, CanvasAppearance, CanvasFont, CanvasMetrics, Capabilities, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent,
     Modifiers, MouseButton, PointerEvent, PointerPhase, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
     Orientation, Platform, Shortcut, SidebarCollapse, SplitPane, StandardIcon, TabItem, TextStyle, Tone, VibrancyKind,
+};
+// Ajouts : dessin vectoriel, interactions, apparence.
+pub use nativeui_platform::{
+    Appearance, ButtonRole, ContentButton, Drawing, Easing, FileFilter, FontWeight, ImageData, Key as KeyCode, LineCap, LineJoin,
+    Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect, StackTransition, Stroke, TextAlign, TextBaseline,
+    TreeItem, WidgetId, APP,
 };
 
 /// `use nativeui::prelude::*;` importe tout le nécessaire.

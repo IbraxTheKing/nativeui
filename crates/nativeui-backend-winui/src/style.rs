@@ -14,7 +14,7 @@
 
 use nativeui_platform::{ButtonStyle, TextStyle, Tone};
 
-pub(crate) const TEXT_STYLES: [TextStyle; 7] = [
+pub(crate) const TEXT_STYLES: [TextStyle; 9] = [
     TextStyle::LargeTitle,
     TextStyle::Title,
     TextStyle::Heading,
@@ -22,6 +22,8 @@ pub(crate) const TEXT_STYLES: [TextStyle; 7] = [
     TextStyle::Caption,
     TextStyle::Numeric,
     TextStyle::Monospace,
+    TextStyle::Display,
+    TextStyle::Strong,
 ];
 
 pub(crate) const TONES: [Tone; 6] = [
@@ -42,6 +44,8 @@ pub(crate) fn text_style_name(s: TextStyle) -> &'static str {
         TextStyle::Caption => "Caption",
         TextStyle::Numeric => "Numeric",
         TextStyle::Monospace => "Monospace",
+        TextStyle::Display => "Display",
+        TextStyle::Strong => "Strong",
     }
 }
 
@@ -81,6 +85,9 @@ pub(crate) fn button_key(s: ButtonStyle, checked: bool) -> Option<&'static str> 
         // Pas de verre sous Windows : bouton standard.
         (ButtonStyle::Standard | ButtonStyle::Glass, true) => Some("Nui.Button.Checked"),
         (ButtonStyle::Standard | ButtonStyle::Glass, false) => None,
+        (ButtonStyle::Link, _) => Some("Nui.Button.Link"),
+        (ButtonStyle::Tonal, false) => Some("Nui.Button.Tonal"),
+        (ButtonStyle::Tonal, true) => Some("Nui.Button.Checked"),
     }
 }
 
@@ -135,6 +142,9 @@ fn ramp(s: TextStyle) -> (u32, u32, &'static str, Option<&'static str>) {
         TextStyle::Caption => (12, 16, "Normal", None),
         TextStyle::Numeric => (28, 36, "SemiBold", None),
         TextStyle::Monospace => (14, 20, "Normal", Some("Cascadia Mono, Consolas")),
+        // Display de la rampe Fluent (température d'une salle, cadran).
+        TextStyle::Display => (40, 52, "SemiBold", None),
+        TextStyle::Strong => (14, 20, "SemiBold", None),
     }
 }
 
@@ -155,7 +165,7 @@ pub(crate) fn base_dictionary() -> String {
             if let Some(f) = family {
                 x.push_str(&format!(r#"<Setter Property="FontFamily" Value="{f}"/>"#));
             }
-            if s == TextStyle::Numeric {
+            if s == TextStyle::Numeric || s == TextStyle::Display {
                 x.push_str(r#"<Setter Property="TextLineBounds" Value="Tight"/>"#);
             }
             if let Some(b) = tone_foreground(t) {
@@ -198,6 +208,8 @@ pub(crate) fn button_dictionary() -> String {
     x.push_str(r#"<Style x:Key="Nui.Button.Flat.Checked" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}"><Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="10,6,10,6"/></Style>"#);
     x.push_str(r#"<Style x:Key="Nui.ListItem.Compact" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}"><Setter Property="MinHeight" Value="28"/><Setter Property="Padding" Value="12,0,12,0"/></Style>"#);
     x.push_str(r#"<Style x:Key="Nui.Button.Checked" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}"><Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/></Style>"#);
+    x.push_str(r#"<Style x:Key="Nui.Button.Link" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}"/><Setter Property="Padding" Value="4,2,4,2"/></Style>"#);
+    x.push_str(r#"<Style x:Key="Nui.Button.Tonal" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}"><Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>"#);
     x.push_str(r#"<Style x:Key="Nui.Button.Destructive" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}"><Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}"/></Style>"#);
     x.push_str("</ResourceDictionary>");
     x

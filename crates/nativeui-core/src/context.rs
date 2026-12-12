@@ -12,8 +12,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use nativeui_platform::{
-    Backend, Capabilities, Color, ColorScheme, Dispatcher, Mutation, NativeMaterial, Prop, TimerToken,
-    UiEvent, WidgetId, WidgetKind,
+    Appearance, Backend, Capabilities, Color, ColorScheme, Dispatcher, Mutation, NativeMaterial, Prop, Rect,
+    TimerToken, UiEvent, WidgetId, WidgetKind, APP,
 };
 
 use crate::material::{Material, MaterialTarget};
@@ -35,6 +35,10 @@ struct Inner {
     next_id: Cell<u64>,
     nodes: RefCell<HashMap<WidgetId, Node>>,
     handlers: RefCell<HashMap<WidgetId, EventHandler>>,
+    /// Gestionnaires supplémentaires (menu contextuel, clic ajoutés à un widget).
+    extra_handlers: RefCell<HashMap<WidgetId, Vec<EventHandler>>>,
+    app_handlers: RefCell<Vec<EventHandler>>,
+    appearance: Cell<Appearance>,
     windows: RefCell<Vec<WidgetId>>,
     quit_on_last_window_closed: Cell<bool>,
     /// Fenêtres dont la fermeture est décidée par la couche métier.
@@ -54,6 +58,7 @@ impl Context {
     /// Crée le contexte et l'installe comme contexte courant du thread UI.
     pub fn install(backend: Rc<dyn Backend>) -> Context {
         let caps = backend.capabilities();
+        let appearance = backend.appearance();
         let ctx = Context {
             inner: Rc::new(Inner {
                 backend: backend.clone(),
@@ -61,6 +66,9 @@ impl Context {
                 next_id: Cell::new(1),
                 nodes: RefCell::new(HashMap::new()),
                 handlers: RefCell::new(HashMap::new()),
+                extra_handlers: RefCell::new(HashMap::new()),
+                app_handlers: RefCell::new(Vec::new()),
+                appearance: Cell::new(appearance),
                 windows: RefCell::new(Vec::new()),
                 quit_on_last_window_closed: Cell::new(true),
                 guarded: RefCell::new(Vec::new()),
@@ -166,7 +174,7 @@ impl Context {
             let mut nodes = self.inner.nodes.borrow_mut();
             let p = nodes.get_mut(&parent).unwrap();
             // Conteneurs à enfant unique : on remplace l'enfant existant.
-            let single = matches!(p.kind, WidgetKind::Window | WidgetKind::ScrollArea);
+            let single = p.kind.is_single_child();
             let previous = if single { p.children.first().copied() } else { None };
             drop(nodes);
             if let Some(prev) = previous {
@@ -225,6 +233,7 @@ impl Context {
         }
         let node = self.inner.nodes.borrow_mut().remove(&id);
         self.inner.handlers.borrow_mut().remove(&id);
+        self.inner.extra_handlers.borrow_mut().remove(&id);
         self.inner.windows.borrow_mut().retain(|w| *w != id);
         if let Some(node) = node {
             for c in node.owned {
@@ -264,15 +273,48 @@ impl Context {
         self.inner.handlers.borrow_mut().insert(id, handler);
     }
 
+    /// Ajoute un gestionnaire sans remplacer celui du widget (clic ou menu
+    /// contextuel ajoutés à un widget quelconque).
+    pub fn add_handler(&self, id: WidgetId, handler: EventHandler) {
+        self.inner.extra_handlers.borrow_mut().entry(id).or_default().push(handler);
+    }
+
+    /// Événements de l'application (apparence du système).
+    pub fn on_app_event(&self, handler: EventHandler) {
+        self.inner.app_handlers.borrow_mut().push(handler);
+    }
+
     pub fn dispatch(&self, event: UiEvent) {
         let target = event.target();
+        if target == APP {
+            if let UiEvent::Appearance(a) = &event {
+                self.inner.appearance.set(*a);
+            }
+            let handlers = self.inner.app_handlers.borrow().clone();
+            for h in handlers {
+                h(&event);
+            }
+            return;
+        }
         let handler = self.inner.handlers.borrow().get(&target).cloned();
         if let Some(h) = handler {
             h(&event);
         }
+        let extra = self.inner.extra_handlers.borrow().get(&target).cloned().unwrap_or_default();
+        for h in extra {
+            h(&event);
+        }
         if let UiEvent::CloseRequested(w) = event {
-            if !self.inner.guarded.borrow().contains(&w) {
-                self.close_window(w);
+            match self.kind(w) {
+                Some(WidgetKind::Window) => {
+                    if !self.inner.guarded.borrow().contains(&w) {
+                        self.close_window(w);
+                    }
+                }
+                // Dialogues et popovers sont masqués, pas détruits : leur
+                // propriétaire décide (les rouvrir, les détruire).
+                Some(k) if k.is_toplevel() => self.inner.backend.apply(Mutation::Close { window: w }),
+                _ => {}
             }
         }
     }
@@ -294,9 +336,21 @@ impl Context {
         }
     }
 
+    /// Masque un dialogue ou un popover (sans le détruire).
+    pub fn hide(&self, toplevel: WidgetId) {
+        if self.exists(toplevel) {
+            self.inner.backend.apply(Mutation::Close { window: toplevel });
+        }
+    }
+
     pub fn close_window(&self, window: WidgetId) {
         self.inner.guarded.borrow_mut().retain(|w| *w != window);
         if !self.exists(window) {
+            return;
+        }
+        if self.kind(window) != Some(WidgetKind::Window) {
+            self.inner.backend.apply(Mutation::Close { window });
+            self.destroy(window);
             return;
         }
         self.inner.backend.apply(Mutation::Close { window });
@@ -345,6 +399,28 @@ impl Context {
 
     pub fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
         self.inner.backend.grab_to_png(window, path)
+    }
+
+    // ── Services du système (ajouts) ─────────────────────────────────────
+
+    pub fn appearance(&self) -> Appearance {
+        self.inner.appearance.get()
+    }
+
+    pub fn bounds(&self, id: WidgetId) -> Option<Rect> {
+        self.inner.backend.bounds(id)
+    }
+
+    pub fn open_uri(&self, uri: &str) -> Result<(), String> {
+        self.inner.backend.open_uri(uri)
+    }
+
+    pub fn notify(&self, title: &str, body: &str) {
+        self.inner.backend.notify(title, body);
+    }
+
+    pub fn locale(&self) -> String {
+        self.inner.backend.locale()
     }
 }
 

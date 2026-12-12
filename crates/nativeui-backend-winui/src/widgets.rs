@@ -85,11 +85,22 @@ pub(crate) struct Entry {
     /// Glisser-déposer installé, suivi de la fin installé.
     drops: bool,
     follows: bool,
-    _revokers: Vec<EventRevoker>,
+    pub(crate) _revokers: Vec<EventRevoker>,
+    /// Identifiant du widget (renseigné à la création).
+    pub(crate) self_id: WidgetId,
+    /// Widgets ajoutés (`extra.rs`).
+    pub(crate) extra: Option<crate::extra::Extra>,
+    /// Menu contextuel natif et menu d'un bouton.
+    pub(crate) context: Option<nativeui_platform::Menu>,
+    context_hooked: bool,
+    pub(crate) button_menu: Option<nativeui_platform::Menu>,
+    clickable: bool,
+    /// Origine des mises à l'échelle (fraction de la taille).
+    origin: (f64, f64),
 }
 
 impl Entry {
-    fn new(kind: WidgetKind, element: impl Interface) -> Result<Self> {
+    pub(crate) fn new(kind: WidgetKind, element: impl Interface) -> Result<Self> {
         Ok(Self {
             kind,
             element: element.cast()?,
@@ -117,6 +128,13 @@ impl Entry {
             drops: false,
             follows: false,
             _revokers: Vec::new(),
+            self_id: WidgetId(0),
+            extra: None,
+            context: None,
+            context_hooked: false,
+            button_menu: None,
+            clickable: false,
+            origin: (0.5, 0.5),
         })
     }
 
@@ -138,6 +156,18 @@ pub(crate) enum Effect {
 
 pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
     let mut e = match kind {
+        WidgetKind::Slider
+        | WidgetKind::NumberField
+        | WidgetKind::CheckBox
+        | WidgetKind::DatePicker
+        | WidgetKind::Expander
+        | WidgetKind::Tree
+        | WidgetKind::Flow
+        | WidgetKind::Overlay
+        | WidgetKind::InfoBar
+        | WidgetKind::Spinner
+        | WidgetKind::Dialog
+        | WidgetKind::Popover => crate::extra::create(kind, id)?,
         WidgetKind::Box(o) => {
             let g = Grid::new()?;
             let mut e = Entry::new(kind, g.clone())?;
@@ -216,9 +246,10 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             xaml::append(&content, &icon)?;
             xaml::append(&content, &label)?;
             b.cast::<IContentControl>()?.SetContent(&content)?;
-            let revoker = b
-                .cast::<IButtonBase>()?
-                .Click(move |_, _| emit(UiEvent::Clicked(id)))?;
+            let revoker = b.cast::<IButtonBase>()?.Click(move |_, _| {
+                emit(UiEvent::Clicked(id));
+                crate::backend::post(Box::new(move || crate::backend::open_button_menu(id)));
+            })?;
             let mut e = Entry::new(kind, b)?;
             e.icon = Some(icon);
             e.label = Some(label);
@@ -437,6 +468,7 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
         }
         WidgetKind::Window => unreachable!("fenêtres créées par le backend"),
     };
+    e.self_id = id;
     apply_alignment(&e)?;
     if e.kind == WidgetKind::Box(Orientation::Horizontal)
         || e.kind == WidgetKind::Box(Orientation::Vertical)
@@ -551,6 +583,12 @@ pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
         Prop::ToolbarActions(a) => w.set_actions(&a),
         Prop::Search(p) => w.set_search(p.as_deref()),
         Prop::Margins(m) => w.set_margins(m),
+        Prop::BackEnabled(v) => w.set_back_enabled(v),
+        Prop::WindowShortcuts(list) => {
+            w.set_shortcuts(list);
+            Ok(())
+        }
+        Prop::Toast { text, tone } => w.toast(&text, tone),
         Prop::DefaultSize { width, height } => w.set_default_size(width, height),
         Prop::MinSize { width, height } => w.set_min_size(width, height),
         Prop::Material(m) => w.set_material(m),
@@ -561,8 +599,142 @@ pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
 }
 
 pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect> {
+    let prop = if e.extra.is_some() {
+        match crate::extra::set_prop(e, id, prop)? {
+            Ok(effect) => return Ok(effect),
+            Err(p) => p,
+        }
+    } else {
+        prop
+    };
     let el = e.element.clone();
     match prop {
+        Prop::MaxWidth(px) => xaml::fe(&el)?.SetMaxWidth(if px > 0 { px as f64 } else { f64::INFINITY })?,
+        Prop::Opacity(o) => xaml::ui(&el)?.SetOpacity(o.clamp(0.0, 1.0))?,
+        Prop::Translation { x, y } => xaml::ui(&el)?.SetTranslation(windows_numerics::Vector3 { x: x as f32, y: y as f32, z: 0.0 })?,
+        Prop::TransformOrigin { x, y } => e.origin = (x, y),
+        Prop::Scale { x, y } => {
+            let f = xaml::fe(&el)?;
+            let (w, h) = (f.ActualWidth()?, f.ActualHeight()?);
+            let u = xaml::ui(&el)?;
+            u.SetCenterPoint(windows_numerics::Vector3 { x: (w * e.origin.0) as f32, y: (h * e.origin.1) as f32, z: 0.0 })?;
+            u.SetScale(windows_numerics::Vector3 { x: x as f32, y: y as f32, z: 1.0 })?;
+        }
+        Prop::StackTransition(t) if e.kind == WidgetKind::Stack => {
+            let cc = el.cast::<IContentControl>()?;
+            let offsets = match t {
+                nativeui_platform::StackTransition::None => None,
+                nativeui_platform::StackTransition::Platform => Some((0.0, 40.0)),
+                nativeui_platform::StackTransition::Crossfade => Some((0.0, 0.0)),
+                nativeui_platform::StackTransition::SlideForward => Some((60.0, 0.0)),
+                nativeui_platform::StackTransition::SlideBack => Some((-60.0, 0.0)),
+            };
+            match offsets {
+                Some((h, v)) => {
+                    let tr = ContentThemeTransition::new()?;
+                    let ti = tr.cast::<IContentThemeTransition>()?;
+                    ti.SetHorizontalOffset(h)?;
+                    ti.SetVerticalOffset(v)?;
+                    cc.SetContentTransitions(&xaml::transitions(&[tr.cast()?])?)?;
+                }
+                None => cc.SetContentTransitions(None::<&TransitionCollection>)?,
+            }
+        }
+        Prop::ContextMenu(m) => {
+            e.context = m;
+            if !e.context_hooked && e.kind != WidgetKind::Canvas && e.kind != WidgetKind::ItemList {
+                e.context_hooked = true;
+                let r = xaml::ui(&el)?.ContextRequested(move |sender, args| {
+                    let (Ok(sender), Ok(args)) = (sender.ok(), args.ok()) else { return };
+                    let mut p = Point { x: -1.0, y: -1.0 };
+                    if !args.TryGetPosition(sender, &mut p).unwrap_or(false) {
+                        p = Point { x: -1.0, y: -1.0 };
+                    }
+                    let (x, y) = (p.x, p.y);
+                    let has = crate::backend::with_entry(id, |e| e.context.is_some()).unwrap_or(false);
+                    if has {
+                        let _ = args.SetHandled(true);
+                        crate::backend::post(Box::new(move || crate::backend::canvas_context(id, x, y)));
+                    }
+                })?;
+                e._revokers.push(r);
+            }
+        }
+        Prop::ButtonMenu(m) => e.button_menu = m,
+        Prop::Clickable(c) => {
+            if c && !e.clickable {
+                e.clickable = true;
+                let r = xaml::ui(&el)?.Tapped(move |_, _| emit(UiEvent::Clicked(id)))?;
+                e._revokers.push(r);
+                if let Ok(p) = el.cast::<IPanel>() {
+                    if p.Background().is_err() {
+                        p.SetBackground(&xaml::transparent()?)?;
+                    }
+                }
+            }
+        }
+        Prop::Foreground(c) => {
+            let brush = c.map(xaml::solid).transpose()?;
+            if let Ok(t) = el.cast::<ITextBlock>() {
+                match &brush {
+                    Some(b) => t.SetForeground(b)?,
+                    None => apply_tone(e)?,
+                }
+            } else if let Ok(i) = el.cast::<IIconElement>() {
+                match &brush {
+                    Some(b) => i.SetForeground(b)?,
+                    None => apply_tone(e)?,
+                }
+            } else if let Ok(ctl) = el.cast::<IControl>() {
+                match &brush {
+                    Some(b) => ctl.SetForeground(b)?,
+                    None => el.cast::<IDependencyObject>()?.ClearValue(&Control::ForegroundProperty()?)?,
+                }
+            }
+        }
+        Prop::Background(c) => {
+            let brush = c.map(xaml::solid).transpose()?;
+            if let Ok(b) = el.cast::<IBorder>() {
+                match &brush {
+                    Some(br) => b.SetBackground(br)?,
+                    None => el.cast::<IDependencyObject>()?.ClearValue(&Border::BackgroundProperty()?)?,
+                }
+            } else if let Ok(p) = el.cast::<IPanel>() {
+                p.SetBackground(brush.as_ref())?;
+            } else if let Ok(ctl) = el.cast::<IControl>() {
+                match &brush {
+                    Some(br) => ctl.SetBackground(br)?,
+                    None => el.cast::<IDependencyObject>()?.ClearValue(&Control::BackgroundProperty()?)?,
+                }
+            }
+        }
+        Prop::Border(b) => {
+            let (brush, w) = match b {
+                Some((c, w)) => (Some(xaml::solid(c)?), w.max(0) as f64),
+                None => (None, 0.0),
+            };
+            if let Ok(bd) = el.cast::<IBorder>() {
+                match &brush {
+                    Some(br) => {
+                        bd.SetBorderBrush(br)?;
+                        bd.SetBorderThickness(xaml::uniform(w))?;
+                    }
+                    None => {
+                        let d = el.cast::<IDependencyObject>()?;
+                        d.ClearValue(&Border::BorderBrushProperty()?)?;
+                        d.ClearValue(&Border::BorderThicknessProperty()?)?;
+                    }
+                }
+            } else if let Ok(g) = el.cast::<IGrid>() {
+                g.SetBorderBrush(brush.as_ref())?;
+                g.SetBorderThickness(xaml::uniform(w))?;
+            } else if let Ok(ctl) = el.cast::<IControl>() {
+                if let Some(br) = &brush {
+                    ctl.SetBorderBrush(br)?;
+                }
+                ctl.SetBorderThickness(xaml::uniform(w))?;
+            }
+        }
         Prop::Text(t) => match e.kind {
             WidgetKind::Button | WidgetKind::Badge => {
                 if let Some(l) = &e.label {
@@ -1212,6 +1384,10 @@ fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result<()> {
                     Grid::SetColumnSpan(&ce.element.cast::<FrameworkElement>()?, cs)?;
                 }
             }
+        }
+        WidgetKind::Flow => {
+            let list: Vec<UIElement> = e.children.iter().filter_map(|c| entries.get(c)).map(|c| c.element.clone()).collect();
+            crate::extra::flow_children(e, list);
         }
         WidgetKind::Splitter(_) => {
             let horizontal = e.orientation == Orientation::Horizontal;

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::{Capabilities, Color, ColorScheme, Dialog, DialogResponse, FileDialog, Mutation, UiEvent, WidgetId};
+use crate::{Appearance, Capabilities, Color, ColorScheme, Dialog, DialogResponse, FileDialog, Mutation, Rect, UiEvent, WidgetId};
 
 /// Callback installé par la couche métier pour recevoir les événements.
 pub type EventSink = Rc<dyn Fn(UiEvent)>;
@@ -77,5 +77,31 @@ pub trait Backend {
     /// Finder, Fichiers).
     fn reveal_in_file_manager(&self, _path: &Path) -> Result<(), String> {
         Err("gestionnaire de fichiers indisponible".into())
+    }
+
+    // ── Services ajoutés (ThermoBox) ──
+
+    /// Thème affiché, accent et préférences d'accessibilité du système. Les
+    /// changements arrivent par `UiEvent::Appearance` (cible `APP`).
+    fn appearance(&self) -> Appearance {
+        Appearance::default()
+    }
+
+    /// Rectangle d'un widget dans sa fenêtre (pixels logiques), s'il est affiché.
+    fn bounds(&self, _id: WidgetId) -> Option<Rect> {
+        None
+    }
+
+    /// Ouvre une adresse dans l'application par défaut (navigateur…).
+    fn open_uri(&self, _uri: &str) -> Result<(), String> {
+        Err("non disponible".into())
+    }
+
+    /// Notification du système (centre de notifications).
+    fn notify(&self, _title: &str, _body: &str) {}
+
+    /// Langue préférée du système (« fr-FR », « en-US »).
+    fn locale(&self) -> String {
+        std::env::var("LANG").unwrap_or_else(|_| "en".into())
     }
 }

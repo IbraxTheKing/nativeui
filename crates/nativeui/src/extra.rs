@@ -1,0 +1,600 @@
+//! Widgets ajoutés : dessin, curseur, champ numérique, case à cocher,
+//! date, section repliable, arborescence, disposition fluide,
+//! superposition, bandeau, indicateur d'activité, dialogue et popover.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use nativeui_core::{Property, Signal};
+use nativeui_platform::{
+    ButtonRole, ContentButton, Menu, Prop, Tone, TreeItem, UiEvent, WidgetId, WidgetKind,
+};
+
+use crate::widget::{bind, ctx, impl_widget, Widget};
+
+// ── Slider & NumberField ────────────────────────────────────────────────
+
+macro_rules! value_widget {
+    ($name:ident, $kind:expr, $doc:literal) => {
+        #[doc = $doc]
+        #[derive(Clone)]
+        pub struct $name {
+            id: WidgetId,
+            value: Property<f64>,
+            changed: Signal<f64>,
+        }
+
+        impl $name {
+            pub fn new(min: f64, max: f64, step: f64) -> Self {
+                let c = ctx();
+                let id = c.create($kind);
+                let value = Property::new(min);
+                let changed = Signal::new();
+                let (v, s) = (value.clone(), changed.clone());
+                c.on_event(
+                    id,
+                    Rc::new(move |e| {
+                        if let UiEvent::ValueChanged(_, x) = e {
+                            v.set(*x);
+                            s.emit(x);
+                        }
+                    }),
+                );
+                c.set(id, Prop::Range { min, max, step });
+                c.set(id, Prop::Value(min));
+                Self { id, value, changed }
+            }
+            pub fn set_range(&self, min: f64, max: f64, step: f64) {
+                ctx().set(self.id, Prop::Range { min, max, step });
+            }
+            pub fn set_value(&self, v: f64) {
+                self.value.set(v);
+                ctx().set(self.id, Prop::Value(v));
+            }
+            pub fn value(&self) -> f64 {
+                self.value.get()
+            }
+            /// Émis quand l'utilisateur change la valeur.
+            pub fn value_changed(&self) -> &Signal<f64> {
+                &self.changed
+            }
+            /// Liaison bidirectionnelle.
+            pub fn bind_value(&self, p: &Property<f64>) {
+                bind(self.id, p, |v| Prop::Value(*v));
+                let p = p.clone();
+                let conn = self.changed.connect(move |v| p.set(*v));
+                ctx().own(self.id, conn);
+            }
+        }
+    };
+}
+
+value_widget!(Slider, WidgetKind::Slider, "Curseur (`Slider` WinUI, `GtkScale`, `NSSlider`).");
+value_widget!(
+    NumberField,
+    WidgetKind::NumberField,
+    "Champ numérique à flèches (`NumberBox` WinUI, `GtkSpinButton`, `NSTextField` + `NSStepper`)."
+);
+
+impl NumberField {
+    /// Décimales affichées.
+    pub fn set_digits(&self, d: u32) {
+        ctx().set(self.id, Prop::Digits(d));
+    }
+}
+
+// ── CheckBox ────────────────────────────────────────────────────────────
+
+/// Case à cocher (`CheckBox`, `GtkCheckButton`, `NSButton` checkbox).
+#[derive(Clone)]
+pub struct CheckBox {
+    id: WidgetId,
+    checked: Property<bool>,
+    toggled: Signal<bool>,
+}
+
+impl CheckBox {
+    pub fn new(text: &str, checked: bool) -> Self {
+        let c = ctx();
+        let id = c.create(WidgetKind::CheckBox);
+        let prop = Property::new(checked);
+        let toggled = Signal::new();
+        let (p, t) = (prop.clone(), toggled.clone());
+        c.on_event(
+            id,
+            Rc::new(move |e| {
+                if let UiEvent::Toggled(_, v) = e {
+                    p.set(*v);
+                    t.emit(v);
+                }
+            }),
+        );
+        c.set(id, Prop::Text(text.into()));
+        c.set(id, Prop::Checked(checked));
+        Self { id, checked: prop, toggled }
+    }
+    pub fn toggled(&self) -> &Signal<bool> {
+        &self.toggled
+    }
+    pub fn is_checked(&self) -> bool {
+        self.checked.get()
+    }
+    pub fn set_checked(&self, v: bool) {
+        self.checked.set(v);
+        ctx().set(self.id, Prop::Checked(v));
+    }
+    pub fn set_text(&self, t: &str) {
+        ctx().set(self.id, Prop::Text(t.into()));
+    }
+}
+
+// ── DatePicker ──────────────────────────────────────────────────────────
+
+/// Date (année, mois 1–12, jour).
+pub type Date = (i32, u32, u32);
+
+/// Choix d'une date (`CalendarDatePicker`, bouton + `GtkCalendar`, `NSDatePicker`).
+#[derive(Clone)]
+pub struct DatePicker {
+    id: WidgetId,
+    date: Property<Option<Date>>,
+    changed: Signal<Option<Date>>,
+}
+
+impl DatePicker {
+    pub fn new() -> Self {
+        let c = ctx();
+        let id = c.create(WidgetKind::DatePicker);
+        let date = Property::new(None);
+        let changed = Signal::new();
+        let (d, s) = (date.clone(), changed.clone());
+        c.on_event(
+            id,
+            Rc::new(move |e| {
+                if let UiEvent::DateChanged(_, v) = e {
+                    d.set(*v);
+                    s.emit(v);
+                }
+            }),
+        );
+        Self { id, date, changed }
+    }
+    pub fn set_date(&self, d: Option<Date>) {
+        self.date.set(d);
+        ctx().set(self.id, Prop::Date(d));
+    }
+    pub fn date(&self) -> Option<Date> {
+        self.date.get()
+    }
+    pub fn date_changed(&self) -> &Signal<Option<Date>> {
+        &self.changed
+    }
+}
+
+impl Default for DatePicker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ── Expander ────────────────────────────────────────────────────────────
+
+/// Section repliable à enfant unique (`Expander`, `GtkExpander`, triangle
+/// de divulgation AppKit).
+#[derive(Clone)]
+pub struct Expander {
+    id: WidgetId,
+    expanded: Property<bool>,
+    toggled: Signal<bool>,
+}
+
+impl Expander {
+    pub fn new(title: &str) -> Self {
+        let c = ctx();
+        let id = c.create(WidgetKind::Expander);
+        let expanded = Property::new(true);
+        let toggled = Signal::new();
+        let (p, t) = (expanded.clone(), toggled.clone());
+        c.on_event(
+            id,
+            Rc::new(move |e| {
+                if let UiEvent::Toggled(_, v) = e {
+                    p.set(*v);
+                    t.emit(v);
+                }
+            }),
+        );
+        c.set(id, Prop::Title(title.into()));
+        c.set(id, Prop::Expanded(true));
+        Self { id, expanded, toggled }
+    }
+    pub fn set_title(&self, t: &str) {
+        ctx().set(self.id, Prop::Title(t.into()));
+    }
+    /// Texte secondaire à droite du titre (compte, moyenne).
+    pub fn set_subtitle(&self, t: &str) {
+        ctx().set(self.id, Prop::Subtitle(t.into()));
+    }
+    pub fn set_widget(&self, w: &impl Widget) {
+        ctx().append(self.id, w.widget_id());
+    }
+    pub fn set_expanded(&self, v: bool) {
+        self.expanded.set(v);
+        ctx().set(self.id, Prop::Expanded(v));
+    }
+    pub fn is_expanded(&self) -> bool {
+        self.expanded.get()
+    }
+    pub fn toggled(&self) -> &Signal<bool> {
+        &self.toggled
+    }
+}
+
+// ── TreeView ────────────────────────────────────────────────────────────
+
+/// Arborescence native (`TreeView` WinUI, `NSOutlineView`, liste GTK
+/// arborescente) avec glisser-déposer des nœuds.
+#[derive(Clone)]
+pub struct TreeView {
+    id: WidgetId,
+    selected: Signal<Option<u64>>,
+    activated: Signal<u64>,
+    moved: Signal<(u64, Option<u64>)>,
+    expanded: Signal<(u64, bool)>,
+}
+
+impl TreeView {
+    pub fn new() -> Self {
+        let c = ctx();
+        let id = c.create(WidgetKind::Tree);
+        let me = Self {
+            id,
+            selected: Signal::new(),
+            activated: Signal::new(),
+            moved: Signal::new(),
+            expanded: Signal::new(),
+        };
+        let (s, a, m, x) = (me.selected.clone(), me.activated.clone(), me.moved.clone(), me.expanded.clone());
+        c.on_event(
+            id,
+            Rc::new(move |e| match e {
+                UiEvent::TreeSelected(_, i) => s.emit(i),
+                UiEvent::TreeActivated(_, i) => a.emit(i),
+                UiEvent::TreeMoved { item, parent, .. } => m.emit(&(*item, *parent)),
+                UiEvent::TreeExpanded { item, expanded, .. } => x.emit(&(*item, *expanded)),
+                _ => {}
+            }),
+        );
+        me
+    }
+    pub fn set_items(&self, items: Vec<TreeItem>) {
+        ctx().set(self.id, Prop::TreeItems(items));
+    }
+    pub fn select(&self, item: Option<u64>) {
+        ctx().set(self.id, Prop::SelectedItem(item));
+    }
+    pub fn selection_changed(&self) -> &Signal<Option<u64>> {
+        &self.selected
+    }
+    pub fn item_activated(&self) -> &Signal<u64> {
+        &self.activated
+    }
+    /// (nœud, nouveau parent) après un glisser-déposer.
+    pub fn item_moved(&self) -> &Signal<(u64, Option<u64>)> {
+        &self.moved
+    }
+    pub fn item_expanded(&self) -> &Signal<(u64, bool)> {
+        &self.expanded
+    }
+}
+
+impl Default for TreeView {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ── FlowLayout & Overlay ────────────────────────────────────────────────
+
+/// Disposition qui renvoie à la ligne : autant de colonnes que la largeur
+/// en permet (`GtkFlowBox`, grille adaptative WinUI).
+#[derive(Clone)]
+pub struct FlowLayout {
+    id: WidgetId,
+}
+
+impl FlowLayout {
+    pub fn new() -> Self {
+        Self { id: ctx().create(WidgetKind::Flow) }
+    }
+    /// Largeur minimale d'une colonne (pixels logiques).
+    pub fn set_item_width(&self, px: i32) {
+        ctx().set(self.id, Prop::MinSize { width: px, height: -1 });
+    }
+    pub fn set_spacing(&self, px: i32) {
+        ctx().set(self.id, Prop::Spacing(px));
+    }
+    pub fn add_widget(&self, w: &impl Widget) {
+        ctx().append(self.id, w.widget_id());
+    }
+    pub fn insert_widget(&self, index: usize, w: &impl Widget) {
+        ctx().insert(self.id, w.widget_id(), index);
+    }
+    pub fn remove_widget(&self, w: &impl Widget) {
+        ctx().remove(self.id, w.widget_id());
+    }
+    pub fn clear(&self) {
+        let c = ctx();
+        for child in c.children(self.id) {
+            c.destroy(child);
+        }
+    }
+    pub fn count(&self) -> usize {
+        ctx().children(self.id).len()
+    }
+}
+
+impl Default for FlowLayout {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Superposition : les enfants s'empilent, le premier au fond.
+#[derive(Clone)]
+pub struct Overlay {
+    id: WidgetId,
+}
+
+impl Overlay {
+    pub fn new() -> Self {
+        Self { id: ctx().create(WidgetKind::Overlay) }
+    }
+    pub fn add_widget(&self, w: &impl Widget) {
+        ctx().append(self.id, w.widget_id());
+    }
+    pub fn remove_widget(&self, w: &impl Widget) {
+        ctx().remove(self.id, w.widget_id());
+    }
+}
+
+impl Default for Overlay {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ── InfoBar & Spinner ───────────────────────────────────────────────────
+
+/// Bandeau d'information (`InfoBar` WinUI, bandeau Adwaita, bandeau AppKit).
+#[derive(Clone)]
+pub struct InfoBar {
+    id: WidgetId,
+    action: Signal<String>,
+    closed: Signal<()>,
+}
+
+impl InfoBar {
+    pub fn new(title: &str, text: &str, tone: Tone) -> Self {
+        let c = ctx();
+        let id = c.create(WidgetKind::InfoBar);
+        let action = Signal::new();
+        let closed = Signal::new();
+        let (a, cl) = (action.clone(), closed.clone());
+        c.on_event(
+            id,
+            Rc::new(move |e| match e {
+                UiEvent::DialogResponse(_, r) => a.emit(r),
+                UiEvent::CloseRequested(_) => cl.emit(&()),
+                _ => {}
+            }),
+        );
+        c.set(id, Prop::Title(title.into()));
+        c.set(id, Prop::Text(text.into()));
+        c.set(id, Prop::Tone(tone));
+        Self { id, action, closed }
+    }
+    pub fn set_title(&self, t: &str) {
+        ctx().set(self.id, Prop::Title(t.into()));
+    }
+    pub fn set_text(&self, t: &str) {
+        ctx().set(self.id, Prop::Text(t.into()));
+    }
+    pub fn set_tone(&self, t: Tone) {
+        ctx().set(self.id, Prop::Tone(t));
+    }
+    pub fn set_closable(&self, v: bool) {
+        ctx().set(self.id, Prop::Closable(v));
+    }
+    /// Bouton d'action (`action_triggered` reçoit `id`).
+    pub fn set_action(&self, id: &str, title: &str) {
+        ctx().set(self.id, Prop::InfoAction(Some((id.into(), title.into()))));
+    }
+    pub fn action_triggered(&self) -> &Signal<String> {
+        &self.action
+    }
+    pub fn closed(&self) -> &Signal<()> {
+        &self.closed
+    }
+}
+
+/// Indicateur d'activité (`ProgressRing`, `GtkSpinner`, `NSProgressIndicator`).
+#[derive(Clone)]
+pub struct Spinner {
+    id: WidgetId,
+}
+
+impl Spinner {
+    pub fn new() -> Self {
+        Self { id: ctx().create(WidgetKind::Spinner) }
+    }
+    pub fn set_active(&self, v: bool) {
+        ctx().set(self.id, Prop::Checked(v));
+        ctx().set(self.id, Prop::Visible(v));
+    }
+    pub fn set_size(&self, px: i32) {
+        ctx().set(self.id, Prop::MinSize { width: px, height: px });
+    }
+}
+
+impl Default for Spinner {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ── Dialog ──────────────────────────────────────────────────────────────
+
+/// Dialogue modal (`ContentDialog`, `AdwDialog`, feuille AppKit).
+///
+/// Le contenu est un widget quelconque ; les boutons sont placés et colorés
+/// par l'OS selon leur rôle. Échap ou le bouton de fermeture émettent
+/// `rejected` ; le dialogue reste ouvert après un clic sur un bouton tant
+/// que [`Dialog::close`] n'est pas appelé (validation possible).
+#[derive(Clone)]
+pub struct Dialog {
+    id: WidgetId,
+    response: Signal<String>,
+    rejected: Signal<()>,
+    buttons: Rc<RefCell<Vec<ContentButton>>>,
+}
+
+impl Dialog {
+    pub fn new(owner: &impl Widget, title: &str) -> Self {
+        let c = ctx();
+        let id = c.create(WidgetKind::Dialog);
+        let response = Signal::new();
+        let rejected = Signal::new();
+        let (r, j) = (response.clone(), rejected.clone());
+        c.on_event(
+            id,
+            Rc::new(move |e| match e {
+                UiEvent::DialogResponse(_, b) => r.emit(b),
+                UiEvent::CloseRequested(_) => j.emit(&()),
+                _ => {}
+            }),
+        );
+        c.set(id, Prop::Owner(owner.widget_id()));
+        c.set(id, Prop::Title(title.into()));
+        Self { id, response, rejected, buttons: Rc::new(RefCell::new(Vec::new())) }
+    }
+    pub fn set_title(&self, t: &str) {
+        ctx().set(self.id, Prop::Title(t.into()));
+    }
+    pub fn set_content(&self, w: &impl Widget) {
+        ctx().append(self.id, w.widget_id());
+    }
+    /// Retire (et détruit) le contenu, pour en mettre un autre.
+    pub fn clear_content(&self) {
+        let c = ctx();
+        for child in c.children(self.id) {
+            c.destroy(child);
+        }
+    }
+    /// Remplace tous les boutons.
+    pub fn set_buttons(&self, buttons: Vec<ContentButton>) {
+        *self.buttons.borrow_mut() = buttons;
+        self.push_buttons();
+    }
+    pub fn add_button(&self, id: &str, title: &str, role: ButtonRole) {
+        self.buttons.borrow_mut().push(ContentButton::new(id, title, role));
+        self.push_buttons();
+    }
+    pub fn set_button_enabled(&self, id: &str, enabled: bool) {
+        for b in self.buttons.borrow_mut().iter_mut() {
+            if b.id == id {
+                b.enabled = enabled;
+            }
+        }
+        self.push_buttons();
+    }
+    fn push_buttons(&self) {
+        ctx().set(self.id, Prop::ContentButtons(self.buttons.borrow().clone()));
+    }
+    /// Largeur préférée du dialogue.
+    pub fn set_width(&self, px: i32) {
+        ctx().set(self.id, Prop::MinSize { width: px, height: -1 });
+    }
+    pub fn show(&self) {
+        ctx().present(self.id);
+    }
+    /// Ferme et détruit le dialogue.
+    pub fn close(&self) {
+        ctx().close_window(self.id);
+    }
+    pub fn response(&self) -> &Signal<String> {
+        &self.response
+    }
+    pub fn rejected(&self) -> &Signal<()> {
+        &self.rejected
+    }
+}
+
+// ── Popover ─────────────────────────────────────────────────────────────
+
+/// Bulle ancrée (`Flyout` WinUI, `GtkPopover`, `NSPopover`), fermée par un
+/// clic à côté ou Échap (`closed`).
+#[derive(Clone)]
+pub struct Popover {
+    id: WidgetId,
+    closed: Signal<()>,
+}
+
+impl Popover {
+    pub fn new(anchor: &impl Widget) -> Self {
+        let c = ctx();
+        let id = c.create(WidgetKind::Popover);
+        let closed = Signal::new();
+        let cl = closed.clone();
+        c.on_event(
+            id,
+            Rc::new(move |e| {
+                if let UiEvent::CloseRequested(_) = e {
+                    cl.emit(&())
+                }
+            }),
+        );
+        c.set(id, Prop::Owner(anchor.widget_id()));
+        Self { id, closed }
+    }
+    pub fn set_anchor(&self, anchor: &impl Widget) {
+        ctx().set(self.id, Prop::Owner(anchor.widget_id()));
+    }
+    pub fn set_content(&self, w: &impl Widget) {
+        ctx().append(self.id, w.widget_id());
+    }
+    pub fn show(&self) {
+        ctx().present(self.id);
+    }
+    /// Masque la bulle (réutilisable).
+    pub fn hide(&self) {
+        ctx().hide(self.id);
+    }
+    /// Masque et détruit la bulle.
+    pub fn close(&self) {
+        ctx().close_window(self.id);
+    }
+    pub fn closed(&self) -> &Signal<()> {
+        &self.closed
+    }
+}
+
+/// Bouton à menu déroulant : le menu natif s'ouvre au clic.
+pub fn set_button_menu(button: &impl Widget, menu: Option<Menu>) {
+    ctx().set(button.widget_id(), Prop::ButtonMenu(menu));
+}
+
+impl_widget!(
+    Slider,
+    NumberField,
+    CheckBox,
+    DatePicker,
+    Expander,
+    TreeView,
+    FlowLayout,
+    Overlay,
+    InfoBar,
+    Spinner,
+    Dialog,
+    Popover
+);

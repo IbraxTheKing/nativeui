@@ -385,6 +385,21 @@ fn fill_flyout_with(
                 let i = mi.cast::<IMenuFlyoutItem>()?;
                 i.SetText(&item.title)?;
                 mi.cast::<IControl>()?.SetIsEnabled(item.enabled)?;
+                // Icône ; une coche tient lieu d'élément à cocher (la place
+                // reste réservée pour aligner les entrées d'un même groupe).
+                let glyph = match item.checked {
+                    Some(true) => Some('\u{E73E}'),
+                    Some(false) => Some(' '),
+                    None => item.icon.map(|i| i.segoe_fluent_glyph()),
+                };
+                if let Some(g) = glyph {
+                    i.SetIcon(&xaml::icon(g, 16.0)?.cast::<IconElement>()?)?;
+                }
+                if item.destructive {
+                    if let Some(b) = xaml::brush("SystemFillColorCriticalBrush") {
+                        mi.cast::<IControl>()?.SetForeground(&b)?;
+                    }
+                }
                 let aid = item.id.clone();
                 rv.push(i.Click(move |_, _| emit(UiEvent::ActionTriggered(window, aid.clone())))?);
                 if let Some(sc) = item.shortcut {

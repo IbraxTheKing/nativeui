@@ -93,4 +93,6 @@ pub struct FileDialog {
     pub file_name: Option<String>,
     /// Libellé du bouton d'acceptation (« Ouvrir », « Choisir »…).
     pub accept_label: Option<String>,
+    /// Types de fichiers proposés (tous si vide).
+    pub filters: Vec<crate::FileFilter>,
 }

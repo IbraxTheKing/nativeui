@@ -1,0 +1,156 @@
+//! Dialogues à contenu, arborescences, fichiers, apparence et animations :
+//! décrits une fois, rendus par le contrôle natif de chaque système.
+//!
+//! | Élément          | Windows 11 (WinUI 3)              | macOS (AppKit)                  | GNOME (libadwaita)            |
+//! |------------------|-----------------------------------|---------------------------------|-------------------------------|
+//! | Dialogue         | `ContentDialog`                   | feuille (`beginSheet`)          | `AdwDialog`                   |
+//! | Popover          | `Flyout`                          | `NSPopover`                     | `GtkPopover`                  |
+//! | Arborescence     | `TreeView` (glisser-déposer)      | `NSOutlineView`                 | `GtkListBox` à niveaux        |
+//! | Message éphémère | `InfoBar` (dans la fenêtre)       | bandeau                         | `AdwToast`                    |
+
+use crate::{ButtonRole, Color, StandardIcon, Tone};
+
+/// Bouton d'un dialogue à contenu ([`WidgetKind::Dialog`](crate::WidgetKind)).
+#[derive(Clone, PartialEq, Debug)]
+pub struct ContentButton {
+    pub id: String,
+    pub label: String,
+    pub role: ButtonRole,
+    pub enabled: bool,
+}
+
+impl ContentButton {
+    pub fn new(id: &str, label: &str, role: ButtonRole) -> Self {
+        Self { id: id.into(), label: label.into(), role, enabled: true }
+    }
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct TreeItem {
+    pub id: u64,
+    pub parent: Option<u64>,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub icon: Option<StandardIcon>,
+    /// Pastille à droite (température, état).
+    pub badge: Option<(String, Tone)>,
+    pub expanded: bool,
+    /// Peut être déplacé par glisser-déposer.
+    pub draggable: bool,
+    /// Accepte des enfants déposés.
+    pub drop_target: bool,
+}
+
+/// Raccourci clavier de fenêtre.
+#[derive(Clone, PartialEq, Debug)]
+pub struct FileFilter {
+    pub name: String,
+    /// Extensions sans point (« png », « jpg »).
+    pub extensions: Vec<String>,
+}
+
+impl FileFilter {
+    pub fn new(name: &str, extensions: &[&str]) -> Self {
+        Self { name: name.into(), extensions: extensions.iter().map(|s| s.to_string()).collect() }
+    }
+}
+
+/// Apparence du système : thème, accent, préférences d'accessibilité.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Appearance {
+    /// Thème sombre affiché (après le choix de l'app : système, clair, sombre).
+    pub dark: bool,
+    /// Couleur d'accent du système, s'il en a une.
+    pub accent: Option<Color>,
+    /// L'utilisateur demande moins d'animations.
+    pub reduced_motion: bool,
+    pub high_contrast: bool,
+}
+
+/// Transition d'une pile de pages ([`Prop::StackTransition`](crate::Prop)).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum StackTransition {
+    /// Convention de la plateforme : Frame WinUI (la page monte et apparaît),
+    /// fondu GNOME, fondu AppKit.
+    #[default]
+    Platform,
+    None,
+    Crossfade,
+    /// Glissement horizontal (navigation en profondeur : vers la droite pour
+    /// avancer, vers la gauche pour revenir).
+    SlideForward,
+    SlideBack,
+}
+
+/// Courbe d'une animation.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum Easing {
+    Linear,
+    /// Décélération (entrée d'un élément) — `FastOutSlowIn` de Fluent.
+    #[default]
+    Decelerate,
+    /// Accélération (sortie d'un élément).
+    Accelerate,
+    /// Standard (déplacement d'un élément déjà visible).
+    Standard,
+    /// Bézier cubique libre (x1, y1, x2, y2).
+    Cubic(f64, f64, f64, f64),
+}
+
+impl Easing {
+    /// Progression 0…1 → valeur interpolée 0…1.
+    pub fn apply(self, t: f64) -> f64 {
+        let t = t.clamp(0.0, 1.0);
+        match self {
+            Easing::Linear => t,
+            // Courbes de Fluent 2 (Windows) — proches de celles de GNOME et d'Apple.
+            Easing::Decelerate => cubic_bezier(0.0, 0.0, 0.0, 1.0, t),
+            Easing::Accelerate => cubic_bezier(1.0, 0.0, 1.0, 1.0, t),
+            Easing::Standard => cubic_bezier(0.8, 0.0, 0.2, 1.0, t),
+            Easing::Cubic(a, b, c, d) => cubic_bezier(a, b, c, d, t),
+        }
+    }
+}
+
+fn cubic_bezier(x1: f64, y1: f64, x2: f64, y2: f64, t: f64) -> f64 {
+    // Résout x(s) = t par Newton puis dichotomie, renvoie y(s).
+    let bx = |s: f64| 3.0 * (1.0 - s) * (1.0 - s) * s * x1 + 3.0 * (1.0 - s) * s * s * x2 + s * s * s;
+    let by = |s: f64| 3.0 * (1.0 - s) * (1.0 - s) * s * y1 + 3.0 * (1.0 - s) * s * s * y2 + s * s * s;
+    let dx = |s: f64| 3.0 * (1.0 - s) * (1.0 - s) * x1 + 6.0 * (1.0 - s) * s * (x2 - x1) + 3.0 * s * s * (1.0 - x2);
+    let mut s = t;
+    for _ in 0..8 {
+        let e = bx(s) - t;
+        let d = dx(s);
+        if e.abs() < 1e-6 || d.abs() < 1e-6 {
+            break;
+        }
+        s = (s - e / d).clamp(0.0, 1.0);
+    }
+    if (bx(s) - t).abs() > 1e-4 {
+        let (mut lo, mut hi) = (0.0, 1.0);
+        for _ in 0..30 {
+            s = (lo + hi) / 2.0;
+            if bx(s) < t {
+                lo = s
+            } else {
+                hi = s
+            }
+        }
+    }
+    by(s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn easing_ends() {
+        for e in [Easing::Linear, Easing::Decelerate, Easing::Accelerate, Easing::Standard] {
+            assert!(e.apply(0.0).abs() < 1e-6);
+            assert!((e.apply(1.0) - 1.0).abs() < 1e-6);
+        }
+        assert!(Easing::Decelerate.apply(0.5) > 0.5);
+        assert!(Easing::Accelerate.apply(0.5) < 0.5);
+    }
+}

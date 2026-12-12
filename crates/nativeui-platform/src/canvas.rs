@@ -15,7 +15,7 @@
 //! elle-même chaque ligne. Les coordonnées sont en pixels logiques, origine
 //! en haut à gauche.
 
-use crate::{Color, Key};
+use crate::{Color, FontWeight, Key, Paint, Path, Rect, Stroke, TextAlign, TextBaseline};
 
 /// Famille de police d'un canvas.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -76,6 +76,25 @@ pub enum DrawOp {
     /// Texte sur une ligne ; `y` est le **haut** de la ligne (la ligne de base
     /// est à `y + ascent`).
     Text { x: f32, y: f32, text: String, color: Color, bold: bool, italic: bool },
+    /// Chemin vectoriel rempli et/ou tracé (voir [`crate::Drawing`]).
+    Path { path: Path, fill: Option<Paint>, stroke: Option<Stroke> },
+    /// Texte positionné dans la police de l'interface, avec sa taille, sa
+    /// graisse et son alignement (indépendant de la police du canvas).
+    TextAt {
+        x: f64,
+        y: f64,
+        text: String,
+        size: f64,
+        weight: FontWeight,
+        color: Color,
+        align: TextAlign,
+        baseline: TextBaseline,
+        /// Chiffres à chasse fixe (tableaux, graduations).
+        tabular: bool,
+    },
+    /// Restreint le dessin suivant au rectangle (jusqu'au `PopClip`).
+    PushClip(Rect),
+    PopClip,
 }
 
 /// Forme du pointeur au-dessus d'un canvas.
@@ -114,6 +133,12 @@ pub enum PointerPhase {
     Down,
     Move,
     Up,
+    /// Le pointeur entre dans le widget (survol).
+    Enter,
+    /// Le pointeur quitte le widget.
+    Leave,
+    /// Le geste est interrompu (capture perdue, défilement tactile).
+    Cancel,
 }
 
 /// Bouton de souris.

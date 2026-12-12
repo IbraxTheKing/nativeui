@@ -327,7 +327,7 @@ impl Menu {
                 .map(|e| match e {
                     Entry::Action(a) => {
                         let d = a.definition();
-                        MenuEntry::Item(MenuItem { id: d.id, title: d.title, shortcut: a.shortcut(), enabled: d.enabled })
+                        MenuEntry::Item(MenuItem { shortcut: a.shortcut(), enabled: d.enabled, icon: d.icon, ..MenuItem::new(&d.id, &d.title) })
                     }
                     Entry::Separator => MenuEntry::Separator,
                     Entry::Submenu(m) => MenuEntry::Submenu(m.to_platform()),

@@ -1,5 +1,7 @@
 use nativeui_core::{Context, Material, Property};
-use nativeui_platform::{Align, Color, Margins, NativeMaterial, Prop, WidgetId};
+use std::rc::Rc;
+
+use nativeui_platform::{Align, Color, Margins, Menu, NativeMaterial, Prop, Rect, UiEvent, WidgetId};
 
 /// Tout ce qui peut être placé dans une interface (équivalent `QWidget`).
 pub trait Widget {
@@ -78,6 +80,80 @@ pub trait WidgetExt: Widget {
     /// Détruit le widget et ses enfants (`QObject::deleteLater`).
     fn delete_later(&self) {
         ctx().destroy(self.widget_id());
+    }
+
+    // ── Ajouts ──
+
+    /// Largeur maximale (colonne de lecture) ; `-1` pour l'enlever.
+    fn set_max_width(&self, width: i32) {
+        ctx().set(self.widget_id(), Prop::MaxWidth(width));
+    }
+    fn set_opacity(&self, v: f64) {
+        ctx().set(self.widget_id(), Prop::Opacity(v));
+    }
+    fn set_translation(&self, x: f64, y: f64) {
+        ctx().set(self.widget_id(), Prop::Translation { x, y });
+    }
+    fn set_scale(&self, x: f64, y: f64) {
+        ctx().set(self.widget_id(), Prop::Scale { x, y });
+    }
+    /// Origine des transformations, relative (0…1).
+    fn set_transform_origin(&self, x: f64, y: f64) {
+        ctx().set(self.widget_id(), Prop::TransformOrigin { x, y });
+    }
+    /// Couleur du texte / de l'icône.
+    fn set_foreground(&self, c: Option<Color>) {
+        ctx().set(self.widget_id(), Prop::Foreground(c));
+    }
+    fn set_border(&self, b: Option<(Color, i32)>) {
+        ctx().set(self.widget_id(), Prop::Border(b));
+    }
+    fn set_corner_radius(&self, px: i32) {
+        ctx().set(self.widget_id(), Prop::CornerRadius(px));
+    }
+    fn set_padding_all(&self, px: i32) {
+        ctx().set(self.widget_id(), Prop::Padding(Margins::all(px)));
+    }
+    fn grab_focus(&self) {
+        ctx().set(self.widget_id(), Prop::Focus);
+    }
+    /// Rectangle du widget dans sa fenêtre, s'il est affiché.
+    fn bounds(&self) -> Option<Rect> {
+        ctx().bounds(self.widget_id())
+    }
+    /// Menu contextuel natif (clic droit, appui long, touche Menu).
+    fn set_context_menu(&self, menu: Option<Menu>) {
+        ctx().set(self.widget_id(), Prop::ContextMenu(menu));
+    }
+    /// Ouvre un menu natif sous le widget.
+    fn popup_menu(&self, menu: Menu) {
+        ctx().set(self.widget_id(), Prop::PopupMenu { menu, x: -1.0, y: -1.0 });
+    }
+    /// Reçoit l'id de l'entrée choisie dans un menu porté par ce widget
+    /// (contextuel, de bouton, ouvert par [`WidgetExt::popup_menu`]).
+    fn on_menu(&self, f: impl Fn(&str) + 'static) {
+        let id = self.widget_id();
+        ctx().add_handler(
+            id,
+            Rc::new(move |e| {
+                if let UiEvent::ActionTriggered(_, item) = e {
+                    f(item)
+                }
+            }),
+        );
+    }
+    /// Rend le widget cliquable (cartes, lignes) : `f` à chaque clic.
+    fn on_click(&self, f: impl Fn() + 'static) {
+        let id = self.widget_id();
+        ctx().set(id, Prop::Clickable(true));
+        ctx().add_handler(
+            id,
+            Rc::new(move |e| {
+                if let UiEvent::Clicked(_) = e {
+                    f()
+                }
+            }),
+        );
     }
 }
 

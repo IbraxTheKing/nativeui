@@ -152,6 +152,9 @@ pub(crate) fn set_list_items(table: &NSView, src: &SidebarSource, items: &[ListI
             icon: it.icon,
             badge: it.subtitle.clone(),
             tint: it.tint,
+            subtitle: None,
+            avatar: None,
+            menu: None,
         })
         .collect();
     src.ivars_suppress(true);

@@ -49,6 +49,57 @@ impl Color {
     pub fn to_hex(self) -> String {
         format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b)
     }
+
+    /// Mélange linéaire (sRGB) : `t = 0` → `self`, `t = 1` → `other`.
+    pub fn mix(self, other: Color, t: f64) -> Color {
+        let t = t.clamp(0.0, 1.0);
+        let m = |a: u8, b: u8| (a as f64 + (b as f64 - a as f64) * t).round().clamp(0.0, 255.0) as u8;
+        Color { r: m(self.r, other.r), g: m(self.g, other.g), b: m(self.b, other.b), a: m(self.a, other.a) }
+    }
+
+    /// Luminance relative (WCAG), 0…1.
+    pub fn luminance(self) -> f64 {
+        let c = |v: u8| {
+            let v = v as f64 / 255.0;
+            if v <= 0.03928 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * c(self.r) + 0.7152 * c(self.g) + 0.0722 * c(self.b)
+    }
+
+    /// Composantes 0…1.
+    pub fn to_f32(self) -> [f32; 4] {
+        [self.r as f32 / 255.0, self.g as f32 / 255.0, self.b as f32 / 255.0, self.a as f32 / 255.0]
+    }
+
+    /// Depuis HSL (h en degrés, s et l en 0…1).
+    pub fn hsl(h: f64, s: f64, l: f64) -> Color {
+        let h = h.rem_euclid(360.0) / 360.0;
+        let q = if l < 0.5 { l * (1.0 + s) } else { l + s - l * s };
+        let p = 2.0 * l - q;
+        let f = |mut t: f64| {
+            if t < 0.0 {
+                t += 1.0
+            }
+            if t > 1.0 {
+                t -= 1.0
+            }
+            let v = if t < 1.0 / 6.0 {
+                p + (q - p) * 6.0 * t
+            } else if t < 0.5 {
+                q
+            } else if t < 2.0 / 3.0 {
+                p + (q - p) * (2.0 / 3.0 - t) * 6.0
+            } else {
+                p
+            };
+            (v * 255.0).round().clamp(0.0, 255.0) as u8
+        };
+        Color::rgb(f(h + 1.0 / 3.0), f(h), f(h - 1.0 / 3.0))
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -114,6 +165,10 @@ pub enum TextStyle {
     /// Chiffres à chasse fixe (tableaux de bord).
     Numeric,
     Monospace,
+    /// Très grands chiffres (température d'une salle, cadran).
+    Display,
+    /// Texte secondaire en gras (titre de carte, de ligne).
+    Strong,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -127,6 +182,10 @@ pub enum ButtonStyle {
     Destructive,
     /// Bouton en verre (Liquid Glass sur macOS 26 ; bouton standard ailleurs).
     Glass,
+    /// Lien (`HyperlinkButton`, bouton lien GNOME, `NSButton` inline).
+    Link,
+    /// Bouton « tonal » : fond léger (boutons secondaires de page).
+    Tonal,
 }
 
 /// Ton sémantique (badges, textes d'état).

@@ -42,6 +42,8 @@ struct Shared {
     /// (horodatage µs, x, y, nombre de clics) du dernier appui.
     last_click: Mutex<(u64, f32, f32, u8)>,
     high_surrogate: AtomicU16,
+    /// Dessin vectoriel affiché : la molette revient au défilement parent.
+    vector: std::sync::atomic::AtomicBool,
 }
 
 enum Slot {
@@ -57,6 +59,8 @@ pub(crate) struct WinCanvas {
     family: RefCell<Option<XamlFont>>,
     slots: RefCell<Vec<(Slot, Option<DrawOp>)>>,
     brushes: RefCell<HashMap<Color, Brush>>,
+    /// Calque vectoriel (XAML chargé) et ses opérations.
+    vector: RefCell<Option<(UIElement, Vec<DrawOp>)>>,
 }
 
 /// Police XAML mise en cache.
@@ -133,6 +137,7 @@ impl WinCanvas {
             family: RefCell::new(None),
             slots: RefCell::new(Vec::new()),
             brushes: RefCell::new(HashMap::new()),
+            vector: RefCell::new(None),
         });
         me.set_cursor(CursorShape::Text);
         let rv = wire(&control, id, shared)?;
@@ -187,6 +192,46 @@ impl WinCanvas {
     pub fn set_ops(&self, ops: &[DrawOp]) -> Result<()> {
         let children = xaml::children(&self.panel)?;
         let mut slots = self.slots.borrow_mut();
+        if crate::vector::has_vector(ops) {
+            self.shared.vector.store(true, Ordering::Relaxed);
+            if matches!(&*self.vector.borrow(), Some((_, last)) if last.as_slice() == ops) {
+                return Ok(());
+            }
+            for (slot, last) in slots.iter_mut() {
+                if last.take().is_some() {
+                    let el: UIElement = match slot {
+                        Slot::Text(t) => t.cast()?,
+                        Slot::Rect(r) => r.cast()?,
+                    };
+                    xaml::ui(&el)?.SetVisibility(Visibility::Collapsed)?;
+                }
+            }
+            let family = font_name(&self.font.borrow().family);
+            let size = self.font.borrow().size as f64;
+            let xml = crate::vector::to_xaml(ops, &crate::vector::LegacyFont { family: &family, size });
+            let el: UIElement = XamlReader::Load(&xml)?.cast()?;
+            let old = self.vector.borrow_mut().take();
+            match old {
+                Some((prev, _)) => {
+                    let mut i = 0u32;
+                    if children.IndexOf(&prev, &mut i)? {
+                        children.SetAt(i, &el)?;
+                    } else {
+                        children.Append(&el)?;
+                    }
+                }
+                None => children.Append(&el)?,
+            }
+            *self.vector.borrow_mut() = Some((el, ops.to_vec()));
+            return Ok(());
+        }
+        self.shared.vector.store(false, Ordering::Relaxed);
+        if let Some((prev, _)) = self.vector.borrow_mut().take() {
+            let mut i = 0u32;
+            if children.IndexOf(&prev, &mut i)? {
+                children.RemoveAt(i)?;
+            }
+        }
         for (i, op) in ops.iter().enumerate() {
             let want_text = matches!(op, DrawOp::Text { .. });
             let fits = matches!(slots.get(i), Some((Slot::Text(_), _)) if want_text)
@@ -440,6 +485,7 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
         emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Down, x, y, button, clicks, modifiers: mods(&a) }));
         if button == MouseButton::Secondary {
             emit(UiEvent::ContextMenuRequested { id, row: None, x, y });
+            crate::backend::post(Box::new(move || crate::backend::canvas_context(id, x, y)));
         }
         let _ = a.SetHandled(true);
     })?);
@@ -461,8 +507,21 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
         emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Up, x, y, button, clicks: 1, modifiers: mods(&a) }));
         let _ = a.SetHandled(true);
     })?);
+    rv.push(ui.PointerEntered(move |sender, args| {
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok().and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok())) else { return };
+        let Some((x, y, _, _)) = point(s, &a) else { return };
+        emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Enter, x, y, button: MouseButton::None, clicks: 0, modifiers: mods(&a) }));
+    })?);
+    rv.push(ui.PointerExited(move |sender, args| {
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok().and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok())) else { return };
+        let Some((x, y, _, _)) = point(s, &a) else { return };
+        emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Leave, x, y, button: MouseButton::None, clicks: 0, modifiers: mods(&a) }));
+    })?);
     let sh = shared;
     rv.push(ui.PointerWheelChanged(move |sender, args| {
+        if sh.vector.load(Ordering::Relaxed) {
+            return;
+        }
         let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok().and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok())) else { return };
         let Some((_, _, props, _)) = point(s, &a) else { return };
         let delta = props.MouseWheelDelta().unwrap_or(0) as f32 / 120.0;
@@ -526,4 +585,14 @@ pub(crate) fn clipboard_get(owner: HWND) -> Option<String> {
         let _ = CloseClipboard();
         out
     }
+}
+
+/// Touche NativeUI d'une touche virtuelle (raccourcis de fenêtre).
+pub(crate) fn map_key_pub(vk: VirtualKey) -> Option<Key> {
+    map_key(vk)
+}
+
+/// Modificateurs enfoncés (état du clavier du thread courant).
+pub(crate) fn modifiers_pub() -> Modifiers {
+    current_modifiers()
 }
