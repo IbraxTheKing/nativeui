@@ -193,6 +193,8 @@ pub struct ListWidget {
     changed: Signal<Option<usize>>,
     context_menu: Signal<(Option<usize>, f32, f32)>,
     popup: crate::system::PopupActions,
+    rows_dropped: Signal<(usize, Option<usize>)>,
+    files_dropped: Signal<(Option<usize>, Vec<std::path::PathBuf>)>,
 }
 
 impl ListWidget {
@@ -203,7 +205,9 @@ impl ListWidget {
         let changed = Signal::new();
         let context_menu = Signal::new();
         let popup = crate::system::PopupActions::default();
+        let (rows_dropped, files_dropped) = (Signal::new(), Signal::new());
         let (cur, sig, menu, pop) = (current.clone(), changed.clone(), context_menu.clone(), popup.clone());
+        let (rd, fd) = (rows_dropped.clone(), files_dropped.clone());
         c.on_event(
             id,
             Rc::new(move |e| match e {
@@ -215,10 +219,29 @@ impl ListWidget {
                 UiEvent::ActionTriggered(_, aid) => {
                     pop.trigger(aid);
                 }
+                UiEvent::RowDropped { from, to, .. } => rd.emit(&(*from, *to)),
+                UiEvent::FilesDropped { row, paths, .. } => fd.emit(&(*row, paths.clone())),
                 _ => {}
             }),
         );
-        Self { id, current, changed, context_menu, popup }
+        Self { id, current, changed, context_menu, popup, rows_dropped, files_dropped }
+    }
+
+    /// Glisser-déposer : les lignes peuvent être glissées sur une autre
+    /// ([`ListWidget::rows_dropped`]) et les fichiers du système déposés
+    /// sur une ligne ([`ListWidget::files_dropped`]).
+    pub fn set_drag_and_drop(&self, enabled: bool) {
+        ctx().set(self.id, Prop::AcceptDrops(enabled));
+    }
+
+    /// Ligne glissée (`from`) sur la ligne `to` (`None` : sous les lignes).
+    pub fn rows_dropped(&self) -> &Signal<(usize, Option<usize>)> {
+        &self.rows_dropped
+    }
+
+    /// Fichiers du système déposés sur la ligne visée (`None` : le vide).
+    pub fn files_dropped(&self) -> &Signal<(Option<usize>, Vec<std::path::PathBuf>)> {
+        &self.files_dropped
     }
 
     /// Clic droit, touche Menu ou Maj+F10 : ligne visée et point dans la

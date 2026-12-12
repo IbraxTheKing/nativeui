@@ -124,6 +124,7 @@ pub struct MainWindow {
     current_page_changed: Signal<String>,
     sidebar_toggled: Signal<bool>,
     search_changed: Signal<String>,
+    files_dropped: Signal<Vec<std::path::PathBuf>>,
 }
 
 impl MainWindow {
@@ -141,6 +142,7 @@ impl MainWindow {
             current_page_changed: Signal::new(),
             sidebar_toggled: Signal::new(),
             search_changed: Signal::new(),
+            files_dropped: Signal::new(),
         };
         // Le gestionnaire ne garde qu'une copie « faible » de l'état utile.
         let me = w.clone();
@@ -167,6 +169,7 @@ impl MainWindow {
                     }
                 }
                 UiEvent::SearchChanged(_, text) => me.search_changed.emit(text),
+                UiEvent::FilesDropped { paths, .. } => me.files_dropped.emit(paths),
                 _ => {}
             }),
         );
@@ -246,6 +249,18 @@ impl MainWindow {
     /// dense et ne change pas.
     pub fn set_compact(&self, compact: bool) {
         ctx().set(self.id, Prop::Compact(compact));
+    }
+
+    /// Accepte les fichiers et dossiers déposés sur la fenêtre (depuis
+    /// l'Explorateur, le Finder, Fichiers) : voir [`MainWindow::files_dropped`].
+    pub fn set_accept_file_drops(&self, accept: bool) {
+        ctx().set(self.id, Prop::AcceptDrops(accept));
+    }
+
+    /// Fichiers ou dossiers déposés sur la fenêtre (hors des widgets qui
+    /// acceptent eux-mêmes les dépôts).
+    pub fn files_dropped(&self) -> &Signal<Vec<std::path::PathBuf>> {
+        &self.files_dropped
     }
 
     pub fn set_minimum_window_size(&self, width: i32, height: i32) {
@@ -586,6 +601,12 @@ impl ScrollArea {
 
     pub fn set_widget(&self, w: &impl Widget) {
         ctx().append(self.id, w.widget_id());
+    }
+
+    /// Suit la fin du contenu quand il grandit (journal, sortie), tant que
+    /// l'utilisateur n'a pas remonté la barre de défilement.
+    pub fn set_follow_end(&self, follow: bool) {
+        ctx().set(self.id, Prop::FollowEnd(follow));
     }
 }
 

@@ -210,3 +210,33 @@ pub(crate) fn key_equivalent(sc: nativeui_platform::Shortcut) -> Option<(String,
     }
     Some((key, m))
 }
+
+/// La zone défilante revient en bas quand son contenu grandit, tant que
+/// l'utilisateur n'est pas remonté : observée à chaque changement de taille
+/// du document (notification `NSViewFrameDidChangeNotification`).
+pub(crate) fn follow_end(s: &objc2_app_kit::NSScrollView) {
+    use objc2_foundation::NSNotificationCenter;
+    let Some(doc) = s.documentView() else { return };
+    doc.setPostsFrameChangedNotifications(true);
+    let scroll = objc2::Message::retain(s);
+    let block = block2::RcBlock::new(move |_n: std::ptr::NonNull<objc2_foundation::NSNotification>| {
+        let clip = scroll.contentView();
+        let Some(doc) = scroll.documentView() else { return };
+        let visible = clip.documentVisibleRect();
+        let height = doc.frame().size.height;
+        // « En bas » si le bas visible était à moins d'une ligne de la fin
+        // avant l'agrandissement.
+        let previous_end = visible.origin.y + visible.size.height;
+        if height - previous_end < 80.0 || visible.origin.y <= 0.0 {
+            let y = if doc.isFlipped() { (height - visible.size.height).max(0.0) } else { 0.0 };
+            clip.scrollToPoint(objc2_foundation::NSPoint::new(0.0, y));
+            scroll.reflectScrolledClipView(&clip);
+        }
+    });
+    let center = NSNotificationCenter::defaultCenter();
+    let token = unsafe {
+        center.addObserverForName_object_queue_usingBlock(Some(objc2_app_kit::NSViewFrameDidChangeNotification), Some(&doc), None, &block)
+    };
+    // L'observateur vit aussi longtemps que l'application.
+    std::mem::forget(token);
+}

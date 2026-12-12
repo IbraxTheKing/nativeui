@@ -82,6 +82,9 @@ pub(crate) struct Entry {
     pub tab_items: Vec<TabViewItem>,
     /// Surface dessinée (`WidgetKind::Canvas`).
     pub canvas: Option<std::rc::Rc<crate::canvas::WinCanvas>>,
+    /// Glisser-déposer installé, suivi de la fin installé.
+    drops: bool,
+    follows: bool,
     _revokers: Vec<EventRevoker>,
 }
 
@@ -111,6 +114,8 @@ impl Entry {
             split: None,
             tab_items: Vec::new(),
             canvas: None,
+            drops: false,
+            follows: false,
             _revokers: Vec::new(),
         })
     }
@@ -550,6 +555,7 @@ pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
         Prop::MinSize { width, height } => w.set_min_size(width, height),
         Prop::Material(m) => w.set_material(m),
         Prop::MenuBar(m) => w.set_menu_bar(&m),
+        Prop::AcceptDrops(true) => crate::dnd::install_window(w.root(), w.id()),
         _ => Ok(()),
     }
 }
@@ -898,6 +904,19 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         Prop::PopupMenu { menu, x, y } => {
             if let Ok(u) = el.cast::<UIElement>() {
                 crate::system::popup_menu(&u, id, &menu, x, y)?;
+            }
+        }
+        Prop::AcceptDrops(true) if !e.drops => {
+            e.drops = true;
+            let list = el.cast::<ListView>().ok();
+            let r = crate::dnd::install(&el, id, list.as_ref())?;
+            e._revokers.extend(r);
+        }
+        Prop::FollowEnd(true) if !e.follows => {
+            if let Some(s) = e.scroll.clone() {
+                e.follows = true;
+                let r = crate::dnd::follow_end(&s)?;
+                e._revokers.extend(r);
             }
         }
         Prop::Compact(on) if e.kind == WidgetKind::Window => {

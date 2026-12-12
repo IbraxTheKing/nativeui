@@ -192,6 +192,16 @@ pub enum Prop {
     /// Lignes d'une `ItemList` serrées (arborescences d'IDE) plutôt qu'aérées.
     Compact(bool),
 
+    // ── Glisser-déposer & défilement ────────────────────────
+    /// Accepte les fichiers du système déposés dessus (`MainWindow`,
+    /// `Canvas`, `ItemList` → `UiEvent::FilesDropped`) ; sur une `ItemList`,
+    /// ses lignes peuvent aussi être glissées sur une autre
+    /// (`UiEvent::RowDropped`).
+    AcceptDrops(bool),
+    /// `ScrollArea` qui suit la fin de son contenu quand il grandit (journal,
+    /// sortie de programme), tant que l'utilisateur n'est pas remonté.
+    FollowEnd(bool),
+
     /// Classes de style libres (échappatoire spécifique au backend).
     StyleClass(String),
 }

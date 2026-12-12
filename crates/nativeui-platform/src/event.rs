@@ -32,6 +32,13 @@ pub enum UiEvent {
     /// `Canvas` : ligne visée (listes) et point en pixels logiques du widget.
     /// La couche métier répond par `Prop::PopupMenu`.
     ContextMenuRequested { id: WidgetId, row: Option<usize>, x: f32, y: f32 },
+    /// Fichiers ou dossiers du système déposés (glisser-déposer depuis
+    /// l'Explorateur, le Finder, Fichiers) sur un widget qui accepte les
+    /// dépôts (`Prop::AcceptDrops`) : ligne visée pour une `ItemList`.
+    FilesDropped { id: WidgetId, row: Option<usize>, paths: Vec<std::path::PathBuf> },
+    /// Ligne `from` d'une `ItemList` glissée sur la ligne `to` (`None` : le
+    /// vide sous les lignes). La couche métier décide (déplacer un fichier…).
+    RowDropped { id: WidgetId, from: usize, to: Option<usize> },
 
     // ── Canvas ──────────────────────────────────────────────
     /// Nouvelle taille du canvas, en pixels logiques.
@@ -73,7 +80,7 @@ impl UiEvent {
             | UiEvent::TextInput(id, _)
             | UiEvent::FocusChanged(id, _) => *id,
             UiEvent::Resized { window, .. } => *window,
-            UiEvent::ContextMenuRequested { id, .. } => *id,
+            UiEvent::ContextMenuRequested { id, .. } | UiEvent::FilesDropped { id, .. } | UiEvent::RowDropped { id, .. } => *id,
         }
     }
 }

@@ -902,6 +902,26 @@ impl AppKitBackend {
                 self.popup_menu(id, &target, &menu, x, y);
                 return;
             }
+            Prop::AcceptDrops(true) => {
+                let emit = self.emitter();
+                if let Some(w) = &win {
+                    w.accept_file_drops(Box::new(move |paths| emit(UiEvent::FilesDropped { id, row: None, paths })));
+                } else if let (Some(src), Some(t)) = (&e.source, e.inner.as_deref().and_then(|i| i.downcast_ref::<NSTableView>())) {
+                    *objc2::DefinedClass::ivars(&**src).on_drop.borrow_mut() = Some(Box::new(move |d| match d {
+                        classes::Dropped::Row { from, to } => emit(UiEvent::RowDropped { id, from, to }),
+                        classes::Dropped::Files { row, paths } => emit(UiEvent::FilesDropped { id, row, paths }),
+                    }));
+                    let types = objc2_foundation::NSArray::from_slice(&[unsafe { objc2_app_kit::NSPasteboardTypeFileURL }, unsafe { objc2_app_kit::NSPasteboardTypeString }]);
+                    t.registerForDraggedTypes(&types);
+                    t.setDraggingSourceOperationMask_forLocal(objc2_app_kit::NSDragOperation::Move, true);
+                }
+            }
+            Prop::AcceptDrops(false) | Prop::FollowEnd(false) => {}
+            Prop::FollowEnd(true) => {
+                if let Some(s) = v.downcast_ref::<objc2_app_kit::NSScrollView>() {
+                    workbench::follow_end(s);
+                }
+            }
             Prop::Compact(on) => {
                 if let Some(t) = e.inner.as_deref().and_then(|i| i.downcast_ref::<NSTableView>()) {
                     t.setRowHeight(if on { 22.0 } else { 26.0 });

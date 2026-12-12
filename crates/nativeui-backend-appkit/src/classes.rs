@@ -14,7 +14,12 @@ use objc2_app_kit::{
     NSToolbarToggleSidebarItemIdentifier, NSUserInterfaceLayoutOrientation, NSView, NSWindow,
     NSWindowDelegate,
 };
-use objc2_foundation::{NSArray, NSCopying, NSInteger, NSNotification, NSString};
+use objc2_foundation::{NSArray, NSCopying, NSInteger, NSNotification, NSString, NSURL};
+use objc2::runtime::ProtocolObject;
+use objc2_app_kit::{
+    NSDragOperation, NSDraggingInfo, NSPasteboardItem, NSPasteboardTypeFileURL, NSPasteboardTypeString, NSPasteboardWriting,
+    NSTableViewDropOperation,
+};
 
 use nativeui_platform::{NavItem, ToolbarAction};
 
@@ -94,6 +99,9 @@ impl TextDelegate {
 pub struct WindowIvars {
     on_close: Box<dyn Fn()>,
     on_resize: Box<dyn Fn(f64, f64)>,
+    /// Fichiers déposés sur la fenêtre (NSWindow transmet le glisser-déposer
+    /// à son délégué).
+    pub on_files: RefCell<Option<Box<dyn Fn(Vec<std::path::PathBuf>)>>>,
 }
 
 define_class!(
@@ -120,6 +128,29 @@ define_class!(
             }
         }
     }
+
+    impl WindowDelegate {
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, info: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            if self.ivars().on_files.borrow().is_some() && !dropped_paths(info).is_empty() {
+                NSDragOperation::Copy
+            } else {
+                NSDragOperation::None
+            }
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag(&self, info: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            let paths = dropped_paths(info);
+            match self.ivars().on_files.borrow().as_ref() {
+                Some(f) if !paths.is_empty() => {
+                    f(paths);
+                    true
+                }
+                _ => false,
+            }
+        }
+    }
 );
 
 impl WindowDelegate {
@@ -129,7 +160,7 @@ impl WindowDelegate {
         on_resize: impl Fn(f64, f64) + 'static,
     ) -> Retained<Self> {
         let this = Self::alloc(mtm)
-            .set_ivars(WindowIvars { on_close: Box::new(on_close), on_resize: Box::new(on_resize) });
+            .set_ivars(WindowIvars { on_close: Box::new(on_close), on_resize: Box::new(on_resize), on_files: RefCell::new(None) });
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -140,6 +171,38 @@ pub struct SidebarIvars {
     items: RefCell<Vec<NavItem>>,
     on_select: Box<dyn Fn(String)>,
     pub suppress: Cell<bool>,
+    /// Glisser-déposer d'une liste (`Prop::AcceptDrops`).
+    pub on_drop: RefCell<Option<Box<dyn Fn(Dropped)>>>,
+}
+
+/// Ce qui a été déposé sur une ligne (`None` : le vide).
+pub enum Dropped {
+    Row { from: usize, to: Option<usize> },
+    Files { row: Option<usize>, paths: Vec<std::path::PathBuf> },
+}
+
+const ROW_PREFIX: &str = "nativeui-row:";
+
+/// Chemins des fichiers portés par un glisser-déposer.
+pub fn dropped_paths(info: &ProtocolObject<dyn NSDraggingInfo>) -> Vec<std::path::PathBuf> {
+    let pb = info.draggingPasteboard();
+    let mut out = Vec::new();
+    if let Some(items) = pb.pasteboardItems() {
+        for it in items.iter() {
+            let Some(s) = it.stringForType(unsafe { NSPasteboardTypeFileURL }) else { continue };
+            if let Some(path) = NSURL::URLWithString(&s).and_then(|u| u.path()) {
+                out.push(std::path::PathBuf::from(path.to_string()));
+            }
+        }
+    }
+    out
+}
+
+/// Ligne glissée depuis une liste NativeUI.
+fn dragged_row(info: &ProtocolObject<dyn NSDraggingInfo>) -> Option<usize> {
+    let pb = info.draggingPasteboard();
+    let s = pb.stringForType(unsafe { NSPasteboardTypeString })?.to_string();
+    s.strip_prefix(ROW_PREFIX)?.parse().ok()
 }
 
 define_class!(
@@ -156,6 +219,40 @@ define_class!(
         #[unsafe(method(numberOfRowsInTableView:))]
         fn number_of_rows(&self, _table: &NSTableView) -> NSInteger {
             self.ivars().items.borrow().len() as NSInteger
+        }
+
+        #[unsafe(method_id(tableView:pasteboardWriterForRow:))]
+        fn pasteboard_writer(&self, _table: &NSTableView, row: NSInteger) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
+            self.row_writer(row)
+        }
+
+        #[unsafe(method(tableView:validateDrop:proposedRow:proposedDropOperation:))]
+        fn validate_drop(
+            &self,
+            table: &NSTableView,
+            info: &ProtocolObject<dyn NSDraggingInfo>,
+            row: NSInteger,
+            _op: NSTableViewDropOperation,
+        ) -> NSDragOperation {
+            if self.ivars().on_drop.borrow().is_none() {
+                return NSDragOperation::None;
+            }
+            // Toujours « sur » une ligne (un dossier), ou sur toute la liste.
+            let n = self.ivars().items.borrow().len() as NSInteger;
+            let target = if row >= 0 && row < n { row } else { -1 };
+            table.setDropRow_dropOperation(target, NSTableViewDropOperation::On);
+            if dragged_row(info).is_some() {
+                NSDragOperation::Move
+            } else if !dropped_paths(info).is_empty() {
+                NSDragOperation::Copy
+            } else {
+                NSDragOperation::None
+            }
+        }
+
+        #[unsafe(method(tableView:acceptDrop:row:dropOperation:))]
+        fn accept_drop(&self, _table: &NSTableView, info: &ProtocolObject<dyn NSDraggingInfo>, row: NSInteger, _op: NSTableViewDropOperation) -> objc2::runtime::Bool {
+            objc2::runtime::Bool::new(self.accept_drop_inner(info, row))
         }
     }
 
@@ -192,11 +289,40 @@ define_class!(
 );
 
 impl SidebarSource {
+    fn row_writer(&self, row: NSInteger) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
+        self.ivars().on_drop.borrow().as_ref()?;
+        let item = NSPasteboardItem::new();
+        item.setString_forType(&ns(&format!("{ROW_PREFIX}{row}")), unsafe { NSPasteboardTypeString });
+        Some(ProtocolObject::from_retained(item))
+    }
+
+    fn accept_drop_inner(&self, info: &ProtocolObject<dyn NSDraggingInfo>, row: NSInteger) -> bool {
+            let to = (row >= 0).then_some(row as usize);
+            let what = match dragged_row(info) {
+                Some(from) => Dropped::Row { from, to },
+                None => {
+                    let paths = dropped_paths(info);
+                    if paths.is_empty() {
+                        return false;
+                    }
+                    Dropped::Files { row: to, paths }
+                }
+            };
+            match self.ivars().on_drop.borrow().as_ref() {
+                Some(f) => {
+                    f(what);
+                    true
+                }
+                None => false,
+            }
+            }
+
     pub fn new(mtm: MainThreadMarker, on_select: impl Fn(String) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SidebarIvars {
             items: RefCell::new(Vec::new()),
             on_select: Box::new(on_select),
             suppress: Cell::new(false),
+            on_drop: RefCell::new(None),
         });
         unsafe { msg_send![super(this), init] }
     }

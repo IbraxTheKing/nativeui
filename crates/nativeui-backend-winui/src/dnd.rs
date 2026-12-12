@@ -1,0 +1,157 @@
+//! Glisser-déposer WinUI : fichiers de l'Explorateur déposés sur la fenêtre
+//! ou sur une liste (`AllowDrop`, `DragOver`, `Drop`, éléments de stockage
+//! lus de façon asynchrone), lignes d'une `ListView` glissées sur une autre
+//! (`CanDragItems`, `DragItemsStarting`) ; `ScrollViewer` qui suit la fin.
+
+use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use windows_core::{EventRevoker, Interface, Result};
+use windows_future::{AsyncOperationCompletedHandler, AsyncStatus};
+
+use nativeui_platform::{UiEvent, WidgetId};
+
+use crate::bindings::*;
+use crate::emit;
+
+thread_local! {
+    /// Ligne en cours de glissement : (liste, indice).
+    static DRAGGED_ROW: Cell<Option<(WidgetId, usize)>> = const { Cell::new(None) };
+    /// Abonnements des fenêtres (gardés pour toute la vie de l'application).
+    static KEEP: RefCell<Vec<EventRevoker>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Texte posé dans le paquet d'une ligne glissée (exigé par WinUI pour
+/// qu'un dépôt soit proposé).
+const ROW_TEXT: &str = "nativeui-row";
+
+/// Indice de ligne d'un élément d'une liste NativeUI (nom « nuirow-N »).
+fn row_index(item: &windows_core::IInspectable) -> Option<usize> {
+    item.cast::<IFrameworkElement>().ok()?.Name().ok()?.to_string().strip_prefix("nuirow-")?.parse().ok()
+}
+
+/// Accepte les fichiers déposés sur `el` (fenêtre, canvas) ; `list` : la
+/// liste elle-même, pour viser une ligne et glisser les lignes.
+pub(crate) fn install(el: &UIElement, id: WidgetId, list: Option<&ListView>) -> Result<Vec<EventRevoker>> {
+    let u = el.cast::<IUIElement>()?;
+    u.SetAllowDrop(true)?;
+    let mut revokers = Vec::new();
+    let is_list_over = list.is_some();
+    revokers.push(u.DragOver(move |_, args| {
+        let Ok(args) = args.ok() else { return };
+        let files = args.DataView().and_then(|v| v.Contains(&StandardDataFormats::StorageItems()?)).unwrap_or(false);
+        let row = DRAGGED_ROW.with(|d| d.get()).filter(|(list, _)| *list == id).is_some();
+        let op = if files { DataPackageOperation::Copy } else if row { DataPackageOperation::Move } else { DataPackageOperation::None };
+        let _ = args.SetAcceptedOperation(op);
+        // Une liste traite le dépôt elle-même (la fenêtre ne le revoit pas).
+        if is_list_over && op != DataPackageOperation::None {
+            let _ = args.SetHandled(true);
+        }
+    })?);
+    let is_list = list.is_some();
+    revokers.push(u.Drop(move |_, args| {
+        let Ok(args) = args.ok() else { return };
+        if is_list {
+            let _ = args.SetHandled(true);
+        }
+        let target = if is_list {
+            args.cast::<IRoutedEventArgs>().and_then(|a| a.OriginalSource()).ok().and_then(|src| crate::system::row_of_pub(&src))
+        } else {
+            None
+        };
+        if let Some((list, from)) = DRAGGED_ROW.with(|d| d.take()) {
+            if list == id {
+                if Some(from) != target {
+                    emit(UiEvent::RowDropped { id, from, to: target });
+                }
+                return;
+            }
+        }
+        let Ok(view) = args.DataView() else { return };
+        if !view.Contains(&StandardDataFormats::StorageItems().unwrap_or_default()).unwrap_or(false) {
+            return;
+        }
+        // Les éléments se lisent de façon asynchrone : le report garde le
+        // paquet valide jusqu'à la fin.
+        let deferral = args.GetDeferral().ok();
+        let Ok(op) = view.GetStorageItemsAsync() else { return };
+        let deferral = std::sync::Mutex::new(deferral);
+        let _ = op.SetCompleted(&AsyncOperationCompletedHandler::new(move |op: windows_core::Ref<windows_future::IAsyncOperation<windows_collections::IVectorView<IStorageItem>>>, status| {
+            let mut paths = Vec::new();
+            if let (Some(op), AsyncStatus::Completed) = (op.as_ref(), status) {
+                if let Ok(items) = op.GetResults() {
+                    for i in 0..items.Size().unwrap_or(0) {
+                        if let Ok(path) = items.GetAt(i).and_then(|it| it.Path()) {
+                            if !path.is_empty() {
+                                paths.push(std::path::PathBuf::from(path.to_string()));
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(d) = deferral.lock().ok().and_then(|mut d| d.take()) {
+                let _ = d.Complete();
+            }
+            if !paths.is_empty() {
+                crate::backend::post(Box::new(move || emit(UiEvent::FilesDropped { id, row: target, paths })));
+            }
+            Ok(())
+        }));
+    })?);
+    if let Some(l) = list {
+        let base = l.cast::<IListViewBase>()?;
+        base.SetCanDragItems(true)?;
+        revokers.push(base.DragItemsStarting(move |_, args| {
+            let Ok(args) = args.ok() else { return };
+            let row = args.Items().ok().and_then(|v| v.GetAt(0).ok()).and_then(|it| row_index(&it));
+            match row {
+                Some(r) => {
+                    DRAGGED_ROW.with(|d| d.set(Some((id, r))));
+                    if let Ok(data) = args.Data() {
+                        let _ = data.SetText(ROW_TEXT);
+                        let _ = data.SetRequestedOperation(DataPackageOperation::Move);
+                    }
+                }
+                None => {
+                    let _ = args.SetCancel(true);
+                }
+            }
+        })?);
+    }
+    Ok(revokers)
+}
+
+/// Fenêtre : la cible couvre toute sa grille racine.
+pub(crate) fn install_window(root: &Grid, id: WidgetId) -> Result<()> {
+    let el: UIElement = root.cast()?;
+    let r = install(&el, id, None)?;
+    KEEP.with(|k| k.borrow_mut().extend(r));
+    Ok(())
+}
+
+/// Le `ScrollViewer` revient en bas quand son contenu grandit, tant que
+/// l'utilisateur n'est pas remonté.
+pub(crate) fn follow_end(s: &ScrollViewer) -> Result<Vec<EventRevoker>> {
+    let at_end = Arc::new(AtomicBool::new(true));
+    let sv = s.cast::<IScrollViewer>()?;
+    let flag = at_end.clone();
+    let viewed = sv.ViewChanged(move |sender, _| {
+        if let Ok(sv) = sender.ok().and_then(|s| s.cast::<IScrollViewer>()) {
+            let (off, max) = (sv.VerticalOffset().unwrap_or(0.0), sv.ScrollableHeight().unwrap_or(0.0));
+            flag.store(off >= max - 4.0, Ordering::Relaxed);
+        }
+    })?;
+    let cb = DependencyPropertyChangedCallback::new(move |obj, _| {
+        if !at_end.load(Ordering::Relaxed) {
+            return;
+        }
+        if let Ok(sv) = obj.ok().and_then(|o| o.cast::<IScrollViewer>()) {
+            let max = sv.ScrollableHeight().unwrap_or(0.0);
+            let _ = sv.ScrollToVerticalOffset(max);
+        }
+    });
+    let dobj = s.cast::<IDependencyObject>()?;
+    let _token = dobj.RegisterPropertyChangedCallback(&ScrollViewer::ExtentHeightProperty()?, &cb)?;
+    Ok(vec![viewed])
+}
