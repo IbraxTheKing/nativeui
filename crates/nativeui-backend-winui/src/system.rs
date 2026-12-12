@@ -46,7 +46,14 @@ pub(crate) fn popup_menu(target: &UIElement, id: WidgetId, menu: &Menu, x: f32, 
     let flyout = MenuFlyout::new()?;
     let mut rv = Vec::new();
     workbench::fill_flyout_display(&flyout.cast::<IMenuFlyout>()?.Items()?, &menu.entries, id, &mut rv)?;
-    flyout.cast::<IMenuFlyout>()?.ShowAt(target, Point { x, y })?;
+    if x < 0.0 || y < 0.0 {
+        // Sous le widget (bouton à menu, entrée de navigation).
+        let fb = flyout.cast::<IFlyoutBase>()?;
+        fb.SetPlacement(FlyoutPlacementMode::BottomEdgeAlignedLeft)?;
+        fb.ShowAt(&target.cast::<FrameworkElement>()?)?;
+    } else {
+        flyout.cast::<IMenuFlyout>()?.ShowAt(target, Point { x, y })?;
+    }
     POPUP.with(|p| *p.borrow_mut() = rv);
     Ok(())
 }

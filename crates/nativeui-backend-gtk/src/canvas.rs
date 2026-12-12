@@ -60,7 +60,21 @@ mod imp {
             let (w, h) = self.size.get();
             snapshot.push_clip(&graphene::Rect::new(0.0, 0.0, w as f32, h as f32));
             let font = self.font.borrow().clone();
-            for op in self.ops.borrow().iter() {
+            let ops = self.ops.borrow().clone();
+            let mut i = 0;
+            while i < ops.len() {
+                // Suite d'opérations vectorielles : un seul nœud cairo.
+                if crate::vector::is_vector(&ops[i]) {
+                    let start = i;
+                    while i < ops.len() && crate::vector::is_vector(&ops[i]) {
+                        i += 1;
+                    }
+                    let cr = snapshot.append_cairo(&graphene::Rect::new(0.0, 0.0, w as f32, h as f32));
+                    crate::vector::render(widget.upcast_ref(), &cr, &ops[start..i]);
+                    continue;
+                }
+                let op = &ops[i];
+                i += 1;
                 match op {
                     DrawOp::Rect { x, y, width, height, color } => {
                         snapshot.append_color(&rgba(*color), &graphene::Rect::new(*x, *y, *width, *height));
@@ -80,6 +94,7 @@ mod imp {
                         snapshot.append_layout(&layout, &rgba(*color));
                         snapshot.restore();
                     }
+                    _ => {}
                 }
             }
             snapshot.pop();
@@ -104,6 +119,8 @@ pub(crate) struct CanvasState {
     metrics: Cell<CanvasMetrics>,
     id: WidgetId,
     emit: Emit,
+    /// Menu contextuel posé par `Prop::ContextMenu` (ouvert au clic droit).
+    pub(crate) context: RefCell<Option<nativeui_platform::Menu>>,
 }
 
 impl CanvasState {
@@ -201,6 +218,7 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
         widget: widget.clone(),
         im: im.clone(),
         captured: RefCell::new(Vec::new()),
+        context: RefCell::new(None),
         font: RefCell::new(CanvasFont::default()),
         metrics: Cell::new(CanvasMetrics::default()),
         id,
@@ -293,6 +311,7 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
     let legacy = gtk::EventControllerLegacy::new();
     {
         let (e, w) = (emit.clone(), widget.clone());
+        let st_ctx = Rc::downgrade(&state);
         legacy.connect_event(move |_, ev| {
             let Some((sx, sy)) = ev.position() else { return glib::Propagation::Proceed };
             // Position relative à la surface : on la ramène au canvas.
@@ -336,6 +355,10 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
                     ));
                     if down && button == MouseButton::Secondary {
                         e(UiEvent::ContextMenuRequested { id, row: None, x: x as f32, y: y as f32 });
+                        let menu = st_ctx.upgrade().and_then(|s| s.context.borrow().clone());
+                        if let Some(menu) = menu {
+                            crate::system::popup_menu(w.upcast_ref(), id, e.clone(), &menu, x as f32, y as f32);
+                        }
                     }
                     glib::Propagation::Stop
                 }
@@ -370,10 +393,37 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
                 1.0
             };
             e(UiEvent::Scroll(id, (dx * factor) as f32, (dy * factor) as f32));
-            glib::Propagation::Stop
+            // Un dessin vectoriel (graphique, cadran) ne défile pas : la
+            // molette fait défiler la page qui le contient.
+            let vector = c.widget().and_then(|w| w.downcast::<NuiCanvas>().ok()).is_some_and(|w| w.imp().ops.borrow().iter().any(crate::vector::is_vector));
+            if vector {
+                glib::Propagation::Proceed
+            } else {
+                glib::Propagation::Stop
+            }
         });
     }
     widget.add_controller(scroll);
+
+    // Survol : entrée et sortie du pointeur (cartes, bulles des graphiques).
+    let motion = gtk::EventControllerMotion::new();
+    {
+        let e = emit.clone();
+        motion.connect_enter(move |_, x, y| {
+            e(UiEvent::Pointer(
+                id,
+                PointerEvent { phase: PointerPhase::Enter, x: x as f32, y: y as f32, button: MouseButton::None, clicks: 0, modifiers: Modifiers::default() },
+            ))
+        });
+        let e = emit.clone();
+        motion.connect_leave(move |_| {
+            e(UiEvent::Pointer(
+                id,
+                PointerEvent { phase: PointerPhase::Leave, x: -1.0, y: -1.0, button: MouseButton::None, clicks: 0, modifiers: Modifiers::default() },
+            ))
+        });
+    }
+    widget.add_controller(motion);
 
     (widget.upcast(), state)
 }

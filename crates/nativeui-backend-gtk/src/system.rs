@@ -14,7 +14,7 @@ use nativeui_platform::{
     ButtonRole, Dialog, DialogResponse, FileDialog, FileDialogMode, Menu, MenuEntry, UiEvent, WidgetId,
 };
 
-type Emit = Rc<dyn Fn(UiEvent)>;
+pub(crate) type Emit = Rc<dyn Fn(UiEvent)>;
 
 // ── Icônes ──────────────────────────────────────────────────────────────
 
@@ -33,6 +33,26 @@ const ICONS: &[(&str, &str)] = &[
     (
         "nativeui-collapse-all-symbolic",
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M2 1h10v1.5H3.5V11H2zm3 3h9v11H5zm1.5 1.5v8h6v-8zm1 3.25h4v1.5h-4z" fill-rule="evenodd"/></svg>"##,
+    ),
+    (
+        "nativeui-chart-symbolic",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M1 1h1.5v12.5H15V15H1z"/><path fill="none" stroke="#2e3436" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" d="M4 10.5 7 7l2.5 2L14 3.5"/></svg>"##,
+    ),
+    (
+        "nativeui-thermometer-symbolic",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M8 0a2.5 2.5 0 0 0-2.5 2.5v6.6a3.5 3.5 0 1 0 5 0V2.5A2.5 2.5 0 0 0 8 0zm0 1.5c.55 0 1 .45 1 1v7.3l.3.22a2 2 0 1 1-2.6 0l.3-.22V2.5c0-.55.45-1 1-1z"/><path fill="#2e3436" d="M7.25 5h1.5v5.3a1.5 1.5 0 1 1-1.5 0z"/></svg>"##,
+    ),
+    (
+        "nativeui-filter-symbolic",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M1 2h14l-5.5 6.5V14l-3-1.5v-4z"/></svg>"##,
+    ),
+    (
+        "nativeui-external-link-symbolic",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" d="M9 1h6v6h-1.5V3.56L8.03 9.03 6.97 7.97 12.44 2.5H9z"/><path fill="#2e3436" d="M3 3h4v1.5H3.5v8h8V9H13v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/></svg>"##,
+    ),
+    (
+        "nativeui-tag-symbolic",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path fill="#2e3436" fill-rule="evenodd" d="M1 1h6.6L15 8.4 8.4 15 1 7.6zm3.5 2a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>"##,
     ),
 ];
 
@@ -66,7 +86,13 @@ pub(crate) fn popup_menu(widget: &gtk::Widget, id: WidgetId, emit: Emit, menu: &
     pop.set_parent(widget);
     pop.set_has_arrow(false);
     pop.set_halign(gtk::Align::Start);
-    pop.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+    if x < 0.0 {
+        // Sous le widget (bouton à menu, entrée de navigation).
+        pop.set_position(gtk::PositionType::Bottom);
+        pop.set_pointing_to(Some(&gdk::Rectangle::new(0, 0, widget.width().max(1), widget.height().max(1))));
+    } else {
+        pop.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
+    }
     pop.connect_closed(|p| {
         // L'action de l'entrée choisie est activée après la fermeture.
         let p = p.clone();
@@ -97,12 +123,19 @@ fn build_menu(m: &Menu, group: &gio::SimpleActionGroup, id: WidgetId, emit: &Emi
             MenuEntry::Item(item) => {
                 let name = format!("a{n}");
                 *n += 1;
-                let action = gio::SimpleAction::new(&name, None);
+                // Entrée à cocher : action à état booléen (coche native).
+                let action = match item.checked {
+                    Some(on) => gio::SimpleAction::new_stateful(&name, None, &on.to_variant()),
+                    None => gio::SimpleAction::new(&name, None),
+                };
                 action.set_enabled(item.enabled);
                 let (e, aid) = (emit.clone(), item.id.clone());
                 action.connect_activate(move |_, _| e(UiEvent::ActionTriggered(id, aid.clone())));
                 group.add_action(&action);
                 let mi = gio::MenuItem::new(Some(&item.title), Some(&format!("ctx.{name}")));
+                if let Some(icon) = item.icon {
+                    mi.set_icon(&gio::ThemedIcon::new(icon.freedesktop_name()));
+                }
                 if let Some(sc) = item.shortcut {
                     mi.set_attribute_value("accel", Some(&sc.to_gtk().to_variant()));
                 }
@@ -233,6 +266,18 @@ pub(crate) fn show_file_dialog(parent: Option<gtk::Window>, d: FileDialog, done:
     }
     if let Some(l) = &d.accept_label {
         fd.set_accept_label(Some(l));
+    }
+    if !d.filters.is_empty() {
+        let store = gio::ListStore::new::<gtk::FileFilter>();
+        for f in &d.filters {
+            let ff = gtk::FileFilter::new();
+            ff.set_name(Some(&f.name));
+            for e in &f.extensions {
+                ff.add_suffix(e);
+            }
+            store.append(&ff);
+        }
+        fd.set_filters(Some(&store));
     }
     let one = |r: Result<gio::File, glib::Error>| r.ok().and_then(|f| f.path()).into_iter().collect::<Vec<_>>();
     let p = parent.as_ref();

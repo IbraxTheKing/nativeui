@@ -275,8 +275,15 @@ impl NuiCanvas {
                     let f = if *b { bold.as_ref() } else { font.as_ref() }.unwrap_or(&fallback);
                     attributed(text, f, &color(*c)).drawAtPoint(NSPoint::new(*x as f64, *y as f64));
                 }
+                DrawOp::Path { path, fill, stroke } => vector::path(path, fill.as_ref(), stroke.as_ref()),
+                DrawOp::TextAt { x, y, text, size, weight, color: c, align, baseline, tabular } => {
+                    vector::text(*x, *y, text, *size, *weight, *c, *align, *baseline, *tabular)
+                }
+                DrawOp::PushClip(r) => vector::push_clip(*r),
+                DrawOp::PopClip => vector::pop_clip(),
             }
         }
+        vector::reset_clips();
     }
 
     fn on_key(&self, event: &NSEvent) {
@@ -365,4 +372,160 @@ pub(crate) fn clipboard_set(text: &str) {
 pub(crate) fn clipboard_get() -> Option<String> {
     let pb = objc2_app_kit::NSPasteboard::generalPasteboard();
     pb.stringForType(unsafe { objc2_app_kit::NSPasteboardTypeString }).map(|s: Retained<NSString>| s.to_string())
+}
+
+/// Tracés vectoriels (`NSBezierPath`, `NSGradient`) et texte positionné.
+mod vector {
+    use std::cell::Cell;
+
+    use objc2::AllocAnyThread;
+    use objc2_app_kit::{
+        NSAttributedStringNSStringDrawing, NSBezierPath, NSColor, NSFont, NSFontWeightBold, NSFontWeightRegular,
+        NSFontWeightSemibold, NSGradient, NSGraphicsContext, NSLineCapStyle, NSLineJoinStyle,
+    };
+    use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize};
+
+    use nativeui_platform::{Color, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, Rect, Stroke, TextAlign, TextBaseline};
+
+    use crate::util::color;
+
+    thread_local! {
+        static DEPTH: Cell<usize> = const { Cell::new(0) };
+    }
+
+    fn bezier(p: &Path) -> objc2::rc::Retained<NSBezierPath> {
+        let b = NSBezierPath::bezierPath();
+        for s in &p.segs {
+            match s {
+                PathSeg::MoveTo(a) => b.moveToPoint(NSPoint::new(a.x, a.y)),
+                PathSeg::LineTo(a) => b.lineToPoint(NSPoint::new(a.x, a.y)),
+                PathSeg::CubicTo(c1, c2, a) => b.curveToPoint_controlPoint1_controlPoint2(
+                    NSPoint::new(a.x, a.y),
+                    NSPoint::new(c1.x, c1.y),
+                    NSPoint::new(c2.x, c2.y),
+                ),
+                PathSeg::Close => b.closePath(),
+            }
+        }
+        b
+    }
+
+    fn gradient(b: &NSBezierPath, from: (f64, f64), to: (f64, f64), stops: &[(f32, Color)]) {
+        if stops.is_empty() {
+            return;
+        }
+        let colors: Vec<objc2::rc::Retained<NSColor>> = stops.iter().map(|(_, c)| color(*c)).collect();
+        let refs: Vec<&NSColor> = colors.iter().map(|c| &**c).collect();
+        let arr = NSArray::from_slice(&refs);
+        let locs: Vec<f64> = stops.iter().map(|(o, _)| *o as f64).collect();
+        let Some(g) = (unsafe {
+            NSGradient::initWithColors_atLocations_colorSpace(
+                NSGradient::alloc(),
+                &arr,
+                locs.as_ptr() as *mut f64,
+                &objc2_app_kit::NSColorSpace::sRGBColorSpace(),
+            )
+        }) else {
+            return;
+        };
+        NSGraphicsContext::saveGraphicsState_class();
+        b.addClip();
+        g.drawFromPoint_toPoint_options(
+            NSPoint::new(from.0, from.1),
+            NSPoint::new(to.0, to.1),
+            objc2_app_kit::NSGradientDrawingOptions::DrawsBeforeStartingLocation
+                | objc2_app_kit::NSGradientDrawingOptions::DrawsAfterEndingLocation,
+        );
+        NSGraphicsContext::restoreGraphicsState_class();
+    }
+
+    pub(super) fn path(p: &Path, fill: Option<&Paint>, stroke: Option<&Stroke>) {
+        if p.segs.is_empty() {
+            return;
+        }
+        let b = bezier(p);
+        match fill {
+            Some(Paint::Solid(c)) => {
+                color(*c).setFill();
+                b.fill();
+            }
+            Some(Paint::Linear { from, to, stops }) => gradient(&b, (from.x, from.y), (to.x, to.y), stops),
+            None => {}
+        }
+        let Some(s) = stroke else { return };
+        b.setLineWidth(s.width);
+        b.setLineCapStyle(match s.cap {
+            LineCap::Butt => NSLineCapStyle::Butt,
+            LineCap::Round => NSLineCapStyle::Round,
+            LineCap::Square => NSLineCapStyle::Square,
+        });
+        b.setLineJoinStyle(match s.join {
+            LineJoin::Miter => NSLineJoinStyle::Miter,
+            LineJoin::Round => NSLineJoinStyle::Round,
+            LineJoin::Bevel => NSLineJoinStyle::Bevel,
+        });
+        if !s.dash.is_empty() {
+            let d: Vec<f64> = s.dash.clone();
+            unsafe { b.setLineDash_count_phase(d.as_ptr(), d.len() as isize, 0.0) };
+        }
+        match &s.paint {
+            Paint::Solid(c) => {
+                color(*c).setStroke();
+                b.stroke();
+            }
+            Paint::Linear { from, to, stops } => {
+                // Dégradé sur le contour : on dessine le trait comme une zone.
+                let first = stops.first().map(|s| s.1).unwrap_or(Color::rgb(0, 0, 0));
+                let _ = (from, to);
+                color(first).setStroke();
+                b.stroke();
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn text(x: f64, y: f64, text: &str, size: f64, weight: FontWeight, c: Color, align: TextAlign, baseline: TextBaseline, tabular: bool) {
+        let w = unsafe {
+            match weight {
+                FontWeight::Regular => NSFontWeightRegular,
+                FontWeight::Semibold => NSFontWeightSemibold,
+                FontWeight::Bold => NSFontWeightBold,
+            }
+        };
+        let font = if tabular { NSFont::monospacedDigitSystemFontOfSize_weight(size, w) } else { NSFont::systemFontOfSize_weight(size, w) };
+        let s = super::attributed(text, &font, &color(c));
+        let NSSize { width, height } = s.size();
+        let left = match align {
+            TextAlign::Start => x,
+            TextAlign::Center => x - width / 2.0,
+            TextAlign::End => x - width,
+        };
+        let top = match baseline {
+            TextBaseline::Top => y,
+            TextBaseline::Middle => y - height / 2.0,
+            TextBaseline::Bottom => y - height,
+        };
+        s.drawAtPoint(NSPoint::new(left, top));
+    }
+
+    pub(super) fn push_clip(r: Rect) {
+        NSGraphicsContext::saveGraphicsState_class();
+        NSBezierPath::clipRect(NSRect::new(NSPoint::new(r.x, r.y), NSSize::new(r.width.max(0.0), r.height.max(0.0))));
+        DEPTH.with(|d| d.set(d.get() + 1));
+    }
+
+    pub(super) fn pop_clip() {
+        DEPTH.with(|d| {
+            if d.get() > 0 {
+                d.set(d.get() - 1);
+                NSGraphicsContext::restoreGraphicsState_class();
+            }
+        });
+    }
+
+    pub(super) fn reset_clips() {
+        while DEPTH.with(|d| d.get()) > 0 {
+            pop_clip();
+        }
+    }
 }

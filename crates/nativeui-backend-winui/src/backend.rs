@@ -58,6 +58,46 @@ pub(crate) fn window(id: WidgetId) -> Option<Rc<WinWindow>> {
     entries.get(&id)?.window.clone()
 }
 
+/// Accès à l'entrée `id` hors application d'une mutation (gestionnaires
+/// d'événements). `None` si l'arbre est déjà emprunté ou l'entrée absente.
+pub(crate) fn with_entry<R>(id: WidgetId, f: impl FnOnce(&mut Entry) -> R) -> Option<R> {
+    let b = current()?;
+    let mut entries = b.entries.try_borrow_mut().ok()?;
+    entries.get_mut(&id).map(f)
+}
+
+/// Thème demandé par l'application.
+pub(crate) fn scheme() -> ColorScheme {
+    current().map(|b| b.scheme.get()).unwrap_or(ColorScheme::System)
+}
+
+/// Menu contextuel du widget `id` au point `(x, y)` (négatif : sous lui).
+pub(crate) fn canvas_context(id: WidgetId, x: f32, y: f32) {
+    let found = with_entry(id, |e| e.context.clone().map(|m| (m, e.element.clone()))).flatten();
+    if let Some((menu, el)) = found {
+        if let Err(err) = crate::system::popup_menu(&el, id, &menu, x, y) {
+            eprintln!("NativeUI (WinUI) : menu contextuel : {err}");
+        }
+    }
+}
+
+/// Menu déroulant d'un bouton (ouvert sous lui).
+pub(crate) fn open_button_menu(id: WidgetId) {
+    let found = with_entry(id, |e| e.button_menu.clone().map(|m| (m, e.element.clone()))).flatten();
+    if let Some((menu, el)) = found {
+        if let Err(err) = crate::system::popup_menu(&el, id, &menu, -1.0, -1.0) {
+            eprintln!("NativeUI (WinUI) : menu du bouton : {err}");
+        }
+    }
+}
+
+/// Titre de la première fenêtre (nom de l'app pour les notifications).
+pub(crate) fn app_title() -> String {
+    let Some(b) = current() else { return String::new() };
+    let Ok(entries) = b.entries.try_borrow() else { return String::new() };
+    entries.values().find_map(|e| e.window.as_ref().map(|w| w.app_title())).unwrap_or_default()
+}
+
 pub(crate) fn store_application(app: Application) {
     APPLICATION.with(|a| *a.borrow_mut() = Some(app));
 }
@@ -228,12 +268,32 @@ impl WinUiBackend {
             } => self.insert(parent, child, index)?,
             Mutation::Remove { parent, child } => self.remove(parent, child)?,
             Mutation::Destroy { id } => {
+                if let Some(e) = self.entries.borrow().get(&id) {
+                    if e.extra.is_some() {
+                        crate::extra::hide(e)?;
+                    }
+                }
                 let removed = self.entries.borrow_mut().remove(&id);
                 if let Some(Entry {
                     window: Some(w), ..
                 }) = removed
                 {
                     w.close()?;
+                }
+            }
+            Mutation::Present { window } if self.is_popup(window) => {
+                let entries = self.entries.borrow();
+                let Some(e) = entries.get(&window) else { return Ok(()) };
+                let owner = crate::extra::owner(e);
+                let anchor = owner.and_then(|o| entries.get(&o)).map(|o| o.element.clone());
+                let root = owner.and_then(|o| self.xaml_root(&entries, o)).or_else(|| {
+                    entries.values().find_map(|x| x.window.as_ref().and_then(|w| xaml::ui(w.root()).ok()?.XamlRoot().ok()))
+                });
+                crate::extra::present(e, root, anchor)?;
+            }
+            Mutation::Close { window } if self.is_popup(window) => {
+                if let Some(e) = self.entries.borrow().get(&window) {
+                    crate::extra::hide(e)?;
                 }
             }
             Mutation::Present { window } => {
@@ -291,6 +351,8 @@ impl WinUiBackend {
             let p = entries.get_mut(&parent).unwrap();
             let i = index.min(p.tab_items.len());
             p.tab_items.insert(i, item);
+        } else if let Some(slot) = crate::extra::slot(p) {
+            slot.set(Some(&element))?;
         } else if let Some(w) = &p.window {
             w.set_content(Some(&element))?;
         } else if let Some(s) = &p.scroll {
@@ -319,6 +381,8 @@ impl WinUiBackend {
                 }
                 entries.get_mut(&parent).unwrap().tab_items.remove(pos);
             }
+        } else if let Some(slot) = crate::extra::slot(p) {
+            slot.set(None)?;
         } else if let Some(w) = &p.window {
             w.set_content(None)?;
         } else if let Some(s) = &p.scroll {
@@ -484,6 +548,7 @@ impl Backend for WinUiBackend {
         for w in windows {
             let _ = w.set_color_scheme(scheme);
         }
+        self.emit(UiEvent::Appearance(crate::services::appearance(scheme)));
     }
 
     /// Windows : la couleur d'accent est un choix de l'utilisateur, jamais
@@ -575,6 +640,25 @@ impl Backend for WinUiBackend {
         crate::system::reveal(path)
     }
 
+    fn appearance(&self) -> nativeui_platform::Appearance {
+        crate::services::appearance(self.scheme.get())
+    }
+
+    fn open_uri(&self, uri: &str) -> Result<(), String> {
+        crate::services::open_uri(uri)
+    }
+
+    fn notify(&self, title: &str, body: &str) {
+        let name = app_title();
+        if let Err(e) = crate::services::notify(&name, title, body) {
+            eprintln!("NativeUI (WinUI) : notification : {e}");
+        }
+    }
+
+    fn locale(&self) -> String {
+        crate::services::locale()
+    }
+
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
         let w = self
             .entries
@@ -590,6 +674,25 @@ impl Backend for WinUiBackend {
 
 /// Copie la zone client d'une fenêtre (`PrintWindow`, rendu composé inclus).
 impl WinUiBackend {
+    fn is_popup(&self, id: WidgetId) -> bool {
+        matches!(self.entries.borrow().get(&id).map(|e| e.kind), Some(WidgetKind::Dialog | WidgetKind::Popover))
+    }
+
+    /// `XamlRoot` de la fenêtre qui contient `id`.
+    fn xaml_root(&self, entries: &HashMap<WidgetId, Entry>, mut id: WidgetId) -> Option<XamlRoot> {
+        for _ in 0..256 {
+            let e = entries.get(&id)?;
+            if let Some(w) = &e.window {
+                return xaml::ui(w.root()).ok()?.XamlRoot().ok();
+            }
+            if let Ok(r) = xaml::ui(&e.element).and_then(|u| u.XamlRoot()) {
+                return Some(r);
+            }
+            id = e.parent.or_else(|| crate::extra::owner(e))?;
+        }
+        None
+    }
+
     /// Fenêtre de `id`, sinon la première fenêtre ouverte.
     fn parent_window(&self, id: Option<WidgetId>) -> Option<Rc<WinWindow>> {
         let entries = self.entries.borrow();

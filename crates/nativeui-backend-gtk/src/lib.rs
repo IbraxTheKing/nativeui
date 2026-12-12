@@ -12,7 +12,11 @@
 mod canvas;
 mod dnd;
 mod extra;
+mod menus;
+mod more;
 mod system;
+mod tree;
+mod vector;
 mod window;
 mod workbench;
 
@@ -27,10 +31,12 @@ use adw::prelude::*;
 use gtk::{gdk, glib, graphene};
 
 use nativeui_platform::{
-    Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, Margins,
-    Mutation, Orientation, OsVersion, Platform, Prop, SidebarCollapse, TextStyle, TimerToken, Tone,
-    UiEvent, WidgetId, WidgetKind,
+    Align, Appearance, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink,
+    FileDialog, Margins, Menu, Mutation, Orientation, OsVersion, Platform, Prop, Rect, SidebarCollapse, StackTransition, TextStyle,
+    TimerToken, Tone, UiEvent, WidgetId, WidgetKind,
 };
+
+use more::Extra;
 
 use window::GtkWindow;
 
@@ -66,6 +72,35 @@ struct Entry {
     drops: bool,
     /// Suivi de la fin installé (`Prop::FollowEnd`).
     follows: bool,
+    /// État des nouveaux types de widgets.
+    extra: Extra,
+    /// `AdwClamp` posé autour du widget (largeur maximale).
+    outer: Option<adw::Clamp>,
+    /// Menu d'un bouton à menu.
+    menu: Rc<RefCell<Option<Menu>>>,
+    /// Menu contextuel (installé au premier `ContextMenu`).
+    context: Option<Rc<RefCell<Option<Menu>>>>,
+    /// Fournisseur CSS propre au widget (transformations animées).
+    transform: Option<(gtk::CssProvider, Transform)>,
+    owner: Option<WidgetId>,
+    anchor: Option<WidgetId>,
+    clickable: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Transform {
+    tx: f64,
+    ty: f64,
+    sx: f64,
+    sy: f64,
+    ox: f64,
+    oy: f64,
+}
+
+impl Default for Transform {
+    fn default() -> Self {
+        Self { tx: 0.0, ty: 0.0, sx: 1.0, sy: 1.0, ox: 0.5, oy: 0.5 }
+    }
 }
 
 impl Entry {
@@ -85,7 +120,20 @@ impl Entry {
             canvas: None,
             drops: false,
             follows: false,
+            extra: Extra::None,
+            outer: None,
+            menu: Rc::new(RefCell::new(None)),
+            context: None,
+            transform: None,
+            owner: None,
+            anchor: None,
+            clickable: false,
         }
+    }
+
+    /// Le widget tel que vu par son parent (avec son éventuel `AdwClamp`).
+    fn root(&self) -> gtk::Widget {
+        self.outer.clone().map(|c| c.upcast()).unwrap_or_else(|| self.widget.clone())
     }
 
     /// Remplace les classes d'une catégorie (ex. « tone ») par `new`.
@@ -180,6 +228,14 @@ impl GtkBackend {
     fn create(&self, id: WidgetId, kind: WidgetKind) {
         let emit = self.emitter();
         let suppress = Rc::new(Cell::new(false));
+        if let Some((w, x)) = more::create(kind, id, emit.clone(), suppress.clone()) {
+            let mut e = Entry::new(kind, w);
+            e.extra = x;
+            e.suppress = suppress;
+            e.widget.add_css_class(&format!("nui-w{}", id.0));
+            self.entries.borrow_mut().insert(id, e);
+            return;
+        }
         if let Some((w, inner)) = extra::create(kind, id, emit.clone(), suppress.clone()) {
             let mut e = Entry::new(kind, w);
             e.inner = inner;
@@ -264,9 +320,18 @@ impl GtkBackend {
                 content.append(&label);
                 button.set_child(Some(&content));
                 let e = emit.clone();
-                button.connect_clicked(move |_| e(UiEvent::Clicked(id)));
+                let menu: Rc<RefCell<Option<Menu>>> = Rc::new(RefCell::new(None));
+                let m = menu.clone();
+                button.connect_clicked(move |b| {
+                    let menu = m.borrow().clone();
+                    match menu {
+                        Some(menu) => system::popup_menu(b.upcast_ref(), id, e.clone(), &menu, -1.0, -1.0),
+                        None => e(UiEvent::Clicked(id)),
+                    }
+                });
                 let mut entry = Entry::new(kind, button.upcast());
                 entry.button = Some(ButtonParts { image, label, content });
+                entry.menu = menu;
                 entry
             }
             WidgetKind::LineEdit => {
@@ -349,7 +414,392 @@ impl GtkBackend {
 
     // ── Propriétés ───────────────────────────────────────────────────────
 
+    /// Propriétés des nouveaux widgets et nouvelles propriétés ; renvoie
+    /// `true` si elle a été traitée.
+    fn set_prop_more(&self, id: WidgetId, prop: &Prop) -> bool {
+        let mut entries = self.entries.borrow_mut();
+        let Some(e) = entries.get_mut(&id) else { return true };
+        let w = e.widget.clone();
+        let sup = e.suppress.clone();
+        // Variantes propres aux nouveaux types.
+        match (&e.extra, prop) {
+            (Extra::Tree(t), Prop::TreeItems(items)) => {
+                let (t, items) = (t.clone(), items.clone());
+                drop(entries);
+                t.set_items(items);
+                return true;
+            }
+            (Extra::Tree(t), Prop::SelectedItem(i)) => {
+                t.select(*i);
+                return true;
+            }
+            (Extra::Dialog(d), Prop::Title(t)) => {
+                d.dialog.set_title(t);
+                return true;
+            }
+            (Extra::Dialog(d), Prop::ContentButtons(b)) => {
+                let (d, b) = (d.clone(), b.clone());
+                drop(entries);
+                more::set_dialog_buttons(&d, id, &b, self.emitter());
+                return true;
+            }
+            (Extra::Dialog(d), Prop::MinSize { width, .. }) => {
+                if *width > 0 {
+                    d.dialog.set_content_width(*width);
+                }
+                return true;
+            }
+            (Extra::Expander { title, .. }, Prop::Title(t)) => {
+                title.set_label(t);
+                return true;
+            }
+            (Extra::Expander { subtitle, .. }, Prop::Subtitle(t)) => {
+                subtitle.set_label(t);
+                subtitle.set_visible(!t.is_empty());
+                return true;
+            }
+            (Extra::Expander { expander, .. }, Prop::Expanded(v)) => {
+                sup.set(true);
+                expander.set_expanded(*v);
+                sup.set(false);
+                return true;
+            }
+            (Extra::InfoBar(p), Prop::Title(t)) => {
+                p.title.set_label(t);
+                p.title.set_visible(!t.is_empty());
+                return true;
+            }
+            (Extra::InfoBar(p), Prop::Text(t)) => {
+                p.text.set_label(t);
+                p.text.set_visible(!t.is_empty());
+                return true;
+            }
+            (Extra::InfoBar(p), Prop::Tone(t)) => {
+                p.icon.set_icon_name(Some(more::tone_icon(*t)));
+                for c in ["nui-tone-neutral", "nui-tone-accent", "nui-tone-success", "nui-tone-warning", "nui-tone-error", "nui-tone-dim"] {
+                    w.remove_css_class(c);
+                }
+                w.add_css_class(more::tone_class(*t));
+                return true;
+            }
+            (Extra::InfoBar(p), Prop::Closable(v)) => {
+                p.close.set_visible(*v);
+                return true;
+            }
+            (Extra::InfoBar(p), Prop::InfoAction(a)) => {
+                match a {
+                    Some((aid, title)) => {
+                        *p.action_id.borrow_mut() = aid.clone();
+                        p.action.set_label(title);
+                        p.action.set_visible(true);
+                    }
+                    None => p.action.set_visible(false),
+                }
+                return true;
+            }
+            (Extra::Date { button, calendar }, Prop::Date(d)) => {
+                sup.set(true);
+                match d {
+                    Some((y, m, day)) => {
+                        if let Ok(dt) = glib::DateTime::from_local(*y, *m as i32, *day as i32, 0, 0, 0.0) {
+                            calendar.select_day(&dt);
+                            button.set_label(&dt.format("%x").map(|s| s.to_string()).unwrap_or_default());
+                        }
+                    }
+                    None => button.set_label("—"),
+                }
+                sup.set(false);
+                return true;
+            }
+            (Extra::Flow { item_width }, Prop::MinSize { width, .. }) => {
+                item_width.set(*width);
+                let mut c = w.first_child();
+                while let Some(ch) = c {
+                    ch.set_size_request(*width, -1);
+                    c = ch.next_sibling();
+                }
+                return true;
+            }
+            (Extra::Flow { .. }, Prop::Spacing(sp)) => {
+                if let Some(f) = w.downcast_ref::<gtk::FlowBox>() {
+                    f.set_row_spacing(*sp as u32);
+                    f.set_column_spacing(*sp as u32);
+                }
+                return true;
+            }
+            (Extra::Popover { .. }, Prop::Owner(a)) => {
+                e.anchor = Some(*a);
+                return true;
+            }
+            (Extra::Dialog(_), Prop::Owner(o)) => {
+                e.owner = Some(*o);
+                return true;
+            }
+            _ => {}
+        }
+        // Valeurs des contrôles simples ajoutés.
+        match prop {
+            Prop::Range { min, max, step } => {
+                if let Some(r) = w.dynamic_cast_ref::<gtk::Range>() {
+                    sup.set(true);
+                    r.set_range(*min, *max);
+                    r.set_increments(*step, *step * 10.0);
+                    sup.set(false);
+                } else if let Some(sb) = w.downcast_ref::<gtk::SpinButton>() {
+                    sup.set(true);
+                    sb.set_range(*min, *max);
+                    sb.set_increments(*step, *step * 10.0);
+                    sup.set(false);
+                }
+                true
+            }
+            Prop::Value(v) if e.kind == WidgetKind::Slider || e.kind == WidgetKind::NumberField => {
+                sup.set(true);
+                if let Some(r) = w.dynamic_cast_ref::<gtk::Range>() {
+                    r.set_value(*v);
+                } else if let Some(sb) = w.downcast_ref::<gtk::SpinButton>() {
+                    sb.set_value(*v);
+                }
+                sup.set(false);
+                true
+            }
+            Prop::Digits(d) => {
+                if let Some(sb) = w.downcast_ref::<gtk::SpinButton>() {
+                    sb.set_digits(*d);
+                }
+                true
+            }
+            Prop::Checked(c) if e.kind == WidgetKind::CheckBox => {
+                if let Some(cb) = w.downcast_ref::<gtk::CheckButton>() {
+                    sup.set(true);
+                    cb.set_active(*c);
+                    sup.set(false);
+                }
+                true
+            }
+            Prop::Text(t) if e.kind == WidgetKind::CheckBox => {
+                if let Some(cb) = w.downcast_ref::<gtk::CheckButton>() {
+                    cb.set_label(Some(t));
+                }
+                true
+            }
+            Prop::Checked(c) if e.kind == WidgetKind::Spinner => {
+                if let Some(sp) = w.downcast_ref::<gtk::Spinner>() {
+                    sp.set_spinning(*c);
+                }
+                true
+            }
+            Prop::MaxWidth(mw) => {
+                if e.outer.is_none() && *mw > 0 {
+                    let clamp = adw::Clamp::new();
+                    clamp.set_tightening_threshold(*mw);
+                    let parent = w.parent();
+                    let pos_prev = w.prev_sibling();
+                    if let Some(p) = &parent {
+                        if let Some(b) = p.downcast_ref::<gtk::Box>() {
+                            b.remove(&w);
+                            clamp.set_child(Some(&w));
+                            b.insert_child_after(&clamp, pos_prev.as_ref());
+                        }
+                    } else {
+                        clamp.set_child(Some(&w));
+                    }
+                    clamp.set_hexpand(w.hexpands());
+                    clamp.set_vexpand(w.vexpands());
+                    e.outer = Some(clamp);
+                }
+                if let Some(c) = &e.outer {
+                    c.set_maximum_size(if *mw > 0 { *mw } else { i32::MAX / 2 });
+                }
+                true
+            }
+            Prop::Opacity(o) => {
+                w.set_opacity(o.clamp(0.0, 1.0));
+                true
+            }
+            Prop::Translation { x, y } => {
+                let mut t = e.transform.as_ref().map(|t| t.1).unwrap_or_default();
+                t.tx = *x;
+                t.ty = *y;
+                Self::apply_transform(e, t);
+                true
+            }
+            Prop::Scale { x, y } => {
+                let mut t = e.transform.as_ref().map(|t| t.1).unwrap_or_default();
+                t.sx = *x;
+                t.sy = *y;
+                Self::apply_transform(e, t);
+                true
+            }
+            Prop::TransformOrigin { x, y } => {
+                let mut t = e.transform.as_ref().map(|t| t.1).unwrap_or_default();
+                t.ox = *x;
+                t.oy = *y;
+                Self::apply_transform(e, t);
+                true
+            }
+            Prop::ContextMenu(menu) if e.canvas.is_some() => {
+                *e.canvas.as_ref().unwrap().context.borrow_mut() = menu.clone();
+                true
+            }
+            Prop::ContextMenu(menu) => {
+                match &e.context {
+                    Some(c) => *c.borrow_mut() = menu.clone(),
+                    None => {
+                        let c = Rc::new(RefCell::new(menu.clone()));
+                        menus::install_context(&w, c.clone(), id, self.emitter());
+                        e.context = Some(c);
+                    }
+                }
+                true
+            }
+            Prop::ButtonMenu(menu) => {
+                *e.menu.borrow_mut() = menu.clone();
+                if let Some(b) = &e.button {
+                    if b.content.last_child().and_then(|c| c.downcast::<gtk::Image>().ok()).map(|i| i.widget_name() != "nui-arrow").unwrap_or(true) {
+                        let arrow = gtk::Image::from_icon_name("pan-down-symbolic");
+                        arrow.set_widget_name("nui-arrow");
+                        b.content.append(&arrow);
+                    }
+                }
+                true
+            }
+            Prop::Foreground(c) => {
+                let c = *c;
+                drop(entries);
+                match c {
+                    Some(c) => self.set_rule(id, "fg", format!("color: {};", c.to_css())),
+                    None => self.clear_rule(id, "fg"),
+                }
+                true
+            }
+            Prop::Border(b) => {
+                let b = *b;
+                drop(entries);
+                match b {
+                    Some((c, wd)) => self.set_rule(id, "border", format!("border: {wd}px solid {};", c.to_css())),
+                    None => self.clear_rule(id, "border"),
+                }
+                true
+            }
+            Prop::Background(c) => {
+                let c = *c;
+                drop(entries);
+                match c {
+                    Some(c) => self.set_rule(id, "bg", format!("background: {};", c.to_css())),
+                    None => self.clear_rule(id, "bg"),
+                }
+                true
+            }
+            Prop::Focus if e.canvas.is_none() => {
+                let w = w.clone();
+                more::later(move || {
+                    w.grab_focus();
+                });
+                true
+            }
+            Prop::Clickable(v) => {
+                if *v && !e.clickable && e.kind != WidgetKind::Button {
+                    e.clickable = true;
+                    w.add_css_class("nui-clickable");
+                    w.set_cursor_from_name(Some("pointer"));
+                    let g = gtk::GestureClick::new();
+                    g.set_button(gtk::gdk::BUTTON_PRIMARY);
+                    let emit = self.emitter();
+                    g.connect_released(move |g, n, x, y| {
+                        let inside = g.widget().is_some_and(|w| x >= 0.0 && y >= 0.0 && x <= w.width() as f64 && y <= w.height() as f64);
+                        if n == 1 && inside {
+                            emit(UiEvent::Clicked(id))
+                        }
+                    });
+                    w.add_controller(g);
+                }
+                true
+            }
+            Prop::StackTransition(t) => {
+                if let Some(st) = w.downcast_ref::<gtk::Stack>() {
+                    st.set_transition_type(match t {
+                        StackTransition::Platform | StackTransition::Crossfade => gtk::StackTransitionType::Crossfade,
+                        StackTransition::None => gtk::StackTransitionType::None,
+                        StackTransition::SlideForward => gtk::StackTransitionType::SlideLeft,
+                        StackTransition::SlideBack => gtk::StackTransitionType::SlideRight,
+                    });
+                    st.set_transition_duration(match t {
+                        StackTransition::SlideForward | StackTransition::SlideBack => 250,
+                        _ => 200,
+                    });
+                }
+                true
+            }
+            Prop::Toast { text, tone } => {
+                if let Some(win) = e.window.clone() {
+                    drop(entries);
+                    win.toast(text, *tone);
+                }
+                true
+            }
+            Prop::BackEnabled(v) => {
+                if let Some(win) = e.window.clone() {
+                    drop(entries);
+                    win.set_back_enabled(*v);
+                }
+                true
+            }
+            Prop::WindowShortcuts(list) => {
+                if let Some(win) = e.window.clone() {
+                    drop(entries);
+                    win.set_shortcuts(list);
+                }
+                true
+            }
+            Prop::Tint(c) if e.window.is_some() => {
+                let win = e.window.clone().unwrap();
+                let c = *c;
+                drop(entries);
+                win.set_tint(c);
+                true
+            }
+            Prop::Owner(o) => {
+                e.owner = Some(*o);
+                true
+            }
+            Prop::ContentButtons(_)
+            | Prop::Closable(_)
+            | Prop::InfoAction(_)
+            | Prop::TreeItems(_)
+            | Prop::SelectedItem(_)
+            | Prop::Date(_)
+            | Prop::Expanded(_) => true,
+            _ => false,
+        }
+    }
+
+    fn apply_transform(e: &mut Entry, t: Transform) {
+        let provider = match &e.transform {
+            Some((p, _)) => p.clone(),
+            None => {
+                let p = gtk::CssProvider::new();
+                #[allow(deprecated)]
+                e.widget.style_context().add_provider(&p, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
+                p
+            }
+        };
+        provider.load_from_string(&format!(
+            "* {{ transform: translate({:.2}px, {:.2}px) scale({:.4}, {:.4}); transform-origin: {:.1}% {:.1}%; }}",
+            t.tx,
+            t.ty,
+            t.sx,
+            t.sy,
+            t.ox * 100.0,
+            t.oy * 100.0
+        ));
+        e.transform = Some((provider, t));
+    }
+
     fn set_prop(&self, id: WidgetId, prop: Prop) {
+        if self.set_prop_more(id, &prop) {
+            return;
+        }
         let mut entries = self.entries.borrow_mut();
         let Some(e) = entries.get_mut(&id) else { return };
         let w = e.widget.clone();
@@ -564,6 +1014,7 @@ impl GtkBackend {
             }
             Prop::GridCell { row, column, row_span, column_span } => {
                 e.grid_cell = (column, row, column_span.max(1), row_span.max(1));
+                let w = e.root();
                 if let Some(g) = w.parent().and_then(|p| p.downcast::<gtk::Grid>().ok()) {
                     g.remove(&w);
                     let (c, r, cs, rs) = e.grid_cell;
@@ -584,6 +1035,8 @@ impl GtkBackend {
                     TextStyle::Caption => vec!["caption"],
                     TextStyle::Numeric => vec!["numeric", "nui-numeric", "title-1"],
                     TextStyle::Monospace => vec!["monospace"],
+                    TextStyle::Display => vec!["nui-display", "numeric"],
+                    TextStyle::Strong => vec!["heading"],
                 };
                 e.set_classes("text-style", classes);
             }
@@ -612,6 +1065,8 @@ impl GtkBackend {
                     ButtonStyle::Destructive => vec!["destructive-action"],
                     // Pas de verre sous GNOME : bouton standard.
                     ButtonStyle::Glass => vec![],
+                    ButtonStyle::Link => vec!["flat", "nui-link"],
+                    ButtonStyle::Tonal => vec!["nui-tonal"],
                 };
                 if let Some(b) = &e.button {
                     b.content.set_halign(if s == ButtonStyle::Flat { gtk::Align::Start } else { gtk::Align::Center });
@@ -708,6 +1163,7 @@ impl GtkBackend {
                     w.grab_focus();
                 }
             },
+            _ => {}
         }
     }
 
@@ -744,7 +1200,49 @@ impl GtkBackend {
     fn insert(&self, parent: WidgetId, child: WidgetId, index: usize) {
         let entries = self.entries.borrow();
         let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else { return };
-        let cw = c.widget.clone();
+        let cw = c.root();
+
+        match &p.extra {
+            Extra::Expander { expander, .. } => {
+                expander.set_child(Some(&cw));
+                return;
+            }
+            Extra::Flow { item_width } => {
+                if item_width.get() > 0 {
+                    cw.set_size_request(item_width.get(), -1);
+                }
+                if let Some(f) = p.widget.downcast_ref::<gtk::FlowBox>() {
+                    f.insert(&cw, index as i32);
+                    if let Some(fc) = cw.parent() {
+                        fc.set_focusable(false);
+                    }
+                }
+                return;
+            }
+            Extra::Overlay { has_base } => {
+                if let Some(o) = p.widget.downcast_ref::<gtk::Overlay>() {
+                    if !has_base.get() {
+                        o.set_child(Some(&cw));
+                        has_base.set(true);
+                    } else {
+                        o.add_overlay(&cw);
+                    }
+                }
+                return;
+            }
+            Extra::Dialog(d) => {
+                while let Some(ch) = d.holder.first_child() {
+                    d.holder.remove(&ch);
+                }
+                d.holder.append(&cw);
+                return;
+            }
+            Extra::Popover { popover, .. } => {
+                popover.set_child(Some(&cw));
+                return;
+            }
+            _ => {}
+        }
 
         // Les espaceurs/séparateurs s'orientent selon leur parent.
         if let Some(pb) = p.widget.downcast_ref::<gtk::Box>() {
@@ -815,6 +1313,41 @@ impl GtkBackend {
     fn remove(&self, parent: WidgetId, child: WidgetId) {
         let entries = self.entries.borrow();
         let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else { return };
+        let cw = c.root();
+        match &p.extra {
+            Extra::Expander { expander, .. } => {
+                expander.set_child(gtk::Widget::NONE);
+                return;
+            }
+            Extra::Flow { .. } => {
+                if let Some(f) = p.widget.downcast_ref::<gtk::FlowBox>() {
+                    f.remove(&cw);
+                }
+                return;
+            }
+            Extra::Overlay { has_base } => {
+                if let Some(o) = p.widget.downcast_ref::<gtk::Overlay>() {
+                    if o.child().as_ref() == Some(&cw) {
+                        o.set_child(gtk::Widget::NONE);
+                        has_base.set(false);
+                    } else {
+                        o.remove_overlay(&cw);
+                    }
+                }
+                return;
+            }
+            Extra::Dialog(d) => {
+                if cw.parent().as_ref() == Some(d.holder.upcast_ref()) {
+                    d.holder.remove(&cw);
+                }
+                return;
+            }
+            Extra::Popover { popover, .. } => {
+                popover.set_child(gtk::Widget::NONE);
+                return;
+            }
+            _ => {}
+        }
         if let Some(win) = &p.window {
             win.set_content(None);
         } else if matches!(p.kind, WidgetKind::Splitter(_)) {
@@ -822,7 +1355,6 @@ impl GtkBackend {
         } else if p.kind == WidgetKind::TabView {
             workbench::remove_tab(p.inner.as_ref(), &c.widget, &p.suppress);
         } else if let Some(s) = p.widget.downcast_ref::<gtk::Stack>() {
-            let cw = c.widget.clone();
             s.remove(&cw);
             drop(entries);
             if let Some(p) = self.entries.borrow_mut().get_mut(&parent) {
@@ -831,9 +1363,9 @@ impl GtkBackend {
         } else if let Some(s) = p.widget.downcast_ref::<gtk::ScrolledWindow>() {
             s.set_child(gtk::Widget::NONE);
         } else if let Some(g) = p.widget.downcast_ref::<gtk::Grid>() {
-            g.remove(&c.widget);
+            g.remove(&cw);
         } else if let Some(b) = p.widget.downcast_ref::<gtk::Box>() {
-            b.remove(&c.widget);
+            b.remove(&cw);
         }
     }
 
@@ -842,8 +1374,20 @@ impl GtkBackend {
         if self.dynamic_rules.borrow_mut().remove(&id).is_some() {
             self.rebuild_dynamic_css();
         }
-        if let Some(Entry { window: Some(w), .. }) = removed {
-            w.window.destroy();
+        match removed {
+            Some(Entry { window: Some(w), .. }) => w.window.destroy(),
+            Some(Entry { extra: Extra::Popover { popover, closing }, .. }) => {
+                closing.set(true);
+                popover.popdown();
+                if popover.parent().is_some() {
+                    popover.unparent();
+                }
+            }
+            Some(Entry { extra: Extra::Dialog(d), .. }) => {
+                d.closing.set(true);
+                d.dialog.force_close();
+            }
+            _ => {}
         }
     }
 }
@@ -866,15 +1410,53 @@ impl GtkBackend {
             Mutation::Remove { parent, child } => self.remove(parent, child),
             Mutation::Destroy { id } => self.destroy(id),
             Mutation::Present { window } => {
-                let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
-                if let Some(w) = w {
+                let entries = self.entries.borrow();
+                let Some(e) = entries.get(&window) else { return };
+                if let Some(w) = e.window.clone() {
+                    drop(entries);
                     w.window.present();
+                    return;
+                }
+                match &e.extra {
+                    Extra::Dialog(d) => {
+                        let owner = e.owner.and_then(|o| entries.get(&o)).map(|o| o.widget.clone());
+                        d.dialog.present(owner.as_ref());
+                    }
+                    Extra::Popover { popover, .. } => {
+                        let anchor = e.anchor.and_then(|a| entries.get(&a)).map(|a| a.widget.clone());
+                        if let Some(a) = anchor {
+                            if popover.parent().as_ref() != Some(&a) {
+                                if popover.parent().is_some() {
+                                    popover.unparent();
+                                }
+                                popover.set_parent(&a);
+                            }
+                            popover.popup();
+                        }
+                    }
+                    _ => {}
                 }
             }
             Mutation::Close { window } => {
-                let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
-                if let Some(w) = w {
+                let entries = self.entries.borrow();
+                let Some(e) = entries.get(&window) else { return };
+                if let Some(w) = e.window.clone() {
+                    drop(entries);
                     w.window.set_visible(false);
+                    return;
+                }
+                match &e.extra {
+                    Extra::Dialog(d) => {
+                        d.closing.set(true);
+                        d.dialog.force_close();
+                    }
+                    Extra::Popover { popover, closing } => {
+                        if popover.is_visible() {
+                            closing.set(true);
+                            popover.popdown();
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
@@ -901,6 +1483,71 @@ impl Backend for GtkBackend {
 
     fn set_event_sink(&self, sink: EventSink) {
         *self.sink.borrow_mut() = Some(sink);
+        // Thème du système et réglage « animations » suivis en direct.
+        let emit = self.emitter();
+        let sm = adw::StyleManager::default();
+        let e = emit.clone();
+        sm.connect_dark_notify(move |_| e(UiEvent::Appearance(current_appearance())));
+        let e = emit.clone();
+        sm.connect_high_contrast_notify(move |_| e(UiEvent::Appearance(current_appearance())));
+        if let Some(settings) = gtk::Settings::default() {
+            let e = emit;
+            settings.connect_gtk_enable_animations_notify(move |_| e(UiEvent::Appearance(current_appearance())));
+        }
+    }
+
+    fn appearance(&self) -> Appearance {
+        current_appearance()
+    }
+
+    fn bounds(&self, id: WidgetId) -> Option<Rect> {
+        let entries = self.entries.borrow();
+        let e = entries.get(&id)?;
+        let w = e.root();
+        let root = w.root()?;
+        let b = w.compute_bounds(root.upcast_ref::<gtk::Widget>())?;
+        Some(Rect::new(b.x() as f64, b.y() as f64, b.width() as f64, b.height() as f64))
+    }
+
+    fn open_uri(&self, uri: &str) -> Result<(), String> {
+        gtk::UriLauncher::new(uri).launch(gtk::Window::NONE, gtk::gio::Cancellable::NONE, |_| {});
+        Ok(())
+    }
+
+    fn notify(&self, title: &str, body: &str) {
+        // Service de notifications du bureau (org.freedesktop.Notifications).
+        let (title, body) = (title.to_string(), body.to_string());
+        gtk::gio::bus_get(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE, move |c| {
+            let Ok(c) = c else { return };
+            let hints = glib::VariantDict::new(None);
+            let args = (
+                "",
+                0u32,
+                "preferences-system-notifications-symbolic",
+                title.as_str(),
+                body.as_str(),
+                Vec::<String>::new(),
+                hints.end(),
+                -1i32,
+            )
+                .to_variant();
+            c.call(
+                Some("org.freedesktop.Notifications"),
+                "/org/freedesktop/Notifications",
+                "org.freedesktop.Notifications",
+                "Notify",
+                Some(&args),
+                None,
+                gtk::gio::DBusCallFlags::NONE,
+                -1,
+                gtk::gio::Cancellable::NONE,
+                |_| {},
+            );
+        });
+    }
+
+    fn locale(&self) -> String {
+        glib::language_names().first().map(|s| s.to_string()).unwrap_or_else(|| "en".into())
     }
 
     fn apply(&self, mutation: Mutation) {
@@ -1009,6 +1656,12 @@ impl Backend for GtkBackend {
             renderer.render_texture(&node, Some(&graphene::Rect::new(0.0, 0.0, width as f32, height as f32)));
         texture.save_to_png(path).map_err(|e| e.to_string())
     }
+}
+
+fn current_appearance() -> Appearance {
+    let sm = adw::StyleManager::default();
+    let animations = gtk::Settings::default().map(|s| s.is_gtk_enable_animations()).unwrap_or(true);
+    Appearance { dark: sm.is_dark(), accent: None, reduced_motion: !animations, high_contrast: sm.is_high_contrast() }
 }
 
 struct GlibDispatcher;

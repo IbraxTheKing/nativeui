@@ -6,7 +6,8 @@ use std::rc::Rc;
 
 use nativeui_core::{Material, Property, Signal};
 use nativeui_platform::{
-    ActionRole, Margins, NavItem, Prop, Shortcut, StandardIcon, ToolbarAction, UiEvent, WidgetId, WidgetKind,
+    ActionRole, Margins, NavItem, Prop, Shortcut, StackTransition, StandardIcon, Tone, ToolbarAction, UiEvent, WidgetId,
+    WidgetKind,
 };
 
 use crate::workbench::Menu;
@@ -97,6 +98,8 @@ struct WindowState {
     actions: Vec<Action>,
     menus: Vec<Menu>,
     menu_actions: Vec<Action>,
+    /// Titres des pages hors navigation.
+    titles: Vec<(String, String)>,
 }
 
 /// Point de rupture : `apply(true)` sous `max_width`, `apply(false)` au-dessus.
@@ -125,6 +128,8 @@ pub struct MainWindow {
     sidebar_toggled: Signal<bool>,
     search_changed: Signal<String>,
     files_dropped: Signal<Vec<std::path::PathBuf>>,
+    back_requested: Signal<()>,
+    action_triggered: Signal<String>,
 }
 
 impl MainWindow {
@@ -143,6 +148,8 @@ impl MainWindow {
             sidebar_toggled: Signal::new(),
             search_changed: Signal::new(),
             files_dropped: Signal::new(),
+            back_requested: Signal::new(),
+            action_triggered: Signal::new(),
         };
         // Le gestionnaire ne garde qu'une copie « faible » de l'état utile.
         let me = w.clone();
@@ -164,10 +171,13 @@ impl MainWindow {
                         let s = me.state.borrow();
                         s.actions.iter().chain(s.menu_actions.iter()).find(|a| a.id() == *aid).cloned()
                     };
-                    if let Some(a) = action {
-                        a.trigger();
+                    match action {
+                        Some(a) => a.trigger(),
+                        // Raccourci de fenêtre ou entrée d'un menu de navigation.
+                        None => me.action_triggered.emit(aid),
                     }
                 }
+                UiEvent::BackRequested(_) => me.back_requested.emit(&()),
                 UiEvent::SearchChanged(_, text) => me.search_changed.emit(text),
                 UiEvent::FilesDropped { paths, .. } => me.files_dropped.emit(paths),
                 _ => {}
@@ -318,23 +328,109 @@ impl MainWindow {
 
     /// Affiche la page `id` et la sélectionne dans la barre latérale.
     pub fn set_current_page(&self, page: &str) {
-        let (index, title, changed) = {
+        let (index, title, in_nav, changed) = {
             let mut s = self.state.borrow_mut();
             let Some(index) = s.pages.iter().position(|p| p == page) else { return };
-            let title = s.nav.iter().chain(s.footer.iter()).find(|i| i.id == page).map(|i| i.title.clone());
+            let nav = s.nav.iter().chain(s.footer.iter()).find(|i| i.id == page).map(|i| i.title.clone());
+            let in_nav = nav.is_some();
+            let title = nav.or_else(|| s.titles.iter().find(|(i, _)| i == page).map(|(_, t)| t.clone()));
             let changed = s.current.as_deref() != Some(page);
             s.current = Some(page.to_string());
-            (index, title.unwrap_or_default(), changed)
+            (index, title.unwrap_or_default(), in_nav, changed)
         };
         if let Some(stack) = self.state.borrow().stack.clone() {
             stack.set_current_index(index);
         }
         let c = ctx();
-        c.set(self.id, Prop::SelectedNavigation(page.into()));
+        // Une page cachée (détail) ne laisse aucune entrée sélectionnée : un
+        // clic sur n'importe quelle entrée y ramène.
+        c.set(self.id, Prop::SelectedNavigation(if in_nav { page.into() } else { String::new() }));
         c.set(self.id, Prop::PageTitle(title));
         if changed {
             self.current_page_changed.emit(&page.to_string());
         }
+    }
+
+    /// Met une entrée de navigation en évidence sans changer de page (guide
+    /// de démarrage) ; `None` : revient à l'entrée de la page affichée.
+    pub fn highlight_navigation(&self, page: Option<&str>) {
+        let sel = {
+            let s = self.state.borrow();
+            let in_nav = |p: &str| s.nav.iter().chain(s.footer.iter()).any(|i| i.id == p);
+            match page {
+                Some(p) if in_nav(p) => p.to_string(),
+                _ => s.current.clone().filter(|c| in_nav(c)).unwrap_or_default(),
+            }
+        };
+        ctx().set(self.id, Prop::SelectedNavigation(sel));
+    }
+
+    /// Ajoute une page sans entrée de navigation (détail, connexion…),
+    /// affichée par [`MainWindow::set_current_page`].
+    pub fn add_hidden_page(&self, id: &str, title: &str, page: &impl Widget) {
+        let mut s = self.state.borrow_mut();
+        if s.stack.is_none() {
+            let stack = StackedWidget::new();
+            ctx().append(self.id, stack.widget_id());
+            s.stack = Some(stack);
+        }
+        s.stack.as_ref().unwrap().add_widget(page);
+        s.pages.push(id.to_string());
+        s.titles.push((id.to_string(), title.to_string()));
+    }
+
+    /// Remplace les entrées de navigation (pages ajoutées par
+    /// [`MainWindow::add_hidden_page`]). Une entrée à menu n'est pas une page.
+    /// Sans entrée, la barre latérale disparaît (écran de connexion).
+    pub fn set_navigation(&self, items: Vec<NavItem>, footer: Vec<NavItem>) {
+        {
+            let mut s = self.state.borrow_mut();
+            s.nav = items;
+            s.footer = footer;
+        }
+        self.push_navigation();
+        if let Some(cur) = self.current_page() {
+            let in_nav = self.state.borrow().nav.iter().chain(self.state.borrow().footer.iter()).any(|i| i.id == cur);
+            ctx().set(self.id, Prop::SelectedNavigation(if in_nav { cur } else { String::new() }));
+        }
+    }
+
+    /// Titre de la page affichée.
+    pub fn set_page_title(&self, title: &str) {
+        ctx().set(self.id, Prop::PageTitle(title.into()));
+    }
+
+    /// Transition de la prochaine page affichée.
+    pub fn set_page_transition(&self, t: StackTransition) {
+        if let Some(stack) = self.state.borrow().stack.clone() {
+            ctx().set(stack.widget_id(), Prop::StackTransition(t));
+        }
+    }
+
+    /// Bouton « Retour » natif de la fenêtre.
+    pub fn set_back_enabled(&self, v: bool) {
+        ctx().set(self.id, Prop::BackEnabled(v));
+    }
+
+    pub fn back_requested(&self) -> &Signal<()> {
+        &self.back_requested
+    }
+
+    /// Raccourcis clavier de la fenêtre hors menus : `action_triggered`
+    /// reçoit leur identifiant.
+    pub fn set_shortcuts(&self, shortcuts: Vec<(String, Shortcut)>) {
+        ctx().set(self.id, Prop::WindowShortcuts(shortcuts));
+    }
+
+    /// Raccourci de fenêtre ou entrée d'un menu de navigation choisi
+    /// (identifiants qui ne sont pas des [`Action`]).
+    pub fn action_triggered(&self) -> &Signal<String> {
+        &self.action_triggered
+    }
+
+    /// Message éphémère en bas de la fenêtre.
+    pub fn toast(&self, text: &str, tone: Tone) {
+        ctx().set(self.id, Prop::Toast { text: text.into(), tone });
     }
 
     pub fn current_page(&self) -> Option<String> {
@@ -522,6 +618,11 @@ impl StackedWidget {
 
     pub fn current_index(&self) -> usize {
         self.current.get()
+    }
+
+    /// Transition du prochain changement de page.
+    pub fn set_transition(&self, t: StackTransition) {
+        ctx().set(self.id, Prop::StackTransition(t));
     }
 
     pub fn count(&self) -> usize {

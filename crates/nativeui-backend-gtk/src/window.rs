@@ -13,17 +13,23 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use nativeui_platform::{ActionRole, Menu, MenuEntry, NavItem, ToolbarAction, UiEvent, WidgetId};
+use std::collections::HashMap;
+
+use nativeui_platform::{ActionRole, Color, Menu, MenuEntry, NavItem, Shortcut, Tone, ToolbarAction, UiEvent, WidgetId};
 
 type Emit = Rc<dyn Fn(UiEvent)>;
 
 struct Split {
+    toggle: gtk::ToggleButton,
+    empty: Cell<bool>,
+    wanted: Cell<bool>,
     view: adw::OverlaySplitView,
     sidebar_title: adw::WindowTitle,
     list: gtk::ListBox,
     footer: gtk::ListBox,
     ids: RefCell<Vec<String>>,
     footer_ids: RefCell<Vec<String>>,
+    menus: Rc<RefCell<HashMap<String, Menu>>>,
 }
 
 struct Search {
@@ -46,9 +52,14 @@ pub(crate) struct GtkWindow {
     actions: RefCell<Vec<gtk::Widget>>,
     search: RefCell<Option<Search>>,
     selected: RefCell<Option<String>>,
+    selected_shared: Rc<RefCell<Option<String>>>,
     suppress: Rc<Cell<bool>>,
     /// Menu principal (☰) et raccourcis de ses entrées.
     menu: RefCell<Option<(gtk::MenuButton, gtk::ShortcutController)>>,
+    toasts: adw::ToastOverlay,
+    back: gtk::Button,
+    shortcuts: RefCell<Option<gtk::ShortcutController>>,
+    tint: gtk::CssProvider,
 }
 
 impl GtkWindow {
@@ -58,8 +69,19 @@ impl GtkWindow {
         header.set_title_widget(Some(&title));
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&toolbar));
         let window = adw::Window::new();
-        window.set_content(Some(&toolbar));
+        window.set_content(Some(&toasts));
+        let back = gtk::Button::from_icon_name("go-previous-symbolic");
+        back.set_tooltip_text(Some("Retour"));
+        back.set_visible(false);
+        let e = emit.clone();
+        back.connect_clicked(move |_| e(UiEvent::BackRequested(id)));
+        header.pack_start(&back);
+        let tint = gtk::CssProvider::new();
+        #[allow(deprecated)]
+        window.style_context().add_provider(&tint, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 4);
         window.set_default_size(960, 640);
         let e = emit.clone();
         window.connect_close_request(move |_| {
@@ -101,9 +123,67 @@ impl GtkWindow {
             actions: RefCell::new(Vec::new()),
             search: RefCell::new(None),
             selected: RefCell::new(None),
+            selected_shared: Rc::new(RefCell::new(None)),
             suppress: Rc::new(Cell::new(false)),
             menu: RefCell::new(None),
+            toasts,
+            back,
+            shortcuts: RefCell::new(None),
+            tint,
         })
+    }
+
+    // ── Ajouts : retour, raccourcis, messages, teinte ──
+
+    pub fn set_back_enabled(&self, v: bool) {
+        self.back.set_visible(v);
+    }
+
+    /// Raccourcis de la fenêtre hors menus : `ActionTriggered(fenêtre, id)`.
+    pub fn set_shortcuts(&self, list: &[(String, Shortcut)]) {
+        if let Some(old) = self.shortcuts.borrow_mut().take() {
+            self.window.remove_controller(&old);
+        }
+        let ctl = gtk::ShortcutController::new();
+        ctl.set_scope(gtk::ShortcutScope::Global);
+        for (sid, sc) in list {
+            let Some(trigger) = gtk::ShortcutTrigger::parse_string(&sc.to_gtk()) else { continue };
+            let (id, e, sid) = (self.id, self.emit.clone(), sid.clone());
+            let action = gtk::CallbackAction::new(move |_, _| {
+                e(UiEvent::ActionTriggered(id, sid.clone()));
+                glib::Propagation::Stop
+            });
+            ctl.add_shortcut(gtk::Shortcut::new(Some(trigger), Some(action)));
+        }
+        self.window.add_controller(ctl.clone());
+        *self.shortcuts.borrow_mut() = Some(ctl);
+    }
+
+    pub fn toast(&self, text: &str, _tone: Tone) {
+        let t = adw::Toast::new(text);
+        t.set_timeout(4);
+        self.toasts.add_toast(t);
+    }
+
+    /// Fond de la fenêtre teinté (la page prend la couleur d'une salle).
+    pub fn set_tint(&self, c: Option<Color>) {
+        let css = match c {
+            Some(c) => format!(
+                "window.nui-tinted, window.nui-tinted headerbar, window.nui-tinted .sidebar-pane {{ background-image: linear-gradient({0}, {0}); }}",
+                c.to_css()
+            ),
+            None => String::new(),
+        };
+        if c.is_some() {
+            self.window.add_css_class("nui-tinted");
+        } else {
+            self.window.remove_css_class("nui-tinted");
+        }
+        self.tint.load_from_string(&css);
+    }
+
+    fn selected_cell(&self) -> Rc<RefCell<Option<String>>> {
+        self.selected_shared.clone()
     }
 
     pub fn widget(&self) -> gtk::Widget {
@@ -196,9 +276,9 @@ impl GtkWindow {
         self.header.pack_start(&toggle);
 
         // Le contenu existant passe à droite du séparateur.
-        self.window.set_content(gtk::Widget::NONE);
+        self.toasts.set_child(gtk::Widget::NONE);
         view.set_content(Some(&self.toolbar));
-        self.window.set_content(Some(&view));
+        self.toasts.set_child(Some(&view));
 
         // Adaptatif : superposition sous 600 sp.
         if let Ok(cond) = adw::BreakpointCondition::parse("max-width: 600sp") {
@@ -211,28 +291,81 @@ impl GtkWindow {
         let (id, e) = (self.id, self.emit.clone());
         view.connect_show_sidebar_notify(move |v| e(UiEvent::SidebarToggled(id, v.shows_sidebar())));
 
+        let menus: Rc<RefCell<HashMap<String, Menu>>> = Rc::new(RefCell::new(HashMap::new()));
+        for lb in [&list, &footer] {
+            // Les entrées à menu ne sont pas des pages : un clic ouvre leur menu.
+            lb.set_activate_on_single_click(true);
+            let (id, e, m) = (self.id, self.emit.clone(), menus.clone());
+            let view_weak = view.downgrade();
+            let sel = self.selected_cell();
+            lb.connect_row_activated(move |_, row| {
+                let name = row.widget_name().to_string();
+                let menu = m.borrow().get(&name).cloned();
+                if let Some(menu) = menu {
+                    crate::system::popup_menu(row.upcast_ref(), id, e.clone(), &menu, -1.0, -1.0);
+                } else {
+                    if let Some(v) = view_weak.upgrade() {
+                        if v.is_collapsed() {
+                            v.set_show_sidebar(false);
+                        }
+                    }
+                    *sel.borrow_mut() = Some(name.clone());
+                    e(UiEvent::NavigationSelected(id, name));
+                }
+            });
+        }
         for (lb, other_is_footer) in [(&list, true), (&footer, false)] {
             let (id, e, sup) = (self.id, self.emit.clone(), self.suppress.clone());
             let other = if other_is_footer { footer.clone() } else { list.clone() };
             let v = view.clone();
-            lb.connect_row_selected(move |_, row| {
+            let m = menus.clone();
+            let selected = self.selected_cell();
+            lb.connect_row_selected(move |lb, row| {
                 if sup.get() {
                     return;
                 }
                 let Some(row) = row else { return };
+                let page = row.widget_name().to_string();
+                if m.borrow().contains_key(&page) {
+                    // Rétablit la sélection de la page affichée.
+                    sup.set(true);
+                    lb.unselect_row(row);
+                    let cur = selected.borrow().clone();
+                    if let Some(cur) = cur {
+                        for l in [lb, &other] {
+                            let mut i = 0;
+                            while let Some(r) = l.row_at_index(i) {
+                                if r.widget_name() == cur.as_str() {
+                                    l.select_row(Some(&r));
+                                }
+                                i += 1;
+                            }
+                        }
+                    }
+                    sup.set(false);
+                    return;
+                }
+                // La page change à l'activation (clic, Entrée) : GTK sélectionne
+                // aussi une ligne quand la liste prend le focus.
                 sup.set(true);
                 other.unselect_all();
                 sup.set(false);
-                let page = row.widget_name().to_string();
-                if v.is_collapsed() {
-                    v.set_show_sidebar(false);
-                }
-                e(UiEvent::NavigationSelected(id, page));
+                let _ = (&v, &e, id);
             });
         }
 
-        *self.split.borrow_mut() =
-            Some(Split { view, sidebar_title, list, footer, ids: RefCell::new(vec![]), footer_ids: RefCell::new(vec![]) });
+        *self.split.borrow_mut() = Some(Split {
+            view,
+            toggle,
+            empty: Cell::new(false),
+            wanted: Cell::new(true),
+            sidebar_title,
+            list,
+            footer,
+            ids: RefCell::new(vec![]),
+            footer_ids: RefCell::new(vec![]),
+            menus,
+        });
         self.refresh_titles();
     }
 
@@ -244,7 +377,24 @@ impl GtkWindow {
             self.suppress.set(true);
             fill_list(&split.list, items);
             fill_list(&split.footer, footer);
+            let mut m = split.menus.borrow_mut();
+            m.clear();
+            for i in items.iter().chain(footer.iter()) {
+                if let Some(menu) = &i.menu {
+                    m.insert(i.id.clone(), menu.clone());
+                }
+            }
             split.footer.set_visible(!footer.is_empty());
+            // Sans navigation (écran de connexion), pas de barre latérale du tout.
+            let empty = items.is_empty() && footer.is_empty();
+            if empty != split.empty.get() {
+                if empty {
+                    split.wanted.set(split.view.shows_sidebar());
+                }
+                split.empty.set(empty);
+                split.toggle.set_visible(!empty);
+                split.view.set_show_sidebar(if empty { false } else { split.wanted.get() });
+            }
             *split.ids.borrow_mut() = items.iter().map(|i| i.id.clone()).collect();
             *split.footer_ids.borrow_mut() = footer.iter().map(|i| i.id.clone()).collect();
             self.suppress.set(false);
@@ -257,6 +407,7 @@ impl GtkWindow {
 
     pub fn select(&self, page: &str) {
         *self.selected.borrow_mut() = Some(page.to_string());
+        *self.selected_shared.borrow_mut() = Some(page.to_string());
         let split = self.split.borrow();
         let Some(split) = split.as_ref() else { return };
         self.suppress.set(true);
@@ -271,14 +422,20 @@ impl GtkWindow {
                 split.list.unselect_all();
                 split.footer.select_row(split.footer.row_at_index(i as i32).as_ref());
             }
-            _ => {}
+            _ => {
+                split.list.unselect_all();
+                split.footer.unselect_all();
+            }
         }
         self.suppress.set(false);
     }
 
     pub fn set_sidebar_visible(&self, v: bool) {
         if let Some(split) = &*self.split.borrow() {
-            split.view.set_show_sidebar(v);
+            split.wanted.set(v);
+            if !split.empty.get() {
+                split.view.set_show_sidebar(v);
+            }
         }
     }
 
@@ -434,17 +591,41 @@ fn fill_list(list: &gtk::ListBox, items: &[NavItem]) {
     }
     for item in items {
         let b = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        if let Some(icon) = item.icon {
+        if let Some(text) = &item.avatar {
+            let a = adw::Avatar::new(28, Some(text), true);
+            b.append(&a);
+        } else if let Some(icon) = item.icon {
             b.append(&gtk::Image::from_icon_name(icon.freedesktop_name()));
         }
+        let texts = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        texts.set_hexpand(true);
+        texts.set_valign(gtk::Align::Center);
         let l = gtk::Label::new(Some(&item.title));
         l.set_xalign(0.0);
-        l.set_hexpand(true);
-        b.append(&l);
+        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        texts.append(&l);
+        if let Some(sub) = &item.subtitle {
+            let s = gtk::Label::new(Some(sub));
+            s.set_xalign(0.0);
+            s.add_css_class("caption");
+            s.add_css_class("dim-label");
+            s.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            texts.append(&s);
+        }
+        b.append(&texts);
+        if item.menu.is_some() {
+            let i = gtk::Image::from_icon_name("pan-up-symbolic");
+            i.add_css_class("dim-label");
+            b.append(&i);
+        }
         if let Some(badge) = &item.badge {
             let c = gtk::Label::new(Some(badge));
-            c.add_css_class("dim-label");
-            c.add_css_class("numeric");
+            if badge.is_empty() {
+                c.add_css_class("nui-dot");
+            } else {
+                c.add_css_class("dim-label");
+                c.add_css_class("numeric");
+            }
             b.append(&c);
         }
         let row = gtk::ListBoxRow::new();

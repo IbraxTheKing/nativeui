@@ -1,13 +1,18 @@
 use std::rc::Rc;
 
-use nativeui_core::Context;
-use nativeui_platform::{Backend, Capabilities, Color, ColorScheme};
+use std::path::PathBuf;
+
+use nativeui_core::{Context, Signal};
+use nativeui_platform::{Appearance, Backend, Capabilities, Color, ColorScheme, FileDialog, FileDialogMode, FileFilter, UiEvent};
+
+use crate::widget::Widget;
 
 /// Équivalent de `QApplication` : doit être créée avant tout widget.
 #[derive(Clone)]
 pub struct Application {
     ctx: Context,
     app_id: Rc<str>,
+    appearance_changed: Signal<Appearance>,
 }
 
 impl Application {
@@ -19,12 +24,75 @@ impl Application {
     /// Crée l'application avec un backend fourni (tests, backend tiers).
     pub fn with_backend(app_id: &str, backend: Rc<dyn Backend>) -> Self {
         let ctx = Context::install(backend);
-        Self { ctx, app_id: app_id.into() }
+        let appearance_changed = Signal::new();
+        let s = appearance_changed.clone();
+        ctx.on_app_event(Rc::new(move |e| {
+            if let UiEvent::Appearance(a) = e {
+                s.emit(a)
+            }
+        }));
+        Self { ctx, app_id: app_id.into(), appearance_changed }
     }
 
     /// Application courante (comme `qApp`).
     pub fn instance() -> Option<Self> {
-        Context::try_current().map(|ctx| Self { ctx, app_id: "".into() })
+        Context::try_current().map(|ctx| Self { ctx, app_id: "".into(), appearance_changed: Signal::new() })
+    }
+
+    /// Thème affiché, accent et réglages d'accessibilité du système.
+    pub fn appearance(&self) -> Appearance {
+        self.ctx.appearance()
+    }
+
+    /// Émis quand le thème, l'accent ou les réglages du système changent
+    /// (seulement sur l'instance rendue par [`Application::new`]).
+    pub fn appearance_changed(&self) -> &Signal<Appearance> {
+        &self.appearance_changed
+    }
+
+    /// Copie du texte dans le presse-papiers.
+    pub fn set_clipboard_text(&self, text: &str) {
+        crate::clipboard::set_text(text);
+    }
+
+    /// Ouvre une adresse avec l'application par défaut (navigateur…).
+    pub fn open_url(&self, url: &str) -> Result<(), String> {
+        self.ctx.open_uri(url)
+    }
+
+    /// Notification du système.
+    pub fn notify(&self, title: &str, body: &str) {
+        self.ctx.notify(title, body);
+    }
+
+    /// Langue du système (« fr-FR »).
+    pub fn locale(&self) -> String {
+        self.ctx.locale()
+    }
+
+    /// Choisir un fichier à ouvrir (`None` : annulé).
+    pub fn pick_file(&self, window: &impl Widget, title: &str, filters: &[FileFilter], done: impl FnOnce(Option<PathBuf>) + 'static) {
+        let d = FileDialog { mode: FileDialogMode::OpenFile, title: title.into(), filters: filters.to_vec(), ..Default::default() };
+        crate::system::show_file_dialog(Some(window as &dyn Widget), d, move |p| done(p.into_iter().next()));
+    }
+
+    /// Choisir où enregistrer un fichier (`None` : annulé).
+    pub fn save_file(
+        &self,
+        window: &impl Widget,
+        title: &str,
+        suggested: &str,
+        filters: &[FileFilter],
+        done: impl FnOnce(Option<PathBuf>) + 'static,
+    ) {
+        let d = FileDialog {
+            mode: FileDialogMode::Save,
+            title: title.into(),
+            file_name: Some(suggested.into()),
+            filters: filters.to_vec(),
+            ..Default::default()
+        };
+        crate::system::show_file_dialog(Some(window as &dyn Widget), d, move |p| done(p.into_iter().next()));
     }
 
     pub fn app_id(&self) -> &str {

@@ -1,6 +1,6 @@
 //! Événements remontés par un backend vers la couche métier.
 
-use crate::{CanvasAppearance, CanvasMetrics, KeyEvent, PointerEvent, WidgetId};
+use crate::{Appearance, CanvasAppearance, CanvasMetrics, KeyEvent, PointerEvent, WidgetId};
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum UiEvent {
@@ -54,7 +54,27 @@ pub enum UiEvent {
     /// Texte saisi (clavier ou méthode de saisie), déjà composé.
     TextInput(WidgetId, String),
     FocusChanged(WidgetId, bool),
+
+    // ── Ajouts (ThermoBox) ──
+    /// Valeur d'un curseur ou d'un champ numérique.
+    ValueChanged(WidgetId, f64),
+    DateChanged(WidgetId, Option<(i32, u32, u32)>),
+    /// Taille d'un widget quelconque (fenêtre : `Resized`).
+    SizeChanged { id: WidgetId, width: f64, height: f64 },
+    BackRequested(WidgetId),
+    /// Bouton d'un dialogue à contenu (`ContentButton::id`).
+    DialogResponse(WidgetId, String),
+    TreeSelected(WidgetId, Option<u64>),
+    TreeActivated(WidgetId, u64),
+    /// Élément glissé sous un autre (`None` : au premier niveau).
+    TreeMoved { id: WidgetId, item: u64, parent: Option<u64> },
+    TreeExpanded { id: WidgetId, item: u64, expanded: bool },
+    /// Apparence du système (cible : [`crate::APP`]).
+    Appearance(Appearance),
 }
+
+/// Cible des événements de l'application (apparence du système).
+pub const APP: WidgetId = WidgetId(0);
 
 impl UiEvent {
     pub fn target(&self) -> WidgetId {
@@ -78,7 +98,15 @@ impl UiEvent {
             | UiEvent::Scroll(id, _, _)
             | UiEvent::KeyPressed(id, _)
             | UiEvent::TextInput(id, _)
-            | UiEvent::FocusChanged(id, _) => *id,
+            | UiEvent::FocusChanged(id, _)
+            | UiEvent::ValueChanged(id, _)
+            | UiEvent::DateChanged(id, _)
+            | UiEvent::BackRequested(id)
+            | UiEvent::DialogResponse(id, _)
+            | UiEvent::TreeSelected(id, _)
+            | UiEvent::TreeActivated(id, _) => *id,
+            UiEvent::SizeChanged { id, .. } | UiEvent::TreeMoved { id, .. } | UiEvent::TreeExpanded { id, .. } => *id,
+            UiEvent::Appearance(_) => APP,
             UiEvent::Resized { window, .. } => *window,
             UiEvent::ContextMenuRequested { id, .. } | UiEvent::FilesDropped { id, .. } | UiEvent::RowDropped { id, .. } => *id,
         }

@@ -19,8 +19,10 @@ mod backend;
 mod canvas;
 mod capabilities;
 mod dialog;
+mod drawing;
 mod event;
 mod icon;
+mod interaction;
 mod material;
 mod menu;
 mod mutation;
@@ -32,9 +34,11 @@ pub use canvas::{
     CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase,
 };
 pub use capabilities::{Capabilities, OsVersion, Platform};
+pub use drawing::{Drawing, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, Point, Rect, Stroke, TextAlign, TextBaseline};
 pub use dialog::{ButtonRole, Dialog, DialogButton, DialogInput, DialogKind, DialogResponse, FileDialog, FileDialogMode};
-pub use event::UiEvent;
+pub use event::{UiEvent, APP};
 pub use icon::StandardIcon;
+pub use interaction::{Appearance, ContentButton, Easing, FileFilter, StackTransition, TreeItem};
 pub use material::{GlassStyle, NativeMaterial, VibrancyKind};
 pub use menu::{Key, Menu, MenuEntry, MenuItem, Shortcut, TabItem};
 pub use mutation::{ImageData, ListItem, Mutation, Prop, SplitPane, WidgetKind};

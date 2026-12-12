@@ -14,6 +14,7 @@
 mod canvas;
 mod classes;
 mod extra;
+mod more;
 mod util;
 mod window;
 mod system;
@@ -97,6 +98,13 @@ struct Entry {
     tab_targets: Vec<Retained<Target>>,
     /// Surface dessinée (`WidgetKind::Canvas`).
     canvas: Option<Retained<canvas::NuiCanvas>>,
+    /// Widgets ajoutés (`more.rs`).
+    more: Option<more::More>,
+    menu_targets: Vec<Retained<Target>>,
+    /// Translation, échelle et origine (fraction de la taille).
+    transform: ((f64, f64), (f64, f64), (f64, f64)),
+    clickable: bool,
+    max_width: Option<Retained<NSLayoutConstraint>>,
 }
 
 impl Entry {
@@ -129,6 +137,11 @@ impl Entry {
             tab_items: Vec::new(),
             tab_targets: Vec::new(),
             canvas: None,
+            more: None,
+            menu_targets: Vec::new(),
+            transform: ((0.0, 0.0), (1.0, 1.0), (0.5, 0.5)),
+            clickable: false,
+            max_width: None,
         }
     }
 
@@ -201,6 +214,10 @@ impl AppKitBackend {
             .map(|w| w.window.retain())
     }
 
+    fn is_popup(&self, id: WidgetId) -> bool {
+        matches!(self.entries.borrow().get(&id).map(|e| e.kind), Some(WidgetKind::Dialog | WidgetKind::Popover))
+    }
+
     fn emitter(&self) -> Rc<dyn Fn(UiEvent)> {
         let sink = self.sink.clone();
         Rc::new(move |ev| {
@@ -221,6 +238,18 @@ impl AppKitBackend {
         let mtm = self.mtm;
         let emit = self.emitter();
         let entry = match kind {
+            WidgetKind::Slider
+            | WidgetKind::NumberField
+            | WidgetKind::CheckBox
+            | WidgetKind::DatePicker
+            | WidgetKind::Expander
+            | WidgetKind::Tree
+            | WidgetKind::Flow
+            | WidgetKind::Overlay
+            | WidgetKind::InfoBar
+            | WidgetKind::Spinner
+            | WidgetKind::Dialog
+            | WidgetKind::Popover => more::create(mtm, id, kind, emit),
             WidgetKind::Window => {
                 let w = MacWindow::new(mtm, id, emit);
                 let mut e = Entry::new(kind, w.host.clone());
@@ -551,10 +580,72 @@ impl AppKitBackend {
     fn set_prop(&self, id: WidgetId, prop: Prop) {
         let mut entries = self.entries.borrow_mut();
         let Some(e) = entries.get_mut(&id) else { return };
+        let prop = if e.more.is_some() {
+            match more::set_prop(self.mtm, e, id, prop, &self.emitter()) {
+                Ok(()) => return,
+                Err(p) => p,
+            }
+        } else {
+            prop
+        };
+        if more::set_layer_prop(e, &prop) {
+            return;
+        }
         let v = e.view.clone();
         let win = e.window.clone();
 
         match prop {
+            Prop::MaxWidth(px) => {
+                if let Some(c) = e.max_width.take() {
+                    deactivate(&[c]);
+                }
+                if px > 0 {
+                    let c = v.widthAnchor().constraintLessThanOrEqualToConstant(px as f64);
+                    e.max_width = activate(vec![c]).pop();
+                }
+            }
+            Prop::ContextMenu(m) => more::set_context_menu(self.mtm, e, id, m, &self.emitter()),
+            Prop::ButtonMenu(m) => more::set_button_menu(self.mtm, e, id, m, &self.emitter()),
+            Prop::Clickable(true) if !e.clickable => {
+                e.clickable = true;
+                more::set_clickable(self.mtm, e, id, &self.emitter());
+            }
+            Prop::BackEnabled(on) => {
+                if let Some(w) = win {
+                    drop(entries);
+                    w.set_back_enabled(on);
+                }
+            }
+            Prop::WindowShortcuts(list) => {
+                if let Some(w) = win {
+                    w.set_shortcuts(list);
+                }
+            }
+            Prop::Toast { text, tone } => {
+                if let Some(w) = win {
+                    drop(entries);
+                    w.toast(&text, tone);
+                }
+            }
+            Prop::StackTransition(_)
+            | Prop::Clickable(_)
+            | Prop::Opacity(_)
+            | Prop::Translation { .. }
+            | Prop::Scale { .. }
+            | Prop::TransformOrigin { .. }
+            | Prop::Foreground(_)
+            | Prop::Background(_)
+            | Prop::Border(_)
+            | Prop::TreeItems(_)
+            | Prop::SelectedItem(_)
+            | Prop::Range { .. }
+            | Prop::Digits(_)
+            | Prop::Date(_)
+            | Prop::Expanded(_)
+            | Prop::Owner(_)
+            | Prop::ContentButtons(_)
+            | Prop::Closable(_)
+            | Prop::InfoAction(_) => {}
             Prop::Text(t) if e.kind == WidgetKind::TextEdit => {
                 if let Some(inner) = &e.inner {
                     extra::set_text_view(inner, &t);
@@ -826,6 +917,11 @@ impl AppKitBackend {
                         ButtonStyle::Standard => {}
                         ButtonStyle::Accent => b.setBezelColor(Some(&NSColor::controlAccentColor())),
                         ButtonStyle::Flat => b.setBordered(false),
+                        ButtonStyle::Link => {
+                            b.setBordered(false);
+                            b.setContentTintColor(Some(&NSColor::linkColor()));
+                        }
+                        ButtonStyle::Tonal => b.setBezelColor(Some(&NSColor::controlAccentColor().colorWithAlphaComponent(0.25))),
                         ButtonStyle::Destructive => b.setHasDestructiveAction(true),
                         ButtonStyle::Glass => {
                             if self.major >= 26 {
@@ -1002,6 +1098,12 @@ impl AppKitBackend {
             w.set_content(Some(&cview));
             return;
         }
+        if pkind == WidgetKind::Flow {
+            if let Some(p) = self.entries.borrow().get(&parent) {
+                more::flow_insert(self.mtm, p, &cview, index);
+            }
+            return;
+        }
         if pkind == WidgetKind::TabView {
             let tv = self.entries.borrow().get(&parent).and_then(|p| p.tabs.as_ref().map(|t| t.view.clone()));
             if let Some(tv) = tv {
@@ -1011,7 +1113,14 @@ impl AppKitBackend {
         }
         let Some(host) = host else { return };
         match pkind {
-            WidgetKind::Box(_) | WidgetKind::Card => {
+            WidgetKind::Overlay => {
+                host.addSubview(&cview);
+                let c = pin_edges(&cview, &host);
+                if let Some(e) = self.entries.borrow_mut().get_mut(&child) {
+                    e.parent_constraints = c;
+                }
+            }
+            WidgetKind::Box(_) | WidgetKind::Card | WidgetKind::Expander | WidgetKind::Dialog | WidgetKind::Popover => {
                 if let Some(s) = host.downcast_ref::<NSStackView>() {
                     s.insertArrangedSubview_atIndex(&cview, index as _);
                 }
@@ -1080,6 +1189,26 @@ impl AppKitBackend {
     }
 
     fn remove(&self, parent: WidgetId, child: WidgetId) {
+        let flow = {
+            let entries = self.entries.borrow();
+            match (entries.get(&parent), entries.get(&child)) {
+                (Some(p), Some(c)) if p.kind == WidgetKind::Flow => {
+                    more::flow_remove(self.mtm, p, &c.view);
+                    true
+                }
+                _ => false,
+            }
+        };
+        if flow {
+            let mut entries = self.entries.borrow_mut();
+            if let Some(p) = entries.get_mut(&parent) {
+                p.children.retain(|c| *c != child);
+            }
+            if let Some(c) = entries.get_mut(&child) {
+                c.parent = None;
+            }
+            return;
+        }
         let mut entries = self.entries.borrow_mut();
         let pwin = entries.get(&parent).and_then(|p| p.window.clone());
         let ptabs = entries.get(&parent).and_then(|p| p.tabs.as_ref().map(|t| t.view.clone()));
@@ -1108,6 +1237,7 @@ impl AppKitBackend {
     fn destroy(&self, id: WidgetId) {
         let e = self.entries.borrow_mut().remove(&id);
         if let Some(e) = e {
+            more::hide(&e);
             if let Some(w) = &e.window {
                 w.window.orderOut(None);
             }
@@ -1273,6 +1403,8 @@ fn text_font(s: TextStyle) -> Retained<NSFont> {
             TextStyle::Heading => NSFontTextStyleHeadline,
             TextStyle::Body => NSFontTextStyleBody,
             TextStyle::Caption => NSFontTextStyleCaption1,
+            TextStyle::Display => return NSFont::systemFontOfSize_weight(40.0, NSFontWeightSemibold),
+            TextStyle::Strong => return NSFont::systemFontOfSize_weight(NSFont::systemFontSize(), NSFontWeightSemibold),
             TextStyle::Numeric => return NSFont::monospacedDigitSystemFontOfSize_weight(26.0, NSFontWeightSemibold),
             TextStyle::Monospace => return NSFont::monospacedSystemFontOfSize_weight(12.0, NSFontWeightRegular),
         };
@@ -1281,6 +1413,22 @@ fn text_font(s: TextStyle) -> Retained<NSFont> {
 }
 
 impl Backend for AppKitBackend {
+    fn appearance(&self) -> nativeui_platform::Appearance {
+        more::appearance(&self.app)
+    }
+
+    fn open_uri(&self, uri: &str) -> Result<(), String> {
+        more::open_uri(uri)
+    }
+
+    fn notify(&self, title: &str, body: &str) {
+        more::notify(title, body);
+    }
+
+    fn locale(&self) -> String {
+        more::locale()
+    }
+
     fn set_clipboard_text(&self, text: &str) {
         canvas::clipboard_set(text);
     }
@@ -1327,6 +1475,21 @@ impl Backend for AppKitBackend {
             Mutation::Insert { parent, child, index } => self.insert(parent, child, index),
             Mutation::Remove { parent, child } => self.remove(parent, child),
             Mutation::Destroy { id } => self.destroy(id),
+            Mutation::Present { window } if self.is_popup(window) => {
+                let entries = self.entries.borrow();
+                let Some(e) = entries.get(&window) else { return };
+                let owner = more::owner(e);
+                let anchor = owner.and_then(|o| entries.get(&o)).map(|o| o.view.clone());
+                let owner_window = anchor.as_ref().and_then(|a| a.window()).or_else(|| {
+                    entries.values().find_map(|x| x.window.as_ref().map(|w| w.window.clone()))
+                });
+                more::present(e, owner_window, anchor);
+            }
+            Mutation::Close { window } if self.is_popup(window) => {
+                if let Some(e) = self.entries.borrow().get(&window) {
+                    more::hide(e);
+                }
+            }
             Mutation::Present { window } => {
                 let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
                 if let Some(w) = w {
@@ -1351,6 +1514,7 @@ impl Backend for AppKitBackend {
         };
         let appearance = name.and_then(NSAppearance::appearanceNamed);
         self.app.setAppearance(appearance.as_deref());
+        (self.emitter())(UiEvent::Appearance(more::appearance(&self.app)));
     }
 
     /// Convention macOS : l'accent est choisi par l'utilisateur dans les

@@ -116,6 +116,14 @@ impl GridLayout {
         Self { id: ctx().create(WidgetKind::Grid) }
     }
 
+    /// Détruit tous les widgets de la grille.
+    pub fn clear(&self) {
+        let c = ctx();
+        for child in c.children(self.id) {
+            c.destroy(child);
+        }
+    }
+
     pub fn add_widget(&self, w: &impl Widget, row: i32, column: i32) {
         self.add_widget_span(w, row, column, 1, 1);
     }

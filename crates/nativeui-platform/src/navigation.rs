@@ -12,7 +12,7 @@
 //! | Actions            | `CommandBar` / boutons de la barre de titre | `NSToolbarItem`                   | boutons de header bar                 |
 //! | Recherche          | `AutoSuggestBox` dans la barre de titre | `NSSearchToolbarItem`                 | bouton loupe + `GtkSearchBar` (Ctrl+F)|
 
-use crate::{Color, StandardIcon};
+use crate::{Color, Menu, StandardIcon};
 
 /// Entrée de la barre latérale (correspond à une page).
 #[derive(Clone, PartialEq, Debug)]
@@ -24,11 +24,34 @@ pub struct NavItem {
     pub badge: Option<String>,
     /// Couleur de l'icône ; `None` : couleur du système.
     pub tint: Option<Color>,
+    /// Seconde ligne (compte : serveur).
+    pub subtitle: Option<String>,
+    /// Initiales dans un avatar rond à la place de l'icône.
+    pub avatar: Option<String>,
+    /// Entrée qui ouvre un menu au lieu d'une page (compte, profils).
+    pub menu: Option<Menu>,
 }
 
 impl NavItem {
+    pub fn with_subtitle(mut self, s: &str) -> Self {
+        self.subtitle = Some(s.into());
+        self
+    }
+    pub fn with_avatar(mut self, initials: &str) -> Self {
+        self.avatar = Some(initials.into());
+        self
+    }
+    pub fn with_menu(mut self, menu: Menu) -> Self {
+        self.menu = Some(menu);
+        self
+    }
+    pub fn with_badge(mut self, b: &str) -> Self {
+        self.badge = Some(b.into());
+        self
+    }
+
     pub fn new(id: &str, title: &str, icon: StandardIcon) -> Self {
-        Self { id: id.into(), title: title.into(), icon: Some(icon), badge: None, tint: None }
+        Self { id: id.into(), title: title.into(), icon: Some(icon), badge: None, tint: None, subtitle: None, avatar: None, menu: None }
     }
 }
 

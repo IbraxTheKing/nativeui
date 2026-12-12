@@ -119,6 +119,40 @@ l'OS), molette en pixels, touches et texte saisi (accents, AltGr, touches
 mortes). Limite actuelle : la composition des méthodes de saisie CJK n'est
 reliée que sous GNOME.
 
+### Formulaires, retours, bulles
+
+| Widget          | Windows 11 (WinUI 3)                         | macOS (AppKit)                                  | GNOME (libadwaita)                         |
+|-----------------|----------------------------------------------|-------------------------------------------------|--------------------------------------------|
+| `Slider`        | `Slider`                                     | `NSSlider`                                      | `GtkScale`                                 |
+| `NumberField`   | `NumberBox` (flèches en ligne)               | `NSTextField` + `NSStepper`                     | `GtkSpinButton`                            |
+| `CheckBox`      | `CheckBox`                                   | `NSButton` case à cocher                        | `GtkCheckButton`                           |
+| `DatePicker`    | `CalendarDatePicker`                         | `NSDatePicker`                                  | bouton + `GtkCalendar` en bulle            |
+| `Expander`      | `Expander`                                   | triangle de divulgation                         | `AdwExpanderRow`                           |
+| `TreeView`      | `ListView` en retrait, chevrons, glisser-déposer | `NSTableView` en retrait, glisser-déposer   | `GtkListView` + `GtkTreeListModel`         |
+| `FlowLayout`    | `Grid` disposée en lignes repliées           | lignes `NSStackView` refaites à la largeur      | `GtkFlowBox`                               |
+| `Overlay`       | `Grid` à une cellule                         | `NSView` superposée                             | `GtkOverlay`                               |
+| `InfoBar`       | `InfoBar`                                    | `NSBox` teintée                                 | `AdwBanner` / bandeau                      |
+| `Spinner`       | `ProgressRing`                               | `NSProgressIndicator` tournant                  | `AdwSpinner`                               |
+| `Dialog`        | `ContentDialog` à contenu libre              | feuille (`beginSheet`)                          | `AdwDialog`                                |
+| `Popover`       | `Flyout`                                     | `NSPopover`                                     | `GtkPopover`                               |
+| message éphémère (`MainWindow::toast`) | `InfoBar` en bas de fenêtre | bandeau en bas de fenêtre                 | `AdwToast`                                 |
+| menus contextuels, boutons à menu | `MenuFlyout` (icônes, coches, rouge) | `NSMenu`                                  | `GtkPopoverMenu`                           |
+
+`Canvas` dessine aussi des tracés vectoriels (`Drawing` : chemins, arcs,
+dégradés linéaires, tirets, découpes, texte aligné) : `XamlReader` +
+`Path` sous WinUI, `NSBezierPath` / `NSGradient` sous AppKit, Cairo sous
+GTK. `MainWindow` gagne le bouton Retour, les raccourcis de fenêtre, les
+entrées de navigation à menu (compte) avec sous-titre et avatar. Les
+services `Application::appearance()` (thème, accent, animations réduites,
+contraste élevé), `open_url`, `notify` (centre de notifications) et
+`locale` sont fournis par chaque système.
+
+Sous Windows, les interfaces absentes des liaisons générées (`Slider`,
+`NumberBox`, `CalendarDatePicker`, `Expander`, `InfoBar`, `Flyout`,
+notifications…) sont décrites à la main dans `src/bindings_ext.rs`, au
+même format minimal, par `tools/handbind/gen.py` (IID et ordre des tables
+virtuelles repris des métadonnées publiées).
+
 ## Animations
 
 Chaque backend garde les transitions de son système, et toutes se coupent

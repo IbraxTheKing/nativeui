@@ -33,7 +33,12 @@ struct Nav {
     view: NavigationView,
     items: Vec<(String, NavigationViewItem)>,
     footer: Vec<(String, NavigationViewItem)>,
+    /// Entrées qui ouvrent un menu au lieu d'une page (compte…).
+    menus: Vec<(String, Menu)>,
 }
+
+/// Raccourcis de fenêtre, partagés avec le gestionnaire clavier.
+type Shortcuts = std::sync::Arc<std::sync::Mutex<Vec<(String, nativeui_platform::Shortcut)>>>;
 
 pub(crate) struct WinWindow {
     id: WidgetId,
@@ -62,6 +67,10 @@ pub(crate) struct WinWindow {
     has_actions: Cell<bool>,
     selected: RefCell<Option<String>>,
     revokers: RefCell<Vec<EventRevoker>>,
+    shortcuts: Shortcuts,
+    quiet: Cell<bool>,
+    toast: RefCell<Option<UIElement>>,
+    toast_serial: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl WinWindow {
@@ -191,6 +200,10 @@ impl WinWindow {
             has_actions: Cell::new(false),
             selected: RefCell::new(None),
             revokers: RefCell::new(Vec::new()),
+            shortcuts: Default::default(),
+            quiet: Cell::new(false),
+            toast: RefCell::new(None),
+            toast_serial: Default::default(),
         });
         me.set_material(NativeMaterial::Solid)?;
         me.connect()?;
@@ -220,6 +233,27 @@ impl WinWindow {
                     height: size.height as i32,
                 });
             }
+        })?);
+        rv.push(self.title_bar.cast::<ITitleBar>()?.BackRequested(move |_, _| crate::emit(UiEvent::BackRequested(id)))?);
+        // Raccourcis de fenêtre : vus avant les contrôles (tunnel).
+        let list = self.shortcuts.clone();
+        rv.push(xaml::ui(&self.root)?.PreviewKeyDown(move |_, args| {
+            let Ok(a) = args.ok().and_then(|a| a.cast::<IKeyRoutedEventArgs>()) else { return };
+            let Ok(vk) = a.Key() else { return };
+            let Some(key) = crate::canvas::map_key_pub(vk) else { return };
+            let m = crate::canvas::modifiers_pub();
+            let hit = list.lock().ok().and_then(|l| {
+                l.iter()
+                    .find(|(_, s)| s.key == key && s.primary == m.primary && s.shift == m.shift && s.alt == m.alt)
+                    .map(|(n, _)| n.clone())
+            });
+            if let Some(name) = hit {
+                let _ = a.SetHandled(true);
+                crate::emit(UiEvent::ActionTriggered(id, name));
+            }
+        })?);
+        rv.push(xaml::fe(&self.root)?.ActualThemeChanged(move |_, _| {
+            crate::emit(UiEvent::Appearance(crate::services::appearance(crate::backend::scheme())));
         })?);
         rv.push(
             self.title_bar
@@ -257,6 +291,68 @@ impl WinWindow {
 
     pub fn root(&self) -> &Grid {
         &self.root
+    }
+
+    pub fn app_title(&self) -> String {
+        self.app_title.borrow().clone()
+    }
+
+    // ── Retour, raccourcis, messages éphémères ──
+
+    pub fn set_back_enabled(&self, v: bool) -> Result<()> {
+        let tb = self.title_bar.cast::<ITitleBar>()?;
+        tb.SetIsBackButtonVisible(v)?;
+        tb.SetIsBackButtonEnabled(v)
+    }
+
+    pub fn set_shortcuts(&self, list: Vec<(String, nativeui_platform::Shortcut)>) {
+        if let Ok(mut l) = self.shortcuts.lock() {
+            *l = list;
+        }
+    }
+
+    /// Message éphémère : `InfoBar` en bas de la fenêtre, refermée après
+    /// quelques secondes (ou par l'utilisateur).
+    pub fn toast(&self, text: &str, tone: nativeui_platform::Tone) -> Result<()> {
+        let existing = self.toast.borrow().clone();
+        let bar = match existing {
+            Some(b) => b,
+            None => {
+                let b = crate::extra::load(
+                    "InfoBar",
+                    "IsOpen=\"False\" IsClosable=\"True\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Bottom\" MaxWidth=\"560\" Margin=\"24,0,24,24\"",
+                )?;
+                Grid::SetRowSpan(&b.cast::<FrameworkElement>()?, 3)?;
+                xaml::append(&self.root, &b)?;
+                *self.toast.borrow_mut() = Some(b.clone());
+                b
+            }
+        };
+        let ib = bar.cast::<crate::bindings_ext::IInfoBar>()?;
+        ib.SetMessage(text)?;
+        ib.SetSeverity(match tone {
+            nativeui_platform::Tone::Success => 1,
+            nativeui_platform::Tone::Warning => 2,
+            nativeui_platform::Tone::Error => 3,
+            _ => 0,
+        })?;
+        ib.SetIsOpen(true)?;
+        let serial = self.toast_serial.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        let (counter, id) = (self.toast_serial.clone(), self.id);
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(4000));
+            crate::backend::post(Box::new(move || {
+                if counter.load(std::sync::atomic::Ordering::Relaxed) != serial {
+                    return;
+                }
+                if let Some(w) = crate::window(id) {
+                    if let Some(b) = w.toast.borrow().as_ref() {
+                        let _ = b.cast::<crate::bindings_ext::IInfoBar>().and_then(|i| i.SetIsOpen(false));
+                    }
+                }
+            }));
+        });
+        Ok(())
     }
 
     // ── Contenu ──
@@ -442,10 +538,25 @@ impl WinWindow {
             }) else {
                 return;
             };
-            let page = crate::window(id).and_then(|w| w.item_id(&item));
-            if let Some(page) = page {
-                crate::emit(UiEvent::NavigationSelected(id, page));
+            let Some(w) = crate::window(id) else { return };
+            let Some(page) = w.item_id(&item) else { return };
+            let menu = w.nav.borrow().as_ref().and_then(|n| n.menus.iter().find(|(p, _)| *p == page).map(|(_, m)| m.clone()));
+            if let Some(menu) = menu {
+                // Entrée à menu : on revient à la page affichée et on ouvre le menu.
+                if let Ok(target) = item.cast::<UIElement>() {
+                    crate::backend::post(Box::new(move || {
+                        let Some(w) = crate::window(id) else { return };
+                        let previous = w.selected.borrow().clone();
+                        let _ = w.select_quiet(previous.as_deref());
+                        let _ = crate::system::popup_menu(&target, id, &menu, -1.0, -1.0);
+                    }));
+                }
+                return;
             }
+            if w.quiet.get() {
+                return;
+            }
+            crate::emit(UiEvent::NavigationSelected(id, page));
         })?);
         rv.push(nv2.PaneOpened(move |_, _| crate::emit(UiEvent::SidebarToggled(id, true)))?);
         rv.push(nv2.PaneClosed(move |_, _| crate::emit(UiEvent::SidebarToggled(id, false)))?);
@@ -455,6 +566,7 @@ impl WinWindow {
             view,
             items: vec![],
             footer: vec![],
+            menus: vec![],
         });
         Ok(())
     }
@@ -486,6 +598,15 @@ impl WinWindow {
             let nv = nav.view.cast::<INavigationView>()?;
             nav.items = fill(&nv.MenuItems()?.cast()?, items)?;
             nav.footer = fill(&nv.FooterMenuItems()?.cast()?, footer)?;
+            nav.menus = items
+                .iter()
+                .chain(footer.iter())
+                .filter_map(|i| i.menu.clone().map(|m| (i.id.clone(), m)))
+                .collect();
+            // Sans entrée (connexion), ni volet ni bouton ☰.
+            let empty = items.is_empty() && footer.is_empty();
+            nav.view.cast::<INavigationView2>()?.SetIsPaneVisible(!empty)?;
+            self.title_bar.cast::<ITitleBar>()?.SetIsPaneToggleButtonVisible(!empty)?;
         }
         let selected = self.selected.borrow().clone();
         if let Some(sel) = selected {
@@ -509,6 +630,22 @@ impl WinWindow {
             nav.view.cast::<INavigationView>()?.SetSelectedItem(item)?;
         }
         Ok(())
+    }
+
+    /// Sélection sans événement (`None` : aucune entrée).
+    fn select_quiet(&self, page: Option<&str>) -> Result<()> {
+        self.quiet.set(true);
+        let r = match page {
+            Some(p) => self.select(p),
+            None => {
+                if let Some(nav) = &*self.nav.borrow() {
+                    let _ = nav.view.cast::<INavigationView>()?.SetSelectedItem(None::<&IInspectable>);
+                }
+                Ok(())
+            }
+        };
+        self.quiet.set(false);
+        r
     }
 
     pub fn set_sidebar_visible(&self, v: bool) -> Result<()> {
@@ -625,9 +762,31 @@ fn fill(
     let mut out = Vec::with_capacity(items.len());
     for it in items {
         let n = NavigationViewItem::new()?;
-        n.cast::<IContentControl>()?
-            .SetContent(&xaml::boxed(&it.title)?)?;
-        if let Some(icon) = it.icon {
+        match &it.subtitle {
+            // Deux lignes (compte : nom puis serveur).
+            Some(sub) => {
+                let stack = StackPanel::new()?;
+                let title = xaml::text_block(&it.title)?;
+                title.cast::<ITextBlock>()?.SetTextTrimming(TextTrimming::CharacterEllipsis)?;
+                let st = xaml::text_block(sub)?;
+                xaml::set_style(&st, Some(&crate::style::text_key(nativeui_platform::TextStyle::Caption, nativeui_platform::Tone::Dim)))?;
+                st.cast::<ITextBlock>()?.SetTextTrimming(TextTrimming::CharacterEllipsis)?;
+                xaml::append(&stack, &title)?;
+                xaml::append(&stack, &st)?;
+                n.cast::<IContentControl>()?.SetContent(&stack.cast::<IInspectable>()?)?;
+            }
+            None => n.cast::<IContentControl>()?.SetContent(&xaml::boxed(&it.title)?)?,
+        }
+        if let Some(initials) = &it.avatar {
+            // Initiales en icône : visibles aussi en mode compact.
+            let i = FontIcon::new()?;
+            let fi = i.cast::<IFontIcon>()?;
+            fi.SetGlyph(initials)?;
+            fi.SetFontFamily(&xaml::font_family("Segoe UI Variable Text, Segoe UI")?)?;
+            fi.SetFontSize(13.0)?;
+            fi.SetFontWeight(FontWeight { weight: 600 })?;
+            n.cast::<INavigationViewItem>()?.SetIcon(&i.cast::<IconElement>()?)?;
+        } else if let Some(icon) = it.icon {
             n.cast::<INavigationViewItem>()?
                 .SetIcon(&xaml::icon(icon.segoe_fluent_glyph(), 16.0)?.cast::<IconElement>()?)?;
         }

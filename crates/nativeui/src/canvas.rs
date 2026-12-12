@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use nativeui_core::Signal;
 use nativeui_platform::{
-    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, KeyEvent, PointerEvent, Prop, Shortcut, UiEvent, WidgetId, WidgetKind,
+    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, Drawing, KeyEvent, PointerEvent, Prop, Shortcut, UiEvent, WidgetId, WidgetKind,
 };
 
 use crate::widget::{ctx, impl_widget};
@@ -47,6 +47,8 @@ struct CanvasState {
     context_menu: Signal<(f32, f32)>,
     popup: crate::system::PopupActions,
     last_ops: RefCell<Option<Arc<Vec<DrawOp>>>>,
+    /// Dessin recalculé à chaque changement de taille ([`Canvas::on_draw`]).
+    painter: RefCell<Option<Rc<dyn Fn(f64, f64) -> Drawing>>>,
 }
 
 impl Canvas {
@@ -62,6 +64,7 @@ impl Canvas {
                     if s.size.get() != (*w, *h) {
                         s.size.set((*w, *h));
                         s.resized.emit(&(*w, *h));
+                        Canvas::repaint(id, &s);
                     }
                 }
                 UiEvent::CanvasMetrics(_, m) => {
@@ -96,6 +99,35 @@ impl Canvas {
 
     /// Clic droit (ou touche Menu) : point visé ; répondre par
     /// [`Canvas::popup_menu`].
+    fn repaint(id: WidgetId, s: &CanvasState) {
+        let painter = s.painter.borrow().clone();
+        if let Some(p) = painter {
+            let (w, h) = s.size.get();
+            if w > 0.0 && h > 0.0 {
+                let ops = Arc::new(p(w as f64, h as f64).into_ops());
+                *s.last_ops.borrow_mut() = Some(ops.clone());
+                ctx().set(id, Prop::DrawOps(ops));
+            }
+        }
+    }
+
+    /// Dessin vectoriel décrit par `paint(largeur, hauteur)`, recalculé quand
+    /// la taille change et à chaque [`Canvas::update`] (graphiques, cadrans).
+    pub fn on_draw(&self, paint: impl Fn(f64, f64) -> Drawing + 'static) {
+        *self.state.painter.borrow_mut() = Some(Rc::new(paint));
+        self.update();
+    }
+
+    /// Redessine avec la fonction de [`Canvas::on_draw`].
+    pub fn update(&self) {
+        Canvas::repaint(self.id, &self.state);
+    }
+
+    /// Remplace le dessin par un dessin vectoriel fixe.
+    pub fn set_drawing(&self, d: Drawing) {
+        self.draw(d.into_ops());
+    }
+
     pub fn context_menu_requested(&self) -> &Signal<(f32, f32)> {
         &self.state.context_menu
     }

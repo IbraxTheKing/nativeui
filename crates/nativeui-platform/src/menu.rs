@@ -134,6 +134,64 @@ pub struct MenuItem {
     pub title: String,
     pub shortcut: Option<Shortcut>,
     pub enabled: bool,
+    /// Icône affichée devant le titre (menus contextuels).
+    pub icon: Option<StandardIcon>,
+    /// Case cochée (`Some`) : entrée à cocher ou choix d'un groupe.
+    pub checked: Option<bool>,
+    /// Action destructrice (supprimer) : rouge sous GNOME et Windows.
+    pub destructive: bool,
+}
+
+impl MenuItem {
+    pub fn new(id: &str, title: &str) -> Self {
+        Self { id: id.into(), title: title.into(), shortcut: None, enabled: true, icon: None, checked: None, destructive: false }
+    }
+    pub fn with_icon(mut self, icon: StandardIcon) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+    pub fn checked(mut self, on: bool) -> Self {
+        self.checked = Some(on);
+        self
+    }
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
+    }
+    pub fn disabled(mut self) -> Self {
+        self.enabled = false;
+        self
+    }
+}
+
+impl Menu {
+    pub fn new(title: &str) -> Self {
+        Self { title: title.into(), entries: Vec::new() }
+    }
+    pub fn item(mut self, item: MenuItem) -> Self {
+        self.entries.push(MenuEntry::Item(item));
+        self
+    }
+    pub fn separator(mut self) -> Self {
+        self.entries.push(MenuEntry::Separator);
+        self
+    }
+    pub fn submenu(mut self, m: Menu) -> Self {
+        self.entries.push(MenuEntry::Submenu(m));
+        self
+    }
+    /// Toutes les entrées (sous-menus compris).
+    pub fn items(&self) -> Vec<&MenuItem> {
+        let mut out = Vec::new();
+        for e in &self.entries {
+            match e {
+                MenuEntry::Item(i) => out.push(i),
+                MenuEntry::Submenu(m) => out.extend(m.items()),
+                MenuEntry::Separator => {}
+            }
+        }
+        out
+    }
 }
 
 #[derive(Clone, PartialEq, Debug)]

@@ -56,3 +56,21 @@ window.nui-compact list.navigation-sidebar.nui-compact > row { min-height: 20px;
 window.nui-compact list.navigation-sidebar.nui-compact > row image { -gtk-icon-size: 14px; }
 window.nui-compact .linked > button, window.nui-compact .linked > togglebutton { min-height: 22px; padding: 1px 10px; }
 button.nui-compact, window.nui-compact button.nui-compact { min-height: 18px; min-width: 0; padding: 0 6px; font-size: 0.9em; font-weight: normal; }
+/* ── Ajouts ── */
+.nui-display { font-size: 44pt; font-weight: 700; font-feature-settings: "tnum"; }
+button.nui-link { color: @accent_color; padding: 2px 6px; }
+button.nui-tonal { background-color: alpha(@accent_bg_color, 0.14); color: @accent_color; }
+button.nui-tonal:hover { background-color: alpha(@accent_bg_color, 0.22); }
+.nui-clickable { transition: background-color 150ms; }
+.card.nui-clickable:hover { background-color: mix(@card_bg_color, @window_fg_color, 0.03); }
+.nui-infobar { padding: 12px 14px; border-radius: 12px; background-color: alpha(@accent_bg_color, 0.10); }
+.nui-infobar.nui-tone-warning { color: inherit; background-color: alpha(@warning_bg_color, 0.18); }
+.nui-infobar.nui-tone-error { color: inherit; background-color: alpha(@error_bg_color, 0.16); }
+.nui-infobar.nui-tone-success { color: inherit; background-color: alpha(@success_bg_color, 0.16); }
+.nui-infobar.nui-tone-warning image { color: @warning_color; }
+.nui-infobar.nui-tone-error image { color: @error_color; }
+.nui-infobar.nui-tone-success image { color: @success_color; }
+.nui-tree row.nui-drop { background-color: alpha(@accent_bg_color, 0.25); }
+.nui-dot { min-width: 8px; min-height: 8px; border-radius: 99px; background-color: @accent_bg_color; padding: 0; }
+expander.nui-section > title { padding: 6px 0; }
+flowboxchild { padding: 0; }

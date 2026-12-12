@@ -33,6 +33,8 @@ mod style;
     clippy::all
 )]
 mod bindings;
+#[cfg(windows)]
+mod bindings_ext;
 
 #[cfg(windows)]
 mod app;
@@ -42,6 +44,11 @@ mod backend;
 mod canvas;
 #[cfg(windows)]
 mod dnd;
+#[cfg(windows)]
+mod extra;
+#[cfg(windows)]
+mod services;
+mod vector;
 #[cfg(windows)]
 mod system;
 #[cfg(windows)]

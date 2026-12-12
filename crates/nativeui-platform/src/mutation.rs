@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use crate::{CanvasFont, CursorShape, DrawOp, Shortcut};
+use crate::{CanvasFont, ContentButton, CursorShape, DrawOp, Shortcut, StackTransition, TreeItem};
 
 use crate::{
     Menu, TabItem, Align, ButtonStyle, Color, Margins, NativeMaterial, NavItem, Orientation, StandardIcon, TextStyle,
@@ -60,6 +60,27 @@ pub enum WidgetKind {
     Canvas,
     /// Espace extensible (QSpacerItem / `addStretch`).
     Spacer,
+    // ── Contrôles ajoutés (ThermoBox) ──
+    Slider,
+    NumberField,
+    CheckBox,
+    DatePicker,
+    /// Section repliable (titre, sous-titre, un enfant).
+    Expander,
+    /// Arborescence (éléments décrits par [`Prop::TreeItems`]).
+    Tree,
+    /// Grille fluide : les enfants passent à la ligne selon la largeur.
+    Flow,
+    /// Superposition : les enfants sont empilés les uns sur les autres.
+    Overlay,
+    /// Bandeau de message (information, avertissement, erreur).
+    InfoBar,
+    /// Indicateur d'activité.
+    Spinner,
+    /// Dialogue modal à contenu libre (un enfant, des boutons).
+    Dialog,
+    /// Bulle ancrée à un widget (un enfant).
+    Popover,
 }
 
 impl WidgetKind {
@@ -74,7 +95,25 @@ impl WidgetKind {
                 | WidgetKind::Stack
                 | WidgetKind::Splitter(_)
                 | WidgetKind::TabView
+                | WidgetKind::Expander
+                | WidgetKind::Flow
+                | WidgetKind::Overlay
+                | WidgetKind::Dialog
+                | WidgetKind::Popover
         )
+    }
+
+    /// Conteneurs à un seul enfant : en insérer un remplace le précédent.
+    pub fn is_single_child(self) -> bool {
+        matches!(
+            self,
+            WidgetKind::Window | WidgetKind::ScrollArea | WidgetKind::Expander | WidgetKind::Dialog | WidgetKind::Popover
+        )
+    }
+
+    /// Fenêtres secondaires : affichées par `Present`, masquées par `Close`.
+    pub fn is_toplevel(self) -> bool {
+        matches!(self, WidgetKind::Window | WidgetKind::Dialog | WidgetKind::Popover)
     }
 }
 
@@ -188,6 +227,7 @@ pub enum Prop {
     /// logiques (action ponctuelle, en général en réponse à
     /// `UiEvent::ContextMenuRequested`). Les entrées remontent en
     /// `UiEvent::ActionTriggered(widget, id)`.
+    /// `x < 0` : sous le widget, aligné à gauche (bouton à menu, entrée de navigation).
     PopupMenu { menu: Menu, x: f32, y: f32 },
     /// Lignes d'une `ItemList` serrées (arborescences d'IDE) plutôt qu'aérées.
     Compact(bool),
@@ -204,6 +244,47 @@ pub enum Prop {
 
     /// Classes de style libres (échappatoire spécifique au backend).
     StyleClass(String),
+
+    // ── Ajouts (ThermoBox) ──
+    /// Largeur maximale du contenu (colonne de lecture centrée).
+    MaxWidth(i32),
+    /// Bouton Retour de la fenêtre (`UiEvent::BackRequested`).
+    BackEnabled(bool),
+    /// Raccourcis de la fenêtre hors menus : `UiEvent::ActionTriggered(fenêtre, id)`.
+    WindowShortcuts(Vec<(String, Shortcut)>),
+    /// Transition du prochain changement de page.
+    StackTransition(StackTransition),
+    /// Message éphémère de la fenêtre (toast, bandeau).
+    Toast { text: String, tone: Tone },
+    TreeItems(Vec<TreeItem>),
+    SelectedItem(Option<u64>),
+    /// Bornes et pas d'un curseur ou d'un champ numérique.
+    Range { min: f64, max: f64, step: f64 },
+    Digits(u32),
+    /// Date (année, mois, jour) d'un sélecteur de date.
+    Date(Option<(i32, u32, u32)>),
+    Expanded(bool),
+    Opacity(f64),
+    Translation { x: f64, y: f64 },
+    Scale { x: f64, y: f64 },
+    TransformOrigin { x: f64, y: f64 },
+    /// Menu contextuel (clic droit, appui long) : `UiEvent::ActionTriggered(id, entrée)`.
+    ContextMenu(Option<Menu>),
+    /// Menu déroulant d'un bouton.
+    ButtonMenu(Option<Menu>),
+    /// Fenêtre propriétaire d'un dialogue ; widget d'ancrage d'un popover.
+    Owner(WidgetId),
+    ContentButtons(Vec<ContentButton>),
+    Closable(bool),
+    /// Bouton d'action d'un bandeau : (identifiant, libellé).
+    InfoAction(Option<(String, String)>),
+    Foreground(Option<Color>),
+    /// Bordure (couleur, épaisseur).
+    Border(Option<(Color, i32)>),
+    /// Rend le widget cliquable (`UiEvent::Clicked`).
+    Clickable(bool),
+    /// Fond de couleur d'un widget quelconque.
+    Background(Option<Color>),
 }
 
 #[derive(Clone, PartialEq, Debug)]
