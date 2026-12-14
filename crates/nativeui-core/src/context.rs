@@ -6,8 +6,9 @@
 //! opération en [`Mutation`] pour le backend.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
-use std::path::Path;
+use std::collections::{HashMap, HashSet};
+use std::mem::Discriminant;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -18,6 +19,7 @@ use nativeui_platform::{
 
 use crate::material::{Material, MaterialTarget};
 use crate::signal::Connection;
+use crate::style::{self, InlineStyle, StyleError, StyleSheet, StyleTree, StyleValue};
 
 pub type EventHandler = Rc<dyn Fn(&UiEvent)>;
 
@@ -27,6 +29,42 @@ struct Node {
     children: Vec<WidgetId>,
     /// Liaisons (Property → widget) libérées à la destruction du widget.
     owned: Vec<Connection>,
+    style: NodeStyle,
+}
+
+/// État de style d'un widget (voir `style/`).
+#[derive(Default)]
+struct NodeStyle {
+    /// Nom (`#nom` dans les sélecteurs, `id` dans les vues).
+    name: Option<String>,
+    classes: Vec<String>,
+    inline: Option<Rc<InlineStyle>>,
+    /// Propriétés réglées par le code : le style n'y touche plus.
+    pinned: Vec<Discriminant<Prop>>,
+    /// Propriétés posées par le style au dernier calcul.
+    applied: Vec<Prop>,
+    /// Propriétés personnalisées `--nom` calculées.
+    vars: HashMap<String, Vec<StyleValue>>,
+}
+
+/// (widget, propriétés natives, propriétés personnalisées) d'un recalcul.
+type StyleUpdate = (WidgetId, Vec<Prop>, HashMap<String, Vec<StyleValue>>);
+
+struct Tree<'a>(&'a HashMap<WidgetId, Node>);
+
+impl StyleTree for Tree<'_> {
+    fn kind(&self, id: u64) -> Option<WidgetKind> {
+        self.0.get(&WidgetId(id)).map(|n| n.kind)
+    }
+    fn name(&self, id: u64) -> Option<&str> {
+        self.0.get(&WidgetId(id)).and_then(|n| n.style.name.as_deref())
+    }
+    fn has_class(&self, id: u64, class: &str) -> bool {
+        self.0.get(&WidgetId(id)).is_some_and(|n| n.style.classes.iter().any(|c| c == class))
+    }
+    fn parent(&self, id: u64) -> Option<u64> {
+        self.0.get(&WidgetId(id)).and_then(|n| n.parent).map(|p| p.0)
+    }
 }
 
 struct Inner {
@@ -43,6 +81,14 @@ struct Inner {
     quit_on_last_window_closed: Cell<bool>,
     /// Fenêtres dont la fermeture est décidée par la couche métier.
     guarded: RefCell<Vec<WidgetId>>,
+    /// Couches de style, dans l'ordre de la cascade : (nom, feuille).
+    sheets: RefCell<Vec<(String, Rc<StyleSheet>)>>,
+    /// Un style (feuille, style en ligne, nom ou classe) a été posé : sinon
+    /// le moteur de style ne coûte rien.
+    styling: Cell<bool>,
+    style_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
+    /// Erreurs de valeur déjà signalées (une fois chacune).
+    style_reported: RefCell<HashSet<String>>,
 }
 
 #[derive(Clone)]
@@ -72,6 +118,10 @@ impl Context {
                 windows: RefCell::new(Vec::new()),
                 quit_on_last_window_closed: Cell::new(true),
                 guarded: RefCell::new(Vec::new()),
+                sheets: RefCell::new(Vec::new()),
+                styling: Cell::new(false),
+                style_listeners: RefCell::new(Vec::new()),
+                style_reported: RefCell::new(HashSet::new()),
             }),
         };
         let weak = Rc::downgrade(&ctx.inner);
@@ -115,11 +165,12 @@ impl Context {
         self.inner
             .nodes
             .borrow_mut()
-            .insert(id, Node { kind, parent: None, children: Vec::new(), owned: Vec::new() });
+            .insert(id, Node { kind, parent: None, children: Vec::new(), owned: Vec::new(), style: NodeStyle::default() });
         if kind == WidgetKind::Window {
             self.inner.windows.borrow_mut().push(id);
         }
         self.inner.backend.apply(Mutation::Create { id, kind });
+        self.restyle(id);
         id
     }
 
@@ -139,8 +190,25 @@ impl Context {
         self.inner.nodes.borrow().get(&id).map(|n| n.children.clone()).unwrap_or_default()
     }
 
+    /// Règle une propriété native. Réglée ainsi (par le code), elle n'est
+    /// plus touchée par les feuilles de style.
     pub fn set(&self, id: WidgetId, prop: Prop) {
-        if self.exists(id) {
+        let exists = {
+            let mut nodes = self.inner.nodes.borrow_mut();
+            match nodes.get_mut(&id) {
+                Some(n) => {
+                    if !matches!(prop, Prop::DrawOps(_) | Prop::Focus | Prop::PopupMenu { .. } | Prop::StyleClass(_)) {
+                        let d = std::mem::discriminant(&prop);
+                        if !n.style.pinned.contains(&d) {
+                            n.style.pinned.push(d);
+                        }
+                    }
+                    true
+                }
+                None => false,
+            }
+        };
+        if exists {
             self.inner.backend.apply(Mutation::Set { id, prop });
         }
     }
@@ -188,6 +256,7 @@ impl Context {
             index
         };
         self.inner.backend.apply(Mutation::Insert { parent, child, index });
+        self.restyle(child);
     }
 
     pub fn append(&self, parent: WidgetId, child: WidgetId) {
@@ -267,6 +336,229 @@ impl Context {
         }
     }
 
+    // ── Styles (.nuis) ───────────────────────────────────────────────────
+
+    /// Nom du widget (`#nom` des sélecteurs).
+    pub fn set_style_name(&self, id: WidgetId, name: Option<&str>) {
+        if let Some(n) = self.inner.nodes.borrow_mut().get_mut(&id) {
+            n.style.name = name.map(Into::into);
+        } else {
+            return;
+        }
+        self.inner.styling.set(true);
+        self.restyle(id);
+    }
+
+    pub fn style_name(&self, id: WidgetId) -> Option<String> {
+        self.inner.nodes.borrow().get(&id).and_then(|n| n.style.name.clone())
+    }
+
+    /// Ajoute (`on`) ou retire une classe de style (`.classe`).
+    pub fn set_style_class(&self, id: WidgetId, class: &str, on: bool) {
+        let changed = match self.inner.nodes.borrow_mut().get_mut(&id) {
+            Some(n) => {
+                let has = n.style.classes.iter().any(|c| c == class);
+                if on && !has {
+                    n.style.classes.push(class.into());
+                } else if !on && has {
+                    n.style.classes.retain(|c| c != class);
+                }
+                has != on
+            }
+            None => false,
+        };
+        if changed {
+            self.inner.styling.set(true);
+            self.restyle(id);
+        }
+    }
+
+    pub fn style_classes(&self, id: WidgetId) -> Vec<String> {
+        self.inner.nodes.borrow().get(&id).map(|n| n.style.classes.clone()).unwrap_or_default()
+    }
+
+    /// Style en ligne du widget (après toutes les feuilles).
+    pub fn set_inline_style(&self, id: WidgetId, style: Option<InlineStyle>) {
+        if let Some(n) = self.inner.nodes.borrow_mut().get_mut(&id) {
+            n.style.inline = style.map(Rc::new);
+        } else {
+            return;
+        }
+        self.inner.styling.set(true);
+        self.restyle(id);
+    }
+
+    /// Rend au style les propriétés réglées jusqu'ici par le code (après la
+    /// construction d'un widget par une vue, dont les valeurs par défaut ne
+    /// doivent pas masquer la feuille de style).
+    pub fn unpin(&self, id: WidgetId) {
+        if let Some(n) = self.inner.nodes.borrow_mut().get_mut(&id) {
+            n.style.pinned.clear();
+        }
+        self.restyle(id);
+    }
+
+    /// Ajoute ou remplace la couche de style `layer` (les couches
+    /// s'appliquent dans l'ordre où elles ont été ajoutées).
+    pub fn set_style_sheet(&self, layer: &str, sheet: StyleSheet) {
+        {
+            let mut sheets = self.inner.sheets.borrow_mut();
+            match sheets.iter_mut().find(|(l, _)| l == layer) {
+                Some(slot) => slot.1 = Rc::new(sheet),
+                None => sheets.push((layer.into(), Rc::new(sheet))),
+            }
+        }
+        self.inner.styling.set(true);
+        self.inner.style_reported.borrow_mut().clear();
+        self.restyle_all();
+    }
+
+    pub fn remove_style_sheet(&self, layer: &str) {
+        self.inner.sheets.borrow_mut().retain(|(l, _)| l != layer);
+        self.restyle_all();
+    }
+
+    pub fn style_layers(&self) -> Vec<String> {
+        self.inner.sheets.borrow().iter().map(|(l, _)| l.clone()).collect()
+    }
+
+    /// Charge un fichier `.nuis` dans la couche `layer` et le recharge à
+    /// chaque modification (vérifiée toutes les `interval_ms`). Une feuille
+    /// en erreur est signalée sur la sortie d'erreur et l'ancienne reste.
+    pub fn watch_style_sheet(&self, layer: &str, path: impl Into<PathBuf>, interval_ms: u64) -> Result<(), StyleError> {
+        let path = path.into();
+        let sheet = StyleSheet::load(&path)?;
+        self.set_style_sheet(layer, sheet);
+        let stamp = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let mut last = stamp(&path);
+        let weak = Rc::downgrade(&self.inner);
+        let layer = layer.to_string();
+        self.start_timer(
+            interval_ms,
+            Box::new(move || {
+                let Some(inner) = weak.upgrade() else { return false };
+                let now = stamp(&path);
+                if now != last {
+                    last = now;
+                    match StyleSheet::load(&path) {
+                        Ok(s) => {
+                            eprintln!("nuis : {} rechargé", path.display());
+                            Context { inner }.set_style_sheet(&layer, s);
+                        }
+                        Err(e) => eprintln!("nuis : {e}"),
+                    }
+                }
+                true
+            }),
+        );
+        Ok(())
+    }
+
+    /// Appelé après chaque recalcul global des styles (feuille rechargée,
+    /// thème clair/sombre changé) : pour relire les `--propriétés`.
+    pub fn on_style_changed(&self, f: Rc<dyn Fn()>) {
+        self.inner.style_listeners.borrow_mut().push(f);
+    }
+
+    /// Propriété personnalisée `--nom` du widget ou, à défaut, de son plus
+    /// proche ancêtre qui la définit (couleurs d'une vue dessinée…).
+    pub fn style_var(&self, id: WidgetId, name: &str) -> Option<Vec<StyleValue>> {
+        let nodes = self.inner.nodes.borrow();
+        let mut cur = Some(id);
+        while let Some(i) = cur {
+            let n = nodes.get(&i)?;
+            if let Some(v) = n.style.vars.get(name) {
+                return Some(v.clone());
+            }
+            cur = n.parent;
+        }
+        None
+    }
+
+    fn restyle_all(&self) {
+        if !self.inner.styling.get() {
+            return;
+        }
+        let roots: Vec<WidgetId> = self.inner.nodes.borrow().iter().filter(|(_, n)| n.parent.is_none()).map(|(id, _)| *id).collect();
+        for r in roots {
+            self.restyle(r);
+        }
+        let listeners = self.inner.style_listeners.borrow().clone();
+        for l in listeners {
+            l();
+        }
+    }
+
+    /// Recalcule le style d'un widget et de ses descendants et envoie au
+    /// backend les propriétés qui changent.
+    fn restyle(&self, root: WidgetId) {
+        if !self.inner.styling.get() {
+            return;
+        }
+        let env = style::Env { platform: self.inner.caps.platform, appearance: self.inner.appearance.get() };
+        let mut updates: Vec<StyleUpdate> = Vec::new();
+        let mut errors = Vec::new();
+        {
+            let nodes = self.inner.nodes.borrow();
+            let sheets = self.inner.sheets.borrow();
+            let vars = style::variables(&sheets, &env);
+            let tree = Tree(&nodes);
+            let mut stack = vec![root];
+            while let Some(id) = stack.pop() {
+                let Some(n) = nodes.get(&id) else { continue };
+                stack.extend(n.children.iter().copied());
+                let decls = style::cascade(&sheets, n.style.inline.as_deref(), &tree, id.0, &env);
+                if decls.is_empty() && n.style.applied.is_empty() && n.style.vars.is_empty() {
+                    continue;
+                }
+                let mut ev = style::Eval::new(&vars, &env);
+                let c = style::compute_props(&decls, &mut ev, n.kind, &self.inner.caps);
+                for (l, col, m) in c.errors {
+                    let file = decls.iter().find(|d| d.line == l && d.col == col).and_then(|_| {
+                        sheets.iter().find_map(|(_, s)| s.rules.iter().any(|r| r.decls.iter().any(|d| d.line == l && d.col == col)).then(|| s.file.clone()).flatten())
+                    });
+                    errors.push(match file {
+                        Some(f) => format!("{}:{l}:{col}: {m}", f.display()),
+                        None => format!("{l}:{col}: {m}"),
+                    });
+                }
+                updates.push((id, c.props, c.vars));
+            }
+        }
+        for e in errors {
+            if self.inner.style_reported.borrow_mut().insert(e.clone()) {
+                eprintln!("nuis : {e}");
+            }
+        }
+        for (id, props, vars) in updates {
+            let mut send = Vec::new();
+            {
+                let mut nodes = self.inner.nodes.borrow_mut();
+                let Some(n) = nodes.get_mut(&id) else { continue };
+                let st = &mut n.style;
+                let props: Vec<Prop> = props.into_iter().filter(|p| !st.pinned.contains(&std::mem::discriminant(p))).collect();
+                for old in &st.applied {
+                    let d = std::mem::discriminant(old);
+                    if !props.iter().any(|p| std::mem::discriminant(p) == d) && !st.pinned.contains(&d) {
+                        if let Some(reset) = style::neutral(old) {
+                            send.push(reset);
+                        }
+                    }
+                }
+                for p in &props {
+                    if !st.applied.contains(p) {
+                        send.push(p.clone());
+                    }
+                }
+                st.applied = props;
+                st.vars = vars;
+            }
+            for prop in send {
+                self.inner.backend.apply(Mutation::Set { id, prop });
+            }
+        }
+    }
+
     // ── Événements ───────────────────────────────────────────────────────
 
     pub fn on_event(&self, id: WidgetId, handler: EventHandler) {
@@ -288,7 +580,10 @@ impl Context {
         let target = event.target();
         if target == APP {
             if let UiEvent::Appearance(a) = &event {
-                self.inner.appearance.set(*a);
+                let before = self.inner.appearance.replace(*a);
+                if before != *a {
+                    self.restyle_all();
+                }
             }
             let handlers = self.inner.app_handlers.borrow().clone();
             for h in handlers {

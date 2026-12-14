@@ -36,6 +36,7 @@ mod containers;
 mod inputs;
 mod layout;
 mod list_view;
+pub mod markup;
 pub mod system;
 mod timer;
 mod widget;
@@ -55,6 +56,8 @@ pub use layout::{GridLayout, HBoxLayout, VBoxLayout};
 pub use list_view::ListView;
 pub use timer::Timer;
 pub use widget::{Widget, WidgetExt};
+pub use markup::{AnyWidget, View};
+pub use nativeui_core::{InlineStyle, StyleError, StyleSheet, StyleValue};
 pub use workbench::{Menu, Splitter, TabWidget};
 pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, Separator, Switch};
 

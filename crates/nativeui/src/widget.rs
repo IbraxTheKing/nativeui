@@ -67,6 +67,41 @@ pub trait WidgetExt: Widget {
     fn set_tint(&self, color: Option<Color>) {
         ctx().set(self.widget_id(), Prop::Tint(color));
     }
+    // ── Styles (.nuis) ──
+
+    /// Nom du widget dans les feuilles de style (`#nom`), comme
+    /// `QObject::setObjectName`.
+    fn set_object_name(&self, name: &str) {
+        ctx().set_style_name(self.widget_id(), Some(name));
+    }
+    /// Ajoute une classe de style (`.classe` dans les feuilles `.nuis`).
+    fn add_class(&self, class: &str) {
+        ctx().set_style_class(self.widget_id(), class, true);
+    }
+    fn remove_class(&self, class: &str) {
+        ctx().set_style_class(self.widget_id(), class, false);
+    }
+    /// Ajoute ou retire une classe selon `on` (état : `.actif`, `.erreur`…).
+    fn set_class(&self, class: &str, on: bool) {
+        ctx().set_style_class(self.widget_id(), class, on);
+    }
+    fn has_class(&self, class: &str) -> bool {
+        ctx().style_classes(self.widget_id()).iter().any(|c| c == class)
+    }
+    /// Style en ligne (`"margin: 4; tone: dim"`), après les feuilles.
+    fn set_inline_style(&self, style: &str) -> Result<(), nativeui_core::StyleError> {
+        let s = nativeui_core::InlineStyle::parse(style)?;
+        ctx().set_inline_style(self.widget_id(), Some(s));
+        Ok(())
+    }
+    /// Couleur d'une propriété personnalisée (`--editeur-fond: #1e1f22`)
+    /// du widget ou de ses ancêtres : palette d'une vue dessinée.
+    fn style_color(&self, name: &str) -> Option<Color> {
+        ctx().style_var(self.widget_id(), name)?.first()?.as_color()
+    }
+    fn style_number(&self, name: &str) -> Option<f64> {
+        ctx().style_var(self.widget_id(), name)?.first()?.as_number()
+    }
     /// Classe de style propre au backend (échappatoire).
     fn add_style_class(&self, class: &str) {
         ctx().set(self.widget_id(), Prop::StyleClass(class.into()));

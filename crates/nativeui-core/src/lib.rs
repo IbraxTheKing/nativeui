@@ -16,6 +16,7 @@ mod list_model;
 mod material;
 mod property;
 mod signal;
+pub mod style;
 pub mod testing;
 
 pub use channel::{channel, Receiver, SendError, Sender};
@@ -24,5 +25,6 @@ pub use list_model::{ListChange, ListModel};
 pub use material::{Material, MaterialTarget};
 pub use property::Property;
 pub use signal::{Connection, Signal};
+pub use style::{InlineStyle, StyleError, StyleSheet, StyleValue};
 
 pub use nativeui_platform as platform;
