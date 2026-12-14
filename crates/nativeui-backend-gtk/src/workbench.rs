@@ -161,6 +161,8 @@ pub(crate) fn tab_view(id: WidgetId, emit: Emit, suppress: Rc<Cell<bool>>) -> (g
     let bar = adw::TabBar::new();
     bar.set_view(Some(&view));
     bar.set_autohide(false);
+    // Onglets à leur largeur naturelle, comme dans un IDE (pas étirés).
+    bar.set_expand_tabs(false);
     let outer = gtk::Box::new(gtk::Orientation::Vertical, 0);
     outer.append(&bar);
     outer.append(&view);
