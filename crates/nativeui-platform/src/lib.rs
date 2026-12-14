@@ -23,6 +23,7 @@ mod drawing;
 mod event;
 mod icon;
 mod interaction;
+mod look;
 mod material;
 mod menu;
 mod mutation;
@@ -38,6 +39,7 @@ pub use drawing::{Drawing, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, 
 pub use dialog::{ButtonRole, Dialog, DialogButton, DialogInput, DialogKind, DialogResponse, FileDialog, FileDialogMode};
 pub use event::{UiEvent, APP};
 pub use icon::StandardIcon;
+pub use look::{icon_set, look, set_look, IconSet, Look};
 pub use interaction::{Appearance, ContentButton, Easing, FileFilter, StackTransition, TreeItem};
 pub use material::{GlassStyle, NativeMaterial, VibrancyKind};
 pub use menu::{Key, Menu, MenuEntry, MenuItem, Shortcut, TabItem};

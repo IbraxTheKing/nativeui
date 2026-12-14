@@ -2,6 +2,9 @@
 //! backend la traduit dans le jeu d'icônes du système
 //! (Adwaita symbolic, SF Symbols, Segoe Fluent Icons).
 
+#[path = "icon_paths.rs"]
+mod icon_paths;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum StandardIcon {
     Home,
@@ -361,6 +364,17 @@ impl StandardIcon {
 
 impl StandardIcon {
     /// Nom Adwaita (GTK).
+    /// Tracé SVG de l'icône embarquée (boîte 0 0 256 256, remplissage plein),
+    /// utilisé quand [`IconSet::Bundled`](crate::IconSet) est choisi.
+    pub fn bundled_path(self) -> &'static str {
+        icon_paths::path(self)
+    }
+
+    /// Icône embarquée en SVG symbolique 16 × 16 (couleur recolorée par le système).
+    pub fn bundled_svg(self) -> String {
+        format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256"><path fill="#2e3436" d="{}"/></svg>"##, self.bundled_path())
+    }
+
     pub fn freedesktop_name(self) -> &'static str {
         use StandardIcon::*;
         match self {

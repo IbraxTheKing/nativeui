@@ -174,6 +174,7 @@ impl GtkBackend {
         let base = gtk::CssProvider::new();
         base.load_from_string(STYLE);
         gtk::style_context_add_provider_for_display(&display, &base, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        system::install_fonts();
         system::install_icons(&display);
 
         let accent_provider = gtk::CssProvider::new();
@@ -921,7 +922,8 @@ impl GtkBackend {
             }
             Prop::Tooltip(t) => w.set_tooltip_text(if t.is_empty() { None } else { Some(&t) }),
             Prop::Icon(icon) => {
-                let name = icon.freedesktop_name();
+                let name = system::icon_name(icon);
+                let name = name.as_ref();
                 if let Some(b) = &e.button {
                     b.image.set_icon_name(Some(name));
                     b.image.set_visible(true);

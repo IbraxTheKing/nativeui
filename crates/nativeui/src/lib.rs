@@ -73,6 +73,8 @@ pub use nativeui_platform::{
     Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect, StackTransition, Stroke, TextAlign, TextBaseline,
     TreeItem, WidgetId, APP,
 };
+// Apparence commune à tous les OS (icônes embarquées, polices de l'application).
+pub use nativeui_platform::{set_look, IconSet, Look};
 
 /// `use nativeui::prelude::*;` importe tout le nécessaire.
 pub mod prelude {

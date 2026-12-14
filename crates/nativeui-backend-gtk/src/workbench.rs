@@ -222,7 +222,7 @@ pub(crate) fn set_tabs(inner: Option<&gtk::Widget>, tabs: &[TabItem]) {
         let title = if t.modified { format!("• {}", t.title) } else { t.title.clone() };
         page.set_title(&title);
         page.set_tooltip(t.tooltip.as_deref().unwrap_or(""));
-        page.set_icon(t.icon.map(|i| gio::ThemedIcon::new(i.freedesktop_name())).as_ref());
+        page.set_icon(t.icon.map(|i| gio::ThemedIcon::new(&crate::system::icon_name(i))).as_ref());
     }
 }
 

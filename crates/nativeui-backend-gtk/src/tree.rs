@@ -168,7 +168,7 @@ impl TreeState {
             b.append(&pad);
         }
         if let Some(icon) = item.icon {
-            let i = gtk::Image::from_icon_name(icon.freedesktop_name());
+            let i = gtk::Image::from_icon_name(&crate::system::icon_name(icon));
             i.add_css_class("dim-label");
             b.append(&i);
         }
