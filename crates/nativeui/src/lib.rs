@@ -44,7 +44,7 @@ mod widgets;
 mod workbench;
 
 pub use animation::{durations, Animation, AnimationHandle};
-pub use app::Application;
+pub use app::{set_accent_color, set_color_scheme, Application};
 pub use extra::{
     set_button_menu, CheckBox, Date, DatePicker, Dialog, Expander, FlowLayout, InfoBar, NumberField, Overlay, Popover, Slider, Spinner,
     TreeView,
@@ -73,6 +73,8 @@ pub use nativeui_platform::{
     Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect, StackTransition, Stroke, TextAlign, TextBaseline,
     TreeItem, WidgetId, APP,
 };
+// Apparence commune à tous les OS (icônes embarquées, polices de l'application).
+pub use nativeui_platform::{set_look, IconSet, Look};
 
 /// `use nativeui::prelude::*;` importe tout le nécessaire.
 pub mod prelude {

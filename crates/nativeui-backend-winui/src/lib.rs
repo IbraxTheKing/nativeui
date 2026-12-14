@@ -20,6 +20,7 @@
 //! rejouées dans `OnLaunched`.
 
 pub mod png;
+mod look;
 mod style;
 
 #[cfg(windows)]

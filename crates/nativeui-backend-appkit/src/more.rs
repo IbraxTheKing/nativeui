@@ -940,7 +940,7 @@ pub(crate) fn build_menu(mtm: MainThreadMarker, entries: &[MenuEntry], target_id
                 if let Some(c) = it.checked {
                     mi.setState(if c { NSControlStateValueOn } else { NSControlStateValueOff });
                 } else if let Some(icon) = it.icon {
-                    mi.setImage(symbol(icon.sf_symbol()).as_deref());
+                    mi.setImage(crate::look::icon_image(icon).as_deref());
                 }
                 menu.addItem(&mi);
                 targets.push(t);

@@ -682,7 +682,7 @@ impl WinWindow {
             let ab = b.cast::<IAppBarButton>()?;
             ab.SetLabel(&a.title)?;
             if let Some(icon) = a.icon {
-                ab.SetIcon(&xaml::icon(icon.segoe_fluent_glyph(), 16.0)?.cast::<IconElement>()?)?;
+                ab.SetIcon(&xaml::icon(crate::look::glyph(icon), 16.0)?.cast::<IconElement>()?)?;
             }
             b.cast::<IControl>()?.SetIsEnabled(a.enabled)?;
             let (id, aid) = (self.id, a.id.clone());
@@ -788,7 +788,7 @@ fn fill(
             n.cast::<INavigationViewItem>()?.SetIcon(&i.cast::<IconElement>()?)?;
         } else if let Some(icon) = it.icon {
             n.cast::<INavigationViewItem>()?
-                .SetIcon(&xaml::icon(icon.segoe_fluent_glyph(), 16.0)?.cast::<IconElement>()?)?;
+                .SetIcon(&xaml::icon(crate::look::glyph(icon), 16.0)?.cast::<IconElement>()?)?;
         }
         if let Some(badge) = &it.badge {
             // InfoBadge : valeur numérique si possible, sinon pastille.

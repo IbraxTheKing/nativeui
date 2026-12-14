@@ -798,7 +798,7 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             };
             if let Some(i) = target {
                 i.cast::<IFontIcon>()?
-                    .SetGlyph(&icon.segoe_fluent_glyph().to_string())?;
+                    .SetGlyph(&crate::look::glyph(icon).to_string())?;
                 xaml::ui(&i)?.SetVisibility(Visibility::Visible)?;
             }
         }
@@ -1169,7 +1169,7 @@ fn set_list_items(el: &UIElement, items: &[ListItem]) -> Result<()> {
             bottom: 2.0,
         })?;
         if let Some(icon) = it.icon {
-            let i = xaml::icon(icon.segoe_fluent_glyph(), 16.0)?;
+            let i = xaml::icon(crate::look::glyph(icon), 16.0)?;
             xaml::fe(&i)?.SetVerticalAlignment(VerticalAlignment::Center)?;
             if let Some(c) = it.tint {
                 i.cast::<crate::bindings::IIconElement>()?.SetForeground(&xaml::solid(c)?)?;

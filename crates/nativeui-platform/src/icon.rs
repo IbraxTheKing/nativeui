@@ -2,6 +2,16 @@
 //! backend la traduit dans le jeu d'icônes du système
 //! (Adwaita symbolic, SF Symbols, Segoe Fluent Icons).
 
+/// Police des icônes embarquées (mêmes tracés que [`StandardIcon::bundled_path`]),
+/// utilisée par les backends qui dessinent leurs icônes avec une police
+/// (WinUI `FontIcon`, AppKit). Régénérée par `icons/build_font.py`.
+pub const ICON_FONT: &[u8] = include_bytes!("../icons/nativeui-icons.ttf");
+/// Nom de famille de [`ICON_FONT`].
+pub const ICON_FONT_FAMILY: &str = "NativeUI Icons";
+
+#[path = "icon_paths.rs"]
+mod icon_paths;
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum StandardIcon {
     Home,
@@ -361,6 +371,60 @@ impl StandardIcon {
 
 impl StandardIcon {
     /// Nom Adwaita (GTK).
+    /// Tracé SVG de l'icône embarquée (boîte 0 0 256 256, remplissage plein),
+    /// utilisé quand [`IconSet::Bundled`](crate::IconSet) est choisi.
+    pub fn bundled_path(self) -> &'static str {
+        icon_paths::path(self)
+    }
+
+    /// Tracé de l'icône embarquée en segments (boîte 0 0 256 256, y vers le bas).
+    pub fn bundled_shape(self) -> crate::Path {
+        let d = self.bundled_path();
+        let mut segs = Vec::new();
+        let mut cmd = ' ';
+        let mut nums: Vec<f64> = Vec::new();
+        let flush = |cmd: char, nums: &mut Vec<f64>, segs: &mut Vec<crate::PathSeg>| {
+            let p = |i: usize| crate::Point { x: nums[i], y: nums[i + 1] };
+            match (cmd, nums.len()) {
+                ('M', 2) => segs.push(crate::PathSeg::MoveTo(p(0))),
+                ('L', 2) => segs.push(crate::PathSeg::LineTo(p(0))),
+                ('C', 6) => segs.push(crate::PathSeg::CubicTo(p(0), p(2), p(4))),
+                _ => {}
+            }
+            nums.clear();
+        };
+        for tok in d.split_inclusive(|c: char| c.is_ascii_alphabetic() || c == ' ') {
+            let (num, letter) = match tok.chars().last() {
+                Some(c) if c.is_ascii_alphabetic() => (&tok[..tok.len() - 1], Some(c)),
+                _ => (tok.trim_end(), None),
+            };
+            if let Ok(v) = num.parse::<f64>() {
+                nums.push(v);
+            }
+            if let Some(c) = letter {
+                flush(cmd, &mut nums, &mut segs);
+                cmd = c;
+                if c == 'Z' {
+                    segs.push(crate::PathSeg::Close);
+                }
+            }
+        }
+        flush(cmd, &mut nums, &mut segs);
+        crate::Path { segs }
+    }
+
+    /// Icône embarquée en SVG symbolique 16 × 16 (couleur recolorée par le système).
+    pub fn bundled_svg(self) -> String {
+        format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256"><path fill="#2e3436" d="{}"/></svg>"##, self.bundled_path())
+    }
+
+    /// Caractère de l'icône embarquée dans la police [`ICON_FONT`]
+    /// (zone d'usage privé, U+E000 + rang dans [`StandardIcon::ALL`]).
+    pub fn bundled_glyph(self) -> char {
+        let i = Self::ALL.iter().position(|i| *i == self).unwrap_or(0) as u32;
+        char::from_u32(0xE000 + i).unwrap_or('\u{E000}')
+    }
+
     pub fn freedesktop_name(self) -> &'static str {
         use StandardIcon::*;
         match self {

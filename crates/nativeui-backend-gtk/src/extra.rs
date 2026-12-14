@@ -177,7 +177,7 @@ pub(crate) fn set_list_items(w: &gtk::Widget, items: &[ListItem], suppress: &Cel
         let b = gtk::Box::new(gtk::Orientation::Horizontal, 10);
         b.set_margin_start(it.indent as i32 * 18);
         if let Some(icon) = it.icon {
-            let img = gtk::Image::from_icon_name(icon.freedesktop_name());
+            let img = gtk::Image::from_icon_name(&crate::system::icon_name(icon));
             if let Some(c) = it.tint {
                 img.add_css_class(&tint_class(c));
             }

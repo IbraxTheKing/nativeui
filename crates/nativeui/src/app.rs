@@ -182,3 +182,15 @@ fn default_backend() -> Rc<dyn Backend> {
          (utilisez Application::with_backend)"
     )
 }
+
+/// Clair / sombre / système, depuis n'importe quel point de l'application
+/// (un thème choisi dans un menu, par exemple).
+pub fn set_color_scheme(scheme: ColorScheme) {
+    crate::widget::ctx().set_color_scheme(scheme);
+}
+
+/// Couleur d'accent de l'application (`None` = celle du système), depuis
+/// n'importe quel point de l'application.
+pub fn set_accent_color(color: Option<Color>) {
+    crate::widget::ctx().set_accent_color(color);
+}

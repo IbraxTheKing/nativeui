@@ -107,7 +107,7 @@ fn font_name(f: &FontFamily) -> String {
     match f {
         FontFamily::Monospace => "Cascadia Mono, Consolas, Courier New".into(),
         FontFamily::Ui => "Segoe UI Variable Text, Segoe UI".into(),
-        FontFamily::Named(n) => format!("{n}, Cascadia Mono, Consolas"),
+        FontFamily::Named(n) => crate::look::family(n, "Cascadia Mono, Consolas"),
     }
 }
 

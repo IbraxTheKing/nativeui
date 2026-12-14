@@ -136,7 +136,7 @@ pub(crate) fn fill_strip(
         b.setBezelStyle(NSBezelStyle::AccessoryBarAction);
         b.setButtonType(NSButtonType::PushOnPushOff);
         b.setState(if i == current { NSControlStateValueOn } else { NSControlStateValueOff });
-        if let Some(img) = t.icon.and_then(|icon| symbol(icon.sf_symbol())) {
+        if let Some(img) = t.icon.and_then(|icon| crate::look::icon_image(icon)) {
             b.setImage(Some(&img));
             b.setImagePosition(NSCellImagePosition::ImageLeading);
         }

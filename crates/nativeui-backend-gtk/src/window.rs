@@ -448,7 +448,7 @@ impl GtkWindow {
         for a in actions {
             let b = match a.icon {
                 Some(icon) => {
-                    let b = gtk::Button::from_icon_name(icon.freedesktop_name());
+                    let b = gtk::Button::from_icon_name(&crate::system::icon_name(icon));
                     b.set_tooltip_text(Some(&a.title));
                     b
                 }
@@ -595,7 +595,7 @@ fn fill_list(list: &gtk::ListBox, items: &[NavItem]) {
             let a = adw::Avatar::new(28, Some(text), true);
             b.append(&a);
         } else if let Some(icon) = item.icon {
-            b.append(&gtk::Image::from_icon_name(icon.freedesktop_name()));
+            b.append(&gtk::Image::from_icon_name(&crate::system::icon_name(icon)));
         }
         let texts = gtk::Box::new(gtk::Orientation::Vertical, 0);
         texts.set_hexpand(true);

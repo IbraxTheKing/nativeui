@@ -23,7 +23,7 @@ use objc2_app_kit::{
 
 use nativeui_platform::{NavItem, ToolbarAction};
 
-use crate::util::{symbol, ns};
+use crate::util::ns;
 
 // ── Cible d'action générique ────────────────────────────────────────────
 
@@ -355,7 +355,7 @@ fn sidebar_cell(mtm: MainThreadMarker, item: &NavItem) -> Retained<NSView> {
     row.setSpacing(6.0);
     row.setTranslatesAutoresizingMaskIntoConstraints(false);
 
-    if let Some(img) = item.icon.and_then(|i| symbol(i.sf_symbol())) {
+    if let Some(img) = item.icon.and_then(|i| crate::look::icon_image(i)) {
         let iv = NSImageView::imageViewWithImage(&img, mtm);
         if let Some(c) = item.tint {
             iv.setContentTintColor(Some(&crate::util::color(c)));
@@ -475,7 +475,7 @@ impl ToolbarDelegate {
                 let item = NSToolbarItem::initWithItemIdentifier(NSToolbarItem::alloc(mtm), identifier);
                 item.setLabel(&ns(&a.title));
                 item.setToolTip(Some(&ns(&a.title)));
-                if let Some(img) = a.icon.and_then(|i| symbol(i.sf_symbol())) {
+                if let Some(img) = a.icon.and_then(|i| crate::look::icon_image(i)) {
                     item.setImage(Some(&img));
                 }
                 item.setBordered(true);

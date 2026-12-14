@@ -11,6 +11,7 @@
 
 #![cfg(any(target_os = "macos", feature = "gnustep-typecheck"))]
 
+mod look;
 mod canvas;
 mod classes;
 mod extra;
@@ -41,7 +42,7 @@ use nativeui_platform::{
 };
 
 use classes::{FlippedView, Target, TextDelegate};
-use util::{activate, color, deactivate, macos_major, ns, pin_edges, symbol, tone_color};
+use util::{activate, color, deactivate, macos_major, ns, pin_edges, tone_color};
 use window::MacWindow;
 
 /// Priorités de « hugging » volontairement **sous** 490
@@ -190,6 +191,7 @@ impl AppKitBackend {
     pub fn new() -> Result<Rc<Self>, String> {
         let mtm = MainThreadMarker::new().ok_or("NativeUI doit être initialisé sur le thread principal")?;
         let app = NSApplication::sharedApplication(mtm);
+        look::register_fonts();
         app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
         Ok(Rc::new(Self {
             mtm,
@@ -470,6 +472,7 @@ impl AppKitBackend {
             }
         };
         entry.view.setTranslatesAutoresizingMaskIntoConstraints(false);
+        look::apply_ui_font(&entry.view);
         self.entries.borrow_mut().insert(id, entry);
     }
 
@@ -771,7 +774,7 @@ impl AppKitBackend {
                 v.setToolTip(if t.is_empty() { None } else { Some(&s) });
             }
             Prop::Icon(icon) => {
-                let img = symbol(icon.sf_symbol());
+                let img = look::icon_image(icon);
                 if let Some(b) = v.downcast_ref::<NSButton>() {
                     b.setImage(img.as_deref());
                     b.setImagePosition(NSCellImagePosition::ImageLeading);
@@ -1396,6 +1399,22 @@ fn new_stack(mtm: MainThreadMarker, o: Orientation) -> Retained<NSStackView> {
 }
 
 fn text_font(s: TextStyle) -> Retained<NSFont> {
+    // Police de l'application : mêmes tailles que les styles du système.
+    if nativeui_platform::look().ui_font.is_some() && !matches!(s, TextStyle::Numeric | TextStyle::Monospace) {
+        let base = NSFont::systemFontSize();
+        let (size, bold) = match s {
+            TextStyle::LargeTitle => (26.0, true),
+            TextStyle::Title => (17.0, true),
+            TextStyle::Heading => (base, true),
+            TextStyle::Caption => (NSFont::smallSystemFontSize(), false),
+            TextStyle::Display => (40.0, true),
+            TextStyle::Strong => (base, true),
+            _ => (base, false),
+        };
+        if let Some(f) = look::ui_font(size, bold) {
+            return f;
+        }
+    }
     unsafe {
         let style = match s {
             TextStyle::LargeTitle => NSFontTextStyleLargeTitle,

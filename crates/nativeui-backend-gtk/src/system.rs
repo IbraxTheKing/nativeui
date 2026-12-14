@@ -69,7 +69,49 @@ pub(crate) fn install_icons(display: &gdk::Display) {
             let _ = std::fs::write(&path, svg);
         }
     }
+    if nativeui_platform::icon_set() == nativeui_platform::IconSet::Bundled {
+        for icon in nativeui_platform::StandardIcon::ALL {
+            let path = actions.join(format!("{}.svg", bundled_name(*icon)));
+            let svg = icon.bundled_svg();
+            if std::fs::read_to_string(&path).ok().as_deref() != Some(svg.as_str()) {
+                let _ = std::fs::write(&path, svg);
+            }
+        }
+    }
     gtk::IconTheme::for_display(display).add_search_path(&dir);
+}
+
+fn bundled_name(icon: nativeui_platform::StandardIcon) -> String {
+    format!("nativeui-b-{}-symbolic", icon.name())
+}
+
+/// Nom d'icône GTK : celle du thème du système ou l'icône embarquée.
+pub(crate) fn icon_name(icon: nativeui_platform::StandardIcon) -> std::borrow::Cow<'static, str> {
+    if nativeui_platform::icon_set() == nativeui_platform::IconSet::Bundled {
+        bundled_name(icon).into()
+    } else {
+        icon.freedesktop_name().into()
+    }
+}
+
+/// Charge les polices de l'application et la police de l'interface ([`nativeui_platform::Look`]).
+pub(crate) fn install_fonts() {
+    let look = nativeui_platform::look();
+    #[cfg(target_os = "linux")]
+    for f in &look.font_files {
+        #[link(name = "fontconfig")]
+        extern "C" {
+            fn FcConfigAppFontAddFile(config: *mut std::ffi::c_void, file: *const std::ffi::c_char) -> i32;
+        }
+        let Ok(path) = std::ffi::CString::new(f.to_string_lossy().as_bytes()) else { continue };
+        // SAFETY : configuration courante (NULL) et chemin C valide le temps de l'appel.
+        if unsafe { FcConfigAppFontAddFile(std::ptr::null_mut(), path.as_ptr()) } == 0 {
+            eprintln!("nativeui : police illisible : {}", f.display());
+        }
+    }
+    if let (Some((family, size)), Some(settings)) = (&look.ui_font, gtk::Settings::default()) {
+        settings.set_gtk_font_name(Some(&format!("{family} {size}")));
+    }
 }
 
 // ── Menus contextuels ───────────────────────────────────────────────────
@@ -134,7 +176,7 @@ fn build_menu(m: &Menu, group: &gio::SimpleActionGroup, id: WidgetId, emit: &Emi
                 group.add_action(&action);
                 let mi = gio::MenuItem::new(Some(&item.title), Some(&format!("ctx.{name}")));
                 if let Some(icon) = item.icon {
-                    mi.set_icon(&gio::ThemedIcon::new(icon.freedesktop_name()));
+                    mi.set_icon(&gio::ThemedIcon::new(&icon_name(icon)));
                 }
                 if let Some(sc) = item.shortcut {
                     mi.set_attribute_value("accel", Some(&sc.to_gtk().to_variant()));

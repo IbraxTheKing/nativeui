@@ -50,7 +50,7 @@ window.nui-compact button.flat.image-button,
 window.nui-compact button.image-button { min-width: 24px; padding: 3px; }
 window.nui-compact entry, window.nui-compact spinbutton, window.nui-compact dropdown > button { min-height: 26px; }
 window.nui-compact tabbar .box { min-height: 30px; padding: 2px 4px; }
-window.nui-compact tabbar tab { min-height: 26px; padding: 0 4px; }
+window.nui-compact tabbar tab { min-height: 26px; padding: 0 4px; min-width: 110px; }
 window.nui-compact list.navigation-sidebar > row { min-height: 26px; padding: 2px 6px; }
 window.nui-compact list.navigation-sidebar.nui-compact > row { min-height: 20px; padding: 1px 6px; margin: 0 4px; }
 window.nui-compact list.navigation-sidebar.nui-compact > row image { -gtk-icon-size: 14px; }
