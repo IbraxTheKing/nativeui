@@ -20,6 +20,9 @@ pub(crate) struct SplitState {
     pub keep: Cell<SplitPane>,
     pub size: Cell<i32>,
     horizontal: bool,
+    /// Vrai pendant la mise en place initiale : les positions que GTK
+    /// choisit alors ne sont pas des déplacements de l'utilisateur.
+    placing: Cell<bool>,
 }
 
 impl SplitState {
@@ -46,11 +49,11 @@ pub(crate) fn splitter(
     p.set_wide_handle(false);
     p.set_shrink_start_child(false);
     p.set_shrink_end_child(false);
-    let state = Rc::new(SplitState { keep: Cell::new(SplitPane::Start), size: Cell::new(-1), horizontal });
+    let state = Rc::new(SplitState { keep: Cell::new(SplitPane::Start), size: Cell::new(-1), horizontal, placing: Cell::new(false) });
     apply_keep(&p, SplitPane::Start);
     let st = state.clone();
     p.connect_position_notify(move |p| {
-        if suppress.get() || !p.is_mapped() {
+        if suppress.get() || st.placing.get() || !p.is_mapped() {
             return;
         }
         let size = st.kept_size(p);
@@ -74,35 +77,51 @@ pub(crate) fn set_keep(w: &gtk::Widget, state: &SplitState, keep: SplitPane) {
     }
 }
 
-/// Place la poignée. Pour un volet gardé en fin, la position dépend de la
-/// taille du `Paned` : on attend sa première allocation.
+/// Place la poignée. La position d'un volet gardé en fin dépend de la
+/// taille du `Paned`, et les `Paned` imbriqués reçoivent d'abord des tailles
+/// provisoires : on replace la poignée à chaque rendu tant que la taille
+/// totale change, puis on laisse la main à l'utilisateur.
 pub(crate) fn set_position(w: &gtk::Widget, state: &Rc<SplitState>, size: i32, suppress: &Rc<Cell<bool>>) {
     let Some(p) = w.downcast_ref::<gtk::Paned>() else { return };
     state.size.set(size);
     let place = {
         let (state, suppress) = (state.clone(), suppress.clone());
-        move |p: &gtk::Paned| -> bool {
-            let total = if state.horizontal { p.width() } else { p.height() };
+        move |p: &gtk::Paned, total: i32| {
             let pos = match state.keep.get() {
                 SplitPane::Start => state.size.get(),
                 SplitPane::End if total > 0 => total - state.size.get(),
-                SplitPane::End => return false,
+                SplitPane::End => return,
             };
             suppress.set(true);
             p.set_position(pos.max(0));
             suppress.set(false);
-            true
         }
     };
-    if !place(p) {
-        p.add_tick_callback(move |p, _| {
-            if place(p) {
-                glib::ControlFlow::Break
-            } else {
-                glib::ControlFlow::Continue
-            }
-        });
+    let total_of = {
+        let horizontal = state.horizontal;
+        move |p: &gtk::Paned| if horizontal { p.width() } else { p.height() }
+    };
+    place(p, total_of(p));
+    if state.placing.replace(true) {
+        return; // une mise en place est déjà en cours : elle lira la nouvelle taille
     }
+    let (state, last, stable) = (state.clone(), Cell::new(-1), Cell::new(0));
+    p.add_tick_callback(move |p, _| {
+        let total = total_of(p);
+        if total != last.get() {
+            last.set(total);
+            stable.set(0);
+            place(p, total);
+        } else {
+            stable.set(stable.get() + 1);
+        }
+        if stable.get() > 8 && total > 0 && p.is_mapped() {
+            state.placing.set(false);
+            glib::ControlFlow::Break
+        } else {
+            glib::ControlFlow::Continue
+        }
+    });
 }
 
 pub(crate) fn insert_split(w: &gtk::Widget, child: &gtk::Widget, index: usize) {
