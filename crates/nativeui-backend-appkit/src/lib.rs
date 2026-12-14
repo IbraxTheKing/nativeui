@@ -16,6 +16,7 @@ mod canvas;
 mod classes;
 mod extra;
 mod more;
+mod rich;
 mod util;
 mod window;
 mod system;
@@ -106,6 +107,10 @@ struct Entry {
     transform: ((f64, f64), (f64, f64), (f64, f64)),
     clickable: bool,
     max_width: Option<Retained<NSLayoutConstraint>>,
+    /// Texte riche : morceaux et style (le texte attribué est refait quand
+    /// l'un d'eux ou le ton change).
+    spans: Vec<nativeui_platform::TextSpan>,
+    text_style: TextStyle,
 }
 
 impl Entry {
@@ -143,6 +148,8 @@ impl Entry {
             transform: ((0.0, 0.0), (1.0, 1.0), (0.5, 0.5)),
             clickable: false,
             max_width: None,
+            spans: Vec::new(),
+            text_style: TextStyle::Body,
         }
     }
 
@@ -336,6 +343,7 @@ impl AppKitBackend {
                 l.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
                 Entry::new(kind, Retained::into_super(Retained::into_super(l)))
             }
+            WidgetKind::RichText => Entry::new(kind, Retained::into_super(Retained::into_super(rich::field(mtm)))),
             WidgetKind::Badge => {
                 let b = NSBox::new(mtm);
                 b.setBoxType(NSBoxType::Custom);
@@ -909,11 +917,29 @@ impl AppKitBackend {
                 }
             }
             Prop::TextStyle(s) => {
+                e.text_style = s;
                 if let Some(l) = v.downcast_ref::<NSTextField>() {
                     l.setFont(Some(&text_font(s)));
                 }
+                if e.kind == WidgetKind::RichText {
+                    refresh_rich(e);
+                }
             }
-            Prop::Tone(t) => self.apply_tone(e, t),
+            Prop::Tone(t) => {
+                self.apply_tone(e, t);
+                if e.kind == WidgetKind::RichText {
+                    refresh_rich(e);
+                }
+            }
+            Prop::Spans(spans) => {
+                e.spans = spans;
+                refresh_rich(e);
+            }
+            Prop::Selectable(on) => {
+                if let Some(l) = v.downcast_ref::<NSTextField>() {
+                    l.setSelectable(on);
+                }
+            }
             Prop::ButtonStyle(s) => {
                 if let Some(b) = v.downcast_ref::<NSButton>() {
                     match s {
@@ -1396,6 +1422,13 @@ fn new_stack(mtm: MainThreadMarker, o: Orientation) -> Retained<NSStackView> {
         }
     }
     s
+}
+
+/// Texte attribué d'un `RichText` (morceaux, style, ton).
+fn refresh_rich(e: &Entry) {
+    let Some(l) = e.view.downcast_ref::<NSTextField>() else { return };
+    let color = if e.tone == Tone::Neutral { NSColor::labelColor() } else { tone_color(e.tone) };
+    l.setAttributedStringValue(&rich::attributed(&e.spans, &text_font(e.text_style), &color));
 }
 
 fn text_font(s: TextStyle) -> Retained<NSFont> {

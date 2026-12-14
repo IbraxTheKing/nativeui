@@ -106,6 +106,19 @@ Référence complète : [docs/vues-et-styles.md](docs/vues-et-styles.md).
 `Card`, `ScrollArea`, `StackedWidget`, `VBoxLayout`, `HBoxLayout`,
 `GridLayout`, `ListView<T>`, `MainWindow` (+ `Action`, pages, recherche).
 
+### Texte riche et Markdown (sans moteur web)
+
+`RichText` : paragraphe en lecture seule, sélectionnable, avec gras,
+italique, barré, code en ligne et liens (`TextSpan`). `Markdown` : texte
+Markdown dessiné avec ces paragraphes, des cartes pour les blocs de code
+(bouton Copier et actions de l'application), des grilles pour les tableaux.
+Les mises à jour en flux (réponse d'un modèle) ne recréent que le dernier
+bloc. La police du code vient de `Look::mono_font`.
+
+| Contrôle   | Windows 11 (WinUI 3)                          | macOS (AppKit)                                | GNOME (libadwaita)            |
+|------------|-----------------------------------------------|-----------------------------------------------|-------------------------------|
+| `RichText` | `TextBlock` + `Inlines` (`Bold`, `Italic`, `Hyperlink`), sélection native | `NSTextField` à texte attribué, sélectionnable | `GtkLabel` à balisage Pango, sélectionnable |
+
 ### Atelier (IDE, éditeurs)
 
 | Élément         | Windows 11 (WinUI 3)                         | macOS (AppKit)                                  | GNOME (libadwaita)                         |

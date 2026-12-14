@@ -112,6 +112,12 @@ pub(crate) fn install_fonts() {
     if let (Some((family, size)), Some(settings)) = (&look.ui_font, gtk::Settings::default()) {
         settings.set_gtk_font_name(Some(&format!("{family} {size}")));
     }
+    // Police à chasse fixe de l'application : blocs de code, texte `Monospace`.
+    if let (Some(mono), Some(display)) = (&look.mono_font, gdk::Display::default()) {
+        let css = gtk::CssProvider::new();
+        css.load_from_string(&format!(".monospace {{ font-family: \"{}\", monospace; }}", mono.replace('"', "")));
+        gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
 }
 
 // ── Menus contextuels ───────────────────────────────────────────────────

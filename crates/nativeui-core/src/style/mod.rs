@@ -289,6 +289,7 @@ pub fn kind_names(kind: WidgetKind) -> &'static [&'static str] {
         K::Spinner => &["Spinner"],
         K::Dialog => &["Dialog"],
         K::Popover => &["Popover"],
+        K::RichText => &["RichText", "Label"],
     }
 }
 

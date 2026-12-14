@@ -97,6 +97,10 @@ pub(crate) struct Entry {
     clickable: bool,
     /// Origine des mises à l'échelle (fraction de la taille).
     origin: (f64, f64),
+    /// Texte riche : retour à la ligne et sélection (le `TextBlock` est
+    /// recréé à chaque contenu).
+    rich_wrap: bool,
+    rich_selectable: bool,
 }
 
 impl Entry {
@@ -135,6 +139,8 @@ impl Entry {
             button_menu: None,
             clickable: false,
             origin: (0.5, 0.5),
+            rich_wrap: true,
+            rich_selectable: true,
         })
     }
 
@@ -220,6 +226,12 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             let t = TextBlock::new()?;
             xaml::set_style(&t, Some(&style::text_key(TextStyle::Body, Tone::Neutral)))?;
             Entry::new(kind, t)?
+        }
+        WidgetKind::RichText => {
+            let b = Border::new()?;
+            let mut e = Entry::new(kind, b)?;
+            set_rich_spans(&mut e, &[])?;
+            e
         }
         WidgetKind::Badge => {
             let b = Border::new()?;
@@ -518,7 +530,32 @@ fn apply_alignment(e: &Entry) -> Result<()> {
 // ── Styles ──────────────────────────────────────────────────────────────
 
 fn apply_text_style(e: &Entry) -> Result<()> {
+    if e.kind == WidgetKind::RichText {
+        let Some(t) = &e.label else { return Ok(()) };
+        xaml::set_style(t, Some(&style::text_key(e.text_style, e.tone)))?;
+        if e.text_style == TextStyle::Monospace {
+            t.cast::<ITextBlock>()?.SetFontFamily(&xaml::font_family(&mono_family())?)?;
+        }
+        return Ok(());
+    }
     xaml::set_style(&e.element, Some(&style::text_key(e.text_style, e.tone)))
+}
+
+/// Police à chasse fixe : celle de l'application, sinon Cascadia Mono.
+fn mono_family() -> String {
+    match nativeui_platform::look().mono_font {
+        Some(name) => crate::look::family(&name, "Cascadia Mono, Consolas"),
+        None => "Cascadia Mono, Consolas".to_string(),
+    }
+}
+
+/// Remplace le `TextBlock` d'un texte riche (XAML de `rich.rs`).
+fn set_rich_spans(e: &mut Entry, spans: &[nativeui_platform::TextSpan]) -> Result<()> {
+    let xml = crate::rich::text_block(spans, &mono_family(), e.rich_wrap, e.rich_selectable);
+    let t: TextBlock = XamlReader::Load(&xml)?.cast()?;
+    e.element.cast::<IBorder>()?.SetChild(&t)?;
+    e.label = Some(t);
+    apply_text_style(e)
 }
 
 fn apply_badge_style(e: &Entry) -> Result<()> {
@@ -551,7 +588,7 @@ fn apply_button_style(e: &Entry) -> Result<()> {
 
 fn apply_tone(e: &Entry) -> Result<()> {
     match e.kind {
-        WidgetKind::Label => apply_text_style(e),
+        WidgetKind::Label | WidgetKind::RichText => apply_text_style(e),
         WidgetKind::Badge => apply_badge_style(e),
         WidgetKind::Icon => xaml::set_style(&e.element, style::icon_key(e.tone).as_deref()),
         WidgetKind::ProgressBar => {
@@ -963,7 +1000,7 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             xaml::fe(&el)?.SetMinHeight(if f { 80.0 } else { 0.0 })?;
         }
         Prop::TextStyle(s) => match e.kind {
-            WidgetKind::Label => {
+            WidgetKind::Label | WidgetKind::RichText => {
                 e.text_style = s;
                 apply_text_style(e)?;
             }
@@ -1034,6 +1071,21 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 &el.cast::<DependencyObject>()?,
                 if v { ScrollBarVisibility::Disabled } else { ScrollBarVisibility::Auto },
             )?;
+        }
+        Prop::Spans(spans) if e.kind == WidgetKind::RichText => set_rich_spans(e, &spans)?,
+        Prop::Selectable(v) => {
+            e.rich_selectable = v;
+            if let Some(t) = e.label.as_ref().filter(|_| e.kind == WidgetKind::RichText) {
+                t.cast::<ITextBlock>()?.SetIsTextSelectionEnabled(v)?;
+            } else if let Ok(t) = el.cast::<ITextBlock>() {
+                t.SetIsTextSelectionEnabled(v)?;
+            }
+        }
+        Prop::Wrap(v) if e.kind == WidgetKind::RichText => {
+            e.rich_wrap = v;
+            if let Some(t) = &e.label {
+                t.cast::<ITextBlock>()?.SetTextWrapping(if v { TextWrapping::Wrap } else { TextWrapping::NoWrap })?;
+            }
         }
         Prop::Wrap(v) => {
             if let Ok(t) = el.cast::<ITextBlock>() {

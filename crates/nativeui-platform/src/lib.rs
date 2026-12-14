@@ -43,7 +43,7 @@ pub use look::{app_fonts, font_family_name, icon_set, look, set_look, IconSet, L
 pub use interaction::{Appearance, ContentButton, Easing, FileFilter, StackTransition, TreeItem};
 pub use material::{GlassStyle, NativeMaterial, VibrancyKind};
 pub use menu::{Key, Menu, MenuEntry, MenuItem, Shortcut, TabItem};
-pub use mutation::{ImageData, ListItem, Mutation, Prop, SplitPane, WidgetKind};
+pub use mutation::{ImageData, ListItem, Mutation, Prop, SplitPane, TextSpan, WidgetKind};
 pub use navigation::{ActionRole, NavItem, SidebarCollapse, ToolbarAction};
 pub use types::{
     Align, ButtonStyle, Color, ColorScheme, Margins, Orientation, Size, TextStyle, Tone, WidgetId,

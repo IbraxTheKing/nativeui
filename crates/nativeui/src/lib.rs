@@ -36,6 +36,7 @@ mod containers;
 mod inputs;
 mod layout;
 mod list_view;
+pub mod markdown;
 pub mod markup;
 pub mod system;
 mod timer;
@@ -59,7 +60,8 @@ pub use widget::{Widget, WidgetExt};
 pub use markup::{AnyWidget, View};
 pub use nativeui_core::{InlineStyle, StyleError, StyleSheet, StyleValue};
 pub use workbench::{Menu, Splitter, TabWidget};
-pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, Separator, Switch};
+pub use markdown::Markdown;
+pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, RichText, Separator, Switch};
 
 pub use nativeui_core::{channel, Connection, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
 pub use nativeui_platform::{
@@ -71,7 +73,7 @@ pub use nativeui_platform::{
 pub use nativeui_platform::{
     Appearance, ButtonRole, ContentButton, Drawing, Easing, FileFilter, FontWeight, ImageData, Key as KeyCode, LineCap, LineJoin,
     Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect, StackTransition, Stroke, TextAlign, TextBaseline,
-    TreeItem, WidgetId, APP,
+    TextSpan, TreeItem, WidgetId, APP,
 };
 // Apparence commune à tous les OS (icônes embarquées, polices de l'application).
 pub use nativeui_platform::{set_look, IconSet, Look};
