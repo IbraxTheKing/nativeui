@@ -1,0 +1,210 @@
+# Vues `.nuiv` et styles `.nuis`
+
+NativeUI décrit une interface avec deux fichiers texte, sans rien changer à
+son principe : **chaque élément reste un contrôle natif de l'OS** (WinUI 3,
+AppKit, GTK 4/libadwaita). Il n'y a ni moteur de rendu, ni HTML, ni DOM.
+
+| Fichier | Rôle | Équivalent natif |
+|---------|------|------------------|
+| `.nuiv` (vue) | quels widgets, dans quel ordre, avec quels textes | XAML, fichiers `.ui` de Qt Designer / GtkBuilder, NIB |
+| `.nuis` (style) | réglages des propriétés natives : marges, espacements, typographie et tons du système, couleurs, matériau | styles XAML, QSS de Qt, `NSAppearance` |
+
+Le comportement reste en Rust : on récupère les widgets par leur `id`.
+
+```rust
+use nativeui::prelude::*;
+
+let app = Application::new("com.exemple.app");
+nativeui::markup::load_style("app", nativeui::include_ui!("ui/app.nuis"))?;
+let view = View::from_source(nativeui::include_ui!("ui/main.nuiv"))?;
+
+let save: PushButton = view.get("save");          // typé ; panique si l'id manque
+view.fill("editor", &my_canvas);                  // <Slot id="editor"/>
+view.action_triggered().connect(|id| println!("{id}")); // <Button action="file.save"/>
+window.set_central_widget(&view);
+```
+
+`include_ui!` embarque le fichier dans l'exécutable (chemin relatif à la
+racine du crate) et retient son chemin pour le rechargement à chaud.
+
+## Vues `.nuiv`
+
+Un balisage à éléments et attributs, un seul élément racine. Commentaires
+`<!-- -->`, entités `&lt; &gt; &amp; &quot; &apos; &#nn;`, en-tête `<?xml … ?>`
+facultatif.
+
+```xml
+<VBox id="root">
+  <HBox id="toolbar" class="bar">
+    <Button id="run" icon="play" action="run.start" tooltip="Exécuter"/>
+    <Spacer/>
+    <Label id="status" class="dim">Prêt</Label>
+  </HBox>
+  <HSplitter keep="start" position="260">
+    <Slot id="explorer"/>
+    <Tabs id="documents">
+      <Tab title="Bienvenue" icon="home"><Label>Bonjour</Label></Tab>
+    </Tabs>
+  </HSplitter>
+</VBox>
+```
+
+### Éléments
+
+| Élément | Widget Rust | Attributs propres |
+|---------|-------------|-------------------|
+| `VBox`, `HBox` | `VBoxLayout`, `HBoxLayout` | — |
+| `Grid` | `GridLayout` | enfants : `row`, `column`, `row-span`, `column-span` |
+| `Flow` | `FlowLayout` | `item-width` |
+| `Overlay` | `Overlay` | — |
+| `Card` | `Card` (un enfant) | `glass` |
+| `ScrollArea` | `ScrollArea` (un enfant) | — |
+| `Stack` | `StackedWidget` | `current` |
+| `Splitter`, `HSplitter`, `VSplitter` | `Splitter` (deux enfants) | `orientation`, `keep` (`start`/`end`), `position` |
+| `Tabs` + `Tab` | `TabWidget` | `Tab` : `title`, `icon`, `closable`, `modified` ; un enfant (la page) |
+| `Expander` | `Expander` (un enfant) | `title`, `subtitle`, `expanded` |
+| `Label`, `Badge` | `Label`, `Badge` | `text` ou contenu |
+| `Button` | `PushButton` | `text` ou contenu, `icon`, `checked`, `action` |
+| `LineEdit`, `PasswordField`, `SearchField` | `LineEdit` | `text`, `placeholder` |
+| `Switch` | `Switch` | `checked` |
+| `CheckBox` | `CheckBox` | `text` ou contenu, `checked` |
+| `ProgressBar` | `ProgressBar` | `min`, `max`, `value` |
+| `Slider`, `NumberField` | `Slider`, `NumberField` | `min`, `max`, `step`, `value` (+ `digits`) |
+| `Icon` | `Icon` | `icon`, `size` |
+| `TextEdit` | `TextEdit` | `text`, `code` |
+| `ComboBox`, `Segmented` | `ComboBox`, `SegmentedControl` | `<Item>` enfants ou `items="a;b"`, `selected` |
+| `List`, `Tree`, `DatePicker`, `Image`, `Canvas`, `Separator`, `Spinner`, `InfoBar` | idem | `InfoBar` : `title`, `text`, `closable` ; `Spinner` : `active` |
+| `Spacer` | espace extensible | `size` : espace fixe |
+| `Slot` | emplacement rempli par `View::fill` | — (l'`id` est obligatoire) |
+
+Attributs communs : `id` (nom pour `View::get` et `#id` des styles), `class`
+(classes séparées par des espaces), `tooltip`, `enabled`, `style` (déclarations
+`.nuis`), et **toute propriété de style** (`spacing="0"`, `tone="dim"`,
+`visible="false"`…) : elles forment le style en ligne de l'élément.
+
+Les icônes portent le nom de `StandardIcon` en kebab-case (`folder-open`,
+`play`, `branch`…, voir `StandardIcon::name`).
+
+Une erreur (élément ou attribut inconnu, id en double, `<Splitter>` sans deux
+enfants…) est signalée avec le fichier, la ligne et la colonne.
+
+### Emplacements
+
+`<Slot id="x"/>` réserve une place pour un widget construit en Rust (éditeur
+dessiné, liste vivante). `view.fill("x", &widget)` l'y met : le widget prend
+l'id `x` (s'il n'a pas de nom) et les classes de l'emplacement, donc les
+règles `#x` s'appliquent à lui. Remplir à nouveau remplace le widget.
+
+## Styles `.nuis`
+
+```css
+// Variables, éventuellement conditionnelles.
+$panneau: #f7f8fa;
+@scheme dark { $panneau: #2b2d30; }
+
+#status-bar { spacing: 12; margin: 0 8; }      // #id
+#status-bar Label { text-style: caption; }     // descendant
+.bar > Button { button-style: flat; }          // enfant direct, .classe
+Card.important, #alerte { background: $panneau; corner-radius: 8; }
+
+@platform macos { .bar { margin: 4 12; } }     // windows, macos, linux
+@high-contrast { .dim { tone: neutral; } }     // @reduced-motion aussi
+```
+
+- **Sélecteurs** : `Type`, `#id`, `.classe`, `*`, combinaisons (`Label.dim`),
+  descendant (espace), enfant (`>`), listes (`a, b`). Les noms de type sont
+  ceux des vues ; `Box` vise `VBox` et `HBox`, `Splitter` les deux sens,
+  `TextField` les trois champs de texte.
+- **Cascade** : spécificité (`#id` > `.classe` > `Type`), puis ordre (couches
+  dans l'ordre d'ajout, règles dans l'ordre du fichier), puis le style en
+  ligne de la vue. **Une propriété réglée par le code** (`label.set_tone(…)`)
+  **l'emporte toujours** : le style ne la touche plus.
+- **Valeurs** : nombres en pixels logiques (`px` facultatif, `%` pour 0…1),
+  couleurs `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()` (alpha 0…1 ou
+  0…255), `hsl()`, `mix(a, b, t)`, `alpha(c, a)`, `transparent`, `white`,
+  `black` et `accent` (accent choisi par l'utilisateur dans son système).
+- **Commentaires** : `//` et `/* */`.
+
+### Propriétés
+
+| Propriété | Valeurs | Propriété native |
+|-----------|---------|------------------|
+| `margin`, `padding` (+ `-top`, `-right`, `-bottom`, `-left`) | 1 à 4 nombres (haut droite bas gauche) | `Margins`, `Padding` |
+| `spacing`, `row-spacing`, `column-spacing`, `homogeneous` | nombre / booléen | espacement des layouts |
+| `min-width`, `min-height`, `max-width` | nombre (`none` pour `max-width`) | `MinSize`, `MaxWidth` |
+| `expand` / `h-expand`, `v-expand` | `none`, `horizontal`, `vertical`, `both` / booléen | `HExpand`, `VExpand` |
+| `align` / `h-align`, `v-align` | `fill`, `start`, `center`, `end` (1 ou 2 valeurs) | `HAlign`, `VAlign` |
+| `visible` | booléen | `Visible` |
+| `text-style` | `large-title`, `title`, `heading`, `body`, `caption`, `numeric`, `monospace`, `display`, `strong` | typographie du système |
+| `tone` | `neutral`, `accent`, `success`, `warning`, `error`, `dim` | couleur sémantique du système |
+| `button-style` | `standard`, `accent`, `flat`, `destructive`, `glass`, `link`, `tonal` | style de bouton natif |
+| `compact`, `wrap`, `framed`, `follow-end`, `animated-children` | booléen | idem |
+| `icon-size` | nombre | `IconSize` |
+| `material` | `solid`, `glass`, `clear-glass`, `surface`, `sidebar` | matériau réel de l'OS (Mica, Liquid Glass…) |
+| `background`, `color`, `tint` | couleur ou `none` | `Background`, `Foreground`, `Tint` |
+| `border` | `none` ou `<épaisseur> <couleur>` | `Border` |
+| `corner-radius` | nombre | `CornerRadius` |
+| `opacity`, `translate`, `scale`, `transform-origin` | nombres | transformations natives |
+| `font` / `font-family`, `font-size` | `monospace`, `ui` ou `"Nom"`, puis la taille | police d'un `Canvas` |
+| `cursor` | `default`, `text`, `pointer` | pointeur |
+| `page-transition` | `platform`, `none`, `crossfade`, `slide-forward`, `slide-back` | transition d'une pile |
+| `native-class` | noms | classe propre au toolkit (échappatoire) |
+| `--nom` | toute valeur | propriété personnalisée, lue par l'application |
+
+Chaque backend applique ces propriétés à ses contrôles et **ignore celles qui
+n'ont pas de sens** pour un contrôle ou un OS, comme toute `Prop`. Préférez
+`tone` et `text-style` aux couleurs et tailles en dur : ils suivent le thème,
+le contraste élevé et les conventions de chaque système.
+
+### Propriétés personnalisées
+
+Une vue dessinée par l'application (`Canvas` : éditeur de code, terminal,
+diagramme) lit ses couleurs dans le style :
+
+```css
+@scheme dark { Canvas.code-editor { --editor-background: #1e1e1e; --editor-selection: alpha(accent, 90); } }
+```
+
+```rust
+let bg = canvas.style_color("--editor-background");  // du widget ou d'un ancêtre
+let c = nativeui::markup::style_changed().connect(move |_| { /* relire, redessiner */ });
+canvas.own(c);                                          // libérée avec le widget
+```
+
+## Couches et thèmes
+
+`load_style(couche, source)`, `load_style_file(couche, chemin)` et
+`set_style(couche, texte)` ajoutent ou remplacent une **couche** ; les couches
+s'appliquent dans l'ordre d'ajout. Une application charge son style, puis le
+thème de l'utilisateur par-dessus.
+
+Le style est recalculé quand une feuille change, qu'un widget est inséré,
+renommé ou change de classe (`add_class`, `set_class`), et quand le système
+passe du clair au sombre. Sans aucune feuille ni style, le moteur ne fait
+rien (aucun coût).
+
+## Rechargement à chaud
+
+Avec `NATIVEUI_HOT_RELOAD=1`, les fichiers embarqués par `include_ui!` sont
+relus depuis le disque et surveillés :
+
+- une feuille `.nuis` modifiée s'applique aussitôt (une propriété qu'aucune
+  règle ne règle plus revient à sa valeur neutre quand elle en a une) ;
+  une feuille en erreur est signalée et l'ancienne reste ;
+- une vue `.nuiv` dont seuls les attributs changent (textes, classes, styles,
+  icônes, info-bulles…) est mise à jour sur place ; si sa structure change,
+  il faut relancer l'application.
+
+`load_style_file` surveille toujours son fichier (thème de l'utilisateur).
+
+## Choix de conception
+
+- **Balisage pour la structure, feuille pour l'apparence** : la même vue
+  s'adapte à chaque OS par des blocs `@platform` plutôt que par des vues
+  différentes.
+- **Pas de liaison de données dans le balisage** : les `Property`/`Signal`
+  restent en Rust, typés et vérifiés par le compilateur.
+- **Le code gagne** sur le style, comme un attribut explicite : un état
+  dynamique (`set_tone(Tone::Error)`) n'est jamais écrasé par un rechargement.
+- **Fautes signalées tôt** : propriété, élément, attribut ou icône inconnus
+  sont refusés à la lecture, avec ligne et colonne.

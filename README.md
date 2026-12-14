@@ -72,6 +72,32 @@ Un événement natif émis *pendant* l'application d'une mutation est différé
 Projets construits avec NativeUI : [`nativeui-designer`](../nativeui-designer)
 (créateur de fenêtres) et [`thermobox-native`](../thermobox-native).
 
+## Vues `.nuiv` et styles `.nuis`
+
+Une interface peut aussi se décrire en fichiers : une **vue** `.nuiv`
+(balisage des widgets natifs, comme XAML ou un `.ui` de Qt) et une **feuille
+de style** `.nuis` qui règle leurs propriétés natives (marges, typographie et
+tons du système, matériau…), avec blocs `@platform` / `@scheme dark`, thèmes
+en couches et rechargement à chaud (`NATIVEUI_HOT_RELOAD=1`). Rien n'est
+dessiné par NativeUI : chaque élément reste un contrôle de l'OS.
+
+```xml
+<HBox id="status-bar"><Label id="branch"/><Spacer/><Label id="position" class="dim"/></HBox>
+```
+
+```css
+#status-bar { spacing: 12; margin: 0 8; }
+#status-bar Label { text-style: caption; }
+.dim { tone: dim; }
+```
+
+```rust
+let view = View::from_source(nativeui::include_ui!("ui/status.nuiv"))?;
+let branch: Label = view.get("branch");
+```
+
+Référence complète : [docs/vues-et-styles.md](docs/vues-et-styles.md).
+
 ## Widgets
 
 `Label`, `Badge`, `PushButton`, `LineEdit` (normal, `password()`,
