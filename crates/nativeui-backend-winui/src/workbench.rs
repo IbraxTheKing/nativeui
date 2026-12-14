@@ -235,7 +235,7 @@ pub(crate) fn set_tabs(items: &[TabViewItem], tabs: &[TabItem]) -> Result<()> {
             Some(icon) => {
                 let s = FontIconSource::new()?;
                 let fs = s.cast::<IFontIconSource>()?;
-                fs.SetGlyph(&icon.segoe_fluent_glyph().to_string())?;
+                fs.SetGlyph(&crate::look::glyph(icon).to_string())?;
                 ti.SetIconSource(&s.cast::<IconSource>()?)?;
             }
             None => ti.SetIconSource(None::<&IconSource>)?,
@@ -390,7 +390,7 @@ fn fill_flyout_with(
                 let glyph = match item.checked {
                     Some(true) => Some('\u{E73E}'),
                     Some(false) => Some(' '),
-                    None => item.icon.map(|i| i.segoe_fluent_glyph()),
+                    None => item.icon.map(|i| crate::look::glyph(i)),
                 };
                 if let Some(g) = glyph {
                     i.SetIcon(&xaml::icon(g, 16.0)?.cast::<IconElement>()?)?;

@@ -474,6 +474,12 @@ fn install_resources() -> windows_core::Result<()> {
         Ok(d) => merged.Append(&d)?,
         Err(e) => eprintln!("NativeUI (WinUI) : styles de boutons ignorés : {e}"),
     }
+    if let Some(xaml) = crate::look::dictionary() {
+        match XamlReader::Load(&xaml).and_then(|d| d.cast::<ResourceDictionary>()) {
+            Ok(d) => merged.Append(&d)?,
+            Err(e) => eprintln!("NativeUI (WinUI) : apparence commune ignorée : {e}"),
+        }
+    }
     Ok(())
 }
 

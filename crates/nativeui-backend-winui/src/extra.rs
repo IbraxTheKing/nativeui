@@ -815,7 +815,7 @@ fn render_tree(el: &UIElement, id: WidgetId, t: &TreeState) -> Result<()> {
             if let Some(icon) = it.icon {
                 xml.push_str(&format!(
                     "<FontIcon Grid.Column=\"2\" FontSize=\"16\" VerticalAlignment=\"Center\" Glyph=\"&#x{:X};\"/>",
-                    icon.segoe_fluent_glyph() as u32
+                    crate::look::glyph(icon) as u32
                 ));
             }
             xml.push_str(&format!(
