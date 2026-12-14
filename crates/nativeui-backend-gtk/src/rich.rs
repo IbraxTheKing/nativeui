@@ -20,7 +20,9 @@ pub(crate) fn label() -> gtk::Label {
 /// Balisage Pango des morceaux (texte échappé).
 pub(crate) fn markup(spans: &[TextSpan]) -> String {
     let mono = nativeui_platform::look().mono_font.unwrap_or_else(|| "monospace".to_string());
-    let mut out = String::new();
+    // Pas de tiret de césure : le texte enveloppé (et surtout le code)
+    // doit rester tel qu'il est écrit.
+    let mut out = String::from("<span insert_hyphens=\"false\">");
     for s in spans {
         let mut open = String::new();
         let mut close = String::new();
@@ -51,6 +53,7 @@ pub(crate) fn markup(spans: &[TextSpan]) -> String {
         out.push_str(&gtk::glib::markup_escape_text(&s.text));
         out.push_str(&close);
     }
+    out.push_str("</span>");
     out
 }
 
@@ -66,7 +69,8 @@ mod tests {
             TextSpan { text: "x".into(), link: Some("https://e.x/?a=1&b=2".into()), ..Default::default() },
         ];
         let m = markup(&spans);
-        assert!(m.starts_with("a &lt; b &amp; <b><i>gras</i></b>"), "{m}");
+        assert!(m.contains("a &lt; b &amp; <b><i>gras</i></b>"), "{m}");
+        assert!(m.starts_with("<span insert_hyphens=\"false\">"), "{m}");
         assert!(m.contains("<a href=\"https://e.x/?a=1&amp;b=2\">x</a>"), "{m}");
     }
 }
