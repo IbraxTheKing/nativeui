@@ -81,6 +81,11 @@ pub enum WidgetKind {
     Dialog,
     /// Bulle ancrée à un widget (un enfant).
     Popover,
+    /// Paragraphe de texte riche en lecture seule ([`Prop::Spans`]) :
+    /// gras, italique, code, liens ; retour à la ligne, sélectionnable
+    /// (`GtkLabel` à balisage Pango, `TextBlock` à `Inlines` WinUI,
+    /// `NSTextField` à texte attribué).
+    RichText,
 }
 
 impl WidgetKind {
@@ -285,6 +290,34 @@ pub enum Prop {
     Clickable(bool),
     /// Fond de couleur d'un widget quelconque.
     Background(Option<Color>),
+    /// Contenu d'un [`WidgetKind::RichText`] : remplace le précédent.
+    Spans(Vec<TextSpan>),
+    /// Texte sélectionnable à la souris et au clavier (copier).
+    Selectable(bool),
+}
+
+/// Morceau de texte d'un [`WidgetKind::RichText`] avec sa mise en forme.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct TextSpan {
+    pub text: String,
+    pub bold: bool,
+    pub italic: bool,
+    /// Code en ligne : police à chasse fixe sur fond discret.
+    pub code: bool,
+    pub strike: bool,
+    /// Lien : ouvert par le navigateur du système.
+    pub link: Option<String>,
+}
+
+impl TextSpan {
+    pub fn plain(text: impl Into<String>) -> Self {
+        Self { text: text.into(), ..Self::default() }
+    }
+
+    /// Texte brut de plusieurs morceaux.
+    pub fn concat(spans: &[TextSpan]) -> String {
+        spans.iter().map(|s| s.text.as_str()).collect()
+    }
 }
 
 #[derive(Clone, PartialEq, Debug)]

@@ -27,6 +27,9 @@ pub struct Look {
     pub font_files: Vec<PathBuf>,
     /// Police de l'interface (famille, taille en points) ; `None` = police du système.
     pub ui_font: Option<(String, f32)>,
+    /// Police à chasse fixe du code en ligne et des blocs de code
+    /// (famille) ; `None` = police à chasse fixe du système.
+    pub mono_font: Option<String>,
 }
 
 static LOOK: Mutex<Option<Look>> = Mutex::new(None);

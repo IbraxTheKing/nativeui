@@ -64,6 +64,8 @@ facultatif.
 | `Tabs` + `Tab` | `TabWidget` | `Tab` : `title`, `icon`, `closable`, `modified` ; un enfant (la page) |
 | `Expander` | `Expander` (un enfant) | `title`, `subtitle`, `expanded` |
 | `Label`, `Badge` | `Label`, `Badge` | `text` ou contenu |
+| `RichText` | `RichText` | `text` ou contenu, en Markdown en ligne (`**gras**`, `*italique*`, `` `code` ``, `[lien](https://…)`) |
+| `Markdown` | `Markdown` | `text` ou contenu : Markdown complet (titres, listes, blocs de code, citations, tableaux) ; classes `markdown`, `md-code`, `md-quote`, `md-list`, `md-table`, `md-heading`, `md-h1`… |
 | `Button` | `PushButton` | `text` ou contenu, `icon`, `checked`, `action` |
 | `LineEdit`, `PasswordField`, `SearchField` | `LineEdit` | `text`, `placeholder` |
 | `Switch` | `Switch` | `checked` |

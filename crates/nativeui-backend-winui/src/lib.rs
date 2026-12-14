@@ -21,6 +21,8 @@
 
 pub mod png;
 mod look;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod rich;
 mod style;
 
 #[cfg(windows)]

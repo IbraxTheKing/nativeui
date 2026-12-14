@@ -199,6 +199,8 @@ any_widget!(
     Tabs(TabWidget),
     Expander(Expander),
     Label(Label),
+    RichText(RichText),
+    Markdown(Markdown),
     Badge(Badge),
     Button(PushButton),
     LineEdit(LineEdit),
@@ -533,7 +535,7 @@ fn text_of(el: &Element) -> Option<String> {
 /// des propriétés de style).
 fn allowed(name: &str) -> &'static [&'static str] {
     match name {
-        "Label" | "Badge" => &["text"],
+        "Label" | "Badge" | "RichText" | "Markdown" => &["text"],
         "Button" => &["text", "icon", "checked", "action"],
         "LineEdit" | "PasswordField" | "SearchField" => &["text", "placeholder"],
         "Switch" => &["checked"],
@@ -593,6 +595,8 @@ impl Builder {
             "Tabs" => AnyWidget::Tabs(TabWidget::new()),
             "Expander" => AnyWidget::Expander(Expander::new(el.attr("title").unwrap_or(""))),
             "Label" => AnyWidget::Label(Label::new(&text)),
+            "RichText" => AnyWidget::RichText(RichText::from_markdown(&text)),
+            "Markdown" => AnyWidget::Markdown(Markdown::new()),
             "Badge" => AnyWidget::Badge(Badge::new(&text, Tone::Neutral)),
             "Button" => AnyWidget::Button(PushButton::new(&text)),
             "LineEdit" => AnyWidget::LineEdit(LineEdit::new()),
@@ -814,6 +818,8 @@ fn apply_attrs(el: &Element, w: &AnyWidget, actions: &mut HashMap<WidgetId, Stri
     let text = text_of(el);
     match w {
         AnyWidget::Label(l) => l.set_text(text.unwrap_or_default()),
+        AnyWidget::RichText(l) => l.set_markdown(&text.unwrap_or_default()),
+        AnyWidget::Markdown(m) => m.set_markdown(&text.unwrap_or_default()),
         AnyWidget::Badge(b) => b.set_text(text.unwrap_or_default()),
         AnyWidget::Button(b) => {
             b.set_text(text.unwrap_or_default());

@@ -74,6 +74,72 @@ impl Label {
     }
 }
 
+// ── RichText ────────────────────────────────────────────────────────────
+
+/// Paragraphe de texte riche en lecture seule : gras, italique, code en
+/// ligne, liens ; retour à la ligne et sélection (voir aussi
+/// [`crate::Markdown`]).
+#[derive(Clone)]
+pub struct RichText {
+    id: WidgetId,
+    spans: Rc<RefCell<Vec<nativeui_platform::TextSpan>>>,
+}
+
+impl Default for RichText {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RichText {
+    pub fn new() -> Self {
+        let id = ctx().create(WidgetKind::RichText);
+        Self { id, spans: Rc::new(RefCell::new(Vec::new())) }
+    }
+
+    /// Paragraphe écrit en Markdown en ligne (`**gras**`, `` `code` ``…).
+    pub fn from_markdown(text: &str) -> Self {
+        let t = Self::new();
+        t.set_markdown(text);
+        t
+    }
+
+    pub fn set_spans(&self, spans: Vec<nativeui_platform::TextSpan>) {
+        if *self.spans.borrow() == spans {
+            return;
+        }
+        *self.spans.borrow_mut() = spans.clone();
+        ctx().set(self.id, Prop::Spans(spans));
+    }
+
+    pub fn set_markdown(&self, text: &str) {
+        self.set_spans(crate::markdown::inline(text));
+    }
+
+    pub fn spans(&self) -> Vec<nativeui_platform::TextSpan> {
+        self.spans.borrow().clone()
+    }
+
+    /// Texte sans mise en forme.
+    pub fn text(&self) -> String {
+        nativeui_platform::TextSpan::concat(&self.spans.borrow())
+    }
+
+    pub fn set_text_style(&self, s: TextStyle) {
+        ctx().set(self.id, Prop::TextStyle(s));
+    }
+
+    pub fn set_tone(&self, t: Tone) {
+        ctx().set(self.id, Prop::Tone(t));
+    }
+
+    pub fn set_selectable(&self, v: bool) {
+        ctx().set(self.id, Prop::Selectable(v));
+    }
+}
+
+impl_widget!(RichText);
+
 // ── Badge ───────────────────────────────────────────────────────────────
 
 /// Pastille d'état colorée.

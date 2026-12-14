@@ -13,6 +13,7 @@ mod canvas;
 mod dnd;
 mod extra;
 mod menus;
+mod rich;
 mod more;
 mod system;
 mod tree;
@@ -300,6 +301,7 @@ impl GtkBackend {
                 l.set_xalign(0.0);
                 Entry::new(kind, l.upcast())
             }
+            WidgetKind::RichText => Entry::new(kind, rich::label().upcast()),
             WidgetKind::Badge => {
                 let l = gtk::Label::new(None);
                 l.add_css_class("nui-badge");
@@ -806,6 +808,16 @@ impl GtkBackend {
         let w = e.widget.clone();
 
         match prop {
+            Prop::Spans(spans) => {
+                if let Some(l) = w.downcast_ref::<gtk::Label>() {
+                    l.set_markup(&rich::markup(&spans));
+                }
+            }
+            Prop::Selectable(v) => {
+                if let Some(l) = w.downcast_ref::<gtk::Label>() {
+                    l.set_selectable(v);
+                }
+            }
             Prop::Text(t) => {
                 if let Some(b) = &e.button {
                     b.label.set_label(&t);
