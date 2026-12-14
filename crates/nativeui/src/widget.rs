@@ -102,6 +102,10 @@ pub trait WidgetExt: Widget {
     fn style_number(&self, name: &str) -> Option<f64> {
         ctx().style_var(self.widget_id(), name)?.first()?.as_number()
     }
+    /// Lie une connexion à la vie du widget : déconnectée à sa destruction.
+    fn own(&self, connection: nativeui_core::Connection) {
+        ctx().own(self.widget_id(), connection);
+    }
     /// Classe de style propre au backend (échappatoire).
     fn add_style_class(&self, class: &str) {
         ctx().set(self.widget_id(), Prop::StyleClass(class.into()));

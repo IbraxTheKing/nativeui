@@ -97,6 +97,27 @@ pub fn load_style_file(layer: &str, path: impl Into<PathBuf>) -> Result<(), Styl
     ctx().watch_style_sheet(layer, path, WATCH_MS)
 }
 
+thread_local! {
+    static STYLE_CHANGED: RefCell<Option<Signal<()>>> = const { RefCell::new(None) };
+}
+
+/// Émis après chaque recalcul global des styles (feuille chargée ou
+/// rechargée, thème clair/sombre changé) : le moment de relire les
+/// propriétés personnalisées (`WidgetExt::style_color`) d'une vue dessinée.
+/// Liez la connexion au widget (`Context::own`) pour la libérer avec lui.
+pub fn style_changed() -> Signal<()> {
+    STYLE_CHANGED.with(|s| {
+        s.borrow_mut()
+            .get_or_insert_with(|| {
+                let sig: Signal<()> = Signal::new();
+                let emit = sig.clone();
+                ctx().on_style_changed(Rc::new(move || emit.emit(&())));
+                sig
+            })
+            .clone()
+    })
+}
+
 /// Feuille de style donnée en texte.
 pub fn set_style(layer: &str, text: &str) -> Result<(), StyleError> {
     ctx().set_style_sheet(layer, StyleSheet::parse(text)?);
