@@ -44,7 +44,7 @@ mod widgets;
 mod workbench;
 
 pub use animation::{durations, Animation, AnimationHandle};
-pub use app::Application;
+pub use app::{set_accent_color, set_color_scheme, Application};
 pub use extra::{
     set_button_menu, CheckBox, Date, DatePicker, Dialog, Expander, FlowLayout, InfoBar, NumberField, Overlay, Popover, Slider, Spinner,
     TreeView,

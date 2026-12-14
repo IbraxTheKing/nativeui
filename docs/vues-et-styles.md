@@ -208,3 +208,29 @@ relus depuis le disque et surveillés :
   dynamique (`set_tone(Tone::Error)`) n'est jamais écrasé par un rechargement.
 - **Fautes signalées tôt** : propriété, élément, attribut ou icône inconnus
   sont refusés à la lecture, avec ligne et colonne.
+
+## Apparence commune à tous les OS
+
+Par défaut, chaque backend garde les icônes et la police de son système.
+Une application qui veut la même apparence partout (un IDE, par exemple)
+le déclare **avant** `Application::new` :
+
+```rust
+nativeui::set_look(nativeui::Look {
+    icon_set: nativeui::IconSet::Bundled,          // icônes Phosphor embarquées
+    font_files: vec!["fonts/Inter-Regular.ttf".into(), "fonts/JetBrainsMono-Regular.ttf".into()],
+    ui_font: Some(("Inter".into(), 10.0)),         // police de l'interface (points)
+});
+```
+
+| | GTK | WinUI 3 | AppKit |
+|---|---|---|---|
+| Icônes | SVG symboliques installés dans le thème d'icônes | police `NativeUI Icons` à la place de `SymbolThemeFontFamily` | images modèle dessinées depuis les tracés |
+| Polices | fontconfig (police de l'application) | `ms-appx:///` sous le dossier de l'exécutable, sinon chemin du fichier | Core Text, portée du processus |
+| Police de l'interface | `gtk-font-name` | `ContentControlThemeFontFamily` | chaque contrôle et les styles de texte |
+
+Les contrôles restent ceux de l'OS. Dans une feuille `.nuis`, un canevas
+utilise une police chargée par son nom : `Canvas.code { font: "JetBrains Mono" 13; }`.
+`nativeui::set_color_scheme` et `nativeui::set_accent_color` changent le
+schéma et l'accent depuis n'importe quel point de l'application (choix d'un
+thème dans un menu).
