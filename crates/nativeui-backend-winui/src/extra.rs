@@ -423,7 +423,9 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                             }
                             _ => false,
                         })
-                        .unwrap_or(false);
+                        // Entrée disparue : le dialogue a été fermé et détruit
+                        // pendant la réponse.
+                        .unwrap_or(true);
                         let _ = a.SetCancel(!close);
                     }
                     // Échap : fermeture demandée.
@@ -724,12 +726,30 @@ pub(crate) fn present(e: &Entry, root: Option<XamlRoot>, anchor: Option<UIElemen
     Ok(())
 }
 
+thread_local! {
+    /// Dialogues à fermer au prochain tour du répartiteur.
+    static PENDING_HIDE: RefCell<Vec<UIElement>> = const { RefCell::new(Vec::new()) };
+}
+
 pub(crate) fn hide(e: &Entry) -> Result<()> {
     match &e.extra {
         Some(Extra::Dialog(s)) if s.open.get() => {
             s.hiding.set(true);
             if !s.in_closing.get() {
-                e.element.cast::<IContentDialog>()?.Hide()?;
+                // Plus tard : appelé depuis la réponse à un bouton (dont la
+                // fermeture vient d'être annulée), un Hide() immédiat est
+                // ignoré par WinUI et il fallait cliquer une seconde fois.
+                // Le dialogue lui-même est gardé : l'entrée est souvent
+                // détruite juste après la fermeture (`close` puis `destroy`).
+                PENDING_HIDE.with(|p| p.borrow_mut().push(e.element.clone()));
+                crate::backend::post(Box::new(|| {
+                    let list = PENDING_HIDE.with(|p| std::mem::take(&mut *p.borrow_mut()));
+                    for el in list {
+                        if let Ok(d) = el.cast::<IContentDialog>() {
+                            let _ = d.Hide();
+                        }
+                    }
+                }));
             }
         }
         Some(Extra::Popover(p)) => {
@@ -769,6 +789,15 @@ fn tree_row_of(src: &IInspectable) -> Option<(u64, bool, bool)> {
     let mut cur: DependencyObject = src.cast().ok()?;
     for _ in 0..20 {
         if let Some(r) = tree_id(&cur.cast().ok()?) {
+            return Some(r);
+        }
+        // Survol du conteneur (ListViewItem) : la ligne est son contenu.
+        if let Some(r) = cur
+            .cast::<IContentControl>()
+            .ok()
+            .and_then(|c| c.Content().ok())
+            .and_then(|c| tree_id(&c))
+        {
             return Some(r);
         }
         if cur.cast::<IListViewBase>().is_ok() {
@@ -828,10 +857,9 @@ fn render_tree(el: &UIElement, id: WidgetId, t: &TreeState) -> Result<()> {
                 "<Grid {NS} Name=\"nuitree-{}-{}\" ColumnSpacing=\"6\" Padding=\"0,4\" CanDrag=\"{}\" AllowDrop=\"{}\" Background=\"Transparent\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"{}\"/><ColumnDefinition Width=\"28\"/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"*\"/><ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>",
                 it.id,
                 flags,
-                // Le glisser est celui de la ListView (`CanDragItems`) : un
-                // `CanDrag` sur la ligne démarrait un autre glisser, vide, et
-                // le dépôt n'arrivait jamais.
-                "False",
+                // Glisser de la ligne elle-même (`DragStarting` ci-dessous
+                // retient l'élément) : celui de la ListView ne démarrait pas.
+                if it.draggable { "True" } else { "False" },
                 if it.drop_target { "True" } else { "False" },
                 depth * 20
             );
@@ -866,6 +894,12 @@ fn render_tree(el: &UIElement, id: WidgetId, t: &TreeState) -> Result<()> {
             }
             xml.push_str("</Grid>");
             let row: UIElement = XamlReader::Load(&xml)?.cast()?;
+            if it.draggable {
+                let item = it.id;
+                rv.push(row.cast::<IUIElement>()?.DragStarting(move |_, _| {
+                    DRAGGED.with(|d| d.set(Some((id, item))));
+                })?);
+            }
             let fe = xaml::fe(&row)?;
             if let Ok(sub) = fe.FindName("sub") {
                 xaml::set_style(&sub.cast::<UIElement>()?, Some(&style::text_key(TextStyle::Caption, Tone::Dim)))?;
