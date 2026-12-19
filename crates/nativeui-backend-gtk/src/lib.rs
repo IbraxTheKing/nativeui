@@ -1137,6 +1137,12 @@ impl GtkBackend {
             Prop::ListItems(items) => extra::set_list_items(&w, &items, &e.suppress),
             Prop::SelectedIndex(i) => extra::set_selected(e.kind, &w, i, &e.suppress),
             Prop::ImageData(img) => extra::set_image(&w, img.as_ref()),
+            Prop::ImageCover(v) => {
+                if let Some(p) = w.downcast_ref::<gtk::Picture>() {
+                    p.set_content_fit(if v { gtk::ContentFit::Cover } else { gtk::ContentFit::Contain });
+                    p.set_overflow(gtk::Overflow::Hidden);
+                }
+            }
             Prop::DrawOps(ops) => {
                 if let Some(c) = &e.canvas {
                     canvas::set_ops(c, ops);

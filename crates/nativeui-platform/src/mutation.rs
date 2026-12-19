@@ -173,6 +173,9 @@ pub enum Prop {
     /// WinUI). `false` : barre latérale fixe, toujours dépliée (Windows) ;
     /// ignoré où la convention n'a pas de tel bouton dans le titre.
     SidebarToggle(bool),
+    /// Image : remplit tout le cadre en débordant (`object-fit: cover`) au
+    /// lieu de tenir entière dedans. Coins arrondis avec `CornerRadius`.
+    ImageCover(bool),
     ToolbarActions(Vec<ToolbarAction>),
     /// `Some(placeholder)` active la recherche native de la fenêtre.
     Search(Option<String>),

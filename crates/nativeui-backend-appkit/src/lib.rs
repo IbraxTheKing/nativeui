@@ -1001,6 +1001,9 @@ impl AppKitBackend {
             }
             Prop::SelectedIndex(i) => extra::set_selected(&v, e.inner.as_deref(), e.source.as_deref(), i),
             Prop::ImageData(img) => extra::set_image(self.mtm, &v, img.as_ref()),
+            // NSImageView n'a pas de mode « couvrir » : l'image garde ses
+            // proportions (l'application la recadre au format du cadre).
+            Prop::ImageCover(_) => {}
             Prop::DrawOps(ops) => {
                 if let Some(c) = &e.canvas {
                     c.set_ops(ops);

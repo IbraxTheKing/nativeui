@@ -372,9 +372,13 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
         }
         WidgetKind::Icon => Entry::new(kind, xaml::icon(' ', 16.0)?)?,
         WidgetKind::Image => {
+            // L'image dans un `Border` : coins arrondis (le cadre découpe
+            // son contenu) et mode « couvrir ».
+            let b = Border::new()?;
             let i = Image::new()?;
             i.cast::<IImage>()?.SetStretch(Stretch::Uniform)?;
-            Entry::new(kind, i)?
+            b.cast::<IBorder>()?.SetChild(&i)?;
+            Entry::new(kind, b)?
         }
         WidgetKind::ComboBox => {
             let c = ComboBox::new()?;
@@ -1062,6 +1066,9 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 }
             }
         }
+        Prop::ImageCover(v) if e.kind == WidgetKind::Image => {
+            inner_image(&el)?.SetStretch(if v { Stretch::UniformToFill } else { Stretch::Uniform })?;
+        }
         Prop::CornerRadius(r) => {
             let cr = xaml::corner(r as f64);
             if let Ok(b) = el.cast::<IBorder>() {
@@ -1273,8 +1280,16 @@ fn set_selected(kind: WidgetKind, el: &UIElement, index: Option<usize>) -> Resul
     Ok(())
 }
 
+/// `Image` d'un `WidgetKind::Image` (dans son `Border`).
+fn inner_image(el: &UIElement) -> Result<IImage> {
+    match el.cast::<IBorder>() {
+        Ok(b) => b.Child()?.cast::<IImage>(),
+        Err(_) => el.cast::<IImage>(),
+    }
+}
+
 fn set_image(el: &UIElement, img: Option<&ImageData>) -> Result<()> {
-    let image = el.cast::<IImage>()?;
+    let image = inner_image(el)?;
     let Some(img) = img else {
         return image.SetSource(None::<&ImageSource>);
     };
