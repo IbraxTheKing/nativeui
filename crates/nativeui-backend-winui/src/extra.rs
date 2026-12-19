@@ -680,6 +680,11 @@ pub(crate) fn present(e: &Entry, root: Option<XamlRoot>, anchor: Option<UIElemen
                 return Ok(());
             }
             if let Some(r) = root {
+                // Le dialogue vit dans la couche des fenêtres surgissantes :
+                // il prend le thème de la fenêtre, pas celui du système.
+                if let Ok(theme) = r.Content().and_then(|c| xaml::fe(&c)?.ActualTheme()) {
+                    xaml::fe(&e.element)?.SetRequestedTheme(theme)?;
+                }
                 xaml::ui(&e.element)?.SetXamlRoot(&r)?;
             }
             s.open.set(true);

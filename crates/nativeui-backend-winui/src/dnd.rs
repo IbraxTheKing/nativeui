@@ -155,3 +155,32 @@ pub(crate) fn follow_end(s: &ScrollViewer) -> Result<Vec<EventRevoker>> {
     let _token = dobj.RegisterPropertyChangedCallback(&ScrollViewer::ExtentHeightProperty()?, &cb)?;
     Ok(vec![viewed])
 }
+
+/// `UiEvent::Scrolled` : défilement, taille de la zone, taille du contenu.
+pub(crate) fn watch_scroll(s: &ScrollViewer, id: nativeui_platform::WidgetId) -> Result<Vec<EventRevoker>> {
+    fn report(sv: &IScrollViewer, id: nativeui_platform::WidgetId) {
+        let offset = sv.VerticalOffset().unwrap_or(0.0);
+        let viewport = sv.ViewportHeight().unwrap_or(0.0);
+        let extent = sv.ExtentHeight().unwrap_or(0.0);
+        crate::emit(nativeui_platform::UiEvent::Scrolled { id, offset, viewport, extent });
+    }
+    let sv = s.cast::<IScrollViewer>()?;
+    let viewed = sv.ViewChanged(move |sender, _| {
+        if let Ok(sv) = sender.ok().and_then(|s| s.cast::<IScrollViewer>()) {
+            report(&sv, id);
+        }
+    })?;
+    let sized = crate::xaml::fe(s)?.SizeChanged(move |sender, _| {
+        if let Ok(sv) = sender.ok().and_then(|s| s.cast::<IScrollViewer>()) {
+            report(&sv, id);
+        }
+    })?;
+    let cb = DependencyPropertyChangedCallback::new(move |obj, _| {
+        if let Ok(sv) = obj.ok().and_then(|o| o.cast::<IScrollViewer>()) {
+            report(&sv, id);
+        }
+    });
+    let dobj = s.cast::<IDependencyObject>()?;
+    let _token = dobj.RegisterPropertyChangedCallback(&ScrollViewer::ExtentHeightProperty()?, &cb)?;
+    Ok(vec![viewed, sized])
+}

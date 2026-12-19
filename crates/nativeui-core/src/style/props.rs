@@ -318,6 +318,7 @@ fn apply_one(acc: &mut Acc, name: &str, vals: &[StyleValue], kind: WidgetKind, c
             "monospace" => TextStyle::Monospace,
             "display" => TextStyle::Display,
             "strong" => TextStyle::Strong,
+            "lead" => TextStyle::Lead,
             o => return Err(format!("style de texte « {o} » inconnu")),
         })),
         "tone" => acc.put(Prop::Tone(tone(ident(vals)?)?)),

@@ -169,6 +169,10 @@ pub enum Prop {
     PageTitle(String),
     SidebarTitle(String),
     SidebarVisible(bool),
+    /// Bouton de bascule de la barre latérale (☰ de la barre de titre
+    /// WinUI). `false` : barre latérale fixe, toujours dépliée (Windows) ;
+    /// ignoré où la convention n'a pas de tel bouton dans le titre.
+    SidebarToggle(bool),
     ToolbarActions(Vec<ToolbarAction>),
     /// `Some(placeholder)` active la recherche native de la fenêtre.
     Search(Option<String>),

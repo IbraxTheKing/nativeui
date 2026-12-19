@@ -395,6 +395,19 @@ impl MainWindow {
         }
     }
 
+    /// Fenêtre affichée à l'écran (ni réduite, ni cachée, ni recouverte
+    /// quand le système le sait) : pour suspendre les mises à jour.
+    pub fn is_shown(&self) -> bool {
+        ctx().window_visible(self.id)
+    }
+
+    /// Titre de la page affichée.
+    /// Bouton de bascule de la barre latérale dans la barre de titre
+    /// (Windows) ; `false` : barre latérale fixe. Vrai par défaut.
+    pub fn set_sidebar_toggle(&self, v: bool) {
+        ctx().set(self.id, Prop::SidebarToggle(v));
+    }
+
     /// Titre de la page affichée.
     pub fn set_page_title(&self, title: &str) {
         ctx().set(self.id, Prop::PageTitle(title.into()));
@@ -693,11 +706,48 @@ impl Default for Card {
 #[derive(Clone)]
 pub struct ScrollArea {
     id: WidgetId,
+    scrolled: Signal<ScrollPosition>,
+}
+
+/// Position d'une [`ScrollArea`] (pixels logiques).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ScrollPosition {
+    /// Décalage du haut visible.
+    pub offset: f64,
+    /// Hauteur visible.
+    pub viewport: f64,
+    /// Hauteur du contenu.
+    pub extent: f64,
+}
+
+impl ScrollPosition {
+    /// Distance entre le bas visible et la fin du contenu.
+    pub fn remaining(&self) -> f64 {
+        (self.extent - self.offset - self.viewport).max(0.0)
+    }
 }
 
 impl ScrollArea {
     pub fn new() -> Self {
-        Self { id: ctx().create(WidgetKind::ScrollArea) }
+        let c = ctx();
+        let id = c.create(WidgetKind::ScrollArea);
+        let scrolled = Signal::new();
+        let s = scrolled.clone();
+        c.on_event(
+            id,
+            Rc::new(move |e| {
+                if let UiEvent::Scrolled { offset, viewport, extent, .. } = e {
+                    s.emit(&ScrollPosition { offset: *offset, viewport: *viewport, extent: *extent });
+                }
+            }),
+        );
+        Self { id, scrolled }
+    }
+
+    /// Défilement, nouvelle taille de la zone ou du contenu (chargement à
+    /// la demande : construire la suite quand la fin approche).
+    pub fn scrolled(&self) -> &Signal<ScrollPosition> {
+        &self.scrolled
     }
 
     pub fn set_widget(&self, w: &impl Widget) {

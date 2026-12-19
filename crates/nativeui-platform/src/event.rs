@@ -69,6 +69,10 @@ pub enum UiEvent {
     /// Élément glissé sous un autre (`None` : au premier niveau).
     TreeMoved { id: WidgetId, item: u64, parent: Option<u64> },
     TreeExpanded { id: WidgetId, item: u64, expanded: bool },
+    /// Position d'une `ScrollArea` (pixels logiques) : décalage du haut,
+    /// hauteur visible et hauteur du contenu. Au défilement, au changement
+    /// de taille de la zone et quand le contenu grandit ou rétrécit.
+    Scrolled { id: WidgetId, offset: f64, viewport: f64, extent: f64 },
     /// Apparence du système (cible : [`crate::APP`]).
     Appearance(Appearance),
 }
@@ -105,7 +109,7 @@ impl UiEvent {
             | UiEvent::DialogResponse(id, _)
             | UiEvent::TreeSelected(id, _)
             | UiEvent::TreeActivated(id, _) => *id,
-            UiEvent::SizeChanged { id, .. } | UiEvent::TreeMoved { id, .. } | UiEvent::TreeExpanded { id, .. } => *id,
+            UiEvent::SizeChanged { id, .. } | UiEvent::Scrolled { id, .. } | UiEvent::TreeMoved { id, .. } | UiEvent::TreeExpanded { id, .. } => *id,
             UiEvent::Appearance(_) => APP,
             UiEvent::Resized { window, .. } => *window,
             UiEvent::ContextMenuRequested { id, .. } | UiEvent::FilesDropped { id, .. } | UiEvent::RowDropped { id, .. } => *id,

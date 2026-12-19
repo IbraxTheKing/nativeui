@@ -294,6 +294,19 @@ impl GtkBackend {
                 let s = gtk::ScrolledWindow::new();
                 s.set_hscrollbar_policy(gtk::PolicyType::Never);
                 s.set_propagate_natural_height(false);
+                // Position : défilement, taille de la zone, taille du contenu.
+                let adj = s.vadjustment();
+                let report = {
+                    let emit = emit.clone();
+                    move |a: &gtk::Adjustment| {
+                        emit(UiEvent::Scrolled { id, offset: a.value(), viewport: a.page_size(), extent: a.upper() });
+                    }
+                };
+                let r = report.clone();
+                adj.connect_value_changed(move |a| r(a));
+                let r = report.clone();
+                adj.connect_notify_local(Some("upper"), move |a, _| r(a));
+                adj.connect_notify_local(Some("page-size"), move |a, _| report(a));
                 Entry::new(kind, s.upcast())
             }
             WidgetKind::Label => {
@@ -1051,6 +1064,7 @@ impl GtkBackend {
                     TextStyle::Monospace => vec!["monospace"],
                     TextStyle::Display => vec!["nui-display", "numeric"],
                     TextStyle::Strong => vec!["heading"],
+                    TextStyle::Lead => vec!["nui-lead"],
                 };
                 e.set_classes("text-style", classes);
             }
@@ -1521,6 +1535,15 @@ impl Backend for GtkBackend {
         let root = w.root()?;
         let b = w.compute_bounds(root.upcast_ref::<gtk::Widget>())?;
         Some(Rect::new(b.x() as f64, b.y() as f64, b.width() as f64, b.height() as f64))
+    }
+
+    fn window_visible(&self, window: WidgetId) -> bool {
+        let entries = self.entries.borrow();
+        let Some(e) = entries.get(&window) else { return true };
+        match e.root().downcast_ref::<gtk::Window>() {
+            Some(w) => w.is_visible() && !w.is_suspended(),
+            None => true,
+        }
     }
 
     fn open_uri(&self, uri: &str) -> Result<(), String> {

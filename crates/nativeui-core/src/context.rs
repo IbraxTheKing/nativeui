@@ -580,10 +580,14 @@ impl Context {
         let target = event.target();
         if target == APP {
             if let UiEvent::Appearance(a) = &event {
+                // Rien de changé (thème réappliqué par l'application, plusieurs
+                // fenêtres qui signalent le même changement) : pas d'évènement,
+                // sinon appliquer le thème le relance sans fin.
                 let before = self.inner.appearance.replace(*a);
-                if before != *a {
-                    self.restyle_all();
+                if before == *a {
+                    return;
                 }
+                self.restyle_all();
             }
             let handlers = self.inner.app_handlers.borrow().clone();
             for h in handlers {
@@ -704,6 +708,10 @@ impl Context {
 
     pub fn bounds(&self, id: WidgetId) -> Option<Rect> {
         self.inner.backend.bounds(id)
+    }
+
+    pub fn window_visible(&self, window: WidgetId) -> bool {
+        self.inner.backend.window_visible(window)
     }
 
     pub fn open_uri(&self, uri: &str) -> Result<(), String> {

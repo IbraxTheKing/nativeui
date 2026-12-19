@@ -334,6 +334,7 @@ impl AppKitBackend {
                     doc.widthAnchor().constraintEqualToAnchor(&clip.widthAnchor()),
                     doc.heightAnchor().constraintGreaterThanOrEqualToAnchor(&clip.heightAnchor()),
                 ]);
+                workbench::watch_scroll(&scroll, id, emit.clone());
                 let mut e = Entry::new(kind, Retained::into_super(scroll));
                 e.host = Some(Retained::into_super(doc));
                 e
@@ -1442,6 +1443,7 @@ fn text_font(s: TextStyle) -> Retained<NSFont> {
             TextStyle::Caption => (NSFont::smallSystemFontSize(), false),
             TextStyle::Display => (40.0, true),
             TextStyle::Strong => (base, true),
+            TextStyle::Lead => (20.0, false),
             _ => (base, false),
         };
         if let Some(f) = look::ui_font(size, bold) {
@@ -1459,6 +1461,7 @@ fn text_font(s: TextStyle) -> Retained<NSFont> {
             TextStyle::Strong => return NSFont::systemFontOfSize_weight(NSFont::systemFontSize(), NSFontWeightSemibold),
             TextStyle::Numeric => return NSFont::monospacedDigitSystemFontOfSize_weight(26.0, NSFontWeightSemibold),
             TextStyle::Monospace => return NSFont::monospacedSystemFontOfSize_weight(12.0, NSFontWeightRegular),
+            TextStyle::Lead => return NSFont::systemFontOfSize_weight(20.0, NSFontWeightRegular),
         };
         NSFont::preferredFontForTextStyle_options(style, &NSDictionary::new())
     }
@@ -1469,7 +1472,20 @@ impl Backend for AppKitBackend {
         more::appearance(&self.app)
     }
 
-    fn open_uri(&self, uri: &str) -> Result<(), String> {
+    fn window_visible(&self, window: WidgetId) -> bool {
+        let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
+        match w {
+            // Réduite dans le Dock, cachée, ou entièrement recouverte.
+            Some(w) => {
+                let w = &w.window;
+                w.isVisible() && !w.isMiniaturized()
+                    && w.occlusionState().contains(objc2_app_kit::NSWindowOcclusionState::Visible)
+            }
+            None => true,
+        }
+    }
+
+        fn open_uri(&self, uri: &str) -> Result<(), String> {
         more::open_uri(uri)
     }
 

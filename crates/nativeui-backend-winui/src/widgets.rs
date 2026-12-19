@@ -154,6 +154,8 @@ impl Entry {
 /// Conséquence d'une propriété sur la mise en page.
 pub(crate) enum Effect {
     None,
+    /// Seul le parent direct se réorganise (enfant montré ou masqué).
+    LayoutParent,
     RelayoutSelf,
     RelayoutParent,
 }
@@ -219,6 +221,7 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             sv.SetHorizontalScrollBarVisibility(ScrollBarVisibility::Disabled)?;
             sv.SetVerticalScrollBarVisibility(ScrollBarVisibility::Auto)?;
             let mut e = Entry::new(kind, s.clone())?;
+            e._revokers.extend(crate::dnd::watch_scroll(&s, id)?);
             e.scroll = Some(s);
             e
         }
@@ -617,6 +620,7 @@ pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
         Prop::Navigation { items, footer } => w.set_navigation(&items, &footer),
         Prop::SelectedNavigation(p) => w.select(&p),
         Prop::SidebarVisible(v) => w.set_sidebar_visible(v),
+        Prop::SidebarToggle(v) => w.set_sidebar_toggle(v),
         Prop::ToolbarActions(a) => w.set_actions(&a),
         Prop::Search(p) => w.set_search(p.as_deref()),
         Prop::Margins(m) => w.set_margins(m),
@@ -867,11 +871,15 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             }
             _ => {}
         },
-        Prop::Visible(v) => xaml::ui(&el)?.SetVisibility(if v {
-            Visibility::Visible
-        } else {
-            Visibility::Collapsed
-        })?,
+        Prop::Visible(v) => {
+            let u = xaml::ui(&el)?;
+            let want = if v { Visibility::Visible } else { Visibility::Collapsed };
+            if u.Visibility()? != want {
+                u.SetVisibility(want)?;
+                // L'espacement d'une boîte saute les enfants masqués.
+                return Ok(Effect::LayoutParent);
+            }
+        }
         Prop::Enabled(v) => match el.cast::<IControl>() {
             Ok(c) => c.SetIsEnabled(v)?,
             Err(_) => {
@@ -1324,6 +1332,10 @@ pub(crate) fn relayout_from(
     Ok(())
 }
 
+pub(crate) fn layout_one(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result<()> {
+    layout(entries, id)
+}
+
 fn tracks(len: impl Iterator<Item = GridLength>, rows: bool, grid: &Grid) -> Result<()> {
     let g = grid.cast::<IGrid>()?;
     if rows {
@@ -1372,9 +1384,42 @@ fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result<()> {
     match e.kind {
         WidgetKind::Box(_) | WidgetKind::Card => {
             let horizontal = e.orientation == Orientation::Horizontal;
+            // Les enfants masqués partagent la piste d'un voisin visible :
+            // l'espacement de la grille ne s'applique qu'entre enfants
+            // affichés (comme GTK et AppKit).
+            let shown: Vec<bool> = e
+                .children
+                .iter()
+                .map(|c| {
+                    entries
+                        .get(c)
+                        .and_then(|ce| xaml::ui(&ce.element).and_then(|u| u.Visibility()).ok())
+                        .map(|v| v == Visibility::Visible)
+                        .unwrap_or(true)
+                })
+                .collect();
+            let mut slots = Vec::with_capacity(e.children.len());
+            let mut next = 0i32;
+            for s in &shown {
+                if *s {
+                    slots.push(next);
+                    next += 1;
+                } else {
+                    slots.push(-1);
+                }
+            }
+            let tracks_n = next.max(1);
+            for s in slots.iter_mut() {
+                if *s < 0 {
+                    *s = 0;
+                }
+            }
             let main: Vec<GridLength> = e
                 .children
                 .iter()
+                .zip(shown.iter())
+                .filter(|(_, s)| **s)
+                .map(|(c, _)| c)
                 .map(|c| {
                     if e.homogeneous || expands(entries, *c, horizontal) {
                         xaml::star(1.0)
@@ -1383,14 +1428,16 @@ fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result<()> {
                     }
                 })
                 .collect();
+            let main = if main.is_empty() { vec![xaml::auto(); tracks_n as usize] } else { main };
             tracks(main.into_iter(), !horizontal, host)?;
             tracks(std::iter::once(xaml::star(1.0)), horizontal, host)?;
             for (i, c) in e.children.iter().enumerate() {
                 let Some(ce) = entries.get(c) else { continue };
+                let slot = slots[i];
                 let (row, col) = if horizontal {
-                    (0, i as i32)
+                    (0, slot)
                 } else {
-                    (i as i32, 0)
+                    (slot, 0)
                 };
                 Grid::SetRow(&ce.element.cast::<FrameworkElement>()?, row)?;
                 Grid::SetColumn(&ce.element.cast::<FrameworkElement>()?, col)?;

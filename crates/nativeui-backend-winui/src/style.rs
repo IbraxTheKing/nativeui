@@ -14,7 +14,7 @@
 
 use nativeui_platform::{ButtonStyle, TextStyle, Tone};
 
-pub(crate) const TEXT_STYLES: [TextStyle; 9] = [
+pub(crate) const TEXT_STYLES: [TextStyle; 10] = [
     TextStyle::LargeTitle,
     TextStyle::Title,
     TextStyle::Heading,
@@ -24,6 +24,7 @@ pub(crate) const TEXT_STYLES: [TextStyle; 9] = [
     TextStyle::Monospace,
     TextStyle::Display,
     TextStyle::Strong,
+    TextStyle::Lead,
 ];
 
 pub(crate) const TONES: [Tone; 6] = [
@@ -46,6 +47,7 @@ pub(crate) fn text_style_name(s: TextStyle) -> &'static str {
         TextStyle::Monospace => "Monospace",
         TextStyle::Display => "Display",
         TextStyle::Strong => "Strong",
+        TextStyle::Lead => "Lead",
     }
 }
 
@@ -145,6 +147,7 @@ fn ramp(s: TextStyle) -> (u32, u32, &'static str, Option<&'static str>) {
         // Display de la rampe Fluent (température d'une salle, cadran).
         TextStyle::Display => (40, 52, "SemiBold", None),
         TextStyle::Strong => (14, 20, "SemiBold", None),
+        TextStyle::Lead => (24, 32, "Normal", None),
     }
 }
 
@@ -233,4 +236,65 @@ mod tests {
             }
         }
     }
+}
+
+/// Couleur d'accent de l'application : les teintes `SystemAccentColor*` et
+/// les pinceaux d'accent de WinUI (thèmes clair et sombre), comme quand on
+/// les redéfinit dans App.xaml. Les dérivées suivent la règle de Windows :
+/// plus claires vers le blanc, plus sombres vers le noir.
+pub(crate) fn accent_dictionary(c: nativeui_platform::Color) -> String {
+    use nativeui_platform::Color;
+    let hex = |c: Color| format!("#{:02X}{:02X}{:02X}{:02X}", c.a, c.r, c.g, c.b);
+    let white = Color::rgb(255, 255, 255);
+    let black = Color::rgb(0, 0, 0);
+    let base = c.with_alpha(255);
+    let l1 = base.mix(white, 0.25);
+    let l2 = base.mix(white, 0.45);
+    let l3 = base.mix(white, 0.65);
+    let d1 = base.mix(black, 0.2);
+    let d2 = base.mix(black, 0.4);
+    let d3 = base.mix(black, 0.6);
+    let brushes = |fill: Color, text: Color, text2: Color| {
+        format!(
+            r#"<SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="{f}"/>
+<SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="{f}" Opacity="0.9"/>
+<SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="{f}" Opacity="0.8"/>
+<SolidColorBrush x:Key="AccentFillColorSelectedTextBackgroundBrush" Color="{b}"/>
+<SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="{t}"/>
+<SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="{t2}"/>
+<SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="{f}"/>
+<SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="{b}"/>
+<SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="{f}"/>
+<SolidColorBrush x:Key="SystemControlHighlightAltAccentBrush" Color="{f}"/>
+<SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="{f}"/>"#,
+            f = hex(fill),
+            t = hex(text),
+            t2 = hex(text2),
+            b = hex(base)
+        )
+    };
+    format!(
+        r#"<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Color x:Key="SystemAccentColor">{b}</Color>
+<Color x:Key="SystemAccentColorLight1">{l1}</Color>
+<Color x:Key="SystemAccentColorLight2">{l2}</Color>
+<Color x:Key="SystemAccentColorLight3">{l3}</Color>
+<Color x:Key="SystemAccentColorDark1">{d1}</Color>
+<Color x:Key="SystemAccentColorDark2">{d2}</Color>
+<Color x:Key="SystemAccentColorDark3">{d3}</Color>
+<ResourceDictionary.ThemeDictionaries>
+<ResourceDictionary x:Key="Light">{light}</ResourceDictionary>
+<ResourceDictionary x:Key="Dark">{dark}</ResourceDictionary>
+</ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>"#,
+        b = hex(base),
+        l1 = hex(l1),
+        l2 = hex(l2),
+        l3 = hex(l3),
+        d1 = hex(d1),
+        d2 = hex(d2),
+        d3 = hex(d3),
+        light = brushes(d1, d2, d3),
+        dark = brushes(l2, l3, l3),
+    )
 }

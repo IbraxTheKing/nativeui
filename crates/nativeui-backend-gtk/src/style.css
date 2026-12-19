@@ -30,6 +30,7 @@ progressbar.nui-tone-error   progress { background-color: @error_color; }
 
 .nui-numeric { font-feature-settings: "tnum"; }
 .nui-large-title { font-size: 24pt; font-weight: 800; }
+.nui-lead { font-size: 16pt; font-weight: 400; }
 
 /* Apparition d'un élément de liste vivante (Prop::AnimatedChildren) */
 @keyframes nui-appear {
