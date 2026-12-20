@@ -240,3 +240,37 @@ pub(crate) fn follow_end(s: &objc2_app_kit::NSScrollView) {
     // L'observateur vit aussi longtemps que l'application.
     std::mem::forget(token);
 }
+
+/// Signale la partie visible (`UiEvent::ViewportChanged`) au défilement et au
+/// redimensionnement, seulement si elle change. La vue de document des
+/// `ScrollArea` est retournée (`FlippedView`) : le décalage se lit tel quel.
+pub(crate) fn report_viewport(s: &objc2_app_kit::NSScrollView, id: WidgetId, emit: std::rc::Rc<dyn Fn(UiEvent)>) {
+    use objc2_foundation::NSNotificationCenter;
+    let clip = s.contentView();
+    clip.setPostsBoundsChangedNotifications(true);
+    clip.setPostsFrameChangedNotifications(true);
+    let last = std::cell::Cell::new((f64::NAN, f64::NAN));
+    let watched = clip.clone();
+    let block = block2::RcBlock::new(move |_n: std::ptr::NonNull<objc2_foundation::NSNotification>| {
+        let r = watched.documentVisibleRect();
+        let now = (r.origin.y.max(0.0), r.size.height);
+        if now != last.get() && now.1 > 0.0 {
+            last.set(now);
+            emit(UiEvent::ViewportChanged { id, offset: now.0, height: now.1 });
+        }
+    });
+    let center = NSNotificationCenter::defaultCenter();
+    for name in [unsafe { objc2_app_kit::NSViewBoundsDidChangeNotification }, unsafe { objc2_app_kit::NSViewFrameDidChangeNotification }] {
+        let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(name), Some(&clip), None, &block) };
+        // L'observateur vit aussi longtemps que l'application.
+        std::mem::forget(token);
+    }
+}
+
+/// Fait défiler la vue de document jusqu'à `y` (vue retournée).
+pub(crate) fn scroll_to(s: &objc2_app_kit::NSScrollView, y: f64) {
+    let clip = s.contentView();
+    let max = s.documentView().map(|d| (d.frame().size.height - clip.bounds().size.height).max(0.0)).unwrap_or(0.0);
+    clip.scrollToPoint(objc2_foundation::NSPoint::new(0.0, y.clamp(0.0, max)));
+    s.reflectScrolledClipView(&clip);
+}

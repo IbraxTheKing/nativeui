@@ -74,6 +74,34 @@ impl<T: Clone + 'static> ListModel<T> {
         self.inner.changed.emit(&ListChange::Inserted { index, count: 1 });
     }
 
+    /// Insère plusieurs éléments à `index` : un seul `Inserted`.
+    pub fn insert_many(&self, index: usize, items: Vec<T>) {
+        if items.is_empty() {
+            return;
+        }
+        let index = index.min(self.len());
+        let count = items.len();
+        self.inner.items.borrow_mut().splice(index..index, items);
+        self.inner.changed.emit(&ListChange::Inserted { index, count });
+    }
+
+    /// Ajoute plusieurs éléments à la fin : un seul `Inserted`.
+    pub fn extend(&self, items: Vec<T>) {
+        self.insert_many(self.len(), items);
+    }
+
+    /// Supprime `range` (bornée à la longueur) : un seul `Removed`.
+    pub fn remove_range(&self, range: std::ops::Range<usize>) -> Vec<T> {
+        let len = self.len();
+        let (start, end) = (range.start.min(len), range.end.min(len));
+        if start >= end {
+            return Vec::new();
+        }
+        let out: Vec<T> = self.inner.items.borrow_mut().drain(start..end).collect();
+        self.inner.changed.emit(&ListChange::Removed { index: start, count: end - start });
+        out
+    }
+
     pub fn remove(&self, index: usize) -> Option<T> {
         if index >= self.len() {
             return None;
@@ -97,23 +125,27 @@ impl<T: Clone + 'static> ListModel<T> {
         }
     }
 
-    /// Supprime les éléments ne satisfaisant pas `keep` (émet un `Removed`
-    /// par bloc, de la fin vers le début).
+    /// Supprime les éléments ne satisfaisant pas `keep` : un `Removed` par
+    /// bloc d'éléments consécutifs, de la fin vers le début.
     pub fn retain(&self, mut keep: impl FnMut(&T) -> bool) {
-        let mut i = self.len();
-        while i > 0 {
-            i -= 1;
-            let k = keep(&self.inner.items.borrow()[i]);
-            if !k {
-                self.remove(i);
+        let flags: Vec<bool> = self.inner.items.borrow().iter().map(&mut keep).collect();
+        let mut end = flags.len();
+        while end > 0 {
+            if flags[end - 1] {
+                end -= 1;
+                continue;
             }
+            let mut start = end - 1;
+            while start > 0 && !flags[start - 1] {
+                start -= 1;
+            }
+            self.remove_range(start..end);
+            end = start;
         }
     }
 
     pub fn truncate(&self, len: usize) {
-        while self.len() > len {
-            self.remove(self.len() - 1);
-        }
+        self.remove_range(len..self.len());
     }
 
     pub fn replace_all(&self, items: Vec<T>) {
@@ -152,6 +184,31 @@ mod tests {
                 ListChange::Removed { index: 3, count: 1 },
                 ListChange::Removed { index: 1, count: 1 },
                 ListChange::Changed { index: 0 },
+            ]
+        );
+    }
+
+    #[test]
+    fn bulk_operations_emit_one_change_per_block() {
+        let m = ListModel::from_vec((0..10).collect::<Vec<_>>());
+        let log = Rc::new(RefCell::new(Vec::new()));
+        let l = log.clone();
+        m.changed().connect(move |c| l.borrow_mut().push(*c));
+        m.retain(|v| !(2..5).contains(v) && *v != 7);
+        m.extend(vec![10, 11]);
+        m.insert_many(1, vec![100, 101, 102]);
+        assert_eq!(m.remove_range(0..2), vec![0, 100]);
+        m.truncate(3);
+        assert_eq!(m.to_vec(), vec![101, 102, 1]);
+        assert_eq!(
+            *log.borrow(),
+            vec![
+                ListChange::Removed { index: 7, count: 1 },
+                ListChange::Removed { index: 2, count: 3 },
+                ListChange::Inserted { index: 6, count: 2 },
+                ListChange::Inserted { index: 1, count: 3 },
+                ListChange::Removed { index: 0, count: 2 },
+                ListChange::Removed { index: 3, count: 6 },
             ]
         );
     }

@@ -40,6 +40,7 @@ pub mod markdown;
 pub mod markup;
 pub mod system;
 mod timer;
+mod virtual_list;
 mod widget;
 mod widgets;
 mod workbench;
@@ -55,6 +56,7 @@ pub use containers::{Action, Card, MainWindow, ScrollArea, StackedWidget};
 pub use inputs::{ComboBox, ImageView, ListWidget, SegmentedControl, TextEdit};
 pub use layout::{GridLayout, HBoxLayout, VBoxLayout};
 pub use list_view::ListView;
+pub use virtual_list::{RowState, VirtualListView};
 pub use timer::Timer;
 pub use widget::{Widget, WidgetExt};
 pub use markup::{AnyWidget, View};
@@ -63,7 +65,7 @@ pub use workbench::{Menu, Splitter, TabWidget};
 pub use markdown::Markdown;
 pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, RichText, Separator, Switch};
 
-pub use nativeui_core::{channel, Connection, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
+pub use nativeui_core::{batch_channel, bounded_channel, channel, latest_channel, Connection, TrySendError, MAX_PER_WAKE, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
 pub use nativeui_platform::{
     Align, ButtonStyle, CanvasAppearance, CanvasFont, CanvasMetrics, Capabilities, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent,
     Modifiers, MouseButton, PointerEvent, PointerPhase, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,

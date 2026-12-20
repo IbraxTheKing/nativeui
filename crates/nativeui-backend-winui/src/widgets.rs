@@ -85,6 +85,8 @@ pub(crate) struct Entry {
     /// Glisser-déposer installé, suivi de la fin installé.
     drops: bool,
     follows: bool,
+    /// `Prop::ReportViewport` installé.
+    reports_viewport: bool,
     pub(crate) _revokers: Vec<EventRevoker>,
     /// Identifiant du widget (renseigné à la création).
     pub(crate) self_id: WidgetId,
@@ -131,6 +133,7 @@ impl Entry {
             canvas: None,
             drops: false,
             follows: false,
+            reports_viewport: false,
             _revokers: Vec::new(),
             self_id: WidgetId(0),
             extra: None,
@@ -1139,6 +1142,19 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             let list = el.cast::<ListView>().ok();
             let r = crate::dnd::install(&el, id, list.as_ref())?;
             e._revokers.extend(r);
+        }
+        Prop::ReportViewport(true) if !e.reports_viewport => {
+            if let Some(s) = e.scroll.clone() {
+                e.reports_viewport = true;
+                let r = crate::dnd::report_viewport(&s, id)?;
+                e._revokers.extend(r);
+            }
+        }
+        Prop::ReportViewport(_) => {}
+        Prop::ScrollOffset(y) if e.scroll.is_some() => {
+            if let Some(s) = &e.scroll {
+                s.cast::<IScrollViewer>()?.ScrollToVerticalOffset(y.max(0.0))?;
+            }
         }
         Prop::FollowEnd(true) if !e.follows => {
             if let Some(s) = e.scroll.clone() {

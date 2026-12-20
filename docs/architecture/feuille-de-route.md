@@ -27,11 +27,14 @@ Avancement des six phases de la [fiche d'évolution](fiche-evolution.md).
 
 ## Phase 2 — Performance et robustesse
 
-- ☐ Véritable virtualisation de `ListView` (modèle / délégué / virtualiseur / conteneur, recyclage).
-- ☐ Préparer la virtualisation de `TreeView`.
-- ☐ Améliorer le traitement des événements.
-- ☐ Canaux bornés, « dernière valeur » et par lots, backpressure.
-- ☐ Grandes collections, mises à jour incrémentales (`Reset` sans tout recréer).
+Détails : [canaux-et-listes.md](canaux-et-listes.md).
+
+- ✅ Véritable virtualisation : `VirtualListView` (modèle / délégué / virtualiseur / conteneur), lignes créées à la demande et recyclées, sélection préservée, `scroll_to`. Défilement signalé par les trois backends (`ViewportChanged`, `ScrollOffset`).
+- ◐ Préparer la virtualisation de `TreeView` : conception écrite (arbre aplati sur `VirtualListView`) ; implémentation à venir.
+- ✅ Traitement des événements : un seul réveil en attente par canal, au plus 256 valeurs par réveil.
+- ✅ Canaux bornés (backpressure, `try_send`), « dernière valeur » et par lots ; garanties d'ordre et de livraison documentées.
+- ✅ Grandes collections : `ListModel` groupe ses changements (`insert_many`, `extend`, `remove_range`, `retain` par blocs).
+- ◐ Mises à jour incrémentales : `Reset` et `Changed` ne relient que le nécessaire (`VirtualListView`, `ListView::with_binder`). Reste : `ItemList` et `Tree` natifs, qui reçoivent encore toutes leurs lignes.
 
 ## Phase 3 — Qualité multiplateforme
 

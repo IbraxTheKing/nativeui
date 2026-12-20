@@ -107,6 +107,23 @@ pub(crate) fn follow_end(s: &gtk::ScrolledWindow) {
     });
 }
 
+/// Signale la partie visible (`UiEvent::ViewportChanged`) quand le
+/// décalage ou la hauteur visible changent.
+pub(crate) fn report_viewport(s: &gtk::ScrolledWindow, id: WidgetId, emit: Rc<dyn Fn(UiEvent)>) {
+    let adj = s.vadjustment();
+    let last = Rc::new(Cell::new((f64::NAN, f64::NAN)));
+    let send = move |a: &gtk::Adjustment| {
+        let now = (a.value(), a.page_size());
+        if now != last.get() && now.1 > 0.0 {
+            last.set(now);
+            emit(UiEvent::ViewportChanged { id, offset: now.0, height: now.1 });
+        }
+    };
+    let s2 = send.clone();
+    adj.connect_value_changed(move |a| s2(a));
+    adj.connect_changed(move |a| send(a));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

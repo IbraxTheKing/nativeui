@@ -94,6 +94,9 @@ pub enum Capability {
     RichText,
     /// `LifecycleEvent::WindowActivated` émis par le backend.
     WindowFocusEvents,
+    /// `UiEvent::ViewportChanged` et `Prop::ScrollOffset` sur une
+    /// `ScrollArea` (listes virtualisées).
+    ViewportEvents,
     /// `LifecycleEvent::ApplicationSuspended` / `ApplicationResumed`.
     AppSuspendResume,
 
@@ -129,6 +132,7 @@ impl Capability {
         Capability::FileDrop,
         Capability::RichText,
         Capability::WindowFocusEvents,
+        Capability::ViewportEvents,
         Capability::AppSuspendResume,
         Capability::NativeHandles,
     ];

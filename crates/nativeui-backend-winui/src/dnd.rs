@@ -130,6 +130,34 @@ pub(crate) fn install_window(root: &Grid, id: WidgetId) -> Result<()> {
     Ok(())
 }
 
+/// Signale la partie visible du `ScrollViewer` (`UiEvent::ViewportChanged`)
+/// au défilement et au redimensionnement, seulement si elle change.
+pub(crate) fn report_viewport(s: &ScrollViewer, id: WidgetId) -> Result<Vec<EventRevoker>> {
+    let last = Arc::new(std::sync::Mutex::new((f64::NAN, f64::NAN)));
+    let send = move |sv: &IScrollViewer| {
+        let now = (sv.VerticalOffset().unwrap_or(0.0), sv.ViewportHeight().unwrap_or(0.0));
+        let mut l = last.lock().unwrap_or_else(|e| e.into_inner());
+        if now != *l && now.1 > 0.0 {
+            *l = now;
+            drop(l);
+            emit(UiEvent::ViewportChanged { id, offset: now.0, height: now.1 });
+        }
+    };
+    let sv = s.cast::<IScrollViewer>()?;
+    let s1 = send.clone();
+    let viewed = sv.ViewChanged(move |sender, _| {
+        if let Some(sv) = sender.ok().ok().and_then(|s| s.cast::<IScrollViewer>().ok()) {
+            s1(&sv);
+        }
+    })?;
+    let resized = s.cast::<IFrameworkElement>()?.SizeChanged(move |sender, _| {
+        if let Some(sv) = sender.ok().ok().and_then(|s| s.cast::<IScrollViewer>().ok()) {
+            send(&sv);
+        }
+    })?;
+    Ok(vec![viewed, resized])
+}
+
 /// Le `ScrollViewer` revient en bas quand son contenu grandit, tant que
 /// l'utilisateur n'est pas remonté.
 pub(crate) fn follow_end(s: &ScrollViewer) -> Result<Vec<EventRevoker>> {
