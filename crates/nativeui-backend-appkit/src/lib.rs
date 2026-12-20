@@ -708,6 +708,9 @@ impl AppKitBackend {
                     w.set_sidebar_visible(b);
                 }
             }
+            // Pas de bouton ☰ dans la barre de titre sous macOS : la barre
+            // latérale se replie déjà par le geste et le menu Présentation.
+            Prop::SidebarToggle(_) => {}
             Prop::ToolbarActions(a) => {
                 if let Some(w) = win {
                     w.set_actions(&a);
