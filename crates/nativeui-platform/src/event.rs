@@ -71,6 +71,41 @@ pub enum UiEvent {
     TreeExpanded { id: WidgetId, item: u64, expanded: bool },
     /// Apparence du système (cible : [`crate::APP`]).
     Appearance(Appearance),
+    /// Étape du cycle de vie de l'application ou d'une fenêtre (voir
+    /// [`LifecycleEvent`] pour la cible et les garanties).
+    Lifecycle(LifecycleEvent),
+}
+
+/// Cycle de vie (fiche d'évolution, § 11). La sémantique est commune ; qui
+/// l'émet et quand est décrit dans `docs/architecture/cycle-de-vie-et-threads.md`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
+pub enum LifecycleEvent {
+    /// La boucle d'événements tourne : premier événement reçu par
+    /// l'application, une seule fois (émis par `nativeui-core`).
+    ApplicationStarted,
+    /// L'application passe en arrière-plan et peut être tuée sans autre
+    /// préavis (mobile ; [`Capability::AppSuspendResume`](crate::Capability::AppSuspendResume)).
+    ApplicationSuspended,
+    /// Retour au premier plan après `ApplicationSuspended`.
+    ApplicationResumed,
+    /// La boucle d'événements s'est arrêtée ; les widgets existent encore
+    /// pour la dernière fois (enregistrer l'état, libérer les ressources).
+    ApplicationClosing,
+    /// Une fenêtre devient (`true`) ou cesse d'être (`false`) la fenêtre
+    /// active ([`Capability::WindowFocusEvents`](crate::Capability::WindowFocusEvents)).
+    WindowActivated(WidgetId, bool),
+    /// Une vue (page, écran) devient visible (`true`) ou est masquée.
+    ViewVisible(WidgetId, bool),
+}
+
+impl LifecycleEvent {
+    pub fn target(&self) -> WidgetId {
+        match self {
+            LifecycleEvent::WindowActivated(id, _) | LifecycleEvent::ViewVisible(id, _) => *id,
+            _ => APP,
+        }
+    }
 }
 
 /// Cible des événements de l'application (apparence du système).
@@ -107,6 +142,7 @@ impl UiEvent {
             | UiEvent::TreeActivated(id, _) => *id,
             UiEvent::SizeChanged { id, .. } | UiEvent::TreeMoved { id, .. } | UiEvent::TreeExpanded { id, .. } => *id,
             UiEvent::Appearance(_) => APP,
+            UiEvent::Lifecycle(l) => l.target(),
             UiEvent::Resized { window, .. } => *window,
             UiEvent::ContextMenuRequested { id, .. } | UiEvent::FilesDropped { id, .. } | UiEvent::RowDropped { id, .. } => *id,
         }

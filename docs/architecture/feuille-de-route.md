@@ -1,0 +1,74 @@
+# Feuille de route de NativeUI
+
+Avancement des six phases de la [fiche d'évolution](fiche-evolution.md).
+✅ fait · ◐ en partie · ☐ à faire.
+
+## Phase 1 — Stabilisation architecturale (priorité absolue)
+
+- ✅ Revoir le système de capacités : `Capability` (Core / Platform / Native),
+  `Support` (Supported, Partial, Unsupported, NativeOnly), déclarations par
+  backend, `supports` / `support` / `require` / `missing_core`.
+  Voir [capacites.md](capacites.md).
+- ✅ Gestion explicite des fonctionnalités non supportées : `PlatformError`
+  (`Unsupported` / `Failed`) renvoyé par tous les services du système ;
+  propriétés inapplicables signalées (`report_unsupported_prop`,
+  `NATIVEUI_STRICT=1`).
+- ✅ Méthodes par défaut du trait `Backend` : plus aucun no-op silencieux ;
+  `appearance` devient obligatoire ; seule `locale` garde un défaut neutre
+  et documenté.
+- ◐ Stabiliser les contrats entre Core et Platform : contrat écrit dans la
+  documentation du trait `Backend` et testé (`crates/nativeui/tests/contrat.rs`).
+  Reste : versionner le contrat (`Backend` 1.0) une fois les phases 2 et 3
+  passées, car elles le modifieront encore (canaux, accessibilité).
+- ✅ Métadonnées : URL du dépôt dans `Cargo.toml`, héritée par chaque crate.
+- ✅ Garanties de cycle de vie et de thread : [cycle-de-vie-et-threads.md](cycle-de-vie-et-threads.md),
+  `LifecycleEvent`, `Application::lifecycle()` ; `Platform::Android` et
+  `Platform::IOS` réservés ; `Validation` (§ 12.1) déclarée par chaque backend.
+
+## Phase 2 — Performance et robustesse
+
+- ☐ Véritable virtualisation de `ListView` (modèle / délégué / virtualiseur / conteneur, recyclage).
+- ☐ Préparer la virtualisation de `TreeView`.
+- ☐ Améliorer le traitement des événements.
+- ☐ Canaux bornés, « dernière valeur » et par lots, backpressure.
+- ☐ Grandes collections, mises à jour incrémentales (`Reset` sans tout recréer).
+
+## Phase 3 — Qualité multiplateforme
+
+- ☐ Modulariser les gros fichiers des backends (`lib.rs` GTK et AppKit, `widgets.rs` WinUI…).
+- ☐ Contrats d'accessibilité, puis ponts natifs (AT-SPI, UI Automation, NSAccessibility).
+- ☐ Suite de conformité commune à tous les backends.
+- ☐ Validation réelle de chaque backend sur son système.
+- ☐ CI multiplateforme (le dépôt n'a pas encore de workflow).
+
+## Phase 4 — Extensions et composants avancés
+
+- ☐ API des extensions natives (`Capability::NativeHandles`).
+- ☐ Améliorer `Canvas`.
+- ☐ `CodeEditorView` indépendant de `Canvas`.
+- ☐ Stabiliser les API de modèles et de vues.
+- ☐ Documenter les extensions natives.
+
+## Phase 5 — Préparation mobile
+
+- ☐ Abstractions de navigation, de cycle de vie mobile, d'interactions tactiles.
+- ☐ Clavier virtuel, IME, safe areas.
+- ☐ Contrats d'intégration Android et iOS.
+
+## Phase 6 — Développement mobile
+
+- ☐ `nativeui-backend-android` (NDK, JNI), `nativeui-backend-uikit`, `nativeui-mobile`.
+- ☐ Validation sur appareils réels.
+
+## Changements incompatibles (phase 1)
+
+Pour les applications (EuropaIDE, ThermoBox) :
+
+| Avant | Après |
+|---|---|
+| `system::move_to_trash`, `reveal_in_file_manager`, `Application::open_url`, `MainWindow::grab` → `Result<(), String>` | `PlatformResult<()>` (`PlatformError` implémente `Display` et `Error`) |
+| `system::show_dialog`, `show_file_dialog`, `ask_text`, `confirm`, `Application::pick_file`, `save_file` → `()` | `PlatformResult<()>` ; en cas d'`Err`, le callback n'est jamais appelé |
+| `clipboard::set_text`, `clipboard::request_text`, `Application::set_clipboard_text`, `Application::notify` → `()` | `PlatformResult<()>` |
+| `Widget::bounds()` → `Option<Rect>` | `PlatformResult<Option<Rect>>` |
+| `Capabilities { … }` (littéral) | deux champs en plus (`features`, `validation`) ; préférer `Capabilities::new(…).with(…)` |
+| Backends tiers : `Backend::appearance` avait un défaut | obligatoire ; les services renvoient `PlatformResult` |

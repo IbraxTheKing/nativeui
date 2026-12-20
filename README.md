@@ -69,6 +69,16 @@ widgets et remontent des `UiEvent`. Un backend ne connaît que les contrats.
 Un événement natif émis *pendant* l'application d'une mutation est différé
 à la boucle suivante : jamais de ré-entrance dans la couche métier.
 
+### Capacités, erreurs explicites, cycle de vie
+
+Aucune fonctionnalité indisponible n'est ignorée en silence : chaque backend
+déclare ses capacités (`app.capabilities().supports(Capability::NativeBlur)`),
+les services du système renvoient `PlatformResult` (`Unsupported` ou
+`Failed`), et une propriété inapplicable est signalée
+(`NATIVEUI_STRICT=1` pour en faire une erreur). Voir
+[docs/architecture](docs/architecture/) : fiche d'évolution, feuille de
+route, capacités, cycle de vie et threads.
+
 Projets construits avec NativeUI : [`nativeui-designer`](../nativeui-designer)
 (créateur de fenêtres) et [`thermobox-native`](../thermobox-native).
 

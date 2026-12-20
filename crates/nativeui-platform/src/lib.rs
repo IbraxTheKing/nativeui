@@ -18,6 +18,7 @@
 mod backend;
 mod canvas;
 mod capabilities;
+mod diagnostics;
 mod dialog;
 mod drawing;
 mod event;
@@ -28,6 +29,7 @@ mod material;
 mod menu;
 mod mutation;
 mod navigation;
+pub mod support;
 mod types;
 
 pub use backend::{Backend, Dispatcher, EventSink, TimerToken};
@@ -35,9 +37,11 @@ pub use canvas::{
     CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase,
 };
 pub use capabilities::{Capabilities, OsVersion, Platform};
+pub use diagnostics::{prop_name, report_unsupported, report_unsupported_capability, report_unsupported_prop, strict_mode, unsupported_reports};
+pub use support::{Capability, CapabilityTier, PlatformError, PlatformResult, Support, Unsupported, Validation};
 pub use drawing::{Drawing, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, Point, Rect, Stroke, TextAlign, TextBaseline};
 pub use dialog::{ButtonRole, Dialog, DialogButton, DialogInput, DialogKind, DialogResponse, FileDialog, FileDialogMode};
-pub use event::{UiEvent, APP};
+pub use event::{LifecycleEvent, UiEvent, APP};
 pub use icon::{StandardIcon, ICON_FONT, ICON_FONT_FAMILY};
 pub use look::{app_fonts, font_family_name, icon_set, look, set_look, IconSet, Look};
 pub use interaction::{Appearance, ContentButton, Easing, FileFilter, StackTransition, TreeItem};

@@ -4,7 +4,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use crate::{Appearance, Capabilities, Color, ColorScheme, Dialog, DialogResponse, FileDialog, Mutation, Rect, UiEvent, WidgetId};
+use crate::{
+    Appearance, Capabilities, Capability, Color, ColorScheme, Dialog, DialogResponse, FileDialog, Mutation, PlatformError, PlatformResult, Rect, UiEvent,
+    Unsupported, WidgetId,
+};
 
 /// Callback installé par la couche métier pour recevoir les événements.
 pub type EventSink = Rc<dyn Fn(UiEvent)>;
@@ -19,9 +22,26 @@ pub trait Dispatcher: Send + Sync {
 
 /// Backend natif (couche d'accès au système).
 ///
-/// Toutes les méthodes sont appelées **sur le thread UI**.
+/// # Contrat
+///
+/// - **Thread** : toutes les méthodes sont appelées **sur le thread UI**
+///   (celui qui a créé le backend), jamais en parallèle. Le seul point
+///   d'entrée depuis un autre thread est le [`Dispatcher`].
+/// - **Callbacks** : un callback (`done`, `callback`) est appelé sur le
+///   thread UI, au plus une fois, et jamais pendant l'appel qui l'a reçu
+///   (sauf `request_clipboard_text`, qui peut répondre tout de suite).
+///   Quand la méthode renvoie `Err`, le callback n'est **jamais** appelé.
+/// - **Aucune dégradation silencieuse** : une fonction que le backend ne
+///   fournit pas renvoie [`PlatformError::Unsupported`] et la capacité
+///   correspondante n'est pas déclarée dans [`Backend::capabilities`]. Les
+///   implémentations par défaut ci-dessous font exactement cela ; une
+///   mutation inapplicable est signalée par
+///   [`report_unsupported_prop`](crate::report_unsupported_prop).
+/// - **Cycle de vie** : voir `docs/architecture/cycle-de-vie-et-threads.md`.
 pub trait Backend {
-    /// Ce que la plateforme sait faire (matériaux, version de l'OS…).
+    /// Ce que la plateforme sait faire (matériaux, version de l'OS,
+    /// fonctionnalités, niveau de validation). Doit être cohérent avec les
+    /// méthodes : une capacité déclarée disponible ne renvoie pas `Unsupported`.
     fn capabilities(&self) -> Capabilities;
 
     /// Installé une fois par la couche métier, avant toute mutation.
@@ -43,65 +63,82 @@ pub trait Backend {
 
     fn dispatcher(&self) -> Arc<dyn Dispatcher>;
 
-    /// Rend le contenu d'une fenêtre dans un PNG (QWidget::grab).
-    fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String>;
+    /// Thème affiché, accent et préférences d'accessibilité du système. Les
+    /// changements arrivent par `UiEvent::Appearance` (cible `APP`).
+    /// Capacité Core : pas d'implémentation par défaut.
+    fn appearance(&self) -> Appearance;
 
-    /// Place du texte dans le presse-papiers du système.
-    fn set_clipboard_text(&self, _text: &str) {}
+    /// Rend le contenu d'une fenêtre dans un PNG ([`Capability::WindowCapture`]).
+    fn grab_to_png(&self, _window: WidgetId, _path: &Path) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::WindowCapture, "Backend::grab_to_png"))
+    }
 
-    /// Lit le texte du presse-papiers ; `callback` est appelé sur le thread UI,
-    /// éventuellement plus tard (lecture asynchrone sous GNOME et Windows).
-    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
-        callback(None)
+    /// Place du texte dans le presse-papiers du système ([`Capability::ClipboardWrite`]).
+    fn set_clipboard_text(&self, _text: &str) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::ClipboardWrite, "Backend::set_clipboard_text"))
+    }
+
+    /// Lit le texte du presse-papiers ([`Capability::ClipboardRead`]) ;
+    /// `callback` est appelé sur le thread UI, éventuellement plus tard
+    /// (lecture asynchrone sous GNOME et Windows). `Some("")` et `None`
+    /// (presse-papiers vide ou sans texte) sont des réponses normales.
+    fn request_clipboard_text(&self, _callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::ClipboardRead, "Backend::request_clipboard_text"))
     }
 
     /// Affiche un dialogue modal attaché à `parent` (fenêtre) ; `done` est
     /// appelé sur le thread UI une fois le dialogue fermé, jamais pendant
-    /// l'appel (les backends natifs sont asynchrones).
-    fn show_dialog(&self, _parent: Option<WidgetId>, _dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
-        done(DialogResponse::default())
+    /// l'appel (les backends natifs sont asynchrones). [`Capability::MessageDialogs`]
+    fn show_dialog(&self, _parent: Option<WidgetId>, _dialog: Dialog, _done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::MessageDialogs, "Backend::show_dialog"))
     }
 
     /// Sélecteur de fichiers ou de dossiers ; `done` reçoit les chemins
-    /// choisis (vide si l'utilisateur renonce).
-    fn show_file_dialog(&self, _parent: Option<WidgetId>, _dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
-        done(Vec::new())
+    /// choisis (vide si l'utilisateur renonce). [`Capability::FileDialogs`]
+    fn show_file_dialog(&self, _parent: Option<WidgetId>, _dialog: FileDialog, _done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::FileDialogs, "Backend::show_file_dialog"))
     }
 
     /// Met un fichier ou un dossier à la corbeille du système (récupérable).
-    fn move_to_trash(&self, _path: &Path) -> Result<(), String> {
-        Err("corbeille indisponible sur cette plateforme".into())
+    /// [`Capability::Trash`]
+    fn move_to_trash(&self, _path: &Path) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::Trash, "Backend::move_to_trash"))
     }
 
     /// Montre le fichier dans le gestionnaire de fichiers (Explorateur,
-    /// Finder, Fichiers).
-    fn reveal_in_file_manager(&self, _path: &Path) -> Result<(), String> {
-        Err("gestionnaire de fichiers indisponible".into())
+    /// Finder, Fichiers). [`Capability::RevealInFileManager`]
+    fn reveal_in_file_manager(&self, _path: &Path) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::RevealInFileManager, "Backend::reveal_in_file_manager"))
     }
 
-    // ── Services ajoutés (ThermoBox) ──
-
-    /// Thème affiché, accent et préférences d'accessibilité du système. Les
-    /// changements arrivent par `UiEvent::Appearance` (cible `APP`).
-    fn appearance(&self) -> Appearance {
-        Appearance::default()
-    }
-
-    /// Rectangle d'un widget dans sa fenêtre (pixels logiques), s'il est affiché.
-    fn bounds(&self, _id: WidgetId) -> Option<Rect> {
-        None
+    /// Rectangle d'un widget dans sa fenêtre (pixels logiques) :
+    /// `Ok(None)` si le widget n'est pas affiché. [`Capability::WidgetBounds`]
+    fn bounds(&self, _id: WidgetId) -> PlatformResult<Option<Rect>> {
+        Err(self.unsupported(Capability::WidgetBounds, "Backend::bounds"))
     }
 
     /// Ouvre une adresse dans l'application par défaut (navigateur…).
-    fn open_uri(&self, _uri: &str) -> Result<(), String> {
-        Err("non disponible".into())
+    /// [`Capability::OpenUri`]
+    fn open_uri(&self, _uri: &str) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::OpenUri, "Backend::open_uri"))
     }
 
     /// Notification du système (centre de notifications).
-    fn notify(&self, _title: &str, _body: &str) {}
+    /// [`Capability::SystemNotifications`]
+    fn notify(&self, _title: &str, _body: &str) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::SystemNotifications, "Backend::notify"))
+    }
 
     /// Langue préférée du système (« fr-FR », « en-US »).
+    ///
+    /// Implémentation par défaut neutre et documentée : variable `LANG`,
+    /// sinon « en ».
     fn locale(&self) -> String {
-        std::env::var("LANG").unwrap_or_else(|_| "en".into())
+        std::env::var("LANG").ok().and_then(|l| l.split('.').next().map(|s| s.replace('_', "-"))).filter(|l| !l.is_empty() && l != "C" && l != "POSIX").unwrap_or_else(|| "en".into())
+    }
+
+    /// Erreur « non pris en charge » de ce backend pour `capability`.
+    fn unsupported(&self, capability: Capability, what: &'static str) -> PlatformError {
+        PlatformError::Unsupported(Unsupported::new(self.capabilities().platform, capability, what))
     }
 }

@@ -260,10 +260,10 @@ fn canvas_draws_once_and_routes_input() {
     assert_eq!(canvas.metrics().line_height, 18.0);
     assert!(canvas.has_focus());
 
-    clipboard::set_text("copié");
+    clipboard::set_text("copié").unwrap();
     let got = std::rc::Rc::new(std::cell::RefCell::new(None));
     let g = got.clone();
-    clipboard::request_text(move |t| *g.borrow_mut() = t);
+    clipboard::request_text(move |t| *g.borrow_mut() = t).unwrap();
     assert_eq!(got.borrow().as_deref(), Some("copié"));
     let _ = WidgetKind::Canvas;
 }
@@ -300,7 +300,7 @@ fn context_menu_dialogs_and_close_guard() {
     // Dialogue avec saisie.
     let got = Rc::new(RefCell::new(None));
     let g = got.clone();
-    system::ask_text(Some(&window), "Renommer", "", "OK", DialogInput { text: "a.txt".into(), ..Default::default() }, move |t| *g.borrow_mut() = Some(t));
+    system::ask_text(Some(&window), "Renommer", "", "OK", DialogInput { text: "a.txt".into(), ..Default::default() }, move |t| *g.borrow_mut() = Some(t)).unwrap();
     assert!(b.answer_dialog(Some(0), "b.txt"));
     assert_eq!(*got.borrow(), Some(Some("b.txt".to_string())));
 

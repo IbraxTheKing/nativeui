@@ -1118,10 +1118,10 @@ pub(crate) fn open_uri(uri: &str) -> Result<(), String> {
 
 /// Centre de notifications : `osascript` (fonctionne aussi hors paquet
 /// `.app`, contrairement à `UNUserNotificationCenter`).
-pub(crate) fn notify(title: &str, body: &str) {
+pub(crate) fn notify(title: &str, body: &str) -> std::io::Result<()> {
     let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
     let script = format!("display notification \"{}\" with title \"{}\"", q(body), q(title));
-    let _ = std::process::Command::new("osascript").arg("-e").arg(script).spawn();
+    std::process::Command::new("osascript").arg("-e").arg(script).spawn().map(drop)
 }
 
 pub(crate) fn locale() -> String {

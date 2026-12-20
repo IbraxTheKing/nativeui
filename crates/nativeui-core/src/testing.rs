@@ -101,29 +101,33 @@ impl Backend for RecordingBackend {
     fn dispatcher(&self) -> Arc<dyn Dispatcher> {
         Arc::new(NoopDispatcher)
     }
-    fn grab_to_png(&self, _: WidgetId, _: &Path) -> Result<(), String> {
-        Err("headless".into())
+    fn appearance(&self) -> Appearance {
+        Appearance::default()
     }
-    fn set_clipboard_text(&self, text: &str) {
+    fn set_clipboard_text(&self, text: &str) -> PlatformResult<()> {
         *self.clipboard.borrow_mut() = Some(text.into());
+        Ok(())
     }
-    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
         let text = self.clipboard.borrow().clone();
-        callback(text)
+        callback(text);
+        Ok(())
     }
-    fn show_dialog(&self, _parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
+    fn show_dialog(&self, _parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
         self.dialogs.borrow_mut().push((dialog, done));
+        Ok(())
     }
-    fn show_file_dialog(&self, _parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+    fn show_file_dialog(&self, _parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         self.file_dialogs.borrow_mut().push((dialog, done));
+        Ok(())
     }
-    fn move_to_trash(&self, path: &Path) -> Result<(), String> {
+    fn move_to_trash(&self, path: &Path) -> PlatformResult<()> {
         let r = if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
-        r.map_err(|e| e.to_string())?;
+        r?;
         self.trashed.borrow_mut().push(path.to_path_buf());
         Ok(())
     }
-    fn reveal_in_file_manager(&self, _path: &Path) -> Result<(), String> {
+    fn reveal_in_file_manager(&self, _path: &Path) -> PlatformResult<()> {
         Ok(())
     }
 }
@@ -132,8 +136,17 @@ impl Backend for RecordingBackend {
 /// règle de résolution des matériaux).
 pub mod presets {
     use nativeui_platform::{
-        Capabilities, GlassStyle, NativeMaterial as N, OsVersion, Platform, SidebarCollapse, VibrancyKind as V,
+        Capabilities, Capability as C, GlassStyle, NativeMaterial as N, OsVersion, Platform, SidebarCollapse, Support, Validation, VibrancyKind as V,
     };
+    use std::collections::BTreeMap;
+
+    /// Fonctionnalités que [`RecordingBackend`](super::RecordingBackend) simule.
+    pub fn headless_features() -> BTreeMap<C, Support> {
+        [C::Widgets, C::Windows, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager]
+            .into_iter()
+            .map(|c| (c, Support::Supported))
+            .collect()
+    }
 
     pub fn macos26() -> Capabilities {
         let all = vec![
@@ -152,6 +165,8 @@ pub mod presets {
             window_materials: all.clone(),
             surface_materials: all,
             sidebar_collapse: SidebarCollapse::Hide,
+            features: headless_features(),
+            validation: Validation::Conformance,
         }
     }
 
@@ -170,6 +185,8 @@ pub mod presets {
             window_materials: all.clone(),
             surface_materials: all,
             sidebar_collapse: SidebarCollapse::Hide,
+            features: headless_features(),
+            validation: Validation::Conformance,
         }
     }
 
@@ -181,6 +198,8 @@ pub mod presets {
             window_materials: vec![N::Mica, N::MicaAlt, N::Acrylic],
             surface_materials: vec![N::Acrylic, N::MicaAlt],
             sidebar_collapse: SidebarCollapse::Compact,
+            features: headless_features(),
+            validation: Validation::Conformance,
         }
     }
 
@@ -192,6 +211,8 @@ pub mod presets {
             window_materials: vec![N::Acrylic],
             surface_materials: vec![N::Acrylic],
             sidebar_collapse: SidebarCollapse::Compact,
+            features: headless_features(),
+            validation: Validation::Conformance,
         }
     }
 
@@ -203,6 +224,8 @@ pub mod presets {
             window_materials: vec![],
             surface_materials: vec![],
             sidebar_collapse: SidebarCollapse::Hide,
+            features: headless_features(),
+            validation: Validation::Conformance,
         }
     }
 }

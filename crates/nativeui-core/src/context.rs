@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use nativeui_platform::{
-    Appearance, Backend, Capabilities, Color, ColorScheme, Dispatcher, Mutation, NativeMaterial, Prop, Rect,
+    Appearance, Backend, Capabilities, Color, ColorScheme, Dispatcher, LifecycleEvent, Mutation, NativeMaterial, PlatformResult, Prop, Rect,
     TimerToken, UiEvent, WidgetId, WidgetKind, APP,
 };
 
@@ -672,8 +672,23 @@ impl Context {
         self.inner.backend.set_accent_color(color);
     }
 
+    /// Lance la boucle d'événements et encadre-la par
+    /// `LifecycleEvent::ApplicationStarted` (premier tour de boucle) et
+    /// `LifecycleEvent::ApplicationClosing` (boucle arrêtée, widgets encore
+    /// présents).
     pub fn run(&self) {
+        let weak = Rc::downgrade(&self.inner);
+        self.inner.backend.start_timer(
+            0,
+            Box::new(move || {
+                if let Some(inner) = weak.upgrade() {
+                    Context { inner }.dispatch(UiEvent::Lifecycle(LifecycleEvent::ApplicationStarted));
+                }
+                false
+            }),
+        );
         self.inner.backend.run();
+        self.dispatch(UiEvent::Lifecycle(LifecycleEvent::ApplicationClosing));
     }
 
     pub fn quit(&self) {
@@ -692,7 +707,7 @@ impl Context {
         self.inner.backend.dispatcher()
     }
 
-    pub fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
+    pub fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {
         self.inner.backend.grab_to_png(window, path)
     }
 
@@ -702,16 +717,18 @@ impl Context {
         self.inner.appearance.get()
     }
 
-    pub fn bounds(&self, id: WidgetId) -> Option<Rect> {
+    /// `Ok(None)` : widget non affiché ; `Err` : le backend ne sait pas
+    /// mesurer ses widgets ([`Capability::WidgetBounds`](nativeui_platform::Capability::WidgetBounds)).
+    pub fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {
         self.inner.backend.bounds(id)
     }
 
-    pub fn open_uri(&self, uri: &str) -> Result<(), String> {
+    pub fn open_uri(&self, uri: &str) -> PlatformResult<()> {
         self.inner.backend.open_uri(uri)
     }
 
-    pub fn notify(&self, title: &str, body: &str) {
-        self.inner.backend.notify(title, body);
+    pub fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {
+        self.inner.backend.notify(title, body)
     }
 
     pub fn locale(&self) -> String {

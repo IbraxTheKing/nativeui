@@ -246,15 +246,17 @@ impl_widget!(Canvas);
 
 /// Presse-papiers du système (texte).
 pub mod clipboard {
+    use nativeui_platform::PlatformResult;
+
     use crate::widget::ctx;
 
-    pub fn set_text(text: &str) {
-        ctx().backend().set_clipboard_text(text);
+    pub fn set_text(text: &str) -> PlatformResult<()> {
+        ctx().backend().set_clipboard_text(text)
     }
 
     /// Lit le texte ; `callback` peut être appelé plus tard (lecture
-    /// asynchrone sous GNOME et Windows).
-    pub fn request_text(callback: impl FnOnce(Option<String>) + 'static) {
-        ctx().backend().request_clipboard_text(Box::new(callback));
+    /// asynchrone sous GNOME et Windows), jamais si la fonction renvoie `Err`.
+    pub fn request_text(callback: impl FnOnce(Option<String>) + 'static) -> PlatformResult<()> {
+        ctx().backend().request_clipboard_text(Box::new(callback))
     }
 }
