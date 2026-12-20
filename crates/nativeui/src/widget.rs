@@ -157,7 +157,9 @@ pub trait WidgetExt: Widget {
         ctx().set(self.widget_id(), Prop::Focus);
     }
     /// Rectangle du widget dans sa fenêtre, s'il est affiché.
-    fn bounds(&self) -> Option<Rect> {
+    /// `Ok(None)` : widget non affiché ; `Err` : le backend ne sait pas
+    /// mesurer ses widgets ([`Capability::WidgetBounds`](nativeui_platform::Capability::WidgetBounds)).
+    fn bounds(&self) -> nativeui_platform::PlatformResult<Option<Rect>> {
         ctx().bounds(self.widget_id())
     }
     /// Menu contextuel natif (clic droit, appui long, touche Menu).

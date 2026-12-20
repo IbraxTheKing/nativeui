@@ -41,6 +41,7 @@ use nativeui_platform::{
     Margins, Menu, MenuEntry, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, SplitPane, TabItem, TextStyle,
     TimerToken, Tone, UiEvent, VibrancyKind, WidgetId, WidgetKind,
 };
+use nativeui_platform::{Capability as C, PlatformResult, Support, Validation};
 
 use classes::{FlippedView, Target, TextDelegate};
 use util::{activate, color, deactivate, macos_major, ns, pin_edges, tone_color};
@@ -1469,24 +1470,26 @@ impl Backend for AppKitBackend {
         more::appearance(&self.app)
     }
 
-    fn open_uri(&self, uri: &str) -> Result<(), String> {
-        more::open_uri(uri)
+    fn open_uri(&self, uri: &str) -> PlatformResult<()> {
+        Ok(more::open_uri(uri)?)
     }
 
-    fn notify(&self, title: &str, body: &str) {
-        more::notify(title, body);
+    fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {
+        Ok(more::notify(title, body)?)
     }
 
     fn locale(&self) -> String {
         more::locale()
     }
 
-    fn set_clipboard_text(&self, text: &str) {
+    fn set_clipboard_text(&self, text: &str) -> PlatformResult<()> {
         canvas::clipboard_set(text);
+        Ok(())
     }
 
-    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
-        callback(canvas::clipboard_get())
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
+        callback(canvas::clipboard_get());
+        Ok(())
     }
 
     fn capabilities(&self) -> Capabilities {
@@ -1512,7 +1515,34 @@ impl Backend for AppKitBackend {
             window_materials: vec![],
             surface_materials: surface,
             sidebar_collapse: SidebarCollapse::Hide,
+            features: Default::default(),
+            // Compilé en CI ; pas encore lancé sur un Mac.
+            validation: Validation::Compiles,
         }
+        .with_supported(&[
+            C::Widgets,
+            C::Windows,
+            C::MessageDialogs,
+            C::FileDialogs,
+            C::ClipboardWrite,
+            C::ClipboardRead,
+            C::OpenUri,
+            C::SystemAppearance,
+            C::Timers,
+            C::Canvas,
+            C::NativeBlur,
+            C::SystemNotifications,
+            C::Trash,
+            C::RevealInFileManager,
+            C::WindowCapture,
+            C::AdaptiveSidebar,
+            C::ContextMenus,
+            C::FileDrop,
+            C::RichText,
+        ])
+        .with(C::CanvasIme, Support::partial("texte final seulement : NSTextInputClient non implémenté"))
+        .with(C::NativeAnimations, Support::partial("changement de page instantané (choix volontaire)"))
+        .with(C::WidgetBounds, Support::unsupported("Backend::bounds pas encore implémenté pour AppKit"))
     }
 
     fn set_event_sink(&self, sink: EventSink) {
@@ -1598,20 +1628,22 @@ impl Backend for AppKitBackend {
         }
     }
 
-    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
+    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
         system::show_dialog(self.mtm, self.parent_window(parent), dialog, done);
+        Ok(())
     }
 
-    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         system::show_file_dialog(self.mtm, self.parent_window(parent), dialog, done);
+        Ok(())
     }
 
-    fn move_to_trash(&self, path: &Path) -> Result<(), String> {
-        system::move_to_trash(path)
+    fn move_to_trash(&self, path: &Path) -> PlatformResult<()> {
+        Ok(system::move_to_trash(path)?)
     }
 
-    fn reveal_in_file_manager(&self, path: &Path) -> Result<(), String> {
-        system::reveal(path)
+    fn reveal_in_file_manager(&self, path: &Path) -> PlatformResult<()> {
+        Ok(system::reveal(path)?)
     }
 
     fn start_timer(&self, interval_ms: u64, callback: Box<dyn FnMut() -> bool>) -> TimerToken {
@@ -1643,7 +1675,7 @@ impl Backend for AppKitBackend {
         Arc::new(MainQueue)
     }
 
-    fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
+    fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {
         let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone()).ok_or("fenêtre inconnue")?;
         let content = w.window.contentView().ok_or("pas de contenu")?;
         // La vue de cadre inclut la barre de titre et la toolbar.
@@ -1653,7 +1685,7 @@ impl Backend for AppKitBackend {
         frame.cacheDisplayInRect_toBitmapImageRep(bounds, &rep);
         let data = unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) }
             .ok_or("encodage PNG impossible")?;
-        std::fs::write(path, data.to_vec()).map_err(|e| e.to_string())
+        Ok(std::fs::write(path, data.to_vec())?)
     }
 }
 

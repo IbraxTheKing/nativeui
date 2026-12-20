@@ -709,7 +709,9 @@ impl Markdown {
                     btn.clicked().connect(move |_| {
                         let code = cell.borrow().clone();
                         if id == "copy" {
-                            crate::clipboard::set_text(&code);
+                            if let Err(e) = crate::clipboard::set_text(&code) {
+                                eprintln!("NativeUI : copie impossible : {e}");
+                            }
                         }
                         sig.emit(&(id.clone(), code));
                     });

@@ -579,7 +579,7 @@ impl MainWindow {
     }
 
     /// Capture le contenu de la fenêtre en PNG (`QWidget::grab`).
-    pub fn grab(&self, path: impl AsRef<Path>) -> Result<(), String> {
+    pub fn grab(&self, path: impl AsRef<Path>) -> nativeui_platform::PlatformResult<()> {
         ctx().grab_to_png(self.id, path.as_ref())
     }
 }

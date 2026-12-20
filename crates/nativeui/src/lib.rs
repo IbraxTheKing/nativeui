@@ -75,6 +75,10 @@ pub use nativeui_platform::{
     Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect, StackTransition, Stroke, TextAlign, TextBaseline,
     TextSpan, TreeItem, WidgetId, APP,
 };
+// Capacités, erreurs explicites et cycle de vie (fiche d'évolution, phase 1).
+pub use nativeui_platform::{
+    unsupported_reports, Capability, CapabilityTier, LifecycleEvent, PlatformError, PlatformResult, Support, Unsupported, Validation,
+};
 // Apparence commune à tous les OS (icônes embarquées, polices de l'application).
 pub use nativeui_platform::{set_look, IconSet, Look};
 

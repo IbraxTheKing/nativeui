@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use nativeui_platform::{Prop, WidgetId};
+use nativeui_platform::{PlatformResult, Prop, WidgetId};
 
 pub use nativeui_platform::{
     ButtonRole, Dialog, DialogButton, DialogInput, DialogKind, DialogResponse, FileDialog, FileDialogMode,
@@ -30,8 +30,10 @@ use crate::{Action, Menu};
 
 /// Dialogue modal attaché à la fenêtre `parent` ; `done` est appelé une
 /// fois le dialogue fermé (jamais pendant l'appel).
-pub fn show_dialog(parent: Option<&dyn Widget>, dialog: Dialog, done: impl FnOnce(DialogResponse) + 'static) {
-    ctx().backend().show_dialog(parent.map(|w| w.widget_id()), dialog, Box::new(done));
+///
+/// `Err` : aucun dialogue n'a été ouvert et `done` ne sera jamais appelé.
+pub fn show_dialog(parent: Option<&dyn Widget>, dialog: Dialog, done: impl FnOnce(DialogResponse) + 'static) -> PlatformResult<()> {
+    ctx().backend().show_dialog(parent.map(|w| w.widget_id()), dialog, Box::new(done))
 }
 
 /// Demande un texte (nom de fichier…) : `done` reçoit `Some(texte)` si
@@ -43,7 +45,7 @@ pub fn ask_text(
     accept: &str,
     input: DialogInput,
     done: impl FnOnce(Option<String>) + 'static,
-) {
+) -> PlatformResult<()> {
     let dialog = Dialog {
         kind: DialogKind::Question,
         title: title.into(),
@@ -54,12 +56,12 @@ pub fn ask_text(
         ],
         input: Some(input),
     };
-    show_dialog(parent, dialog, move |r| done((r.button == Some(0)).then_some(r.text)));
+    show_dialog(parent, dialog, move |r| done((r.button == Some(0)).then_some(r.text)))
 }
 
 /// Demande confirmation d'une action destructive : `done(true)` si
 /// l'utilisateur confirme.
-pub fn confirm(parent: Option<&dyn Widget>, title: &str, message: &str, accept: &str, done: impl FnOnce(bool) + 'static) {
+pub fn confirm(parent: Option<&dyn Widget>, title: &str, message: &str, accept: &str, done: impl FnOnce(bool) + 'static) -> PlatformResult<()> {
     let dialog = Dialog {
         kind: DialogKind::Warning,
         title: title.into(),
@@ -70,7 +72,7 @@ pub fn confirm(parent: Option<&dyn Widget>, title: &str, message: &str, accept: 
         ],
         input: None,
     };
-    show_dialog(parent, dialog, move |r| done(r.button == Some(0)));
+    show_dialog(parent, dialog, move |r| done(r.button == Some(0)))
 }
 
 /// Libellé « Annuler » de l'interface.
@@ -79,17 +81,19 @@ pub fn cancel_label() -> &'static str {
 }
 
 /// Sélecteur de fichiers ou de dossiers du système.
-pub fn show_file_dialog(parent: Option<&dyn Widget>, dialog: FileDialog, done: impl FnOnce(Vec<PathBuf>) + 'static) {
-    ctx().backend().show_file_dialog(parent.map(|w| w.widget_id()), dialog, Box::new(done));
+///
+/// `Err` : aucun sélecteur n'a été ouvert et `done` ne sera jamais appelé.
+pub fn show_file_dialog(parent: Option<&dyn Widget>, dialog: FileDialog, done: impl FnOnce(Vec<PathBuf>) + 'static) -> PlatformResult<()> {
+    ctx().backend().show_file_dialog(parent.map(|w| w.widget_id()), dialog, Box::new(done))
 }
 
 /// Met `path` à la corbeille du système.
-pub fn move_to_trash(path: &Path) -> Result<(), String> {
+pub fn move_to_trash(path: &Path) -> PlatformResult<()> {
     ctx().backend().move_to_trash(path)
 }
 
 /// Montre `path` dans le gestionnaire de fichiers de l'OS.
-pub fn reveal_in_file_manager(path: &Path) -> Result<(), String> {
+pub fn reveal_in_file_manager(path: &Path) -> PlatformResult<()> {
     ctx().backend().reveal_in_file_manager(path)
 }
 

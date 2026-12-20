@@ -36,6 +36,8 @@ use nativeui_platform::{
     FileDialog, Margins, Menu, Mutation, Orientation, OsVersion, Platform, Prop, Rect, SidebarCollapse, StackTransition, TextStyle,
     TimerToken, Tone, UiEvent, WidgetId, WidgetKind,
 };
+use nativeui_platform::{Capability as C, PlatformResult, Support, Validation};
+use std::collections::BTreeMap;
 
 use more::Extra;
 
@@ -1177,7 +1179,7 @@ impl GtkBackend {
                     w.grab_focus();
                 }
             },
-            _ => {}
+            other => nativeui_platform::report_unsupported_prop(Platform::Linux, e.kind, &other),
         }
     }
 
@@ -1492,7 +1494,33 @@ impl Backend for GtkBackend {
             window_materials: vec![],
             surface_materials: vec![],
             sidebar_collapse: SidebarCollapse::Hide,
+            features: BTreeMap::new(),
+            validation: Validation::CoreFeatures,
         }
+        .with_supported(&[
+            C::Widgets,
+            C::Windows,
+            C::MessageDialogs,
+            C::FileDialogs,
+            C::ClipboardWrite,
+            C::ClipboardRead,
+            C::OpenUri,
+            C::SystemAppearance,
+            C::Timers,
+            C::Canvas,
+            C::SystemNotifications,
+            C::Trash,
+            C::RevealInFileManager,
+            C::WidgetBounds,
+            C::WindowCapture,
+            C::CanvasIme,
+            C::NativeAnimations,
+            C::AdaptiveSidebar,
+            C::ContextMenus,
+            C::FileDrop,
+            C::RichText,
+        ])
+        .with(C::NativeBlur, Support::unsupported("GNOME ne propose pas de matériau translucide"))
     }
 
     fn set_event_sink(&self, sink: EventSink) {
@@ -1514,21 +1542,25 @@ impl Backend for GtkBackend {
         current_appearance()
     }
 
-    fn bounds(&self, id: WidgetId) -> Option<Rect> {
+    fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {
         let entries = self.entries.borrow();
-        let e = entries.get(&id)?;
-        let w = e.root();
-        let root = w.root()?;
-        let b = w.compute_bounds(root.upcast_ref::<gtk::Widget>())?;
-        Some(Rect::new(b.x() as f64, b.y() as f64, b.width() as f64, b.height() as f64))
+        let rect = (|| {
+            let w = entries.get(&id)?.root();
+            let root = w.root()?;
+            let b = w.compute_bounds(root.upcast_ref::<gtk::Widget>())?;
+            Some(Rect::new(b.x() as f64, b.y() as f64, b.width() as f64, b.height() as f64))
+        })();
+        Ok(rect)
     }
 
-    fn open_uri(&self, uri: &str) -> Result<(), String> {
+    fn open_uri(&self, uri: &str) -> PlatformResult<()> {
         gtk::UriLauncher::new(uri).launch(gtk::Window::NONE, gtk::gio::Cancellable::NONE, |_| {});
         Ok(())
     }
 
-    fn notify(&self, title: &str, body: &str) {
+    /// Envoi asynchrone : `Ok` signifie « demande transmise » ; un bureau
+    /// sans service de notifications l'ignore (comportement du système).
+    fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {
         // Service de notifications du bureau (org.freedesktop.Notifications).
         let (title, body) = (title.to_string(), body.to_string());
         gtk::gio::bus_get(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE, move |c| {
@@ -1558,6 +1590,7 @@ impl Backend for GtkBackend {
                 |_| {},
             );
         });
+        Ok(())
     }
 
     fn locale(&self) -> String {
@@ -1623,37 +1656,40 @@ impl Backend for GtkBackend {
         Arc::new(GlibDispatcher)
     }
 
-    fn set_clipboard_text(&self, text: &str) {
-        if let Some(d) = gdk::Display::default() {
-            d.clipboard().set_text(text);
-        }
+    fn set_clipboard_text(&self, text: &str) -> PlatformResult<()> {
+        let d = gdk::Display::default().ok_or("aucun écran GDK")?;
+        d.clipboard().set_text(text);
+        Ok(())
     }
 
-    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
-        let Some(d) = gdk::Display::default() else { return callback(None) };
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
+        let d = gdk::Display::default().ok_or("aucun écran GDK")?;
         d.clipboard().read_text_async(None::<&gtk::gio::Cancellable>, move |r| {
             callback(r.ok().flatten().map(|t| t.to_string()));
         });
+        Ok(())
     }
 
-    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
+    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
         let w = self.parent_window(parent).map(|w| w.upcast::<gtk::Widget>());
         system::show_dialog(w, dialog, done);
+        Ok(())
     }
 
-    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         system::show_file_dialog(self.parent_window(parent), dialog, done);
+        Ok(())
     }
 
-    fn move_to_trash(&self, path: &Path) -> Result<(), String> {
-        system::move_to_trash(path)
+    fn move_to_trash(&self, path: &Path) -> PlatformResult<()> {
+        Ok(system::move_to_trash(path)?)
     }
 
-    fn reveal_in_file_manager(&self, path: &Path) -> Result<(), String> {
-        system::reveal(self.parent_window(None), path)
+    fn reveal_in_file_manager(&self, path: &Path) -> PlatformResult<()> {
+        Ok(system::reveal(self.parent_window(None), path)?)
     }
 
-    fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
+    fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {
         let entries = self.entries.borrow();
         let parts = entries.get(&window).and_then(|e| e.window.as_ref()).ok_or("fenêtre inconnue")?;
         let w = parts.widget();
@@ -1668,7 +1704,7 @@ impl Backend for GtkBackend {
         let renderer = w.native().and_then(|n| n.renderer()).ok_or("aucun renderer")?;
         let texture =
             renderer.render_texture(&node, Some(&graphene::Rect::new(0.0, 0.0, width as f32, height as f32)));
-        texture.save_to_png(path).map_err(|e| e.to_string())
+        texture.save_to_png(path).map_err(|e| e.to_string().into())
     }
 }
 

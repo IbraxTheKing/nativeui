@@ -631,7 +631,11 @@ pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
         Prop::Material(m) => w.set_material(m),
         Prop::MenuBar(m) => w.set_menu_bar(&m),
         Prop::AcceptDrops(true) => crate::dnd::install_window(w.root(), w.id()),
-        _ => Ok(()),
+        Prop::AcceptDrops(false) => Ok(()),
+        other => {
+            nativeui_platform::report_unsupported_prop(nativeui_platform::Platform::Windows, WidgetKind::Window, &other);
+            Ok(())
+        }
     }
 }
 
@@ -1171,8 +1175,8 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 }
             }
         },
-        // Propriétés de fenêtre : voir `set_window_prop`.
-        _ => {}
+        // Les propriétés de fenêtre passent par `set_window_prop`.
+        other => nativeui_platform::report_unsupported_prop(nativeui_platform::Platform::Windows, e.kind, &other),
     }
     Ok(Effect::None)
 }

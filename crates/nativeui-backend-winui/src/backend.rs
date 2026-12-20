@@ -13,6 +13,7 @@ use nativeui_platform::{
     Backend, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, Mutation, NativeMaterial,
     Orientation, OsVersion, Platform, SidebarCollapse, TimerToken, UiEvent, WidgetId, WidgetKind,
 };
+use nativeui_platform::{Capability as C, PlatformResult, Support, Validation};
 
 use crate::bindings::*;
 use crate::widgets::{self, Entry};
@@ -159,7 +160,33 @@ impl WinUiBackend {
                 vec![NativeMaterial::Acrylic]
             },
             sidebar_collapse: SidebarCollapse::Compact,
-        };
+            features: Default::default(),
+            // Lancé et utilisé par Ibrahim sous Windows (orbit, EuropaIDE).
+            validation: Validation::CoreFeatures,
+        }
+        .with_supported(&[
+            C::Widgets,
+            C::Windows,
+            C::MessageDialogs,
+            C::FileDialogs,
+            C::ClipboardWrite,
+            C::ClipboardRead,
+            C::OpenUri,
+            C::SystemAppearance,
+            C::Timers,
+            C::Canvas,
+            C::SystemNotifications,
+            C::Trash,
+            C::RevealInFileManager,
+            C::WindowCapture,
+            C::NativeAnimations,
+            C::AdaptiveSidebar,
+            C::ContextMenus,
+            C::FileDrop,
+            C::RichText,
+        ])
+        .with(C::CanvasIme, Support::partial("texte final seulement : composition (CoreTextEditContext) non reliée"))
+        .with(C::WidgetBounds, Support::unsupported("Backend::bounds pas encore implémenté pour WinUI"));
         let me = Rc::new(Self {
             entries: RefCell::new(HashMap::new()),
             sink: RefCell::new(None),
@@ -611,22 +638,22 @@ impl Backend for WinUiBackend {
         self.dispatcher.clone()
     }
 
-    fn set_clipboard_text(&self, text: &str) {
+    fn set_clipboard_text(&self, text: &str) -> PlatformResult<()> {
         crate::canvas::clipboard_set(self.any_hwnd(), text);
+        Ok(())
     }
 
-    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) {
-        callback(crate::canvas::clipboard_get(self.any_hwnd()))
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
+        callback(crate::canvas::clipboard_get(self.any_hwnd()));
+        Ok(())
     }
 
-    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
+    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
         let root = self.parent_window(parent).and_then(|w| xaml::ui(w.root()).ok()?.XamlRoot().ok());
-        if let Err(e) = crate::system::show_dialog(root, dialog, done) {
-            eprintln!("NativeUI : dialogue impossible : {e}");
-        }
+        crate::system::show_dialog(root, dialog, done).map_err(|e| format!("dialogue impossible : {e}").into())
     }
 
-    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         let owner = self.parent_window(parent).and_then(|w| w.hwnd().ok()).unwrap_or_else(|| self.any_hwnd());
         // Boîte modale : la boucle de messages tourne pendant `Show`.
         let paths = crate::system::pick(owner, &dialog);
@@ -636,36 +663,35 @@ impl Backend for WinUiBackend {
                 done(paths);
             }
         }));
+        Ok(())
     }
 
-    fn move_to_trash(&self, path: &Path) -> Result<(), String> {
-        crate::system::move_to_trash(self.any_hwnd(), path)
+    fn move_to_trash(&self, path: &Path) -> PlatformResult<()> {
+        Ok(crate::system::move_to_trash(self.any_hwnd(), path)?)
     }
 
-    fn reveal_in_file_manager(&self, path: &Path) -> Result<(), String> {
-        crate::system::reveal(path)
+    fn reveal_in_file_manager(&self, path: &Path) -> PlatformResult<()> {
+        Ok(crate::system::reveal(path)?)
     }
 
     fn appearance(&self) -> nativeui_platform::Appearance {
         crate::services::appearance(self.scheme.get())
     }
 
-    fn open_uri(&self, uri: &str) -> Result<(), String> {
-        crate::services::open_uri(uri)
+    fn open_uri(&self, uri: &str) -> PlatformResult<()> {
+        Ok(crate::services::open_uri(uri)?)
     }
 
-    fn notify(&self, title: &str, body: &str) {
+    fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {
         let name = app_title();
-        if let Err(e) = crate::services::notify(&name, title, body) {
-            eprintln!("NativeUI (WinUI) : notification : {e}");
-        }
+        crate::services::notify(&name, title, body).map_err(|e| format!("notification : {e}").into())
     }
 
     fn locale(&self) -> String {
         crate::services::locale()
     }
 
-    fn grab_to_png(&self, window: WidgetId, path: &Path) -> Result<(), String> {
+    fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {
         let w = self
             .entries
             .borrow()
@@ -674,7 +700,7 @@ impl Backend for WinUiBackend {
             .ok_or("fenêtre inconnue")?;
         let hwnd = w.hwnd().map_err(|e| e.to_string())?;
         let (width, height, rgba) = unsafe { capture(hwnd)? };
-        crate::png::write_rgba(path, width, height, &rgba)
+        Ok(crate::png::write_rgba(path, width, height, &rgba)?)
     }
 }
 
