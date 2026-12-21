@@ -32,3 +32,6 @@ objc2-foundation = { version = "0.3", optional = true }
 objc2-app-kit = { version = "0.3", optional = true }
 block2 = { version = "0.6", optional = true }
 dispatch2 = { version = "0.3", optional = true }
+
+[dev-dependencies]
+nativeui-conformance.workspace = true

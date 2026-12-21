@@ -1192,8 +1192,7 @@ impl GtkBackend {
             }
             Prop::ScrollOffset(y) => {
                 if let Some(s) = w.downcast_ref::<gtk::ScrolledWindow>() {
-                    let adj = s.vadjustment();
-                    adj.set_value(y.clamp(adj.lower(), (adj.upper() - adj.page_size()).max(adj.lower())));
+                    dnd::scroll_to(&s.vadjustment(), y);
                 }
             }
             Prop::Compact(on) => {
@@ -1525,7 +1524,8 @@ impl Backend for GtkBackend {
             surface_materials: vec![],
             sidebar_collapse: SidebarCollapse::Hide,
             features: BTreeMap::new(),
-            validation: Validation::CoreFeatures,
+            // Suite commune `nativeui-conformance` réussie (CI Linux, Xvfb).
+            validation: Validation::Conformance,
         }
         .with_supported(&[
             C::Widgets,

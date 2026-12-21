@@ -62,3 +62,10 @@ pub fn pin_edges(child: &NSView, parent: &NSView) -> Vec<Retained<NSLayoutConstr
         child.bottomAnchor().constraintEqualToAnchor(&parent.bottomAnchor()),
     ])
 }
+
+/// Objet AppKit transporté vers la file principale (`DispatchQueue::main`).
+/// Il n'y est utilisé que sur le thread principal, où il a été créé.
+pub(crate) struct MainOnly<T>(pub T);
+// SAFETY : la valeur est créée sur le thread principal et seulement relue
+// dans un bloc exécuté par la file principale, donc sur ce même thread.
+unsafe impl<T> Send for MainOnly<T> {}

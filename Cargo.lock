@@ -501,6 +501,7 @@ version = "0.1.0"
 dependencies = [
  "block2",
  "dispatch2",
+ "nativeui-conformance",
  "nativeui-platform",
  "objc2",
  "objc2-app-kit",
@@ -514,6 +515,7 @@ version = "0.1.0"
 dependencies = [
  "gtk4",
  "libadwaita",
+ "nativeui-conformance",
  "nativeui-platform",
  "pangocairo",
 ]
@@ -522,6 +524,7 @@ dependencies = [
 name = "nativeui-backend-winui"
 version = "0.1.0"
 dependencies = [
+ "nativeui-conformance",
  "nativeui-platform",
  "windows-collections",
  "windows-core",
@@ -529,6 +532,14 @@ dependencies = [
  "windows-numerics",
  "windows-reference",
  "windows-time",
+]
+
+[[package]]
+name = "nativeui-conformance"
+version = "0.1.0"
+dependencies = [
+ "nativeui-core",
+ "nativeui-platform",
 ]
 
 [[package]]

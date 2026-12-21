@@ -7,6 +7,7 @@ members = [
     "crates/nativeui-backend-appkit",
     "crates/nativeui-backend-winui",
     "crates/nativeui",
+    "crates/nativeui-conformance",
 ]
 
 [workspace.package]
@@ -22,3 +23,4 @@ nativeui-core = { path = "crates/nativeui-core" }
 nativeui-backend-gtk = { path = "crates/nativeui-backend-gtk" }
 nativeui-backend-appkit = { path = "crates/nativeui-backend-appkit" }
 nativeui-backend-winui = { path = "crates/nativeui-backend-winui" }
+nativeui-conformance = { path = "crates/nativeui-conformance" }

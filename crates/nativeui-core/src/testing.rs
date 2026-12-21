@@ -27,6 +27,8 @@ pub struct RecordingBackend {
     pub trashed: RefCell<Vec<PathBuf>>,
     /// Closures postées par le `Dispatcher` (voir [`RecordingBackend::run_pending`]).
     posted: Arc<QueueDispatcher>,
+    /// Adresses ouvertes par `Backend::open_uri` (rien n'est lancé).
+    pub opened_uris: RefCell<Vec<String>>,
     /// Annonces aux lecteurs d'écran (`Backend::announce`).
     pub announcements: RefCell<Vec<(Option<WidgetId>, String, Politeness)>>,
     /// Minuteurs démarrés et pas encore arrêtés.
@@ -35,7 +37,7 @@ pub struct RecordingBackend {
 
 impl RecordingBackend {
     pub fn new(caps: Capabilities) -> Rc<Self> {
-        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
+        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
     }
 
     /// Simule une action utilisateur.
@@ -159,6 +161,10 @@ impl Backend for RecordingBackend {
     fn appearance(&self) -> Appearance {
         Appearance::default()
     }
+    fn open_uri(&self, uri: &str) -> PlatformResult<()> {
+        self.opened_uris.borrow_mut().push(uri.to_string());
+        Ok(())
+    }
     fn set_clipboard_text(&self, text: &str) -> PlatformResult<()> {
         *self.clipboard.borrow_mut() = Some(text.into());
         Ok(())
@@ -205,7 +211,7 @@ pub mod presets {
 
     /// Fonctionnalités que [`RecordingBackend`](super::RecordingBackend) simule.
     pub fn headless_features() -> BTreeMap<C, Support> {
-        [C::Widgets, C::Windows, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents, C::IncrementalLists, C::Accessibility, C::AccessibilityAnnouncements]
+        [C::Widgets, C::Windows, C::OpenUri, C::SystemAppearance, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents, C::IncrementalLists, C::Accessibility, C::AccessibilityAnnouncements]
             .into_iter()
             .map(|c| (c, Support::Supported))
             .collect()

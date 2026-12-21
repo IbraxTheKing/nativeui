@@ -1,0 +1,15 @@
+[package]
+name = "nativeui-conformance"
+description = "NativeUI — suite de conformité commune à tous les backends"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+nativeui-platform.workspace = true
+
+[dev-dependencies]
+nativeui-core.workspace = true

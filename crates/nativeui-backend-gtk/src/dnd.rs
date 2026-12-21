@@ -135,3 +135,36 @@ mod tests {
         assert_eq!(parse_row("autre", WidgetId(7)), None);
     }
 }
+
+/// Fait défiler jusqu'à `y`. Si le contenu n'est pas encore assez haut
+/// (pas encore mis en page), la position est retenue et appliquée dès que
+/// l'ajustement le permet : un `ScrollOffset` envoyé juste après la
+/// création n'est pas perdu.
+pub(crate) fn scroll_to(adj: &gtk::Adjustment, y: f64) {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    const KEY: &str = "nui-pending-scroll";
+    let max = |a: &gtk::Adjustment| (a.upper() - a.page_size()).max(a.lower());
+    // SAFETY : la donnée est toujours du même type, posée et lue ici seulement.
+    let pending: Rc<Cell<Option<f64>>> = unsafe {
+        match adj.data::<Rc<Cell<Option<f64>>>>(KEY) {
+            Some(p) => p.as_ref().clone(),
+            None => {
+                let p: Rc<Cell<Option<f64>>> = Rc::default();
+                adj.set_data(KEY, p.clone());
+                let p2 = p.clone();
+                adj.connect_changed(move |a| {
+                    if let Some(want) = p2.get() {
+                        a.set_value(want.clamp(a.lower(), max(a)));
+                        if want <= max(a) {
+                            p2.set(None);
+                        }
+                    }
+                });
+                p
+            }
+        }
+    };
+    adj.set_value(y.clamp(adj.lower(), max(adj)));
+    pending.set((y > max(adj)).then_some(y));
+}
