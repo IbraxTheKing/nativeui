@@ -75,18 +75,55 @@ Contrainte : hauteur de ligne uniforme (`row_height`), comme
 animées. Avec `ListView::with_binder`, un `Changed` ou un `Reset` relie les
 lignes existantes au lieu de les recréer.
 
-## Préparation de `TreeView`
+## `VirtualTreeView` : arborescence virtualisée
 
 Même principe que `VirtualListView`, sur un arbre **aplati** :
 
-1. un modèle d'arbre (nœuds, enfants chargés à la demande) ;
-2. une liste des lignes visibles `(nœud, profondeur, déplié)` tenue à jour
-   de façon incrémentale : déplier un nœud = `insert_many` de ses
-   descendants visibles juste après lui, replier = `remove_range` ;
-3. cette liste alimente un `VirtualListView` dont le délégué dessine
-   l'indentation et le chevron.
+1. l'arbre est décrit par trois fonctions : `key` (identifiant stable),
+   `has_children` (dépliable, sans charger les enfants) et `children`
+   (enfants d'un nœud, ou racines pour `None`) ; les enfants sont chargés
+   **au premier dépliage** ;
+2. une liste des lignes visibles `TreeRow { item, depth, expanded,
+   has_children }` est tenue à jour de façon incrémentale : `expand` =
+   un `insert_many` des descendants visibles juste après le nœud,
+   `collapse` = un `remove_range` de son sous-arbre ;
+3. cette liste alimente un `VirtualListView` dont le délégué reçoit
+   `TreeRowState { index, depth, expanded, has_children, selected }` pour
+   dessiner l'indentation et le chevron.
 
-Les arbres natifs actuels (`WidgetKind::Tree`, `Prop::TreeItems`) et les
-`ItemList` (`Prop::ListItems`) reçoivent encore toutes leurs lignes à
-chaque mise à jour : leur version incrémentale et virtualisée est la suite
-de cette phase.
+L'état déplié est retenu par clé : il survit au repli du parent et à
+`reload()` ; la sélection suit son élément (par clé après un `reload`).
+`refresh_children(i)` recharge un seul sous-arbre (dossier modifié).
+Exemple : `cargo run -p nativeui --example grand_arbre` (100 000 racines).
+
+```rust
+let tree = VirtualTreeView::new(
+    24,
+    |p: &PathBuf| hash(p),
+    |p| p.is_dir(),
+    |parent| list_dir(parent.unwrap_or(&root)),
+    || Label::new(""),
+    |label, path, st| label.set_text(format!("{}{}", "  ".repeat(st.depth), name(path))),
+);
+```
+
+## Listes et arbres natifs incrémentaux
+
+Capacité `IncrementalLists` (GTK, WinUI, AppKit).
+
+- **`ListWidget`** (`ItemList`) garde une copie de ses lignes ;
+  `set_items` n'envoie que la différence (préfixe et suffixe communs
+  gardés, `Splice::between`) sous forme de `Prop::ListItemsSplice { index,
+  remove, insert }`, et rien si la liste est identique. `insert_items`,
+  `remove_items` et `set_item` envoient directement leur `ListItemsSplice`.
+  Les backends ne recréent que les lignes concernées : `gtk_list_box_insert`
+  / `remove` (GTK), `InsertAt` / `RemoveAt` puis renommage des repères
+  `nuirow-N` suivants (WinUI), `insertRowsAtIndexes` /
+  `removeRowsAtIndexes` (AppKit). L'index sélectionné est conservé, comme
+  avec `ListItems`. Une liste entièrement remplacée, ou un backend sans la
+  capacité, reçoit `ListItems` en entier.
+- **`TreeView`** (`Tree`) n'envoie rien pour une liste identique. GTK et
+  WinUI comparent les lignes visibles (élément, profondeur, chevron) avec
+  l'affichage précédent et ne recréent que celles qui diffèrent : déplier
+  un nœud insère ses enfants sans reconstruire le reste. AppKit s'appuie
+  sur `NSTableView`, déjà virtualisée nativement.
