@@ -241,6 +241,8 @@ pub struct TreeView {
     activated: Signal<u64>,
     moved: Signal<(u64, Option<u64>)>,
     expanded: Signal<(u64, bool)>,
+    /// Derniers éléments envoyés : une liste identique n'est pas renvoyée.
+    items: Rc<RefCell<Vec<TreeItem>>>,
 }
 
 impl TreeView {
@@ -253,6 +255,7 @@ impl TreeView {
             activated: Signal::new(),
             moved: Signal::new(),
             expanded: Signal::new(),
+            items: Rc::default(),
         };
         let (s, a, m, x) = (me.selected.clone(), me.activated.clone(), me.moved.clone(), me.expanded.clone());
         c.on_event(
@@ -267,7 +270,14 @@ impl TreeView {
         );
         me
     }
+    /// Remplace les nœuds. Rien n'est envoyé si la liste est identique ;
+    /// sinon les backends ne recréent que les lignes qui changent (capacité
+    /// `IncrementalLists`) et gardent l'état déplié choisi par l'utilisateur.
     pub fn set_items(&self, items: Vec<TreeItem>) {
+        if *self.items.borrow() == items {
+            return;
+        }
+        *self.items.borrow_mut() = items.clone();
         ctx().set(self.id, Prop::TreeItems(items));
     }
     pub fn select(&self, item: Option<u64>) {

@@ -71,6 +71,11 @@ pub enum UiEvent {
     TreeExpanded { id: WidgetId, item: u64, expanded: bool },
     /// Apparence du système (cible : [`crate::APP`]).
     Appearance(Appearance),
+    /// Partie visible d'une `ScrollArea` (`Prop::ReportViewport`) : décalage
+    /// depuis le haut du contenu et hauteur visible, en pixels logiques.
+    /// Émis au défilement et au redimensionnement, seulement si l'une des
+    /// deux valeurs change.
+    ViewportChanged { id: WidgetId, offset: f64, height: f64 },
     /// Étape du cycle de vie de l'application ou d'une fenêtre (voir
     /// [`LifecycleEvent`] pour la cible et les garanties).
     Lifecycle(LifecycleEvent),
@@ -140,7 +145,7 @@ impl UiEvent {
             | UiEvent::DialogResponse(id, _)
             | UiEvent::TreeSelected(id, _)
             | UiEvent::TreeActivated(id, _) => *id,
-            UiEvent::SizeChanged { id, .. } | UiEvent::TreeMoved { id, .. } | UiEvent::TreeExpanded { id, .. } => *id,
+            UiEvent::SizeChanged { id, .. } | UiEvent::ViewportChanged { id, .. } | UiEvent::TreeMoved { id, .. } | UiEvent::TreeExpanded { id, .. } => *id,
             UiEvent::Appearance(_) => APP,
             UiEvent::Lifecycle(l) => l.target(),
             UiEvent::Resized { window, .. } => *window,

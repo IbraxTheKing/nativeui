@@ -75,6 +75,8 @@ struct Entry {
     drops: bool,
     /// Suivi de la fin installé (`Prop::FollowEnd`).
     follows: bool,
+    /// Signalement de la partie visible installé (`Prop::ReportViewport`).
+    reports_viewport: bool,
     /// État des nouveaux types de widgets.
     extra: Extra,
     /// `AdwClamp` posé autour du widget (largeur maximale).
@@ -123,6 +125,7 @@ impl Entry {
             canvas: None,
             drops: false,
             follows: false,
+            reports_viewport: false,
             extra: Extra::None,
             outer: None,
             menu: Rc::new(RefCell::new(None)),
@@ -1123,6 +1126,7 @@ impl GtkBackend {
                 extra::set_items(e.kind, &w, &items, id, emit, e.suppress.clone());
             }
             Prop::ListItems(items) => extra::set_list_items(&w, &items, &e.suppress),
+            Prop::ListItemsSplice { index, remove, insert } => extra::splice_list_items(&w, index, remove, &insert, &e.suppress),
             Prop::SelectedIndex(i) => extra::set_selected(e.kind, &w, i, &e.suppress),
             Prop::ImageData(img) => extra::set_image(&w, img.as_ref()),
             Prop::DrawOps(ops) => {
@@ -1164,6 +1168,18 @@ impl GtkBackend {
                 if let (true, false, Some(s)) = (on, e.follows, w.downcast_ref::<gtk::ScrolledWindow>()) {
                     e.follows = true;
                     dnd::follow_end(s);
+                }
+            }
+            Prop::ReportViewport(on) => {
+                if let (true, false, Some(s)) = (on, e.reports_viewport, w.downcast_ref::<gtk::ScrolledWindow>()) {
+                    e.reports_viewport = true;
+                    dnd::report_viewport(s, id, self.emitter());
+                }
+            }
+            Prop::ScrollOffset(y) => {
+                if let Some(s) = w.downcast_ref::<gtk::ScrolledWindow>() {
+                    let adj = s.vadjustment();
+                    adj.set_value(y.clamp(adj.lower(), (adj.upper() - adj.page_size()).max(adj.lower())));
                 }
             }
             Prop::Compact(on) => {
@@ -1519,6 +1535,8 @@ impl Backend for GtkBackend {
             C::ContextMenus,
             C::FileDrop,
             C::RichText,
+            C::ViewportEvents,
+            C::IncrementalLists,
         ])
         .with(C::NativeBlur, Support::unsupported("GNOME ne propose pas de matériau translucide"))
     }

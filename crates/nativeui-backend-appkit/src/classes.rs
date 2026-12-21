@@ -331,6 +331,23 @@ impl SidebarSource {
         *self.ivars().items.borrow_mut() = items;
     }
 
+    /// Remplace `remove` éléments à partir de `index` par `insert` ; les
+    /// identifiants numériques (« indice ») des suivants sont renumérotés.
+    /// Renvoie l'index effectif et le nombre d'éléments retirés.
+    pub fn splice_items(&self, index: usize, remove: usize, insert: Vec<NavItem>) -> (usize, usize) {
+        let mut items = self.ivars().items.borrow_mut();
+        let index = index.min(items.len());
+        let end = (index + remove).min(items.len());
+        let shifted = end - index != insert.len();
+        items.splice(index..end, insert);
+        if shifted {
+            for (n, it) in items.iter_mut().enumerate().skip(index) {
+                it.id = n.to_string();
+            }
+        }
+        (index, end - index)
+    }
+
     pub fn index_of(&self, id: &str) -> Option<usize> {
         self.ivars().items.borrow().iter().position(|i| i.id == id)
     }

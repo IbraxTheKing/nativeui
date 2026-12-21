@@ -184,6 +184,8 @@ impl WinUiBackend {
             C::ContextMenus,
             C::FileDrop,
             C::RichText,
+            C::ViewportEvents,
+            C::IncrementalLists,
         ])
         .with(C::CanvasIme, Support::partial("texte final seulement : composition (CoreTextEditContext) non reliée"))
         .with(C::WidgetBounds, Support::unsupported("Backend::bounds pas encore implémenté pour WinUI"));

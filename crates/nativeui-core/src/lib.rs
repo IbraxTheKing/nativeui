@@ -19,7 +19,7 @@ mod signal;
 pub mod style;
 pub mod testing;
 
-pub use channel::{channel, Receiver, SendError, Sender};
+pub use channel::{batch_channel, bounded_channel, channel, latest_channel, Receiver, SendError, Sender, TrySendError, MAX_PER_WAKE};
 pub use context::{Context, EventHandler};
 pub use list_model::{ListChange, ListModel};
 pub use material::{Material, MaterialTarget};

@@ -69,6 +69,17 @@ widgets et remontent des `UiEvent`. Un backend ne connaît que les contrats.
 Un événement natif émis *pendant* l'application d'une mutation est différé
 à la boucle suivante : jamais de ré-entrance dans la couche métier.
 
+### Grandes listes et canaux
+
+`VirtualListView` n'a de widgets que pour les lignes visibles et les recycle
+au défilement (1 000 000 d'éléments, quelques dizaines de widgets : exemple
+`grande_liste`) ; `VirtualTreeView` fait de même pour un arbre dont les
+enfants sont chargés au premier dépliage (exemple `grand_arbre`).
+`ListWidget` et `TreeView` natifs ne reconstruisent que les lignes qui
+changent. Les canaux vers le thread UI existent en version non
+bornée, bornée (backpressure), « dernière valeur » et par lots. Voir
+[docs/architecture/canaux-et-listes.md](docs/architecture/canaux-et-listes.md).
+
 ### Capacités, erreurs explicites, cycle de vie
 
 Aucune fonctionnalité indisponible n'est ignorée en silence : chaque backend

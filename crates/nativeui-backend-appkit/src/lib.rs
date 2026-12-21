@@ -85,6 +85,8 @@ struct Entry {
     current_page: usize,
     /// Les nouveaux enfants apparaissent en fondu (`Prop::AnimatedChildren`).
     animated: bool,
+    /// `Prop::ReportViewport` installé.
+    reports_viewport: bool,
     tone: Tone,
     material: NativeMaterial,
     radius: f64,
@@ -133,6 +135,7 @@ impl Entry {
             insets: Margins::default(),
             current_page: 0,
             animated: false,
+            reports_viewport: false,
             tone: Tone::Neutral,
             material: NativeMaterial::Solid,
             radius: 10.0,
@@ -999,6 +1002,11 @@ impl AppKitBackend {
                     extra::set_list_items(inner, src, &items);
                 }
             }
+            Prop::ListItemsSplice { index, remove, insert } => {
+                if let (Some(inner), Some(src)) = (&e.inner, &e.source) {
+                    extra::splice_list_items(inner, src, index, remove, &insert);
+                }
+            }
             Prop::SelectedIndex(i) => extra::set_selected(&v, e.inner.as_deref(), e.source.as_deref(), i),
             Prop::ImageData(img) => extra::set_image(self.mtm, &v, img.as_ref()),
             Prop::DrawOps(ops) => {
@@ -1042,7 +1050,20 @@ impl AppKitBackend {
                     t.setDraggingSourceOperationMask_forLocal(objc2_app_kit::NSDragOperation::Move, true);
                 }
             }
-            Prop::AcceptDrops(false) | Prop::FollowEnd(false) => {}
+            Prop::AcceptDrops(false) | Prop::FollowEnd(false) | Prop::ReportViewport(false) => {}
+            Prop::ReportViewport(true) => {
+                if let Some(s) = v.downcast_ref::<objc2_app_kit::NSScrollView>() {
+                    if !e.reports_viewport {
+                        e.reports_viewport = true;
+                        workbench::report_viewport(s, id, self.emitter());
+                    }
+                }
+            }
+            Prop::ScrollOffset(y) => {
+                if let Some(s) = v.downcast_ref::<objc2_app_kit::NSScrollView>() {
+                    workbench::scroll_to(s, y);
+                }
+            }
             Prop::FollowEnd(true) => {
                 if let Some(s) = v.downcast_ref::<objc2_app_kit::NSScrollView>() {
                     workbench::follow_end(s);
@@ -1539,6 +1560,8 @@ impl Backend for AppKitBackend {
             C::ContextMenus,
             C::FileDrop,
             C::RichText,
+            C::ViewportEvents,
+            C::IncrementalLists,
         ])
         .with(C::CanvasIme, Support::partial("texte final seulement : NSTextInputClient non implémenté"))
         .with(C::NativeAnimations, Support::partial("changement de page instantané (choix volontaire)"))

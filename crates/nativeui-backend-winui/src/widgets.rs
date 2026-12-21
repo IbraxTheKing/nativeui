@@ -85,6 +85,8 @@ pub(crate) struct Entry {
     /// Glisser-déposer installé, suivi de la fin installé.
     drops: bool,
     follows: bool,
+    /// `Prop::ReportViewport` installé.
+    reports_viewport: bool,
     pub(crate) _revokers: Vec<EventRevoker>,
     /// Identifiant du widget (renseigné à la création).
     pub(crate) self_id: WidgetId,
@@ -131,6 +133,7 @@ impl Entry {
             canvas: None,
             drops: false,
             follows: false,
+            reports_viewport: false,
             _revokers: Vec::new(),
             self_id: WidgetId(0),
             extra: None,
@@ -1107,6 +1110,7 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         }
         Prop::Items(items) => set_items(e, &items)?,
         Prop::ListItems(items) => set_list_items(&el, &items)?,
+        Prop::ListItemsSplice { index, remove, insert } => splice_list_items(&el, index, remove, &insert)?,
         Prop::SelectedIndex(i) => set_selected(e.kind, &el, i)?,
         Prop::ImageData(img) => set_image(&el, img.as_ref())?,
         Prop::DrawOps(ops) => {
@@ -1139,6 +1143,19 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             let list = el.cast::<ListView>().ok();
             let r = crate::dnd::install(&el, id, list.as_ref())?;
             e._revokers.extend(r);
+        }
+        Prop::ReportViewport(true) if !e.reports_viewport => {
+            if let Some(s) = e.scroll.clone() {
+                e.reports_viewport = true;
+                let r = crate::dnd::report_viewport(&s, id)?;
+                e._revokers.extend(r);
+            }
+        }
+        Prop::ReportViewport(_) => {}
+        Prop::ScrollOffset(y) if e.scroll.is_some() => {
+            if let Some(s) = &e.scroll {
+                s.cast::<IScrollViewer>()?.ScrollToVerticalOffset(y.max(0.0))?;
+            }
         }
         Prop::FollowEnd(true) if !e.follows => {
             if let Some(s) = e.scroll.clone() {
@@ -1212,42 +1229,81 @@ fn set_list_items(el: &UIElement, items: &[ListItem]) -> Result<()> {
     let v = xaml::items(el)?;
     v.Clear()?;
     for (n, it) in items.iter().enumerate() {
-        let row = StackPanel::new()?;
-        // Repère de ligne pour les menus contextuels (`system::row_of`).
-        xaml::fe(&row)?.SetName(&format!("nuirow-{n}"))?;
-        let sp = row.cast::<IStackPanel>()?;
-        sp.SetOrientation(crate::bindings::Orientation::Horizontal)?;
-        sp.SetSpacing(12.0)?;
-        xaml::fe(&row)?.SetMargin(Thickness {
-            left: it.indent as f64 * 16.0,
-            top: 2.0,
-            right: 0.0,
-            bottom: 2.0,
-        })?;
-        if let Some(icon) = it.icon {
-            let i = xaml::icon(crate::look::glyph(icon), 16.0)?;
-            xaml::fe(&i)?.SetVerticalAlignment(VerticalAlignment::Center)?;
-            if let Some(c) = it.tint {
-                i.cast::<crate::bindings::IIconElement>()?.SetForeground(&xaml::solid(c)?)?;
-            }
-            xaml::append(&row, &i)?;
-        }
-        let col = StackPanel::new()?;
-        let t = xaml::text_block(&it.title)?;
-        xaml::set_style(&t, Some(&style::text_key(TextStyle::Body, Tone::Neutral)))?;
-        xaml::append(&col, &t)?;
-        if let Some(s) = &it.subtitle {
-            let st = xaml::text_block(s)?;
-            xaml::set_style(&st, Some(&style::text_key(TextStyle::Caption, Tone::Dim)))?;
-            xaml::append(&col, &st)?;
-        }
-        xaml::append(&row, &col)?;
-        v.Append(&row.cast::<IInspectable>()?)?;
+        v.Append(&list_row(n, it)?.cast::<IInspectable>()?)?;
     }
     if selected >= 0 && (selected as usize) < items.len() {
         sel.SetSelectedIndex(selected)?;
     }
     Ok(())
+}
+
+/// `Prop::ListItemsSplice` : seules les lignes retirées ou insérées sont
+/// recréées ; les suivantes sont seulement renommées (« nuirow-N » porte
+/// l'indice). L'index sélectionné est conservé.
+fn splice_list_items(el: &UIElement, index: usize, remove: usize, insert: &[ListItem]) -> Result<()> {
+    let Ok(sel) = el.cast::<ISelector>() else {
+        return Ok(());
+    };
+    let selected = sel.SelectedIndex()?;
+    let v = xaml::items(el)?;
+    let index = (index as u32).min(v.Size()?);
+    for _ in 0..remove {
+        if index >= v.Size()? {
+            break;
+        }
+        v.RemoveAt(index)?;
+    }
+    for (k, it) in insert.iter().enumerate() {
+        let n = index as usize + k;
+        v.InsertAt(n as u32, &list_row(n, it)?.cast::<IInspectable>()?)?;
+    }
+    if remove != insert.len() {
+        for n in index + insert.len() as u32..v.Size()? {
+            if let Ok(fe) = v.GetAt(n)?.cast::<IFrameworkElement>() {
+                fe.SetName(&format!("nuirow-{n}"))?;
+            }
+        }
+    }
+    let len = v.Size()? as i32;
+    let want = if selected >= 0 && selected < len { selected } else { -1 };
+    if sel.SelectedIndex()? != want {
+        sel.SetSelectedIndex(want)?;
+    }
+    Ok(())
+}
+
+fn list_row(n: usize, it: &ListItem) -> Result<StackPanel> {
+    let row = StackPanel::new()?;
+    // Repère de ligne pour les menus contextuels (`system::row_of`).
+    xaml::fe(&row)?.SetName(&format!("nuirow-{n}"))?;
+    let sp = row.cast::<IStackPanel>()?;
+    sp.SetOrientation(crate::bindings::Orientation::Horizontal)?;
+    sp.SetSpacing(12.0)?;
+    xaml::fe(&row)?.SetMargin(Thickness {
+        left: it.indent as f64 * 16.0,
+        top: 2.0,
+        right: 0.0,
+        bottom: 2.0,
+    })?;
+    if let Some(icon) = it.icon {
+        let i = xaml::icon(crate::look::glyph(icon), 16.0)?;
+        xaml::fe(&i)?.SetVerticalAlignment(VerticalAlignment::Center)?;
+        if let Some(c) = it.tint {
+            i.cast::<crate::bindings::IIconElement>()?.SetForeground(&xaml::solid(c)?)?;
+        }
+        xaml::append(&row, &i)?;
+    }
+    let col = StackPanel::new()?;
+    let t = xaml::text_block(&it.title)?;
+    xaml::set_style(&t, Some(&style::text_key(TextStyle::Body, Tone::Neutral)))?;
+    xaml::append(&col, &t)?;
+    if let Some(s) = &it.subtitle {
+        let st = xaml::text_block(s)?;
+        xaml::set_style(&st, Some(&style::text_key(TextStyle::Caption, Tone::Dim)))?;
+        xaml::append(&col, &st)?;
+    }
+    xaml::append(&row, &col)?;
+    Ok(row)
 }
 
 fn set_selected(kind: WidgetKind, el: &UIElement, index: Option<usize>) -> Result<()> {

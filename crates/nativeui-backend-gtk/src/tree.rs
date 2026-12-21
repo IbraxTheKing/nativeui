@@ -23,8 +23,19 @@ pub(crate) struct TreeState {
     expanded: RefCell<HashSet<u64>>,
     known: RefCell<HashSet<u64>>,
     rows: RefCell<Vec<u64>>,
+    /// Lignes affichées, pour ne reconstruire que celles qui changent.
+    shown: RefCell<Vec<RowSig>>,
     selected: Cell<Option<u64>>,
     suppress: Cell<bool>,
+}
+
+/// Ce qu'affiche une ligne : deux lignes de même signature sont identiques.
+#[derive(Clone, PartialEq)]
+struct RowSig {
+    item: TreeItem,
+    depth: i32,
+    has_children: bool,
+    open: bool,
 }
 
 pub(crate) fn create(id: WidgetId, emit: Emit) -> Rc<TreeState> {
@@ -40,6 +51,7 @@ pub(crate) fn create(id: WidgetId, emit: Emit) -> Rc<TreeState> {
         expanded: RefCell::new(HashSet::new()),
         known: RefCell::new(HashSet::new()),
         rows: RefCell::new(Vec::new()),
+        shown: RefCell::new(Vec::new()),
         selected: Cell::new(None),
         suppress: Cell::new(false),
     });
@@ -101,11 +113,10 @@ impl TreeState {
         self.suppress.set(false);
     }
 
+    /// Met les lignes à jour : seules celles entre le préfixe et le suffixe
+    /// communs avec l'affichage précédent sont recréées (déplier un nœud
+    /// insère ses enfants sans toucher au reste).
     fn rebuild(self: &Rc<Self>) {
-        self.suppress.set(true);
-        while let Some(r) = self.list.row_at_index(0) {
-            self.list.remove(&r);
-        }
         let items = self.items.borrow().clone();
         let ids: HashSet<u64> = items.iter().map(|i| i.id).collect();
         let mut children: HashMap<Option<u64>, Vec<&TreeItem>> = HashMap::new();
@@ -113,21 +124,32 @@ impl TreeState {
             let p = i.parent.filter(|p| ids.contains(p));
             children.entry(p).or_default().push(i);
         }
-        let mut rows = Vec::new();
-        self.add_level(&children, None, 0, &mut rows);
-        *self.rows.borrow_mut() = rows;
+        let mut sigs = Vec::new();
+        self.add_level(&children, None, 0, &mut sigs);
+        let Some(d) = nativeui_platform::Splice::between(&self.shown.borrow(), &sigs) else { return };
+        self.suppress.set(true);
+        for _ in 0..d.remove {
+            match self.list.row_at_index(d.index as i32) {
+                Some(r) => self.list.remove(&r),
+                None => break,
+            }
+        }
+        for (k, sig) in sigs[d.insert.clone()].iter().enumerate() {
+            self.list.insert(&self.row(&sig.item, sig.depth, sig.has_children, sig.open), (d.index + k) as i32);
+        }
+        *self.rows.borrow_mut() = sigs.iter().map(|s| s.item.id).collect();
+        *self.shown.borrow_mut() = sigs;
         self.suppress.set(false);
         let sel = self.selected.get();
         self.select(sel);
     }
 
-    fn add_level(self: &Rc<Self>, children: &HashMap<Option<u64>, Vec<&TreeItem>>, parent: Option<u64>, depth: i32, rows: &mut Vec<u64>) {
+    fn add_level(&self, children: &HashMap<Option<u64>, Vec<&TreeItem>>, parent: Option<u64>, depth: i32, rows: &mut Vec<RowSig>) {
         let Some(list) = children.get(&parent) else { return };
         for item in list {
             let has_children = children.get(&Some(item.id)).is_some_and(|c| !c.is_empty());
             let open = self.expanded.borrow().contains(&item.id);
-            self.list.append(&self.row(item, depth, has_children, open));
-            rows.push(item.id);
+            rows.push(RowSig { item: (*item).clone(), depth, has_children, open });
             if has_children && open {
                 self.add_level(children, Some(item.id), depth + 1, rows);
             }

@@ -94,6 +94,13 @@ pub enum Capability {
     RichText,
     /// `LifecycleEvent::WindowActivated` émis par le backend.
     WindowFocusEvents,
+    /// `UiEvent::ViewportChanged` et `Prop::ScrollOffset` sur une
+    /// `ScrollArea` (listes virtualisées).
+    ViewportEvents,
+    /// `Prop::ListItemsSplice` (listes natives mises à jour ligne par ligne)
+    /// et arborescences natives qui ne reconstruisent que les lignes
+    /// changées.
+    IncrementalLists,
     /// `LifecycleEvent::ApplicationSuspended` / `ApplicationResumed`.
     AppSuspendResume,
 
@@ -129,6 +136,8 @@ impl Capability {
         Capability::FileDrop,
         Capability::RichText,
         Capability::WindowFocusEvents,
+        Capability::ViewportEvents,
+        Capability::IncrementalLists,
         Capability::AppSuspendResume,
         Capability::NativeHandles,
     ];

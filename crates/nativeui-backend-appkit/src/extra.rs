@@ -9,7 +9,7 @@ use objc2_app_kit::{
     NSScrollView, NSSegmentSwitchTracking, NSSegmentedControl, NSTableColumn, NSTableColumnResizingOptions,
     NSTableView, NSTableViewColumnAutoresizingStyle, NSTableViewStyle, NSTextView, NSView,
 };
-use objc2_foundation::{NSIndexSet, NSSize};
+use objc2_foundation::{NSIndexSet, NSRange, NSSize};
 
 use nativeui_platform::{ImageData, ListItem, NavItem, UiEvent, WidgetId};
 
@@ -142,21 +142,48 @@ pub(crate) fn set_items(view: &NSView, items: &[String]) {
     }
 }
 
+fn nav_item(i: usize, it: &ListItem) -> NavItem {
+    NavItem {
+        id: i.to_string(),
+        title: format!("{}{}", "    ".repeat(it.indent as usize), it.title),
+        icon: it.icon,
+        badge: it.subtitle.clone(),
+        tint: it.tint,
+        subtitle: None,
+        avatar: None,
+        menu: None,
+    }
+}
+
+/// `Prop::ListItemsSplice` : le tableau ne recharge que les lignes retirées
+/// ou insérées (`removeRows`/`insertRows`), l'index sélectionné est conservé.
+pub(crate) fn splice_list_items(table: &NSView, src: &SidebarSource, index: usize, remove: usize, insert: &[ListItem]) {
+    let nav: Vec<NavItem> = insert.iter().enumerate().map(|(k, it)| nav_item(index + k, it)).collect();
+    src.ivars_suppress(true);
+    let (index, removed) = src.splice_items(index, remove, nav);
+    if let Some(t) = table.downcast_ref::<NSTableView>() {
+        let sel = t.selectedRow();
+        let none = objc2_app_kit::NSTableViewAnimationOptions::empty();
+        if removed > 0 {
+            t.removeRowsAtIndexes_withAnimation(&NSIndexSet::indexSetWithIndexesInRange(NSRange::new(index, removed)), none);
+        }
+        if !insert.is_empty() {
+            t.insertRowsAtIndexes_withAnimation(&NSIndexSet::indexSetWithIndexesInRange(NSRange::new(index, insert.len())), none);
+        }
+        let len = t.numberOfRows();
+        if sel >= 0 && sel < len {
+            if t.selectedRow() != sel {
+                t.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(sel as usize), false);
+            }
+        } else if t.selectedRow() >= 0 {
+            t.deselectRow(t.selectedRow());
+        }
+    }
+    src.ivars_suppress(false);
+}
+
 pub(crate) fn set_list_items(table: &NSView, src: &SidebarSource, items: &[ListItem]) {
-    let nav: Vec<NavItem> = items
-        .iter()
-        .enumerate()
-        .map(|(i, it)| NavItem {
-            id: i.to_string(),
-            title: format!("{}{}", "    ".repeat(it.indent as usize), it.title),
-            icon: it.icon,
-            badge: it.subtitle.clone(),
-            tint: it.tint,
-            subtitle: None,
-            avatar: None,
-            menu: None,
-        })
-        .collect();
+    let nav: Vec<NavItem> = items.iter().enumerate().map(|(i, it)| nav_item(i, it)).collect();
     src.ivars_suppress(true);
     src.set_items(nav);
     if let Some(t) = table.downcast_ref::<NSTableView>() {

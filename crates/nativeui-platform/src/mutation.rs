@@ -122,8 +122,8 @@ impl WidgetKind {
     }
 }
 
-/// Propriété native. Chaque backend ignore silencieusement celles qui n'ont
-/// pas de sens pour un type de widget donné.
+/// Propriété native. Un backend qui ne sait pas appliquer une propriété à un
+/// type de widget le signale (`report_unsupported_prop`) au lieu de l'ignorer.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Prop {
     // ── Contenu ─────────────────────────────────────────────
@@ -195,6 +195,11 @@ pub enum Prop {
     Items(Vec<String>),
     /// Lignes d'une `ItemList`.
     ListItems(Vec<ListItem>),
+    /// Mise à jour incrémentale d'une `ItemList` : retire `remove` lignes à
+    /// partir de `index` puis insère `insert` à cet endroit. Les autres
+    /// lignes natives sont gardées telles quelles ; l'index sélectionné est
+    /// conservé comme avec `ListItems`. Capacité `IncrementalLists`.
+    ListItemsSplice { index: usize, remove: usize, insert: Vec<ListItem> },
     SelectedIndex(Option<usize>),
     ImageData(Option<ImageData>),
 
@@ -246,6 +251,13 @@ pub enum Prop {
     /// `ScrollArea` qui suit la fin de son contenu quand il grandit (journal,
     /// sortie de programme), tant que l'utilisateur n'est pas remonté.
     FollowEnd(bool),
+    /// `ScrollArea` qui signale sa position et sa hauteur visibles par
+    /// `UiEvent::ViewportChanged` (listes virtualisées). Capacité
+    /// `ViewportEvents`.
+    ReportViewport(bool),
+    /// Fait défiler une `ScrollArea` verticalement jusqu'à `offset` pixels
+    /// logiques depuis le haut du contenu (action ponctuelle).
+    ScrollOffset(f64),
 
     /// Classes de style libres (échappatoire spécifique au backend).
     StyleClass(String),

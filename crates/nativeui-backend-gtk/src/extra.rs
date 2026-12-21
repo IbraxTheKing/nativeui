@@ -174,37 +174,66 @@ pub(crate) fn set_list_items(w: &gtk::Widget, items: &[ListItem], suppress: &Cel
         l.remove(&r);
     }
     for it in items {
-        let b = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        b.set_margin_start(it.indent as i32 * 18);
-        if let Some(icon) = it.icon {
-            let img = gtk::Image::from_icon_name(&crate::system::icon_name(icon));
-            if let Some(c) = it.tint {
-                img.add_css_class(&tint_class(c));
-            }
-            b.append(&img);
-        }
-        let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        col.set_valign(gtk::Align::Center);
-        let t = gtk::Label::new(Some(&it.title));
-        t.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        t.set_xalign(0.0);
-        col.append(&t);
-        if let Some(s) = &it.subtitle {
-            let sl = gtk::Label::new(Some(s));
-            sl.set_xalign(0.0);
-            sl.add_css_class("caption");
-            sl.add_css_class("dim-label");
-            col.append(&sl);
-        }
-        b.append(&col);
-        let row = gtk::ListBoxRow::new();
-        row.set_child(Some(&b));
-        l.append(&row);
+        l.append(&list_row(it));
     }
     if let Some(i) = selected {
         l.select_row(l.row_at_index(i).as_ref());
     }
     suppress.set(false);
+}
+
+/// `Prop::ListItemsSplice` : seules les lignes retirées ou insérées sont
+/// touchées ; l'index sélectionné est conservé.
+pub(crate) fn splice_list_items(w: &gtk::Widget, index: usize, remove: usize, insert: &[ListItem], suppress: &Cell<bool>) {
+    let Some(l) = w.downcast_ref::<gtk::ListBox>() else { return };
+    let selected = l.selected_row().map(|r| r.index());
+    suppress.set(true);
+    for _ in 0..remove {
+        match l.row_at_index(index as i32) {
+            Some(r) => l.remove(&r),
+            None => break,
+        }
+    }
+    for (k, it) in insert.iter().enumerate() {
+        l.insert(&list_row(it), (index + k) as i32);
+    }
+    let now = l.selected_row().map(|r| r.index());
+    if now != selected {
+        match selected.and_then(|i| l.row_at_index(i)) {
+            Some(r) => l.select_row(Some(&r)),
+            None => l.unselect_all(),
+        }
+    }
+    suppress.set(false);
+}
+
+fn list_row(it: &ListItem) -> gtk::ListBoxRow {
+    let b = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    b.set_margin_start(it.indent as i32 * 18);
+    if let Some(icon) = it.icon {
+        let img = gtk::Image::from_icon_name(&crate::system::icon_name(icon));
+        if let Some(c) = it.tint {
+            img.add_css_class(&tint_class(c));
+        }
+        b.append(&img);
+    }
+    let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    col.set_valign(gtk::Align::Center);
+    let t = gtk::Label::new(Some(&it.title));
+    t.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    t.set_xalign(0.0);
+    col.append(&t);
+    if let Some(s) = &it.subtitle {
+        let sl = gtk::Label::new(Some(s));
+        sl.set_xalign(0.0);
+        sl.add_css_class("caption");
+        sl.add_css_class("dim-label");
+        col.append(&sl);
+    }
+    b.append(&col);
+    let row = gtk::ListBoxRow::new();
+    row.set_child(Some(&b));
+    row
 }
 
 pub(crate) fn set_selected(kind: WidgetKind, w: &gtk::Widget, index: Option<usize>, suppress: &Cell<bool>) {

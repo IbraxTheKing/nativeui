@@ -195,6 +195,9 @@ pub struct ListWidget {
     popup: crate::system::PopupActions,
     rows_dropped: Signal<(usize, Option<usize>)>,
     files_dropped: Signal<(Option<usize>, Vec<std::path::PathBuf>)>,
+    /// Copie des lignes envoyées au backend, pour n'envoyer que les
+    /// différences (`Prop::ListItemsSplice`).
+    items: Rc<RefCell<Vec<ListItem>>>,
 }
 
 impl ListWidget {
@@ -224,7 +227,7 @@ impl ListWidget {
                 _ => {}
             }),
         );
-        Self { id, current, changed, context_menu, popup, rows_dropped, files_dropped }
+        Self { id, current, changed, context_menu, popup, rows_dropped, files_dropped, items: Rc::default() }
     }
 
     /// Glisser-déposer : les lignes peuvent être glissées sur une autre
@@ -261,8 +264,76 @@ impl ListWidget {
         ctx().set(self.id, Prop::Compact(compact));
     }
 
+    /// Remplace les lignes. Seule la partie qui diffère de la liste
+    /// actuelle est envoyée au backend (préfixe et suffixe communs gardés) :
+    /// les lignes natives inchangées ne sont pas reconstruites, et rien
+    /// n'est envoyé si la liste est identique. L'index sélectionné est
+    /// conservé.
     pub fn set_items(&self, items: Vec<ListItem>) {
-        ctx().set(self.id, Prop::ListItems(items));
+        let old = self.items.replace(Vec::new());
+        let diff = nativeui_platform::Splice::between(&old, &items);
+        let insert = diff.as_ref().map(|d| items[d.insert.clone()].to_vec()).unwrap_or_default();
+        *self.items.borrow_mut() = items;
+        if let Some(d) = diff {
+            self.splice(old.len(), d.index, d.remove, insert);
+        }
+    }
+
+    /// Insère des lignes avant `index` (borné à la longueur).
+    pub fn insert_items(&self, index: usize, insert: Vec<ListItem>) {
+        let len = self.items.borrow().len();
+        let index = index.min(len);
+        self.items.borrow_mut().splice(index..index, insert.iter().cloned());
+        self.splice(len, index, 0, insert);
+    }
+
+    /// Retire les lignes de `range` (bornée à la longueur).
+    pub fn remove_items(&self, range: std::ops::Range<usize>) {
+        let len = self.items.borrow().len();
+        let (start, end) = (range.start.min(len), range.end.min(len));
+        if start >= end {
+            return;
+        }
+        self.items.borrow_mut().drain(start..end);
+        self.splice(len, start, end - start, Vec::new());
+    }
+
+    /// Remplace la ligne `index` ; rien n'est envoyé si elle est identique.
+    pub fn set_item(&self, index: usize, item: ListItem) {
+        let len = self.items.borrow().len();
+        if index >= len || self.items.borrow()[index] == item {
+            return;
+        }
+        self.items.borrow_mut()[index] = item.clone();
+        self.splice(len, index, 1, vec![item]);
+    }
+
+    /// Lignes actuelles.
+    pub fn items(&self) -> Vec<ListItem> {
+        self.items.borrow().clone()
+    }
+
+    pub fn len(&self) -> usize {
+        self.items.borrow().len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.items.borrow().is_empty()
+    }
+
+    /// Envoie la modification au backend : rien si elle est vide, la liste
+    /// entière si elle remplace tout ou si le backend ne sait pas
+    /// appliquer un `ListItemsSplice`.
+    fn splice(&self, old_len: usize, index: usize, remove: usize, insert: Vec<ListItem>) {
+        if remove == 0 && insert.is_empty() {
+            return;
+        }
+        let c = ctx();
+        if (remove == old_len && old_len > 0) || old_len == 0 || !c.capabilities().supports(nativeui_platform::Capability::IncrementalLists) {
+            c.set(self.id, Prop::ListItems(self.items.borrow().clone()));
+        } else {
+            c.set(self.id, Prop::ListItemsSplice { index, remove, insert });
+        }
     }
 
     pub fn set_current_row(&self, i: Option<usize>) {

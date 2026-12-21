@@ -25,11 +25,15 @@ pub struct RecordingBackend {
     pub file_dialogs: RefCell<Vec<(FileDialog, FileDialogDone)>>,
     /// Chemins mis à la corbeille (supprimés pour de bon par ce backend).
     pub trashed: RefCell<Vec<PathBuf>>,
+    /// Closures postées par le `Dispatcher` (voir [`RecordingBackend::run_pending`]).
+    posted: Arc<QueueDispatcher>,
+    /// Minuteurs démarrés et pas encore arrêtés.
+    timers: RefCell<Vec<(TimerToken, Box<dyn FnMut() -> bool>)>>,
 }
 
 impl RecordingBackend {
     pub fn new(caps: Capabilities) -> Rc<Self> {
-        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()) })
+        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
     }
 
     /// Simule une action utilisateur.
@@ -71,11 +75,57 @@ impl RecordingBackend {
     pub fn take_log(&self) -> Vec<Mutation> {
         std::mem::take(&mut *self.log.borrow_mut())
     }
+
+    /// Exécute les closures postées par le `Dispatcher` (y compris celles
+    /// postées pendant l'exécution) ; renvoie leur nombre.
+    pub fn run_pending(&self) -> usize {
+        let mut n = 0;
+        loop {
+            let batch = std::mem::take(&mut *self.posted.0.lock().unwrap_or_else(|e| e.into_inner()));
+            if batch.is_empty() {
+                return n;
+            }
+            n += batch.len();
+            for f in batch {
+                f();
+            }
+        }
+    }
+
+    /// Exécute seulement les closures déjà postées (un tour de boucle) ;
+    /// celles qu'elles postent attendent le tour suivant.
+    pub fn run_posted_once(&self) -> usize {
+        let batch = std::mem::take(&mut *self.posted.0.lock().unwrap_or_else(|e| e.into_inner()));
+        let n = batch.len();
+        for f in batch {
+            f();
+        }
+        n
+    }
+
+    /// Closures postées et pas encore exécutées.
+    pub fn pending_posts(&self) -> usize {
+        self.posted.0.lock().unwrap_or_else(|e| e.into_inner()).len()
+    }
+
+    /// Fait tourner une fois chaque minuteur actif (ceux qui renvoient
+    /// `false` sont arrêtés).
+    pub fn fire_timers(&self) {
+        let mut timers = std::mem::take(&mut *self.timers.borrow_mut());
+        timers.retain_mut(|(_, cb)| cb());
+        let mut cur = self.timers.borrow_mut();
+        timers.append(&mut cur);
+        *cur = timers;
+    }
 }
 
-struct NoopDispatcher;
-impl Dispatcher for NoopDispatcher {
-    fn invoke(&self, _f: Box<dyn FnOnce() + Send + 'static>) {}
+/// `Dispatcher` de test : met les closures en file.
+#[derive(Default)]
+struct QueueDispatcher(std::sync::Mutex<Vec<Box<dyn FnOnce() + Send + 'static>>>);
+impl Dispatcher for QueueDispatcher {
+    fn invoke(&self, f: Box<dyn FnOnce() + Send + 'static>) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).push(f);
+    }
 }
 
 impl Backend for RecordingBackend {
@@ -92,14 +142,17 @@ impl Backend for RecordingBackend {
     fn set_accent_color(&self, _: Option<Color>) {}
     fn run(&self) {}
     fn quit(&self) {}
-    fn start_timer(&self, _: u64, _: Box<dyn FnMut() -> bool>) -> TimerToken {
+    fn start_timer(&self, _: u64, cb: Box<dyn FnMut() -> bool>) -> TimerToken {
         let id = self.next_timer.get();
         self.next_timer.set(id + 1);
+        self.timers.borrow_mut().push((TimerToken(id), cb));
         TimerToken(id)
     }
-    fn stop_timer(&self, _: TimerToken) {}
+    fn stop_timer(&self, token: TimerToken) {
+        self.timers.borrow_mut().retain(|(t, _)| *t != token);
+    }
     fn dispatcher(&self) -> Arc<dyn Dispatcher> {
-        Arc::new(NoopDispatcher)
+        self.posted.clone()
     }
     fn appearance(&self) -> Appearance {
         Appearance::default()
@@ -142,7 +195,7 @@ pub mod presets {
 
     /// Fonctionnalités que [`RecordingBackend`](super::RecordingBackend) simule.
     pub fn headless_features() -> BTreeMap<C, Support> {
-        [C::Widgets, C::Windows, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager]
+        [C::Widgets, C::Windows, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents, C::IncrementalLists]
             .into_iter()
             .map(|c| (c, Support::Supported))
             .collect()
