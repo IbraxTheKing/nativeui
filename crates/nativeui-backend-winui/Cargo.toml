@@ -21,3 +21,7 @@ windows-reference = "0.101"
 
 [dev-dependencies]
 nativeui-conformance.workspace = true
+
+[[test]]
+name = "conformite"
+harness = false

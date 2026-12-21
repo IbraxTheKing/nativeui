@@ -35,3 +35,7 @@ dispatch2 = { version = "0.3", optional = true }
 
 [dev-dependencies]
 nativeui-conformance.workspace = true
+
+[[test]]
+name = "conformite"
+harness = false
