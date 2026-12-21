@@ -20,6 +20,7 @@
 //! rejouées dans `OnLaunched`.
 
 pub mod png;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod look;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod rich;
