@@ -9,12 +9,17 @@
 //! structure de fenêtre (barre latérale, header bar, recherche) suit les HIG
 //! (voir `window.rs`).
 
+/// Crates du toolkit, pour les extensions natives (mêmes versions que le
+/// backend).
+pub use {adw, gtk};
+
 mod accessibility;
 mod canvas;
 mod dnd;
 mod extra;
 mod layouts;
 mod menus;
+mod native;
 mod platform;
 mod rich;
 mod more;

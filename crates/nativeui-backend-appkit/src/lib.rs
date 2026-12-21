@@ -11,6 +11,10 @@
 
 #![cfg(any(target_os = "macos", feature = "gnustep-typecheck"))]
 
+/// Crates Objective-C, pour les extensions natives (mêmes versions que le
+/// backend).
+pub use {objc2, objc2_app_kit, objc2_foundation};
+
 mod accessibility;
 mod look;
 mod canvas;
@@ -19,6 +23,7 @@ mod extra;
 mod layouts;
 mod menus;
 mod more;
+mod native;
 mod platform;
 mod rich;
 mod util;

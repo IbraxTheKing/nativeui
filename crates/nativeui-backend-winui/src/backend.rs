@@ -187,6 +187,7 @@ impl WinUiBackend {
             C::ViewportEvents,
             C::IncrementalLists,
             C::AccessibilityAnnouncements,
+            C::NativeHandles,
         ])
         .with(C::Accessibility, Support::partial("rôle donné par LocalizedControlType et HeadingLevel ; états coché/déplié/sélectionné/occupé/invalide seulement ceux des contrôles natifs (pas de pair d'automatisation personnalisé)"))
         .with(C::CanvasIme, Support::partial("texte final seulement : composition (CoreTextEditContext) non reliée"))
@@ -563,6 +564,10 @@ fn os_version() -> OsVersion {
 }
 
 impl Backend for WinUiBackend {
+    fn native(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+
     fn capabilities(&self) -> Capabilities {
         self.caps.clone()
     }

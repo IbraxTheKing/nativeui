@@ -4,6 +4,10 @@
 use super::*;
 
 impl Backend for AppKitBackend {
+    fn native(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+
     fn appearance(&self) -> nativeui_platform::Appearance {
         more::appearance(&self.app)
     }
@@ -86,6 +90,7 @@ impl Backend for AppKitBackend {
             C::ViewportEvents,
             C::IncrementalLists,
             C::AccessibilityAnnouncements,
+            C::NativeHandles,
         ])
         .with(C::Accessibility, Support::partial("AccessibleHidden ne retire que la vue (pas son sous-arbre) ; états occupé et invalide non exposés"))
         .with(C::CanvasIme, Support::partial("texte final seulement : NSTextInputClient non implémenté"))

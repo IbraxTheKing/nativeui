@@ -40,6 +40,7 @@ pub mod markdown;
 pub mod markup;
 pub mod system;
 mod timer;
+pub mod native;
 mod virtual_list;
 mod virtual_tree;
 mod widget;
