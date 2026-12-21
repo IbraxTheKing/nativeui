@@ -7,6 +7,7 @@
 #   Runtime installé sur la machine de CI).
 # - macOS : compilation du backend AppKit et des exemples, tests, puis la
 #   suite de conformité sur le vrai backend AppKit.
+# Les trois suites de conformité sont bloquantes.
 name: CI
 
 on:
@@ -73,7 +74,6 @@ jobs:
           Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\wasr.exe"
           & "$env:RUNNER_TEMP\wasr.exe" --quiet --force
       - name: Conformité (backend WinUI réel)
-        continue-on-error: true
         timeout-minutes: 10
         run: cargo test -p nativeui-backend-winui --test conformite -- --nocapture
         env:
@@ -99,7 +99,6 @@ jobs:
       - name: Tests
         run: cargo test --workspace --exclude nativeui-backend-gtk --exclude nativeui-backend-winui
       - name: Conformité (backend AppKit réel)
-        continue-on-error: true
         timeout-minutes: 10
         run: cargo test -p nativeui-backend-appkit --test conformite -- --nocapture
         env:

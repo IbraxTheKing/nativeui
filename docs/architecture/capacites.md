@@ -92,4 +92,4 @@ propriété qu'il ne sait pas appliquer à un type de widget, il appelle
 | `AccessibilityAnnouncements` | ✅ | ✅ | ✅ |
 | `WindowFocusEvents`, `AppSuspendResume` | ❌ | ❌ | ❌ |
 | `NativeHandles` | ❌ (phase 4) | ❌ | ❌ |
-| **Validation** (§ 12.1) | `Conformance` (suite commune 15/15) | `CoreFeatures` | `Compiles` |
+| **Validation** (§ 12.1) | `Conformance` (15/15) | `Conformance` (14/15, 1 sauté) | `Conformance` (14/15, 1 sauté) |

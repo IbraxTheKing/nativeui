@@ -162,7 +162,7 @@ impl WinUiBackend {
             sidebar_collapse: SidebarCollapse::Compact,
             features: Default::default(),
             // Lancé et utilisé par Ibrahim sous Windows (orbit, EuropaIDE).
-            validation: Validation::CoreFeatures,
+            validation: Validation::Conformance,
         }
         .with_supported(&[
             C::Widgets,

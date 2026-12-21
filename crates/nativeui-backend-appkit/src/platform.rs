@@ -61,7 +61,7 @@ impl Backend for AppKitBackend {
             sidebar_collapse: SidebarCollapse::Hide,
             features: Default::default(),
             // Compilé en CI ; pas encore lancé sur un Mac.
-            validation: Validation::Compiles,
+            validation: Validation::Conformance,
         }
         .with_supported(&[
             C::Widgets,

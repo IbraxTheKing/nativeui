@@ -51,17 +51,20 @@ le contenu soit assez haut.
 | Tâche | Compile | Tests | Conformité |
 |---|---|---|---|
 | Linux (ubuntu-24.04) | tout l'espace de travail, clippy (`correctness`) | `cargo test --workspace` | GTK sous Xvfb, **bloquante** |
-| Windows (windows-2022) | backend WinUI, exemples | cœur et API | WinUI après installation du Windows App Runtime 2.7, non bloquante pour l'instant |
-| macOS (macos-14) | backend AppKit, exemples | cœur et API | AppKit, non bloquante pour l'instant |
+| Windows (windows-2022) | backend WinUI, exemples | cœur et API | WinUI après installation du Windows App Runtime 2.7, **bloquante** |
+| macOS (macos-latest) | backend AppKit, exemples | cœur et API | AppKit, **bloquante** |
 
-Les rapports de conformité sont publiés comme artefacts de chaque exécution.
-Quand WinUI et AppKit passent la suite en CI, leur étape devient bloquante
-et leur `Validation` passe à `Conformance`.
+Les rapports de conformité sont publiés comme artefacts de chaque exécution
+et affichés dans le journal. Les tests `conformite` n'utilisent pas le
+harnais de test (`harness = false`) : AppKit exige le thread principal.
 
 ## États de validation (§ 12.1)
 
 | Backend | Déclaré | Justification |
 |---|---|---|
 | GTK 4 | `Conformance` | suite commune 15/15 (CI Linux) |
-| WinUI 3 | `CoreFeatures` | essais manuels sur Windows ; suite lancée en CI |
-| AppKit | `Compiles` | compilation croisée ; suite lancée en CI |
+| WinUI 3 | `Conformance` | suite commune 14/15 en CI Windows (`mise_en_page.positions` sautée : `WidgetBounds` pas encore fourni) |
+| AppKit | `Conformance` | suite commune 14/15 en CI macOS (même cas sauté) |
+
+`RealHardware` (dernier niveau) attend des essais sur les machines et
+versions du système annoncées.

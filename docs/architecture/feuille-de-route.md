@@ -43,7 +43,7 @@ Détails : [accessibilite.md](accessibilite.md), [conformite.md](conformite.md).
 - ✅ Modulariser les gros fichiers des backends : GTK et AppKit (`lib.rs` → `widgets/create.rs`, `widgets/props.rs`, `layouts.rs`, `platform.rs`, `menus.rs`, `accessibility.rs`), WinUI (`widgets.rs` → `widgets/{create,props,lists,layout}.rs`). Restent au-dessus de 800 lignes : `extra.rs` WinUI, `more.rs` AppKit, `widgets/props.rs` GTK.
 - ✅ Contrats d'accessibilité (rôle, nom, description, étiquette, caché, états, régions vivantes, annonces) et ponts natifs AT-SPI, UI Automation, NSAccessibility (WinUI et AppKit : `Partial`, limites documentées).
 - ✅ Suite de conformité commune `nativeui-conformance` (15 cas), lancée sur les trois backends.
-- ◐ Validation réelle : GTK `Conformance` (15/15) ; WinUI et AppKit passent la suite en CI sur Windows et macOS, sans être encore bloquants.
+- ✅ Validation réelle par la CI sur chaque système : GTK 15/15, WinUI et AppKit 14/15 (un cas sauté : `WidgetBounds` pas encore fourni) ; les trois déclarent `Conformance`. Reste `RealHardware` : essais sur les versions annoncées.
 - ✅ CI multiplateforme : Linux, Windows, macOS (`.github/workflows/ci.yml`).
 
 ## Phase 4 — Extensions et composants avancés
