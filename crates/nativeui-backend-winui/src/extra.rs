@@ -87,7 +87,20 @@ pub(crate) struct TreeState {
     items: RefCell<Vec<TreeItem>>,
     expanded: RefCell<HashSet<u64>>,
     selected: Cell<Option<u64>>,
-    revokers: RefCell<Vec<EventRevoker>>,
+    /// Lignes affichées et abonnement de leur chevron, dans l'ordre de la
+    /// liste, pour ne recréer que les lignes qui changent.
+    shown: RefCell<Vec<TreeRowSig>>,
+    revokers: RefCell<Vec<Option<EventRevoker>>>,
+}
+
+/// Ce qu'affiche une ligne d'arborescence : deux lignes de même signature
+/// sont identiques.
+#[derive(Clone, PartialEq)]
+pub(crate) struct TreeRowSig {
+    item: TreeItem,
+    depth: usize,
+    has_children: bool,
+    open: bool,
 }
 
 pub(crate) struct FlowState {
@@ -786,80 +799,103 @@ fn visible_rows(items: &[TreeItem], expanded: &HashSet<u64>) -> Vec<(usize, usiz
     out
 }
 
+/// Met l'arborescence à jour : seules les lignes entre le préfixe et le
+/// suffixe communs avec l'affichage précédent sont recréées (déplier un
+/// nœud insère ses enfants sans toucher au reste).
 fn render_tree(el: &UIElement, id: WidgetId, t: &TreeState) -> Result<()> {
-    let items = t.items.borrow();
-    let expanded = t.expanded.borrow();
-    let rows = visible_rows(&items, &expanded);
+    let sigs: Vec<TreeRowSig> = {
+        let items = t.items.borrow();
+        let expanded = t.expanded.borrow();
+        visible_rows(&items, &expanded)
+            .into_iter()
+            .map(|(i, depth, has_children)| TreeRowSig { item: items[i].clone(), depth, has_children, open: expanded.contains(&items[i].id) })
+            .collect()
+    };
+    let Some(d) = nativeui_platform::Splice::between(&t.shown.borrow(), &sigs) else {
+        return Ok(());
+    };
     let list = xaml::items(el)?;
-    let mut rv = Vec::new();
     with_quiet(|| -> Result<()> {
-        list.Clear()?;
-        for (i, depth, has) in rows {
-            let it = &items[i];
-            let open = expanded.contains(&it.id);
-            let flags = format!("{}{}", if it.draggable { "d" } else { "" }, if it.drop_target { "t" } else { "" });
-            let mut xml = format!(
-                "<Grid {NS} Name=\"nuitree-{}-{}\" ColumnSpacing=\"6\" Padding=\"0,4\" CanDrag=\"{}\" AllowDrop=\"{}\" Background=\"Transparent\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"{}\"/><ColumnDefinition Width=\"28\"/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"*\"/><ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>",
-                it.id,
-                flags,
-                if it.draggable { "True" } else { "False" },
-                if it.drop_target { "True" } else { "False" },
-                depth * 20
-            );
-            if has {
-                xml.push_str(&format!(
-                    "<Button Name=\"chev\" Grid.Column=\"1\" Width=\"28\" Height=\"28\" Padding=\"0\" Background=\"Transparent\" BorderThickness=\"0\" VerticalAlignment=\"Center\"><FontIcon Glyph=\"{}\" FontSize=\"10\"/></Button>",
-                    if open { "&#xE70D;" } else { "&#xE76C;" }
-                ));
+        let mut revokers = t.revokers.borrow_mut();
+        for _ in 0..d.remove {
+            if d.index as u32 >= list.Size()? {
+                break;
             }
-            if let Some(icon) = it.icon {
-                xml.push_str(&format!(
-                    "<FontIcon Grid.Column=\"2\" FontSize=\"16\" VerticalAlignment=\"Center\" Glyph=\"&#x{:X};\"/>",
-                    crate::look::glyph(icon) as u32
-                ));
+            list.RemoveAt(d.index as u32)?;
+            if d.index < revokers.len() {
+                revokers.remove(d.index);
             }
-            xml.push_str(&format!(
-                "<StackPanel Grid.Column=\"3\" VerticalAlignment=\"Center\"><TextBlock Text=\"{}\" TextTrimming=\"CharacterEllipsis\"/>",
-                esc(&it.title)
-            ));
-            if let Some(sub) = &it.subtitle {
-                xml.push_str(&format!(
-                    "<TextBlock Name=\"sub\" Text=\"{}\" FontSize=\"12\" TextTrimming=\"CharacterEllipsis\"/>",
-                    esc(sub)
-                ));
-            }
-            xml.push_str("</StackPanel>");
-            if let Some((b, _)) = &it.badge {
-                xml.push_str(&format!(
-                    "<Border Name=\"badge\" Grid.Column=\"4\" VerticalAlignment=\"Center\"><TextBlock Name=\"badgetext\" Text=\"{}\"/></Border>",
-                    esc(b)
-                ));
-            }
-            xml.push_str("</Grid>");
-            let row: UIElement = XamlReader::Load(&xml)?.cast()?;
-            let fe = xaml::fe(&row)?;
-            if let Ok(sub) = fe.FindName("sub") {
-                xaml::set_style(&sub.cast::<UIElement>()?, Some(&style::text_key(TextStyle::Caption, Tone::Dim)))?;
-            }
-            if let (Some((_, tone)), Ok(b), Ok(bt)) = (&it.badge, fe.FindName("badge"), fe.FindName("badgetext")) {
-                let (bk, tk) = style::badge_keys(*tone);
-                xaml::set_style(&b.cast::<UIElement>()?, Some(&bk))?;
-                xaml::set_style(&bt.cast::<UIElement>()?, Some(&tk))?;
-            }
-            if let Ok(c) = fe.FindName("chev") {
-                let item = it.id;
-                rv.push(c.cast::<IButtonBase>()?.Click(move |_, _| {
-                    crate::backend::post(Box::new(move || set_expanded(id, item, None)));
-                })?);
-            }
-            list.Append(&row.cast::<IInspectable>()?)?;
+        }
+        for (k, sig) in sigs[d.insert.clone()].iter().enumerate() {
+            let (row, rv) = tree_row(id, &sig.item, sig.depth, sig.has_children, sig.open)?;
+            list.InsertAt((d.index + k) as u32, &row.cast::<IInspectable>()?)?;
+            let at = (d.index + k).min(revokers.len());
+            revokers.insert(at, rv);
         }
         Ok(())
     })?;
-    *t.revokers.borrow_mut() = rv;
-    drop(items);
-    drop(expanded);
+    *t.shown.borrow_mut() = sigs;
     select_row(el, t.selected.get())
+}
+
+fn tree_row(id: WidgetId, it: &TreeItem, depth: usize, has: bool, open: bool) -> Result<(UIElement, Option<EventRevoker>)> {
+    let mut rv = None;
+    let flags = format!("{}{}", if it.draggable { "d" } else { "" }, if it.drop_target { "t" } else { "" });
+    let mut xml = format!(
+        "<Grid {NS} Name=\"nuitree-{}-{}\" ColumnSpacing=\"6\" Padding=\"0,4\" CanDrag=\"{}\" AllowDrop=\"{}\" Background=\"Transparent\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"{}\"/><ColumnDefinition Width=\"28\"/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"*\"/><ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>",
+        it.id,
+        flags,
+        if it.draggable { "True" } else { "False" },
+        if it.drop_target { "True" } else { "False" },
+        depth * 20
+    );
+    if has {
+        xml.push_str(&format!(
+            "<Button Name=\"chev\" Grid.Column=\"1\" Width=\"28\" Height=\"28\" Padding=\"0\" Background=\"Transparent\" BorderThickness=\"0\" VerticalAlignment=\"Center\"><FontIcon Glyph=\"{}\" FontSize=\"10\"/></Button>",
+            if open { "&#xE70D;" } else { "&#xE76C;" }
+        ));
+    }
+    if let Some(icon) = it.icon {
+        xml.push_str(&format!(
+            "<FontIcon Grid.Column=\"2\" FontSize=\"16\" VerticalAlignment=\"Center\" Glyph=\"&#x{:X};\"/>",
+            crate::look::glyph(icon) as u32
+        ));
+    }
+    xml.push_str(&format!(
+        "<StackPanel Grid.Column=\"3\" VerticalAlignment=\"Center\"><TextBlock Text=\"{}\" TextTrimming=\"CharacterEllipsis\"/>",
+        esc(&it.title)
+    ));
+    if let Some(sub) = &it.subtitle {
+        xml.push_str(&format!(
+            "<TextBlock Name=\"sub\" Text=\"{}\" FontSize=\"12\" TextTrimming=\"CharacterEllipsis\"/>",
+            esc(sub)
+        ));
+    }
+    xml.push_str("</StackPanel>");
+    if let Some((b, _)) = &it.badge {
+        xml.push_str(&format!(
+            "<Border Name=\"badge\" Grid.Column=\"4\" VerticalAlignment=\"Center\"><TextBlock Name=\"badgetext\" Text=\"{}\"/></Border>",
+            esc(b)
+        ));
+    }
+    xml.push_str("</Grid>");
+    let row: UIElement = XamlReader::Load(&xml)?.cast()?;
+    let fe = xaml::fe(&row)?;
+    if let Ok(sub) = fe.FindName("sub") {
+        xaml::set_style(&sub.cast::<UIElement>()?, Some(&style::text_key(TextStyle::Caption, Tone::Dim)))?;
+    }
+    if let (Some((_, tone)), Ok(b), Ok(bt)) = (&it.badge, fe.FindName("badge"), fe.FindName("badgetext")) {
+        let (bk, tk) = style::badge_keys(*tone);
+        xaml::set_style(&b.cast::<UIElement>()?, Some(&bk))?;
+        xaml::set_style(&bt.cast::<UIElement>()?, Some(&tk))?;
+    }
+    if let Ok(c) = fe.FindName("chev") {
+        let item = it.id;
+        rv = Some(c.cast::<IButtonBase>()?.Click(move |_, _| {
+            crate::backend::post(Box::new(move || set_expanded(id, item, None)));
+        })?);
+    }
+    Ok((row, rv))
 }
 
 fn select_row(el: &UIElement, item: Option<u64>) -> Result<()> {

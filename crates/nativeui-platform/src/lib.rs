@@ -29,6 +29,7 @@ mod material;
 mod menu;
 mod mutation;
 mod navigation;
+mod splice;
 pub mod support;
 mod types;
 
@@ -38,6 +39,7 @@ pub use canvas::{
 };
 pub use capabilities::{Capabilities, OsVersion, Platform};
 pub use diagnostics::{prop_name, report_unsupported, report_unsupported_capability, report_unsupported_prop, strict_mode, unsupported_reports};
+pub use splice::Splice;
 pub use support::{Capability, CapabilityTier, PlatformError, PlatformResult, Support, Unsupported, Validation};
 pub use drawing::{Drawing, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, Point, Rect, Stroke, TextAlign, TextBaseline};
 pub use dialog::{ButtonRole, Dialog, DialogButton, DialogInput, DialogKind, DialogResponse, FileDialog, FileDialogMode};

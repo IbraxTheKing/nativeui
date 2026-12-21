@@ -195,7 +195,7 @@ pub mod presets {
 
     /// Fonctionnalités que [`RecordingBackend`](super::RecordingBackend) simule.
     pub fn headless_features() -> BTreeMap<C, Support> {
-        [C::Widgets, C::Windows, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents]
+        [C::Widgets, C::Windows, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents, C::IncrementalLists]
             .into_iter()
             .map(|c| (c, Support::Supported))
             .collect()

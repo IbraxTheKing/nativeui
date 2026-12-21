@@ -195,6 +195,11 @@ pub enum Prop {
     Items(Vec<String>),
     /// Lignes d'une `ItemList`.
     ListItems(Vec<ListItem>),
+    /// Mise à jour incrémentale d'une `ItemList` : retire `remove` lignes à
+    /// partir de `index` puis insère `insert` à cet endroit. Les autres
+    /// lignes natives sont gardées telles quelles ; l'index sélectionné est
+    /// conservé comme avec `ListItems`. Capacité `IncrementalLists`.
+    ListItemsSplice { index: usize, remove: usize, insert: Vec<ListItem> },
     SelectedIndex(Option<usize>),
     ImageData(Option<ImageData>),
 

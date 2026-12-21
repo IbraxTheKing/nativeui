@@ -153,3 +153,80 @@ fn list_view_with_binder_reuses_rows_on_reset() {
     let log = b.take_log();
     assert_eq!(created(&log) + destroyed(&log), 0, "modification sans recréation");
 }
+
+// ── ListWidget natif : mises à jour incrémentales ──────────────────────
+
+fn item(t: &str) -> ListItem {
+    ListItem { title: t.into(), ..Default::default() }
+}
+
+fn items(ts: &[&str]) -> Vec<ListItem> {
+    ts.iter().map(|t| item(t)).collect()
+}
+
+fn list_props(log: &[Mutation]) -> Vec<Prop> {
+    log.iter()
+        .filter_map(|m| match m {
+            Mutation::Set { prop: p @ (Prop::ListItems(_) | Prop::ListItemsSplice { .. }), .. } => Some(p.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn list_widget_sends_only_the_difference() {
+    let (_app, b) = app();
+    let l = ListWidget::new();
+    l.set_items(items(&["a", "b", "c", "d"]));
+    assert!(matches!(&list_props(&b.take_log())[..], [Prop::ListItems(v)] if v.len() == 4), "première liste envoyée entière");
+
+    l.set_items(items(&["a", "b", "c", "d"]));
+    assert!(list_props(&b.take_log()).is_empty(), "liste identique : rien n'est envoyé");
+
+    l.set_items(items(&["a", "x", "c", "d"]));
+    assert_eq!(list_props(&b.take_log()), vec![Prop::ListItemsSplice { index: 1, remove: 1, insert: items(&["x"]) }]);
+
+    l.set_items(items(&["a", "x", "y", "z", "c", "d"]));
+    assert_eq!(list_props(&b.take_log()), vec![Prop::ListItemsSplice { index: 2, remove: 0, insert: items(&["y", "z"]) }]);
+
+    l.remove_items(0..1);
+    assert_eq!(list_props(&b.take_log()), vec![Prop::ListItemsSplice { index: 0, remove: 1, insert: vec![] }]);
+    l.insert_items(99, items(&["e"]));
+    assert_eq!(list_props(&b.take_log()), vec![Prop::ListItemsSplice { index: 5, remove: 0, insert: items(&["e"]) }]);
+    l.set_item(0, item("x"));
+    assert!(list_props(&b.take_log()).is_empty(), "ligne identique : rien n'est envoyé");
+    l.set_item(0, item("X"));
+    assert_eq!(list_props(&b.take_log()), vec![Prop::ListItemsSplice { index: 0, remove: 1, insert: items(&["X"]) }]);
+    assert_eq!(l.items(), items(&["X", "y", "z", "c", "d", "e"]));
+
+    l.set_items(items(&["p", "q"]));
+    assert!(matches!(&list_props(&b.take_log())[..], [Prop::ListItems(v)] if v.len() == 2), "tout remplacé : liste entière");
+    l.set_items(vec![]);
+    assert!(matches!(&list_props(&b.take_log())[..], [Prop::ListItems(v)] if v.is_empty()));
+}
+
+#[test]
+fn list_widget_falls_back_to_full_list_without_capability() {
+    let mut caps = presets::linux_gtk();
+    caps.features.remove(&nativeui_platform::Capability::IncrementalLists);
+    let b = RecordingBackend::new(caps);
+    let _app = Application::with_backend("test.listes.sans", b.clone());
+    let l = ListWidget::new();
+    l.set_items(items(&["a", "b"]));
+    b.take_log();
+    l.set_items(items(&["a", "c"]));
+    assert!(matches!(&list_props(&b.take_log())[..], [Prop::ListItems(v)] if v.len() == 2));
+}
+
+#[test]
+fn tree_view_skips_identical_items() {
+    let (_app, b) = app();
+    let t = TreeView::new();
+    let node = |id, parent| TreeItem { id, parent, title: format!("n{id}"), subtitle: None, icon: None, badge: None, expanded: false, draggable: false, drop_target: false };
+    t.set_items(vec![node(1, None), node(2, Some(1))]);
+    b.take_log();
+    t.set_items(vec![node(1, None), node(2, Some(1))]);
+    assert!(!b.take_log().iter().any(|m| matches!(m, Mutation::Set { prop: Prop::TreeItems(_), .. })));
+    t.set_items(vec![node(1, None)]);
+    assert!(b.take_log().iter().any(|m| matches!(m, Mutation::Set { prop: Prop::TreeItems(_), .. })));
+}

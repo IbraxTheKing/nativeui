@@ -1126,6 +1126,7 @@ impl GtkBackend {
                 extra::set_items(e.kind, &w, &items, id, emit, e.suppress.clone());
             }
             Prop::ListItems(items) => extra::set_list_items(&w, &items, &e.suppress),
+            Prop::ListItemsSplice { index, remove, insert } => extra::splice_list_items(&w, index, remove, &insert, &e.suppress),
             Prop::SelectedIndex(i) => extra::set_selected(e.kind, &w, i, &e.suppress),
             Prop::ImageData(img) => extra::set_image(&w, img.as_ref()),
             Prop::DrawOps(ops) => {
@@ -1535,6 +1536,7 @@ impl Backend for GtkBackend {
             C::FileDrop,
             C::RichText,
             C::ViewportEvents,
+            C::IncrementalLists,
         ])
         .with(C::NativeBlur, Support::unsupported("GNOME ne propose pas de matériau translucide"))
     }

@@ -1002,6 +1002,11 @@ impl AppKitBackend {
                     extra::set_list_items(inner, src, &items);
                 }
             }
+            Prop::ListItemsSplice { index, remove, insert } => {
+                if let (Some(inner), Some(src)) = (&e.inner, &e.source) {
+                    extra::splice_list_items(inner, src, index, remove, &insert);
+                }
+            }
             Prop::SelectedIndex(i) => extra::set_selected(&v, e.inner.as_deref(), e.source.as_deref(), i),
             Prop::ImageData(img) => extra::set_image(self.mtm, &v, img.as_ref()),
             Prop::DrawOps(ops) => {
@@ -1556,6 +1561,7 @@ impl Backend for AppKitBackend {
             C::FileDrop,
             C::RichText,
             C::ViewportEvents,
+            C::IncrementalLists,
         ])
         .with(C::CanvasIme, Support::partial("texte final seulement : NSTextInputClient non implémenté"))
         .with(C::NativeAnimations, Support::partial("changement de page instantané (choix volontaire)"))
