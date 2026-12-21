@@ -112,6 +112,7 @@ pub(crate) fn on_launched() {
 enum Queued {
     Apply(Mutation),
     Scheme(ColorScheme),
+    Accent(Option<Color>),
 }
 
 struct TimerSlot {
@@ -129,6 +130,7 @@ pub struct WinUiBackend {
     queued: RefCell<Vec<Queued>>,
     quit_requested: Cell<bool>,
     scheme: Cell<ColorScheme>,
+    accent: Cell<Option<Color>>,
     timers: RefCell<HashMap<u64, TimerSlot>>,
     next_timer: Cell<u64>,
     dispatcher: Arc<WinUiDispatcher>,
@@ -199,6 +201,7 @@ impl WinUiBackend {
             queued: RefCell::new(Vec::new()),
             quit_requested: Cell::new(false),
             scheme: Cell::new(ColorScheme::System),
+            accent: Cell::new(None),
             timers: RefCell::new(HashMap::new()),
             next_timer: Cell::new(1),
             dispatcher: Arc::new(WinUiDispatcher::default()),
@@ -236,6 +239,7 @@ impl WinUiBackend {
             match q {
                 Queued::Apply(m) => self.apply(m),
                 Queued::Scheme(s) => self.set_color_scheme(s),
+                Queued::Accent(c) => self.set_accent_color(c),
             }
         }
         let keys: Vec<u64> = self.timers.borrow().keys().copied().collect();
@@ -295,6 +299,11 @@ impl WinUiBackend {
                     let entries = self.entries.borrow();
                     match effect {
                         widgets::Effect::None => {}
+                        widgets::Effect::LayoutParent => {
+                            if let Some(p) = entries.get(&id).and_then(|e| e.parent) {
+                                widgets::layout_one(&entries, p)?;
+                            }
+                        }
                         widgets::Effect::RelayoutSelf => {
                             widgets::relayout_from(&entries, Some(id))?
                         }
@@ -527,6 +536,28 @@ fn install_resources() -> windows_core::Result<()> {
     Ok(())
 }
 
+thread_local! {
+    static ACCENT_DICT: RefCell<Option<ResourceDictionary>> = const { RefCell::new(None) };
+}
+
+fn apply_accent(color: Option<Color>) -> windows_core::Result<()> {
+    let app = APPLICATION.with(|a| a.borrow().clone()).map(Ok).unwrap_or_else(Application::Current)?;
+    let merged = app.cast::<IApplication>()?.Resources()?.cast::<IResourceDictionary>()?.MergedDictionaries()?;
+    let merged: windows_collections::IVector<ResourceDictionary> = merged.cast()?;
+    if let Some(old) = ACCENT_DICT.with(|d| d.borrow_mut().take()) {
+        let mut i = 0u32;
+        if merged.IndexOf(&old, &mut i)? {
+            merged.RemoveAt(i)?;
+        }
+    }
+    if let Some(c) = color {
+        let d: ResourceDictionary = XamlReader::Load(&style::accent_dictionary(c))?.cast()?;
+        merged.Append(&d)?;
+        ACCENT_DICT.with(|x| *x.borrow_mut() = Some(d));
+    }
+    Ok(())
+}
+
 /// Densité « Compact » de WinUI 3 (dictionnaire du framework) ; une seule
 /// fois, un échec n'est pas fatal (la densité normale reste).
 pub(crate) fn install_compact_density() {
@@ -601,9 +632,26 @@ impl Backend for WinUiBackend {
         self.emit(UiEvent::Appearance(crate::services::appearance(scheme)));
     }
 
-    /// Windows : la couleur d'accent est un choix de l'utilisateur, jamais
-    /// forcée par l'application (même règle que macOS).
-    fn set_accent_color(&self, _color: Option<Color>) {}
+    /// Couleur d'accent de l'application (`None` : celle de Windows). Les
+    /// teintes et pinceaux d'accent de WinUI sont redéfinis dans les
+    /// ressources de l'application, puis chaque fenêtre relit son thème.
+    fn set_accent_color(&self, color: Option<Color>) {
+        if !self.launched.get() {
+            self.queued.borrow_mut().push(Queued::Accent(color));
+            return;
+        }
+        if self.accent.replace(color) == color {
+            return;
+        }
+        if let Err(e) = apply_accent(color) {
+            eprintln!("NativeUI (WinUI) : couleur d'accent ignorée : {e}");
+            return;
+        }
+        let windows: Vec<_> = self.entries.borrow().values().filter_map(|e| e.window.clone()).collect();
+        for w in windows {
+            let _ = w.refresh_theme();
+        }
+    }
 
     fn run(&self) {
         if let Err(e) = app::start() {
@@ -721,6 +769,14 @@ impl Backend for WinUiBackend {
         crate::services::locale()
     }
 
+    fn window_visible(&self, window: WidgetId) -> bool {
+        let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
+        match w.and_then(|w| w.hwnd().ok()) {
+            Some(h) => unsafe { IsWindowVisible(h).0 != 0 && IsIconic(h).0 == 0 },
+            None => true,
+        }
+    }
+
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {
         let w = self
             .entries
@@ -772,6 +828,9 @@ impl WinUiBackend {
             .unwrap_or(std::ptr::null_mut())
     }
 }
+
+windows_core::link!("user32.dll" "system" fn IsIconic(hwnd : HWND) -> windows_core::BOOL);
+windows_core::link!("user32.dll" "system" fn IsWindowVisible(hwnd : HWND) -> windows_core::BOOL);
 
 unsafe fn capture(hwnd: HWND) -> Result<(u32, u32, Vec<u8>), String> {
     const PW_CLIENTONLY: u32 = 1;

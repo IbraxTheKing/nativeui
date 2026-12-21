@@ -96,6 +96,7 @@ impl AppKitBackend {
                     doc.widthAnchor().constraintEqualToAnchor(&clip.widthAnchor()),
                     doc.heightAnchor().constraintGreaterThanOrEqualToAnchor(&clip.heightAnchor()),
                 ]);
+                workbench::watch_scroll(&scroll, id, emit.clone());
                 let mut e = Entry::new(kind, Retained::into_super(scroll));
                 e.host = Some(Retained::into_super(doc));
                 e

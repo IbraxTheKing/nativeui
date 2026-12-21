@@ -116,6 +116,11 @@ impl ImageView {
         ctx().set(self.id, Prop::ImageData(Some(ImageData { width, height, rgba: Arc::new(rgba) })));
     }
 
+    /// Remplit tout le cadre en débordant (`object-fit: cover`).
+    pub fn set_cover(&self, v: bool) {
+        ctx().set(self.id, Prop::ImageCover(v));
+    }
+
     pub fn clear(&self) {
         ctx().set(self.id, Prop::ImageData(None));
     }

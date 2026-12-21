@@ -35,6 +35,10 @@ pub(crate) fn relayout_from(
     Ok(())
 }
 
+pub(crate) fn layout_one(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result<()> {
+    layout(entries, id)
+}
+
 pub(crate) fn tracks(len: impl Iterator<Item = GridLength>, rows: bool, grid: &Grid) -> Result<()> {
     let g = grid.cast::<IGrid>()?;
     if rows {
@@ -83,9 +87,34 @@ pub(crate) fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result
     match e.kind {
         WidgetKind::Box(_) | WidgetKind::Card => {
             let horizontal = e.orientation == Orientation::Horizontal;
+            // Les enfants masqués partagent la piste d'un voisin visible :
+            // l'espacement de la grille ne s'applique qu'entre enfants
+            // affichés (comme GTK et AppKit).
+            let shown: Vec<bool> = e
+                .children
+                .iter()
+                .map(|c| {
+                    entries
+                        .get(c)
+                        .and_then(|ce| xaml::ui(&ce.element).and_then(|u| u.Visibility()).ok())
+                        .map(|v| v == Visibility::Visible)
+                        .unwrap_or(true)
+                })
+                .collect();
+            let mut slots = Vec::with_capacity(e.children.len());
+            let mut next = 0i32;
+            for s in &shown {
+                slots.push(if *s { next } else { 0 });
+                if *s {
+                    next += 1;
+                }
+            }
             let main: Vec<GridLength> = e
                 .children
                 .iter()
+                .zip(shown.iter())
+                .filter(|(_, s)| **s)
+                .map(|(c, _)| c)
                 .map(|c| {
                     if e.homogeneous || expands(entries, *c, horizontal) {
                         xaml::star(1.0)
@@ -94,15 +123,13 @@ pub(crate) fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result
                     }
                 })
                 .collect();
+            let main = if main.is_empty() { vec![xaml::auto()] } else { main };
             tracks(main.into_iter(), !horizontal, host)?;
             tracks(std::iter::once(xaml::star(1.0)), horizontal, host)?;
             for (i, c) in e.children.iter().enumerate() {
                 let Some(ce) = entries.get(c) else { continue };
-                let (row, col) = if horizontal {
-                    (0, i as i32)
-                } else {
-                    (i as i32, 0)
-                };
+                let slot = slots[i];
+                let (row, col) = if horizontal { (0, slot) } else { (slot, 0) };
                 Grid::SetRow(&ce.element.cast::<FrameworkElement>()?, row)?;
                 Grid::SetColumn(&ce.element.cast::<FrameworkElement>()?, col)?;
                 Grid::SetRowSpan(&ce.element.cast::<FrameworkElement>()?, 1)?;

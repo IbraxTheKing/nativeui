@@ -60,6 +60,7 @@ pub(crate) struct WinWindow {
     command_bar: CommandBar,
     content_host: Grid,
     nav: RefCell<Option<Nav>>,
+    sidebar_toggle: Cell<bool>,
     search: RefCell<Option<AutoSuggestBox>>,
     app_title: RefCell<String>,
     subtitle: RefCell<String>,
@@ -193,6 +194,7 @@ impl WinWindow {
             command_bar,
             content_host,
             nav: RefCell::new(None),
+            sidebar_toggle: Cell::new(true),
             search: RefCell::new(None),
             app_title: RefCell::new(String::new()),
             subtitle: RefCell::new(String::new()),
@@ -443,6 +445,16 @@ impl WinWindow {
         Ok(())
     }
 
+    /// Relit les ressources de thème (après un changement d'accent) : le
+    /// thème demandé passe à l'opposé puis revient.
+    pub fn refresh_theme(&self) -> Result<()> {
+        let fe = xaml::fe(&self.root)?;
+        let current = fe.RequestedTheme()?;
+        let actual = fe.ActualTheme()?;
+        fe.SetRequestedTheme(if actual == ElementTheme::Dark { ElementTheme::Light } else { ElementTheme::Dark })?;
+        fe.SetRequestedTheme(current)
+    }
+
     pub fn set_color_scheme(&self, scheme: ColorScheme) -> Result<()> {
         xaml::fe(&self.root)?.SetRequestedTheme(match scheme {
             ColorScheme::System => ElementTheme::Default,
@@ -522,9 +534,7 @@ impl WinWindow {
         xaml::detach(&self.body, &self.page)?;
         view.cast::<IContentControl>()?.SetContent(&self.page)?;
         xaml::append(&self.body, &view)?;
-        self.title_bar
-            .cast::<ITitleBar>()?
-            .SetIsPaneToggleButtonVisible(true)?;
+        Self::apply_sidebar_toggle(&self.title_bar, &view, self.sidebar_toggle.get())?;
 
         let id = self.id;
         let mut rv = self.revokers.borrow_mut();
@@ -606,7 +616,7 @@ impl WinWindow {
             // Sans entrée (connexion), ni volet ni bouton ☰.
             let empty = items.is_empty() && footer.is_empty();
             nav.view.cast::<INavigationView2>()?.SetIsPaneVisible(!empty)?;
-            self.title_bar.cast::<ITitleBar>()?.SetIsPaneToggleButtonVisible(!empty)?;
+            self.title_bar.cast::<ITitleBar>()?.SetIsPaneToggleButtonVisible(!empty && self.sidebar_toggle.get())?;
         }
         let selected = self.selected.borrow().clone();
         if let Some(sel) = selected {
@@ -646,6 +656,25 @@ impl WinWindow {
         };
         self.quiet.set(false);
         r
+    }
+
+    /// `false` : pas de ☰ dans la barre de titre, volet fixe et déplié.
+    pub fn set_sidebar_toggle(&self, v: bool) -> Result<()> {
+        self.sidebar_toggle.set(v);
+        if let Some(nav) = &*self.nav.borrow() {
+            Self::apply_sidebar_toggle(&self.title_bar, &nav.view, v)?;
+        }
+        Ok(())
+    }
+
+    fn apply_sidebar_toggle(title_bar: &TitleBar, view: &NavigationView, v: bool) -> Result<()> {
+        title_bar.cast::<ITitleBar>()?.SetIsPaneToggleButtonVisible(v)?;
+        let nv2 = view.cast::<INavigationView2>()?;
+        nv2.SetPaneDisplayMode(if v { NavigationViewPaneDisplayMode::Auto } else { NavigationViewPaneDisplayMode::Left })?;
+        if !v {
+            view.cast::<INavigationView>()?.SetIsPaneOpen(true)?;
+        }
+        Ok(())
     }
 
     pub fn set_sidebar_visible(&self, v: bool) -> Result<()> {

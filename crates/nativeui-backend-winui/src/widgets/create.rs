@@ -64,6 +64,7 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             sv.SetHorizontalScrollBarVisibility(ScrollBarVisibility::Disabled)?;
             sv.SetVerticalScrollBarVisibility(ScrollBarVisibility::Auto)?;
             let mut e = Entry::new(kind, s.clone())?;
+            e._revokers.extend(crate::dnd::watch_scroll(&s, id)?);
             e.scroll = Some(s);
             e
         }
@@ -214,9 +215,13 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
         }
         WidgetKind::Icon => Entry::new(kind, xaml::icon(' ', 16.0)?)?,
         WidgetKind::Image => {
+            // L'image dans un `Border` : coins arrondis (le cadre découpe
+            // son contenu) et mode « couvrir ».
+            let b = Border::new()?;
             let i = Image::new()?;
             i.cast::<IImage>()?.SetStretch(Stretch::Uniform)?;
-            Entry::new(kind, i)?
+            b.cast::<IBorder>()?.SetChild(&i)?;
+            Entry::new(kind, b)?
         }
         WidgetKind::ComboBox => {
             let c = ComboBox::new()?;

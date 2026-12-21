@@ -8,6 +8,18 @@ impl Backend for AppKitBackend {
         more::appearance(&self.app)
     }
 
+    fn window_visible(&self, window: WidgetId) -> bool {
+        let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
+        match w {
+            // Réduite dans le Dock, cachée, ou entièrement recouverte.
+            Some(w) => {
+                let w = &w.window;
+                w.isVisible() && !w.isMiniaturized() && w.occlusionState().contains(objc2_app_kit::NSWindowOcclusionState::Visible)
+            }
+            None => true,
+        }
+    }
+
     fn open_uri(&self, uri: &str) -> PlatformResult<()> {
         Ok(more::open_uri(uri)?)
     }

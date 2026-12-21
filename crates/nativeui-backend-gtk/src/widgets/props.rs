@@ -472,6 +472,9 @@ impl GtkBackend {
                     win.select(&page);
                 }
             }
+            // Le bouton de la barre latérale est déjà dans la barre d'en-tête
+            // libadwaita (AdwOverlaySplitView) : rien à ajouter.
+            Prop::SidebarToggle(_) => {}
             Prop::SidebarVisible(v) => {
                 if let Some(win) = e.window.clone() {
                     drop(entries);
@@ -652,6 +655,7 @@ impl GtkBackend {
                     TextStyle::Monospace => vec!["monospace"],
                     TextStyle::Display => vec!["nui-display", "numeric"],
                     TextStyle::Strong => vec!["heading"],
+                    TextStyle::Lead => vec!["nui-lead"],
                 };
                 e.set_classes("text-style", classes);
             }
@@ -725,6 +729,12 @@ impl GtkBackend {
             Prop::ListItemsSplice { index, remove, insert } => extra::splice_list_items(&w, index, remove, &insert, &e.suppress),
             Prop::SelectedIndex(i) => extra::set_selected(e.kind, &w, i, &e.suppress),
             Prop::ImageData(img) => extra::set_image(&w, img.as_ref()),
+            Prop::ImageCover(v) => {
+                if let Some(p) = w.downcast_ref::<gtk::Picture>() {
+                    p.set_content_fit(if v { gtk::ContentFit::Cover } else { gtk::ContentFit::Contain });
+                    p.set_overflow(gtk::Overflow::Hidden);
+                }
+            }
             Prop::DrawOps(ops) => {
                 if let Some(c) = &e.canvas {
                     canvas::set_ops(c, ops);

@@ -72,6 +72,19 @@ impl GtkBackend {
                 let s = gtk::ScrolledWindow::new();
                 s.set_hscrollbar_policy(gtk::PolicyType::Never);
                 s.set_propagate_natural_height(false);
+                // Position : défilement, taille de la zone, taille du contenu.
+                let adj = s.vadjustment();
+                let report = {
+                    let emit = emit.clone();
+                    move |a: &gtk::Adjustment| {
+                        emit(UiEvent::Scrolled { id, offset: a.value(), viewport: a.page_size(), extent: a.upper() });
+                    }
+                };
+                let r = report.clone();
+                adj.connect_value_changed(move |a| r(a));
+                let r = report.clone();
+                adj.connect_notify_local(Some("upper"), move |a, _| r(a));
+                adj.connect_notify_local(Some("page-size"), move |a, _| report(a));
                 Entry::new(kind, s.upcast())
             }
             WidgetKind::Label => {

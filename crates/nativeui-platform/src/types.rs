@@ -169,6 +169,9 @@ pub enum TextStyle {
     Display,
     /// Texte secondaire en gras (titre de carte, de ligne).
     Strong,
+    /// Paragraphe d'introduction : grand, graisse normale (le gras des
+    /// morceaux d'un `RichText` y ressort).
+    Lead,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]

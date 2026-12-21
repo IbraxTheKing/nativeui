@@ -117,6 +117,12 @@ pub trait Backend {
         Err(self.unsupported(Capability::WidgetBounds, "Backend::bounds"))
     }
 
+    /// Fenêtre affichée à l'écran (ni réduite, ni cachée) : une application
+    /// peut suspendre ses mises à jour périodiques sinon.
+    fn window_visible(&self, _window: WidgetId) -> bool {
+        true
+    }
+
     /// Ouvre une adresse dans l'application par défaut (navigateur…).
     /// [`Capability::OpenUri`]
     fn open_uri(&self, _uri: &str) -> PlatformResult<()> {

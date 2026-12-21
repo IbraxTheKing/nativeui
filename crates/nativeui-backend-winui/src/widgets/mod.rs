@@ -167,6 +167,8 @@ impl Entry {
 /// Conséquence d'une propriété sur la mise en page.
 pub(crate) enum Effect {
     None,
+    /// Seul le parent direct se réorganise (enfant montré ou masqué).
+    LayoutParent,
     RelayoutSelf,
     RelayoutParent,
 }

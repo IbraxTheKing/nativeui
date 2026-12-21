@@ -288,3 +288,38 @@ fn scroll_to_retry(s: objc2::rc::Retained<objc2_app_kit::NSScrollView>, y: f64, 
         });
     }
 }
+
+/// `UiEvent::Scrolled` : défilement (limites de la vue de découpe), taille
+/// de la zone et taille du document.
+pub(crate) fn watch_scroll(s: &objc2_app_kit::NSScrollView, id: nativeui_platform::WidgetId, emit: std::rc::Rc<dyn Fn(nativeui_platform::UiEvent)>) {
+    use objc2_foundation::NSNotificationCenter;
+    let clip = s.contentView();
+    clip.setPostsBoundsChangedNotifications(true);
+    clip.setPostsFrameChangedNotifications(true);
+    let doc = s.documentView();
+    if let Some(d) = &doc {
+        d.setPostsFrameChangedNotifications(true);
+    }
+    let scroll = objc2::Message::retain(s);
+    let block = block2::RcBlock::new(move |_n: std::ptr::NonNull<objc2_foundation::NSNotification>| {
+        let clip = scroll.contentView();
+        let visible = clip.documentVisibleRect();
+        let extent = scroll.documentView().map(|d| d.frame().size.height).unwrap_or(0.0);
+        emit(nativeui_platform::UiEvent::Scrolled {
+            id,
+            offset: visible.origin.y,
+            viewport: visible.size.height,
+            extent,
+        });
+    });
+    let center = NSNotificationCenter::defaultCenter();
+    let mut tokens = vec![
+        unsafe { center.addObserverForName_object_queue_usingBlock(Some(objc2_app_kit::NSViewBoundsDidChangeNotification), Some(&clip), None, &block) },
+        unsafe { center.addObserverForName_object_queue_usingBlock(Some(objc2_app_kit::NSViewFrameDidChangeNotification), Some(&clip), None, &block) },
+    ];
+    if let Some(d) = &doc {
+        tokens.push(unsafe { center.addObserverForName_object_queue_usingBlock(Some(objc2_app_kit::NSViewFrameDidChangeNotification), Some(d), None, &block) });
+    }
+    // Les observateurs vivent aussi longtemps que l'application.
+    std::mem::forget(tokens);
+}

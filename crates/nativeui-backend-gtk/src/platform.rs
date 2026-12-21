@@ -82,6 +82,15 @@ impl Backend for GtkBackend {
         Ok(rect)
     }
 
+    fn window_visible(&self, window: WidgetId) -> bool {
+        let entries = self.entries.borrow();
+        let Some(e) = entries.get(&window) else { return true };
+        match e.root().downcast_ref::<gtk::Window>() {
+            Some(w) => w.is_visible() && !w.is_suspended(),
+            None => true,
+        }
+    }
+
     fn open_uri(&self, uri: &str) -> PlatformResult<()> {
         gtk::UriLauncher::new(uri).launch(gtk::Window::NONE, gtk::gio::Cancellable::NONE, |_| {});
         Ok(())

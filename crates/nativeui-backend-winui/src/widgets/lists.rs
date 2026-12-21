@@ -129,8 +129,16 @@ pub(crate) fn set_selected(kind: WidgetKind, el: &UIElement, index: Option<usize
     Ok(())
 }
 
+/// `Image` d'un `WidgetKind::Image` (dans son `Border`).
+pub(crate) fn inner_image(el: &UIElement) -> Result<IImage> {
+    match el.cast::<IBorder>() {
+        Ok(b) => b.Child()?.cast::<IImage>(),
+        Err(_) => el.cast::<IImage>(),
+    }
+}
+
 pub(crate) fn set_image(el: &UIElement, img: Option<&ImageData>) -> Result<()> {
-    let image = el.cast::<IImage>()?;
+    let image = inner_image(el)?;
     let Some(img) = img else {
         return image.SetSource(None::<&ImageSource>);
     };

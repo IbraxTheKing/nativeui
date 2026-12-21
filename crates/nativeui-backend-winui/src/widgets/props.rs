@@ -13,6 +13,7 @@ pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
         Prop::Navigation { items, footer } => w.set_navigation(&items, &footer),
         Prop::SelectedNavigation(p) => w.select(&p),
         Prop::SidebarVisible(v) => w.set_sidebar_visible(v),
+        Prop::SidebarToggle(v) => w.set_sidebar_toggle(v),
         Prop::ToolbarActions(a) => w.set_actions(&a),
         Prop::Search(p) => w.set_search(p.as_deref()),
         Prop::Margins(m) => w.set_margins(m),
@@ -267,11 +268,15 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             }
             _ => {}
         },
-        Prop::Visible(v) => xaml::ui(&el)?.SetVisibility(if v {
-            Visibility::Visible
-        } else {
-            Visibility::Collapsed
-        })?,
+        Prop::Visible(v) => {
+            let u = xaml::ui(&el)?;
+            let want = if v { Visibility::Visible } else { Visibility::Collapsed };
+            if u.Visibility()? != want {
+                u.SetVisibility(want)?;
+                // L'espacement d'une boîte saute les enfants masqués.
+                return Ok(Effect::LayoutParent);
+            }
+        }
         Prop::Enabled(v) => match el.cast::<IControl>() {
             Ok(c) => c.SetIsEnabled(v)?,
             Err(_) => {
@@ -453,6 +458,9 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                         .ClearValue(&Border::BackgroundProperty()?)?,
                 }
             }
+        }
+        Prop::ImageCover(v) if e.kind == WidgetKind::Image => {
+            super::lists::inner_image(&el)?.SetStretch(if v { Stretch::UniformToFill } else { Stretch::Uniform })?;
         }
         Prop::CornerRadius(r) => {
             let cr = xaml::corner(r as f64);

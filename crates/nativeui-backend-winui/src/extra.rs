@@ -90,7 +90,7 @@ pub(crate) struct TreeState {
     /// Lignes affichées et abonnement de leur chevron, dans l'ordre de la
     /// liste, pour ne recréer que les lignes qui changent.
     shown: RefCell<Vec<TreeRowSig>>,
-    revokers: RefCell<Vec<Option<EventRevoker>>>,
+    revokers: RefCell<Vec<Vec<EventRevoker>>>,
 }
 
 /// Ce qu'affiche une ligne d'arborescence : deux lignes de même signature
@@ -121,6 +121,10 @@ pub(crate) struct DialogState {
     pub(crate) owner: Cell<Option<WidgetId>>,
     hiding: Cell<bool>,
     close_clicked: Cell<bool>,
+    /// Dans `Closing` : une fermeture demandée par le métier pendant la
+    /// réponse laisse simplement le dialogue se fermer (un `Hide()` à ce
+    /// moment est ignoré par WinUI, et il fallait cliquer deux fois).
+    in_closing: Cell<bool>,
     open: Cell<bool>,
     width: Cell<i32>,
 }
@@ -418,8 +422,24 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                 match decision {
                     // Bouton : le métier décide (valider, fermer…).
                     Some(Some(b)) => {
-                        let _ = a.SetCancel(true);
+                        crate::backend::with_entry(id, |e| {
+                            if let Some(Extra::Dialog(s)) = &e.extra {
+                                s.in_closing.set(true);
+                            }
+                        });
                         emit(UiEvent::DialogResponse(id, b));
+                        // Fermé pendant la réponse : on laisse WinUI fermer.
+                        let close = crate::backend::with_entry(id, |e| match &e.extra {
+                            Some(Extra::Dialog(s)) => {
+                                s.in_closing.set(false);
+                                s.hiding.get()
+                            }
+                            _ => false,
+                        })
+                        // Entrée disparue : le dialogue a été fermé et détruit
+                        // pendant la réponse.
+                        .unwrap_or(true);
+                        let _ = a.SetCancel(!close);
                     }
                     // Échap : fermeture demandée.
                     Some(None) => emit(UiEvent::CloseRequested(id)),
@@ -441,6 +461,7 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                 owner: Cell::new(None),
                 hiding: Cell::new(false),
                 close_clicked: Cell::new(false),
+                in_closing: Cell::new(false),
                 open: Cell::new(false),
                 width: Cell::new(0),
             }));
@@ -693,6 +714,11 @@ pub(crate) fn present(e: &Entry, root: Option<XamlRoot>, anchor: Option<UIElemen
                 return Ok(());
             }
             if let Some(r) = root {
+                // Le dialogue vit dans la couche des fenêtres surgissantes :
+                // il prend le thème de la fenêtre, pas celui du système.
+                if let Ok(theme) = r.Content().and_then(|c| xaml::fe(&c)?.ActualTheme()) {
+                    xaml::fe(&e.element)?.SetRequestedTheme(theme)?;
+                }
                 xaml::ui(&e.element)?.SetXamlRoot(&r)?;
             }
             s.open.set(true);
@@ -713,11 +739,31 @@ pub(crate) fn present(e: &Entry, root: Option<XamlRoot>, anchor: Option<UIElemen
     Ok(())
 }
 
+thread_local! {
+    /// Dialogues à fermer au prochain tour du répartiteur.
+    static PENDING_HIDE: RefCell<Vec<UIElement>> = const { RefCell::new(Vec::new()) };
+}
+
 pub(crate) fn hide(e: &Entry) -> Result<()> {
     match &e.extra {
         Some(Extra::Dialog(s)) if s.open.get() => {
             s.hiding.set(true);
-            e.element.cast::<IContentDialog>()?.Hide()?;
+            if !s.in_closing.get() {
+                // Plus tard : appelé depuis la réponse à un bouton (dont la
+                // fermeture vient d'être annulée), un Hide() immédiat est
+                // ignoré par WinUI et il fallait cliquer une seconde fois.
+                // Le dialogue lui-même est gardé : l'entrée est souvent
+                // détruite juste après la fermeture (`close` puis `destroy`).
+                PENDING_HIDE.with(|p| p.borrow_mut().push(e.element.clone()));
+                crate::backend::post(Box::new(|| {
+                    let list = PENDING_HIDE.with(|p| std::mem::take(&mut *p.borrow_mut()));
+                    for el in list {
+                        if let Ok(d) = el.cast::<IContentDialog>() {
+                            let _ = d.Hide();
+                        }
+                    }
+                }));
+            }
         }
         Some(Extra::Popover(p)) => {
             let fb = p.flyout.cast::<IFlyoutBase>()?;
@@ -756,6 +802,10 @@ fn tree_row_of(src: &IInspectable) -> Option<(u64, bool, bool)> {
     let mut cur: DependencyObject = src.cast().ok()?;
     for _ in 0..20 {
         if let Some(r) = tree_id(&cur.cast().ok()?) {
+            return Some(r);
+        }
+        // Survol du conteneur (ListViewItem) : la ligne est son contenu.
+        if let Some(r) = cur.cast::<IContentControl>().ok().and_then(|c| c.Content().ok()).and_then(|c| tree_id(&c)) {
             return Some(r);
         }
         if cur.cast::<IListViewBase>().is_ok() {
@@ -838,13 +888,15 @@ fn render_tree(el: &UIElement, id: WidgetId, t: &TreeState) -> Result<()> {
     select_row(el, t.selected.get())
 }
 
-fn tree_row(id: WidgetId, it: &TreeItem, depth: usize, has: bool, open: bool) -> Result<(UIElement, Option<EventRevoker>)> {
-    let mut rv = None;
+fn tree_row(id: WidgetId, it: &TreeItem, depth: usize, has: bool, open: bool) -> Result<(UIElement, Vec<EventRevoker>)> {
+    let mut rv = Vec::new();
     let flags = format!("{}{}", if it.draggable { "d" } else { "" }, if it.drop_target { "t" } else { "" });
     let mut xml = format!(
         "<Grid {NS} Name=\"nuitree-{}-{}\" ColumnSpacing=\"6\" Padding=\"0,4\" CanDrag=\"{}\" AllowDrop=\"{}\" Background=\"Transparent\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"{}\"/><ColumnDefinition Width=\"28\"/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"*\"/><ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>",
         it.id,
         flags,
+        // Glisser de la ligne elle-même (`DragStarting` ci-dessous retient
+        // l'élément) : celui de la ListView ne démarrait pas.
         if it.draggable { "True" } else { "False" },
         if it.drop_target { "True" } else { "False" },
         depth * 20
@@ -880,6 +932,12 @@ fn tree_row(id: WidgetId, it: &TreeItem, depth: usize, has: bool, open: bool) ->
     }
     xml.push_str("</Grid>");
     let row: UIElement = XamlReader::Load(&xml)?.cast()?;
+    if it.draggable {
+        let item = it.id;
+        rv.push(row.cast::<IUIElement>()?.DragStarting(move |_, _| {
+            DRAGGED.with(|d| d.set(Some((id, item))));
+        })?);
+    }
     let fe = xaml::fe(&row)?;
     if let Ok(sub) = fe.FindName("sub") {
         xaml::set_style(&sub.cast::<UIElement>()?, Some(&style::text_key(TextStyle::Caption, Tone::Dim)))?;
@@ -891,7 +949,7 @@ fn tree_row(id: WidgetId, it: &TreeItem, depth: usize, has: bool, open: bool) ->
     }
     if let Ok(c) = fe.FindName("chev") {
         let item = it.id;
-        rv = Some(c.cast::<IButtonBase>()?.Click(move |_, _| {
+        rv.push(c.cast::<IButtonBase>()?.Click(move |_, _| {
             crate::backend::post(Box::new(move || set_expanded(id, item, None)));
         })?);
     }
@@ -967,10 +1025,10 @@ fn tree_dnd(l: &ListView, id: WidgetId) -> Result<Vec<EventRevoker>> {
     };
     rv.push(xaml::ui(l)?.DragOver(move |_, args| {
         let Ok(args) = args.ok() else { return };
-        let Some((tree, item)) = DRAGGED.with(|d| d.get()) else { return };
-        if tree != id {
-            return;
-        }
+        // Une ligne d'un autre arbre de l'application est acceptée aussi
+        // (liste « non rattachés » à côté de l'arbre) : les identifiants
+        // sont ceux de la couche métier.
+        let Some((_tree, item)) = DRAGGED.with(|d| d.get()) else { return };
         let ok = match target(args) {
             Some((t, _, accepts)) => accepts && t != item,
             None => true,
@@ -980,10 +1038,7 @@ fn tree_dnd(l: &ListView, id: WidgetId) -> Result<Vec<EventRevoker>> {
     })?);
     rv.push(xaml::ui(l)?.Drop(move |_, args| {
         let Ok(args) = args.ok() else { return };
-        let Some((tree, item)) = DRAGGED.with(|d| d.take()) else { return };
-        if tree != id {
-            return;
-        }
+        let Some((_tree, item)) = DRAGGED.with(|d| d.take()) else { return };
         let _ = args.SetHandled(true);
         let parent = match target(args) {
             Some((t, _, true)) if t != item => Some(t),
