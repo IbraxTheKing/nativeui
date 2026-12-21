@@ -13,7 +13,7 @@ use nativeui_platform::{
     Backend, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, Mutation, NativeMaterial,
     Orientation, OsVersion, Platform, SidebarCollapse, TimerToken, UiEvent, WidgetId, WidgetKind,
 };
-use nativeui_platform::{Capability as C, PlatformResult, Support, Validation};
+use nativeui_platform::{Capability as C, PlatformError, PlatformResult, Prop, Support, Validation};
 
 use crate::bindings::*;
 use crate::widgets::{self, Entry};
@@ -186,7 +186,9 @@ impl WinUiBackend {
             C::RichText,
             C::ViewportEvents,
             C::IncrementalLists,
+            C::AccessibilityAnnouncements,
         ])
+        .with(C::Accessibility, Support::partial("rôle donné par LocalizedControlType et HeadingLevel ; états coché/déplié/sélectionné/occupé/invalide seulement ceux des contrôles natifs (pas de pair d'automatisation personnalisé)"))
         .with(C::CanvasIme, Support::partial("texte final seulement : composition (CoreTextEditContext) non reliée"))
         .with(C::WidgetBounds, Support::unsupported("Backend::bounds pas encore implémenté pour WinUI"));
         let me = Rc::new(Self {
@@ -258,6 +260,19 @@ impl WinUiBackend {
                     widgets::create(kind, id)?
                 };
                 self.entries.borrow_mut().insert(id, entry);
+            }
+            Mutation::Set { id, prop } if crate::accessibility::handles(&prop) => {
+                let found = {
+                    let entries = self.entries.borrow();
+                    let label = match &prop {
+                        Prop::AccessibleLabelledBy(Some(l)) => entries.get(l).map(|l| l.element.clone()),
+                        _ => None,
+                    };
+                    entries.get(&id).map(|e| (e.kind, e.element.clone(), label))
+                };
+                if let Some((kind, el, label)) = found {
+                    crate::accessibility::apply(kind, &el, &prop, label.as_ref())?;
+                }
             }
             Mutation::Set { id, prop } => {
                 let window = self
@@ -682,6 +697,19 @@ impl Backend for WinUiBackend {
 
     fn open_uri(&self, uri: &str) -> PlatformResult<()> {
         Ok(crate::services::open_uri(uri)?)
+    }
+
+    fn announce(&self, source: Option<WidgetId>, text: &str, politeness: nativeui_platform::Politeness) -> PlatformResult<()> {
+        let el = {
+            let entries = self.entries.borrow();
+            source
+                .and_then(|id| entries.get(&id).map(|e| e.element.clone()))
+                .or_else(|| entries.values().find(|e| e.kind == WidgetKind::Window).map(|e| e.element.clone()))
+        };
+        let Some(el) = el else {
+            return Err(PlatformError::Failed("aucune fenêtre pour porter l'annonce".into()));
+        };
+        crate::accessibility::announce(&el, text, politeness).map_err(|e| PlatformError::Failed(format!("annonce : {e}")))
     }
 
     fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {

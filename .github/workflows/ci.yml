@@ -1,0 +1,113 @@
+# Intégration continue de NativeUI (fiche d'évolution, phase 3, § 9).
+#
+# - Linux : tests de tout l'espace de travail, clippy, puis la suite de
+#   conformité sur le vrai backend GTK (sous Xvfb).
+# - Windows : compilation du backend WinUI et des exemples, tests du cœur,
+#   puis la suite de conformité sur le vrai backend WinUI (Windows App
+#   Runtime installé sur la machine de CI).
+# - macOS : compilation du backend AppKit et des exemples, tests, puis la
+#   suite de conformité sur le vrai backend AppKit.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+
+jobs:
+  linux:
+    name: Linux (GTK 4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev xvfb xauth dbus-x11
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --workspace --all-targets
+      - name: Clippy (erreurs seulement)
+        run: cargo clippy --workspace --all-targets -- -A warnings -D clippy::correctness
+      - name: Conformité (backend GTK réel)
+        run: xvfb-run -a dbus-run-session -- cargo test -p nativeui-backend-gtk --test conformite -- --nocapture
+        env:
+          NATIVEUI_CONFORMANCE: "1"
+          NATIVEUI_CONFORMANCE_REPORT: ${{ runner.temp }}/conformite-gtk.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conformite-gtk
+          path: ${{ runner.temp }}/conformite-gtk.md
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows (WinUI 3)
+    runs-on: windows-2022
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compilation (backend WinUI, exemples)
+        run: cargo build -p nativeui-backend-winui -p nativeui --examples
+      - name: Tests
+        run: cargo test --workspace --exclude nativeui-backend-gtk --exclude nativeui-backend-appkit
+      - name: Windows App Runtime
+        shell: pwsh
+        run: |
+          $url = "https://aka.ms/windowsappsdk/2.7/latest/windowsappruntimeinstall-x64.exe"
+          Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\wasr.exe"
+          & "$env:RUNNER_TEMP\wasr.exe" --quiet --force
+      - name: Conformité (backend WinUI réel)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: cargo test -p nativeui-backend-winui --test conformite -- --nocapture
+        env:
+          NATIVEUI_CONFORMANCE: "1"
+          NATIVEUI_CONFORMANCE_REPORT: ${{ runner.temp }}/conformite-winui.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conformite-winui
+          path: ${{ runner.temp }}/conformite-winui.md
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS (AppKit)
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compilation (backend AppKit, exemples)
+        run: cargo build -p nativeui-backend-appkit -p nativeui --examples
+      - name: Tests
+        run: cargo test --workspace --exclude nativeui-backend-gtk --exclude nativeui-backend-winui
+      - name: Conformité (backend AppKit réel)
+        continue-on-error: true
+        timeout-minutes: 10
+        run: cargo test -p nativeui-backend-appkit --test conformite -- --nocapture
+        env:
+          NATIVEUI_CONFORMANCE: "1"
+          NATIVEUI_CONFORMANCE_REPORT: ${{ runner.temp }}/conformite-appkit.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conformite-appkit
+          path: ${{ runner.temp }}/conformite-appkit.md
+          if-no-files-found: ignore

@@ -83,6 +83,8 @@ pub use nativeui_platform::{
 pub use nativeui_platform::{
     unsupported_reports, Capability, CapabilityTier, LifecycleEvent, PlatformError, PlatformResult, Support, Unsupported, Validation,
 };
+// Accessibilité (fiche d'évolution, phase 3).
+pub use nativeui_platform::{AccessibleRole, AccessibleState, Politeness};
 // Apparence commune à tous les OS (icônes embarquées, polices de l'application).
 pub use nativeui_platform::{set_look, IconSet, Look};
 

@@ -11,6 +11,7 @@
 
 #![cfg(any(target_os = "macos", feature = "gnustep-typecheck"))]
 
+mod accessibility;
 mod look;
 mod canvas;
 mod classes;
@@ -593,6 +594,23 @@ impl AppKitBackend {
     }
 
     fn set_prop(&self, id: WidgetId, prop: Prop) {
+        if accessibility::handles(&prop) {
+            let entries = self.entries.borrow();
+            let Some(e) = entries.get(&id) else { return };
+            let view: Retained<NSView> = match (&e.canvas, &e.inner) {
+                (Some(c), _) => Retained::into_super(c.clone()),
+                (None, Some(i)) => i.clone(),
+                _ => e.view.clone(),
+            };
+            let label = match &prop {
+                Prop::AccessibleLabelledBy(Some(l)) => entries.get(l).map(|l| l.view.clone()),
+                _ => None,
+            };
+            let kind = e.kind;
+            drop(entries);
+            accessibility::apply(kind, &view, &prop, label.as_deref());
+            return;
+        }
         let mut entries = self.entries.borrow_mut();
         let Some(e) = entries.get_mut(&id) else { return };
         let prop = if e.more.is_some() {
@@ -996,6 +1014,8 @@ impl AppKitBackend {
                 }
             }
             Prop::StyleClass(_) => {}
+            // Traitées en tête de `set_prop` (accessibility.rs).
+            Prop::AccessibleName(_) | Prop::AccessibleDescription(_) | Prop::AccessibleRole(_) | Prop::AccessibleLabelledBy(_) | Prop::AccessibleHidden(_) | Prop::AccessibleState(_) => {}
             Prop::Items(items) => extra::set_items(&v, &items),
             Prop::ListItems(items) => {
                 if let (Some(inner), Some(src)) = (&e.inner, &e.source) {
@@ -1499,6 +1519,12 @@ impl Backend for AppKitBackend {
         Ok(more::notify(title, body)?)
     }
 
+    fn announce(&self, source: Option<WidgetId>, text: &str, politeness: nativeui_platform::Politeness) -> PlatformResult<()> {
+        let view = source.and_then(|id| self.entries.borrow().get(&id).map(|e| e.view.clone()));
+        accessibility::announce(self.mtm, view.as_deref(), text, politeness);
+        Ok(())
+    }
+
     fn locale(&self) -> String {
         more::locale()
     }
@@ -1562,7 +1588,9 @@ impl Backend for AppKitBackend {
             C::RichText,
             C::ViewportEvents,
             C::IncrementalLists,
+            C::AccessibilityAnnouncements,
         ])
+        .with(C::Accessibility, Support::partial("AccessibleHidden ne retire que la vue (pas son sous-arbre) ; états occupé et invalide non exposés"))
         .with(C::CanvasIme, Support::partial("texte final seulement : NSTextInputClient non implémenté"))
         .with(C::NativeAnimations, Support::partial("changement de page instantané (choix volontaire)"))
         .with(C::WidgetBounds, Support::unsupported("Backend::bounds pas encore implémenté pour AppKit"))

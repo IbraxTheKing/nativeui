@@ -40,6 +40,8 @@ mod bindings;
 mod bindings_ext;
 
 #[cfg(windows)]
+mod accessibility;
+#[cfg(windows)]
 mod app;
 #[cfg(windows)]
 mod backend;

@@ -121,6 +121,39 @@ pub trait WidgetExt: Widget {
         ctx().destroy(self.widget_id());
     }
 
+    // ── Accessibilité (fiche d'évolution, § 6) ──
+
+    /// Nom lu par les lecteurs d'écran (bouton à icône seule, vue dessinée…).
+    fn set_accessible_name(&self, name: &str) {
+        ctx().set(self.widget_id(), Prop::AccessibleName(name.into()));
+    }
+    /// Description complémentaire lue après le nom.
+    fn set_accessible_description(&self, text: &str) {
+        ctx().set(self.widget_id(), Prop::AccessibleDescription(text.into()));
+    }
+    /// Rôle sémantique, surtout pour les widgets dessinés ou composés. À
+    /// poser avant l'affichage (GTK fixe le rôle à la première exposition).
+    fn set_accessible_role(&self, role: nativeui_platform::AccessibleRole) {
+        ctx().set(self.widget_id(), Prop::AccessibleRole(role));
+    }
+    /// `label` nomme ce widget (étiquette d'un champ de saisie).
+    fn set_accessible_labelled_by(&self, label: &dyn Widget) {
+        ctx().set(self.widget_id(), Prop::AccessibleLabelledBy(Some(label.widget_id())));
+    }
+    /// Cache le widget aux technologies d'assistance (décoration).
+    fn set_accessible_hidden(&self, hidden: bool) {
+        ctx().set(self.widget_id(), Prop::AccessibleHidden(hidden));
+    }
+    /// États coché, déplié, sélectionné, occupé, invalide, obligatoire.
+    fn set_accessible_state(&self, state: nativeui_platform::AccessibleState) {
+        ctx().set(self.widget_id(), Prop::AccessibleState(state));
+    }
+    /// Région vivante : chaque nouveau texte du widget (`set_text`) est
+    /// annoncé aux lecteurs d'écran. `None` arrête les annonces.
+    fn set_accessible_live(&self, politeness: Option<nativeui_platform::Politeness>) {
+        ctx().set_live_region(self.widget_id(), politeness);
+    }
+
     // ── Ajouts ──
 
     /// Largeur maximale (colonne de lecture) ; `-1` pour l'enlever.

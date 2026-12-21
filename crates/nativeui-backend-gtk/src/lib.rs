@@ -9,6 +9,7 @@
 //! structure de fenêtre (barre latérale, header bar, recherche) suit les HIG
 //! (voir `window.rs`).
 
+mod accessibility;
 mod canvas;
 mod dnd;
 mod extra;
@@ -805,6 +806,19 @@ impl GtkBackend {
     }
 
     fn set_prop(&self, id: WidgetId, prop: Prop) {
+        if accessibility::handles(&prop) {
+            let entries = self.entries.borrow();
+            let Some(e) = entries.get(&id) else { return };
+            let target = e.inner.clone().unwrap_or_else(|| e.widget.clone());
+            let label = match &prop {
+                Prop::AccessibleLabelledBy(Some(l)) => entries.get(l).map(|l| l.widget.clone()),
+                _ => None,
+            };
+            let kind = e.kind;
+            drop(entries);
+            accessibility::apply(kind, &target, &prop, label.as_ref());
+            return;
+        }
         if self.set_prop_more(id, &prop) {
             return;
         }
@@ -1537,6 +1551,8 @@ impl Backend for GtkBackend {
             C::RichText,
             C::ViewportEvents,
             C::IncrementalLists,
+            C::Accessibility,
+            C::AccessibilityAnnouncements,
         ])
         .with(C::NativeBlur, Support::unsupported("GNOME ne propose pas de matériau translucide"))
     }
@@ -1578,6 +1594,21 @@ impl Backend for GtkBackend {
 
     /// Envoi asynchrone : `Ok` signifie « demande transmise » ; un bureau
     /// sans service de notifications l'ignore (comportement du système).
+    fn announce(&self, source: Option<WidgetId>, text: &str, politeness: nativeui_platform::Politeness) -> PlatformResult<()> {
+        let widget = source.and_then(|id| self.entries.borrow().get(&id).map(|e| e.widget.clone())).or_else(|| {
+            let tops = gtk::Window::list_toplevels();
+            let active = tops.iter().find(|w| w.downcast_ref::<gtk::Window>().is_some_and(|w| w.is_active())).cloned();
+            active.or_else(|| tops.into_iter().next())
+        });
+        match widget {
+            Some(w) => {
+                accessibility::announce(&w, text, politeness);
+                Ok(())
+            }
+            None => Err(nativeui_platform::PlatformError::Failed("aucune fenêtre pour porter l'annonce".into())),
+        }
+    }
+
     fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {
         // Service de notifications du bureau (org.freedesktop.Notifications).
         let (title, body) = (title.to_string(), body.to_string());

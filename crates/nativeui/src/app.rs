@@ -80,6 +80,12 @@ impl Application {
         self.ctx.notify(title, body)
     }
 
+    /// Annonce `text` aux lecteurs d'écran (« Fichier enregistré »).
+    /// [`Capability::AccessibilityAnnouncements`](nativeui_platform::Capability::AccessibilityAnnouncements)
+    pub fn announce(&self, text: &str, politeness: nativeui_platform::Politeness) -> PlatformResult<()> {
+        self.ctx.announce(None, text, politeness)
+    }
+
     /// Langue du système (« fr-FR »).
     pub fn locale(&self) -> String {
         self.ctx.locale()
