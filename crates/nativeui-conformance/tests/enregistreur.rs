@@ -8,7 +8,14 @@ use nativeui_core::testing::{presets, RecordingBackend};
 fn suite_passes_on_recording_backend() {
     // Le backend d'enregistrement n'émet pas d'événements de défilement de
     // lui-même : les tests les simulent.
-    let mut caps = presets::linux_gtk();
+    // Préréglage de l'OS qui exécute le test (la suite vérifie la plateforme).
+    let mut caps = if cfg!(windows) {
+        presets::windows11()
+    } else if cfg!(target_os = "macos") {
+        presets::macos26()
+    } else {
+        presets::linux_gtk()
+    };
     caps.features.remove(&nativeui_platform::Capability::ViewportEvents);
     let b = RecordingBackend::new(caps);
     let runner = Runner::new(b.clone());
