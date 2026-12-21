@@ -8,7 +8,7 @@ introduit en phase 1 (fiche d'évolution, § 3).
 | Catégorie | Sens | Exemples (`Capability::…`) |
 |---|---|---|
 | **Core** | Garantie par l'API commune sur chaque plateforme officielle. Un backend officiel qui ne la fournit pas est non conforme (`Capabilities::missing_core()`). | `Widgets`, `Windows`, `MessageDialogs`, `FileDialogs`, `ClipboardWrite`, `ClipboardRead`, `OpenUri`, `SystemAppearance`, `Timers`, `Canvas` |
-| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `AppSuspendResume` |
+| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements` |
 | **Native** | Seulement par une extension propre à la plateforme (phase 4). | `NativeHandles` |
 
 `Capability::tier()` donne la catégorie, `Capability::ALL` la liste complète.
@@ -61,7 +61,7 @@ sera **jamais** appelé.
 | Méthode | Par défaut |
 |---|---|
 | `appearance` | **obligatoire** (capacité Core) |
-| `grab_to_png`, `set_clipboard_text`, `request_clipboard_text`, `show_dialog`, `show_file_dialog`, `move_to_trash`, `reveal_in_file_manager`, `bounds`, `open_uri`, `notify` | `Err(PlatformError::Unsupported)` avec la capacité concernée |
+| `grab_to_png`, `set_clipboard_text`, `request_clipboard_text`, `show_dialog`, `show_file_dialog`, `move_to_trash`, `reveal_in_file_manager`, `bounds`, `open_uri`, `notify`, `announce` | `Err(PlatformError::Unsupported)` avec la capacité concernée |
 | `locale` | neutre et documenté : `LANG` du processus, sinon « en » |
 
 ## Mutations inapplicables
@@ -87,6 +87,9 @@ propriété qu'il ne sait pas appliquer à un type de widget, il appelle
 | `CanvasIme` | ✅ | ◐ texte final seulement | ◐ texte final seulement |
 | `NativeAnimations` | ✅ | ✅ | ◐ changement de page instantané |
 | `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText` | ✅ | ✅ | ✅ |
+| `ViewportEvents`, `IncrementalLists` | ✅ | ✅ | ✅ |
+| `Accessibility` | ✅ | ◐ rôle par `LocalizedControlType`, états des contrôles natifs seulement | ◐ `AccessibleHidden` sur la vue seule ; occupé/invalide non exposés |
+| `AccessibilityAnnouncements` | ✅ | ✅ | ✅ |
 | `WindowFocusEvents`, `AppSuspendResume` | ❌ | ❌ | ❌ |
 | `NativeHandles` | ❌ (phase 4) | ❌ | ❌ |
-| **Validation** (§ 12.1) | `CoreFeatures` | `CoreFeatures` | `Compiles` |
+| **Validation** (§ 12.1) | `Conformance` (15/15) | `Conformance` (14/15, 1 sauté) | `Conformance` (14/15, 1 sauté) |

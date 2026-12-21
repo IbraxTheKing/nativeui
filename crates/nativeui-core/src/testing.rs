@@ -27,13 +27,17 @@ pub struct RecordingBackend {
     pub trashed: RefCell<Vec<PathBuf>>,
     /// Closures postées par le `Dispatcher` (voir [`RecordingBackend::run_pending`]).
     posted: Arc<QueueDispatcher>,
+    /// Adresses ouvertes par `Backend::open_uri` (rien n'est lancé).
+    pub opened_uris: RefCell<Vec<String>>,
+    /// Annonces aux lecteurs d'écran (`Backend::announce`).
+    pub announcements: RefCell<Vec<(Option<WidgetId>, String, Politeness)>>,
     /// Minuteurs démarrés et pas encore arrêtés.
     timers: RefCell<Vec<(TimerToken, Box<dyn FnMut() -> bool>)>>,
 }
 
 impl RecordingBackend {
     pub fn new(caps: Capabilities) -> Rc<Self> {
-        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
+        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
     }
 
     /// Simule une action utilisateur.
@@ -157,6 +161,10 @@ impl Backend for RecordingBackend {
     fn appearance(&self) -> Appearance {
         Appearance::default()
     }
+    fn open_uri(&self, uri: &str) -> PlatformResult<()> {
+        self.opened_uris.borrow_mut().push(uri.to_string());
+        Ok(())
+    }
     fn set_clipboard_text(&self, text: &str) -> PlatformResult<()> {
         *self.clipboard.borrow_mut() = Some(text.into());
         Ok(())
@@ -174,6 +182,14 @@ impl Backend for RecordingBackend {
         self.file_dialogs.borrow_mut().push((dialog, done));
         Ok(())
     }
+    fn announce(&self, source: Option<WidgetId>, text: &str, politeness: Politeness) -> PlatformResult<()> {
+        if !self.caps.supports(Capability::AccessibilityAnnouncements) {
+            return Err(self.unsupported(Capability::AccessibilityAnnouncements, "Backend::announce"));
+        }
+        self.announcements.borrow_mut().push((source, text.to_string(), politeness));
+        Ok(())
+    }
+
     fn move_to_trash(&self, path: &Path) -> PlatformResult<()> {
         let r = if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
         r?;
@@ -195,7 +211,7 @@ pub mod presets {
 
     /// Fonctionnalités que [`RecordingBackend`](super::RecordingBackend) simule.
     pub fn headless_features() -> BTreeMap<C, Support> {
-        [C::Widgets, C::Windows, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents, C::IncrementalLists]
+        [C::Widgets, C::Windows, C::OpenUri, C::SystemAppearance, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents, C::IncrementalLists, C::Accessibility, C::AccessibilityAnnouncements]
             .into_iter()
             .map(|c| (c, Support::Supported))
             .collect()

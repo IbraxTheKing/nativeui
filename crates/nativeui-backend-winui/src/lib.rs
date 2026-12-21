@@ -20,6 +20,7 @@
 //! rejouées dans `OnLaunched`.
 
 pub mod png;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod look;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod rich;
@@ -39,6 +40,8 @@ mod bindings;
 #[cfg(windows)]
 mod bindings_ext;
 
+#[cfg(windows)]
+mod accessibility;
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]

@@ -269,8 +269,22 @@ pub(crate) fn report_viewport(s: &objc2_app_kit::NSScrollView, id: WidgetId, emi
 
 /// Fait défiler la vue de document jusqu'à `y` (vue retournée).
 pub(crate) fn scroll_to(s: &objc2_app_kit::NSScrollView, y: f64) {
+    scroll_to_retry(objc2::Message::retain(s), y, 60);
+}
+
+/// Tant que le document n'est pas assez haut (pas encore mis en page), la
+/// demande est reprise aux tours de boucle suivants (`tries` fois au plus) :
+/// un `ScrollOffset` envoyé juste après la création n'est pas perdu.
+fn scroll_to_retry(s: objc2::rc::Retained<objc2_app_kit::NSScrollView>, y: f64, tries: u32) {
     let clip = s.contentView();
     let max = s.documentView().map(|d| (d.frame().size.height - clip.bounds().size.height).max(0.0)).unwrap_or(0.0);
     clip.scrollToPoint(objc2_foundation::NSPoint::new(0.0, y.clamp(0.0, max)));
     s.reflectScrolledClipView(&clip);
+    if tries > 0 && max + 0.5 < y {
+        let s = crate::util::MainOnly(s);
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            let s = s;
+            scroll_to_retry(s.0, y, tries - 1);
+        });
+    }
 }

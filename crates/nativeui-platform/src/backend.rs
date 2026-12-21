@@ -129,6 +129,14 @@ pub trait Backend {
         Err(self.unsupported(Capability::SystemNotifications, "Backend::notify"))
     }
 
+    /// Annonce `text` aux lecteurs d'écran (changement dynamique : « fichier
+    /// enregistré », « 3 résultats »). `source` : widget à l'origine de
+    /// l'annonce, ou `None` pour la fenêtre active.
+    /// [`Capability::AccessibilityAnnouncements`]
+    fn announce(&self, _source: Option<WidgetId>, _text: &str, _politeness: crate::Politeness) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::AccessibilityAnnouncements, "Backend::announce"))
+    }
+
     /// Langue préférée du système (« fr-FR », « en-US »).
     ///
     /// Implémentation par défaut neutre et documentée : variable `LANG`,

@@ -183,3 +183,20 @@ pub(crate) fn follow_end(s: &ScrollViewer) -> Result<Vec<EventRevoker>> {
     let _token = dobj.RegisterPropertyChangedCallback(&ScrollViewer::ExtentHeightProperty()?, &cb)?;
     Ok(vec![viewed])
 }
+
+/// Fait défiler jusqu'à `y`. Tant que le contenu n'est pas assez haut (pas
+/// encore mis en page), la demande est reprise aux tours de boucle
+/// suivants (`tries` fois au plus) : un `ScrollOffset` envoyé juste après
+/// la création n'est pas perdu.
+pub(crate) fn scroll_to(id: WidgetId, s: &ScrollViewer, y: f64, tries: u32) -> Result<()> {
+    let sv = s.cast::<IScrollViewer>()?;
+    sv.ScrollToVerticalOffset(y.max(0.0))?;
+    if tries > 0 && sv.ScrollableHeight()? + 0.5 < y {
+        crate::backend::post(Box::new(move || {
+            if let Some(Some(s)) = crate::backend::with_entry(id, |e| e.scroll.clone()) {
+                let _ = scroll_to(id, &s, y, tries - 1);
+            }
+        }));
+    }
+    Ok(())
+}

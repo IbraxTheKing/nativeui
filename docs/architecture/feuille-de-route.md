@@ -38,11 +38,13 @@ Détails : [canaux-et-listes.md](canaux-et-listes.md).
 
 ## Phase 3 — Qualité multiplateforme
 
-- ☐ Modulariser les gros fichiers des backends (`lib.rs` GTK et AppKit, `widgets.rs` WinUI…).
-- ☐ Contrats d'accessibilité, puis ponts natifs (AT-SPI, UI Automation, NSAccessibility).
-- ☐ Suite de conformité commune à tous les backends.
-- ☐ Validation réelle de chaque backend sur son système.
-- ☐ CI multiplateforme (le dépôt n'a pas encore de workflow).
+Détails : [accessibilite.md](accessibilite.md), [conformite.md](conformite.md).
+
+- ✅ Modulariser les gros fichiers des backends : GTK et AppKit (`lib.rs` → `widgets/create.rs`, `widgets/props.rs`, `layouts.rs`, `platform.rs`, `menus.rs`, `accessibility.rs`), WinUI (`widgets.rs` → `widgets/{create,props,lists,layout}.rs`). Restent au-dessus de 800 lignes : `extra.rs` WinUI, `more.rs` AppKit, `widgets/props.rs` GTK.
+- ✅ Contrats d'accessibilité (rôle, nom, description, étiquette, caché, états, régions vivantes, annonces) et ponts natifs AT-SPI, UI Automation, NSAccessibility (WinUI et AppKit : `Partial`, limites documentées).
+- ✅ Suite de conformité commune `nativeui-conformance` (15 cas), lancée sur les trois backends.
+- ✅ Validation réelle par la CI sur chaque système : GTK 15/15, WinUI et AppKit 14/15 (un cas sauté : `WidgetBounds` pas encore fourni) ; les trois déclarent `Conformance`. Reste `RealHardware` : essais sur les versions annoncées.
+- ✅ CI multiplateforme : Linux, Windows, macOS (`.github/workflows/ci.yml`).
 
 ## Phase 4 — Extensions et composants avancés
 

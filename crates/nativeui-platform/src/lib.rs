@@ -15,6 +15,7 @@
 //! Le métier ne connaît que le trait [`Backend`]. Chaque backend ne connaît
 //! que les DTO de ce module. Les deux côtés évoluent indépendamment.
 
+mod accessibility;
 mod backend;
 mod canvas;
 mod capabilities;
@@ -33,6 +34,7 @@ mod splice;
 pub mod support;
 mod types;
 
+pub use accessibility::{AccessibleRole, AccessibleState, Politeness};
 pub use backend::{Backend, Dispatcher, EventSink, TimerToken};
 pub use canvas::{
     CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase,

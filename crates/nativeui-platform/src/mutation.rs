@@ -230,6 +230,18 @@ pub enum Prop {
     /// saisie (accents, CJK) : `x, y, largeur, hauteur`.
     CaretRect(f32, f32, f32, f32),
     /// Donne le focus clavier au widget (action ponctuelle).
+    // ── Accessibilité (capacité `Accessibility`, voir `accessibility.rs`) ──
+    /// Nom lu par les lecteurs d'écran (remplace le nom déduit du texte).
+    AccessibleName(String),
+    /// Description complémentaire (aide, info-bulle accessible).
+    AccessibleDescription(String),
+    AccessibleRole(crate::AccessibleRole),
+    /// Widget dont le texte nomme celui-ci (étiquette d'un champ) ; `None`
+    /// retire la relation.
+    AccessibleLabelledBy(Option<WidgetId>),
+    /// Retire le widget et son contenu de l'arbre d'accessibilité.
+    AccessibleHidden(bool),
+    AccessibleState(crate::AccessibleState),
     Focus,
 
     // ── Menus contextuels ───────────────────────────────────

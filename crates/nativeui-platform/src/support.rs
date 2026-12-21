@@ -101,6 +101,11 @@ pub enum Capability {
     /// et arborescences natives qui ne reconstruisent que les lignes
     /// changées.
     IncrementalLists,
+    /// Propriétés `Accessible*` traduites vers la technologie d'assistance
+    /// du système (AT-SPI, UI Automation, NSAccessibility).
+    Accessibility,
+    /// `Backend::announce` : annonces aux lecteurs d'écran.
+    AccessibilityAnnouncements,
     /// `LifecycleEvent::ApplicationSuspended` / `ApplicationResumed`.
     AppSuspendResume,
 
@@ -138,6 +143,8 @@ impl Capability {
         Capability::WindowFocusEvents,
         Capability::ViewportEvents,
         Capability::IncrementalLists,
+        Capability::Accessibility,
+        Capability::AccessibilityAnnouncements,
         Capability::AppSuspendResume,
         Capability::NativeHandles,
     ];

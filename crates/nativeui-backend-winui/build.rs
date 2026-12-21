@@ -50,9 +50,15 @@ fn main() {
         },
     };
 
-    // OUT_DIR = target/<triple?>/<profil>/build/<crate>-<hash>/out
+    // Pour les tests (dont l'exécutable n'est pas toujours dans le dossier
+    // du profil) : chemin de la DLL, recopiée à côté de l'exécutable.
+    println!("cargo:rustc-env=NATIVEUI_WINUI_BOOTSTRAP_DLL={}", source.display());
+
+    // OUT_DIR = target/<triple?>/<profil>/build/<crate>-<hash>/out, ou
+    // target/<triple?>/<profil>/build/<crate>/<hash>/out (nouvelle
+    // disposition de Cargo) : le profil est le parent du dossier « build ».
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
-    let Some(profile_dir) = out.ancestors().nth(3) else {
+    let Some(profile_dir) = out.ancestors().find(|a| a.file_name().is_some_and(|n| n == "build")).and_then(|b| b.parent()) else {
         return;
     };
     for dir in [

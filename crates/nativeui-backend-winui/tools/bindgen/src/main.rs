@@ -42,6 +42,15 @@ const FILTERS: &[&str] = &[
     "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider",
     "Microsoft.UI.Xaml.Input.KeyRoutedEventArgs",
     "Microsoft.UI.Xaml.Input.KeyEventHandler",
+    // ── Accessibilité (UI Automation) ───────────────────────────────────
+    "Microsoft.UI.Xaml.Automation.AutomationProperties",
+    "Microsoft.UI.Xaml.Automation.Peers.AccessibilityView",
+    "Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel",
+    "Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting",
+    "Microsoft.UI.Xaml.Automation.Peers.AutomationPeer",
+    "Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer",
+    "Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind",
+    "Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing",
     // ── Contrôles ───────────────────────────────────────────────────────
     "Microsoft.UI.Xaml.Controls.XamlControlsResources",
     "Microsoft.UI.Xaml.Controls.Control",

@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use nativeui_platform::{
-    Appearance, Backend, Capabilities, Color, ColorScheme, Dispatcher, LifecycleEvent, Mutation, NativeMaterial, PlatformResult, Prop, Rect,
+    Appearance, Backend, Capabilities, Capability, Color, ColorScheme, Dispatcher, LifecycleEvent, Mutation, NativeMaterial, PlatformError, PlatformResult, Politeness, Prop, Rect,
     TimerToken, UiEvent, WidgetId, WidgetKind, APP,
 };
 
@@ -30,6 +30,9 @@ struct Node {
     /// Liaisons (Property → widget) libérées à la destruction du widget.
     owned: Vec<Connection>,
     style: NodeStyle,
+    /// Région vivante : chaque nouveau texte est annoncé
+    /// ([`Context::set_live_region`]).
+    live: Option<Politeness>,
 }
 
 /// État de style d'un widget (voir `style/`).
@@ -165,7 +168,7 @@ impl Context {
         self.inner
             .nodes
             .borrow_mut()
-            .insert(id, Node { kind, parent: None, children: Vec::new(), owned: Vec::new(), style: NodeStyle::default() });
+            .insert(id, Node { kind, parent: None, children: Vec::new(), owned: Vec::new(), style: NodeStyle::default(), live: None });
         if kind == WidgetKind::Window {
             self.inner.windows.borrow_mut().push(id);
         }
@@ -193,6 +196,7 @@ impl Context {
     /// Règle une propriété native. Réglée ainsi (par le code), elle n'est
     /// plus touchée par les feuilles de style.
     pub fn set(&self, id: WidgetId, prop: Prop) {
+        let mut announce = None;
         let exists = {
             let mut nodes = self.inner.nodes.borrow_mut();
             match nodes.get_mut(&id) {
@@ -203,6 +207,11 @@ impl Context {
                             n.style.pinned.push(d);
                         }
                     }
+                    if let (Some(p), Prop::Text(t)) = (n.live, &prop) {
+                        if !t.is_empty() {
+                            announce = Some((t.clone(), p));
+                        }
+                    }
                     true
                 }
                 None => false,
@@ -211,6 +220,29 @@ impl Context {
         if exists {
             self.inner.backend.apply(Mutation::Set { id, prop });
         }
+        if let Some((text, p)) = announce {
+            if let Err(e) = self.announce(Some(id), &text, p) {
+                nativeui_platform::report_unsupported_capability(self.inner.caps.platform, Capability::AccessibilityAnnouncements, match e {
+                    PlatformError::Unsupported(_) => "région vivante (Context::set_live_region)",
+                    PlatformError::Failed(_) => "région vivante : annonce échouée",
+                });
+            }
+        }
+    }
+
+    /// Fait du widget une **région vivante** : chaque `Prop::Text` non vide
+    /// qu'il reçoit ensuite est annoncé aux lecteurs d'écran (« aria-live »).
+    /// `None` arrête les annonces.
+    pub fn set_live_region(&self, id: WidgetId, politeness: Option<Politeness>) {
+        if let Some(n) = self.inner.nodes.borrow_mut().get_mut(&id) {
+            n.live = politeness;
+        }
+    }
+
+    /// Annonce `text` aux lecteurs d'écran.
+    /// [`Capability::AccessibilityAnnouncements`]
+    pub fn announce(&self, source: Option<WidgetId>, text: &str, politeness: Politeness) -> PlatformResult<()> {
+        self.inner.backend.announce(source, text, politeness)
     }
 
     /// Applique un matériau après résolution selon les capacités de l'OS.

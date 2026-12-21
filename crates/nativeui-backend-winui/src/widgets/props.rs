@@ -1,0 +1,592 @@
+//! Application des propriétés (`Prop`) aux contrôles et aux fenêtres WinUI.
+
+use super::*;
+
+// ── Propriétés ──────────────────────────────────────────────────────────
+
+pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
+    match prop {
+        Prop::Title(t) => w.set_title(&t),
+        Prop::Subtitle(t) => w.set_subtitle(&t),
+        Prop::PageTitle(t) => w.set_page_title(&t),
+        Prop::SidebarTitle(t) => w.set_sidebar_title(&t),
+        Prop::Navigation { items, footer } => w.set_navigation(&items, &footer),
+        Prop::SelectedNavigation(p) => w.select(&p),
+        Prop::SidebarVisible(v) => w.set_sidebar_visible(v),
+        Prop::ToolbarActions(a) => w.set_actions(&a),
+        Prop::Search(p) => w.set_search(p.as_deref()),
+        Prop::Margins(m) => w.set_margins(m),
+        Prop::BackEnabled(v) => w.set_back_enabled(v),
+        Prop::WindowShortcuts(list) => {
+            w.set_shortcuts(list);
+            Ok(())
+        }
+        Prop::Toast { text, tone } => w.toast(&text, tone),
+        Prop::DefaultSize { width, height } => w.set_default_size(width, height),
+        Prop::MinSize { width, height } => w.set_min_size(width, height),
+        Prop::Material(m) => w.set_material(m),
+        Prop::MenuBar(m) => w.set_menu_bar(&m),
+        Prop::AcceptDrops(true) => crate::dnd::install_window(w.root(), w.id()),
+        Prop::AcceptDrops(false) => Ok(()),
+        other => {
+            nativeui_platform::report_unsupported_prop(nativeui_platform::Platform::Windows, WidgetKind::Window, &other);
+            Ok(())
+        }
+    }
+}
+
+pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect> {
+    let prop = if e.extra.is_some() {
+        match crate::extra::set_prop(e, id, prop)? {
+            Ok(effect) => return Ok(effect),
+            Err(p) => p,
+        }
+    } else {
+        prop
+    };
+    let el = e.element.clone();
+    match prop {
+        Prop::MaxWidth(px) => xaml::fe(&el)?.SetMaxWidth(if px > 0 { px as f64 } else { f64::INFINITY })?,
+        Prop::Opacity(o) => xaml::ui(&el)?.SetOpacity(o.clamp(0.0, 1.0))?,
+        Prop::Translation { x, y } => xaml::ui(&el)?.SetTranslation(windows_numerics::Vector3 { x: x as f32, y: y as f32, z: 0.0 })?,
+        Prop::TransformOrigin { x, y } => e.origin = (x, y),
+        Prop::Scale { x, y } => {
+            let f = xaml::fe(&el)?;
+            let (w, h) = (f.ActualWidth()?, f.ActualHeight()?);
+            let u = xaml::ui(&el)?;
+            u.SetCenterPoint(windows_numerics::Vector3 { x: (w * e.origin.0) as f32, y: (h * e.origin.1) as f32, z: 0.0 })?;
+            u.SetScale(windows_numerics::Vector3 { x: x as f32, y: y as f32, z: 1.0 })?;
+        }
+        Prop::StackTransition(t) if e.kind == WidgetKind::Stack => {
+            let cc = el.cast::<IContentControl>()?;
+            let offsets = match t {
+                nativeui_platform::StackTransition::None => None,
+                nativeui_platform::StackTransition::Platform => Some((0.0, 40.0)),
+                nativeui_platform::StackTransition::Crossfade => Some((0.0, 0.0)),
+                nativeui_platform::StackTransition::SlideForward => Some((60.0, 0.0)),
+                nativeui_platform::StackTransition::SlideBack => Some((-60.0, 0.0)),
+            };
+            match offsets {
+                Some((h, v)) => {
+                    let tr = ContentThemeTransition::new()?;
+                    let ti = tr.cast::<IContentThemeTransition>()?;
+                    ti.SetHorizontalOffset(h)?;
+                    ti.SetVerticalOffset(v)?;
+                    cc.SetContentTransitions(&xaml::transitions(&[tr.cast()?])?)?;
+                }
+                None => cc.SetContentTransitions(None::<&TransitionCollection>)?,
+            }
+        }
+        Prop::ContextMenu(m) => {
+            e.context = m;
+            if !e.context_hooked && e.kind != WidgetKind::Canvas && e.kind != WidgetKind::ItemList {
+                e.context_hooked = true;
+                let r = xaml::ui(&el)?.ContextRequested(move |sender, args| {
+                    let (Ok(sender), Ok(args)) = (sender.ok(), args.ok()) else { return };
+                    let mut p = Point { x: -1.0, y: -1.0 };
+                    if !args.TryGetPosition(sender, &mut p).unwrap_or(false) {
+                        p = Point { x: -1.0, y: -1.0 };
+                    }
+                    let (x, y) = (p.x, p.y);
+                    let has = crate::backend::with_entry(id, |e| e.context.is_some()).unwrap_or(false);
+                    if has {
+                        let _ = args.SetHandled(true);
+                        crate::backend::post(Box::new(move || crate::backend::canvas_context(id, x, y)));
+                    }
+                })?;
+                e._revokers.push(r);
+            }
+        }
+        Prop::ButtonMenu(m) => e.button_menu = m,
+        Prop::Clickable(c) => {
+            if c && !e.clickable {
+                e.clickable = true;
+                let r = xaml::ui(&el)?.Tapped(move |_, _| emit(UiEvent::Clicked(id)))?;
+                e._revokers.push(r);
+                if let Ok(p) = el.cast::<IPanel>() {
+                    if p.Background().is_err() {
+                        p.SetBackground(&xaml::transparent()?)?;
+                    }
+                }
+            }
+        }
+        Prop::Foreground(c) => {
+            let brush = c.map(xaml::solid).transpose()?;
+            if let Ok(t) = el.cast::<ITextBlock>() {
+                match &brush {
+                    Some(b) => t.SetForeground(b)?,
+                    None => apply_tone(e)?,
+                }
+            } else if let Ok(i) = el.cast::<IIconElement>() {
+                match &brush {
+                    Some(b) => i.SetForeground(b)?,
+                    None => apply_tone(e)?,
+                }
+            } else if let Ok(ctl) = el.cast::<IControl>() {
+                match &brush {
+                    Some(b) => ctl.SetForeground(b)?,
+                    None => el.cast::<IDependencyObject>()?.ClearValue(&Control::ForegroundProperty()?)?,
+                }
+            }
+        }
+        Prop::Background(c) => {
+            let brush = c.map(xaml::solid).transpose()?;
+            if let Ok(b) = el.cast::<IBorder>() {
+                match &brush {
+                    Some(br) => b.SetBackground(br)?,
+                    None => el.cast::<IDependencyObject>()?.ClearValue(&Border::BackgroundProperty()?)?,
+                }
+            } else if let Ok(p) = el.cast::<IPanel>() {
+                p.SetBackground(brush.as_ref())?;
+            } else if let Ok(ctl) = el.cast::<IControl>() {
+                match &brush {
+                    Some(br) => ctl.SetBackground(br)?,
+                    None => el.cast::<IDependencyObject>()?.ClearValue(&Control::BackgroundProperty()?)?,
+                }
+            }
+        }
+        Prop::Border(b) => {
+            let (brush, w) = match b {
+                Some((c, w)) => (Some(xaml::solid(c)?), w.max(0) as f64),
+                None => (None, 0.0),
+            };
+            if let Ok(bd) = el.cast::<IBorder>() {
+                match &brush {
+                    Some(br) => {
+                        bd.SetBorderBrush(br)?;
+                        bd.SetBorderThickness(xaml::uniform(w))?;
+                    }
+                    None => {
+                        let d = el.cast::<IDependencyObject>()?;
+                        d.ClearValue(&Border::BorderBrushProperty()?)?;
+                        d.ClearValue(&Border::BorderThicknessProperty()?)?;
+                    }
+                }
+            } else if let Ok(g) = el.cast::<IGrid>() {
+                g.SetBorderBrush(brush.as_ref())?;
+                g.SetBorderThickness(xaml::uniform(w))?;
+            } else if let Ok(ctl) = el.cast::<IControl>() {
+                if let Some(br) = &brush {
+                    ctl.SetBorderBrush(br)?;
+                }
+                ctl.SetBorderThickness(xaml::uniform(w))?;
+            }
+        }
+        Prop::Text(t) => match e.kind {
+            WidgetKind::Button | WidgetKind::Badge => {
+                if let Some(l) = &e.label {
+                    l.cast::<ITextBlock>()?.SetText(&t)?;
+                    if e.kind == WidgetKind::Button {
+                        xaml::ui(l)?.SetVisibility(if t.is_empty() {
+                            Visibility::Collapsed
+                        } else {
+                            Visibility::Visible
+                        })?;
+                    }
+                }
+            }
+            WidgetKind::Label => el.cast::<ITextBlock>()?.SetText(&t)?,
+            WidgetKind::LineEdit | WidgetKind::TextEdit => {
+                let tb = el.cast::<ITextBox>()?;
+                if tb.Text()? != t {
+                    remember_echo(id, &t);
+                    tb.SetText(&t)?;
+                }
+            }
+            WidgetKind::PasswordField => {
+                let p = el.cast::<IPasswordBox>()?;
+                if p.Password()? != t {
+                    remember_echo(id, &t);
+                    p.SetPassword(&t)?;
+                }
+            }
+            WidgetKind::SearchField => {
+                let a = el.cast::<IAutoSuggestBox>()?;
+                if a.Text()? != t {
+                    a.SetText(&t)?;
+                }
+            }
+            // Pas de texte dans une ProgressBar WinUI : info-bulle.
+            WidgetKind::ProgressBar => ToolTipService::SetToolTip(&el, &xaml::boxed(&t)?)?,
+            _ => {}
+        },
+        Prop::Placeholder(t) => match e.kind {
+            WidgetKind::LineEdit | WidgetKind::TextEdit => {
+                el.cast::<ITextBox>()?.SetPlaceholderText(&t)?
+            }
+            WidgetKind::PasswordField => el.cast::<IPasswordBox>()?.SetPlaceholderText(&t)?,
+            WidgetKind::SearchField => el.cast::<IAutoSuggestBox>()?.SetPlaceholderText(&t)?,
+            WidgetKind::ComboBox => el.cast::<IComboBox>()?.SetPlaceholderText(&t)?,
+            _ => {}
+        },
+        Prop::Tooltip(t) => {
+            if t.is_empty() {
+                el.cast::<IDependencyObject>()?
+                    .ClearValue(&ToolTipService::ToolTipProperty()?)?;
+            } else {
+                ToolTipService::SetToolTip(&el, &xaml::boxed(&t)?)?;
+            }
+        }
+        Prop::Icon(icon) => {
+            let target = if e.kind == WidgetKind::Button {
+                e.icon.clone()
+            } else {
+                el.cast::<FontIcon>().ok()
+            };
+            if let Some(i) = target {
+                i.cast::<IFontIcon>()?
+                    .SetGlyph(&crate::look::glyph(icon).to_string())?;
+                xaml::ui(&i)?.SetVisibility(Visibility::Visible)?;
+            }
+        }
+        Prop::IconSize(px) => {
+            let target = if e.kind == WidgetKind::Button {
+                e.icon.clone()
+            } else {
+                el.cast::<FontIcon>().ok()
+            };
+            if let Some(i) = target {
+                i.cast::<IFontIcon>()?.SetFontSize(px as f64)?;
+            }
+        }
+        Prop::Value(v) => {
+            if e.kind == WidgetKind::ProgressBar {
+                el.cast::<IRangeBase>()?.SetValue(v.clamp(0.0, 1.0))?;
+            }
+        }
+        Prop::Checked(c) => match e.kind {
+            WidgetKind::Switch => {
+                let t = el.cast::<IToggleSwitch>()?;
+                if t.IsOn()? != c {
+                    t.SetIsOn(c)?;
+                }
+            }
+            WidgetKind::Button => {
+                e.checked = c;
+                apply_button_style(e)?;
+            }
+            _ => {}
+        },
+        Prop::Visible(v) => xaml::ui(&el)?.SetVisibility(if v {
+            Visibility::Visible
+        } else {
+            Visibility::Collapsed
+        })?,
+        Prop::Enabled(v) => match el.cast::<IControl>() {
+            Ok(c) => c.SetIsEnabled(v)?,
+            Err(_) => {
+                let u = xaml::ui(&el)?;
+                u.SetIsHitTestVisible(v)?;
+                u.SetOpacity(if v { 1.0 } else { 0.45 })?;
+            }
+        },
+        Prop::Spacing(s) => {
+            if let Some(h) = &e.host {
+                let g = h.cast::<IGrid>()?;
+                g.SetRowSpacing(s.max(0) as f64)?;
+                g.SetColumnSpacing(s.max(0) as f64)?;
+            }
+        }
+        Prop::RowSpacing(s) => {
+            if let Some(h) = &e.host {
+                h.cast::<IGrid>()?.SetRowSpacing(s.max(0) as f64)?;
+            }
+        }
+        Prop::ColumnSpacing(s) => {
+            if let Some(h) = &e.host {
+                h.cast::<IGrid>()?.SetColumnSpacing(s.max(0) as f64)?;
+            }
+        }
+        // Listes vivantes : apparition / disparition et glissement des voisins
+        // Fluent (les mêmes transitions que ListView).
+        Prop::AnimatedChildren(a) => {
+            if let Some(h) = &e.host {
+                let p = h.cast::<IPanel>()?;
+                if a {
+                    let list = [
+                        AddDeleteThemeTransition::new()?.cast::<Transition>()?,
+                        RepositionThemeTransition::new()?.cast::<Transition>()?,
+                    ];
+                    p.SetChildrenTransitions(&xaml::transitions(&list)?)?;
+                } else {
+                    p.SetChildrenTransitions(None::<&TransitionCollection>)?;
+                }
+            }
+        }
+        Prop::Homogeneous(h) => {
+            e.homogeneous = h;
+            return Ok(Effect::RelayoutSelf);
+        }
+        Prop::Margins(m) => xaml::fe(&el)?.SetMargin(xaml::thickness(m))?,
+        Prop::Padding(m) => {
+            let t = xaml::thickness(m);
+            if let Ok(b) = el.cast::<IBorder>() {
+                b.SetPadding(t)?;
+            } else if let Ok(c) = el.cast::<IControl>() {
+                c.SetPadding(t)?;
+            } else if let Ok(g) = el.cast::<IGrid>() {
+                g.SetPadding(t)?;
+            }
+        }
+        Prop::HExpand(v) => {
+            e.hints.hexpand = Some(v);
+            return Ok(Effect::RelayoutParent);
+        }
+        Prop::VExpand(v) => {
+            e.hints.vexpand = Some(v);
+            return Ok(Effect::RelayoutParent);
+        }
+        Prop::HAlign(a) => {
+            e.hints.halign = a;
+            apply_alignment(e)?;
+            if e.kind == WidgetKind::Label {
+                el.cast::<ITextBlock>()?.SetTextAlignment(match a {
+                    Align::Center => TextAlignment::Center,
+                    Align::End => TextAlignment::Right,
+                    _ => TextAlignment::Left,
+                })?;
+            }
+        }
+        Prop::VAlign(a) => {
+            e.hints.valign = a;
+            apply_alignment(e)?;
+        }
+        Prop::MinSize { width, height } => {
+            let f = xaml::fe(&el)?;
+            f.SetMinWidth(width.max(0) as f64)?;
+            f.SetMinHeight(height.max(0) as f64)?;
+        }
+        Prop::GridCell {
+            row,
+            column,
+            row_span,
+            column_span,
+        } => {
+            e.hints.cell = (
+                row.max(0),
+                column.max(0),
+                row_span.max(1),
+                column_span.max(1),
+            );
+            return Ok(Effect::RelayoutParent);
+        }
+        Prop::CurrentPage(i) if e.kind == WidgetKind::TabView => {
+            e.current_page = i;
+            workbench::select_tab(&el, i)?;
+        }
+        Prop::CurrentPage(i) => {
+            e.current_page = i;
+            return Ok(Effect::RelayoutSelf);
+        }
+        Prop::Tabs(tabs) => workbench::set_tabs(&e.tab_items, &tabs)?,
+        Prop::SplitPosition(px) => {
+            if let (Some(info), Some(g)) = (&e.split, &e.host) {
+                info.size.store(px, std::sync::atomic::Ordering::Relaxed);
+                workbench::apply_tracks(g, e.orientation == Orientation::Horizontal, info.keep(), px)?;
+            }
+        }
+        Prop::SplitKeep(keep) => {
+            if let (Some(info), Some(g)) = (&e.split, &e.host) {
+                info.set_keep(keep);
+                let px = info.size.load(std::sync::atomic::Ordering::Relaxed);
+                workbench::apply_tracks(g, e.orientation == Orientation::Horizontal, keep, px)?;
+            }
+        }
+        Prop::Framed(f) if e.kind == WidgetKind::TextEdit => {
+            // Éditeur plein volet : ni bordure ni coins arrondis du TextBox.
+            let c = el.cast::<IControl>()?;
+            c.SetBorderThickness(xaml::uniform(if f { 1.0 } else { 0.0 }))?;
+            c.SetCornerRadius(xaml::corner(if f { 4.0 } else { 0.0 }))?;
+            xaml::fe(&el)?.SetMinHeight(if f { 80.0 } else { 0.0 })?;
+        }
+        Prop::TextStyle(s) => match e.kind {
+            WidgetKind::Label | WidgetKind::RichText => {
+                e.text_style = s;
+                apply_text_style(e)?;
+            }
+            WidgetKind::TextEdit | WidgetKind::LineEdit if s == TextStyle::Monospace => {
+                el.cast::<IControl>()?
+                    .SetFontFamily(&xaml::font_family("Cascadia Mono, Consolas")?)?;
+            }
+            _ => {}
+        },
+        Prop::Tone(t) => {
+            e.tone = t;
+            apply_tone(e)?;
+        }
+        Prop::ButtonStyle(s) => {
+            if e.kind == WidgetKind::Button {
+                e.button_style = s;
+                apply_button_style(e)?;
+                if let Some(content) = el
+                    .cast::<IContentControl>()?
+                    .Content()
+                    .ok()
+                    .and_then(|c| c.cast::<IFrameworkElement>().ok())
+                {
+                    content.SetHorizontalAlignment(if s == ButtonStyle::Flat {
+                        HorizontalAlignment::Left
+                    } else {
+                        HorizontalAlignment::Center
+                    })?;
+                }
+            }
+        }
+        Prop::Material(m) => {
+            if e.kind == WidgetKind::Card {
+                xaml::set_style(
+                    &el,
+                    Some(match m {
+                        NativeMaterial::Acrylic => "Nui.Card.Acrylic",
+                        NativeMaterial::Mica | NativeMaterial::MicaAlt => "Nui.Card.Clear",
+                        _ => "Nui.Card",
+                    }),
+                )?;
+            }
+        }
+        Prop::Tint(c) => {
+            if let Ok(b) = el.cast::<IBorder>() {
+                match c {
+                    Some(c) => b.SetBackground(&xaml::solid(c)?)?,
+                    None => el
+                        .cast::<IDependencyObject>()?
+                        .ClearValue(&Border::BackgroundProperty()?)?,
+                }
+            }
+        }
+        Prop::CornerRadius(r) => {
+            let cr = xaml::corner(r as f64);
+            if let Ok(b) = el.cast::<IBorder>() {
+                b.SetCornerRadius(cr)?;
+            } else if let Ok(c) = el.cast::<IControl>() {
+                c.SetCornerRadius(cr)?;
+            } else if let Ok(g) = el.cast::<IGrid>() {
+                g.SetCornerRadius(cr)?;
+            }
+        }
+        Prop::Wrap(v) if e.kind == WidgetKind::TextEdit => {
+            let tb = el.cast::<ITextBox>()?;
+            tb.SetTextWrapping(if v { TextWrapping::Wrap } else { TextWrapping::NoWrap })?;
+            ScrollViewer::SetHorizontalScrollBarVisibility(
+                &el.cast::<DependencyObject>()?,
+                if v { ScrollBarVisibility::Disabled } else { ScrollBarVisibility::Auto },
+            )?;
+        }
+        Prop::Spans(spans) if e.kind == WidgetKind::RichText => set_rich_spans(e, &spans)?,
+        Prop::Selectable(v) => {
+            e.rich_selectable = v;
+            if let Some(t) = e.label.as_ref().filter(|_| e.kind == WidgetKind::RichText) {
+                t.cast::<ITextBlock>()?.SetIsTextSelectionEnabled(v)?;
+            } else if let Ok(t) = el.cast::<ITextBlock>() {
+                t.SetIsTextSelectionEnabled(v)?;
+            }
+        }
+        Prop::Wrap(v) if e.kind == WidgetKind::RichText => {
+            e.rich_wrap = v;
+            if let Some(t) = &e.label {
+                t.cast::<ITextBlock>()?.SetTextWrapping(if v { TextWrapping::Wrap } else { TextWrapping::NoWrap })?;
+            }
+        }
+        Prop::Wrap(v) => {
+            if let Ok(t) = el.cast::<ITextBlock>() {
+                t.SetTextWrapping(if v {
+                    TextWrapping::WrapWholeWords
+                } else {
+                    TextWrapping::NoWrap
+                })?;
+            }
+        }
+        Prop::StyleClass(c) => {
+            if xaml::style(&c).is_some() {
+                xaml::set_style(&el, Some(&c))?;
+            }
+        }
+        Prop::Items(items) => set_items(e, &items)?,
+        Prop::ListItems(items) => set_list_items(&el, &items)?,
+        Prop::ListItemsSplice { index, remove, insert } => splice_list_items(&el, index, remove, &insert)?,
+        Prop::SelectedIndex(i) => set_selected(e.kind, &el, i)?,
+        Prop::ImageData(img) => set_image(&el, img.as_ref())?,
+        Prop::DrawOps(ops) => {
+            if let Some(c) = &e.canvas {
+                c.set_ops(&ops)?;
+            }
+        }
+        Prop::CanvasFont(f) => {
+            if let Some(c) = &e.canvas {
+                c.set_font(id, f)?;
+            }
+        }
+        Prop::Cursor(shape) => {
+            if let Some(c) = &e.canvas {
+                c.set_cursor(shape);
+            }
+        }
+        Prop::CapturedShortcuts(list) => {
+            if let Some(c) = &e.canvas {
+                c.set_captured(list);
+            }
+        }
+        Prop::PopupMenu { menu, x, y } => {
+            if let Ok(u) = el.cast::<UIElement>() {
+                crate::system::popup_menu(&u, id, &menu, x, y)?;
+            }
+        }
+        Prop::AcceptDrops(true) if !e.drops => {
+            e.drops = true;
+            let list = el.cast::<ListView>().ok();
+            let r = crate::dnd::install(&el, id, list.as_ref())?;
+            e._revokers.extend(r);
+        }
+        Prop::ReportViewport(true) if !e.reports_viewport => {
+            if let Some(s) = e.scroll.clone() {
+                e.reports_viewport = true;
+                let r = crate::dnd::report_viewport(&s, id)?;
+                e._revokers.extend(r);
+            }
+        }
+        Prop::ReportViewport(_) => {}
+        Prop::ScrollOffset(y) if e.scroll.is_some() => {
+            if let Some(s) = &e.scroll {
+                crate::dnd::scroll_to(id, s, y, 60)?;
+            }
+        }
+        Prop::FollowEnd(true) if !e.follows => {
+            if let Some(s) = e.scroll.clone() {
+                e.follows = true;
+                let r = crate::dnd::follow_end(&s)?;
+                e._revokers.extend(r);
+            }
+        }
+        Prop::Compact(on) if e.kind == WidgetKind::Window => {
+            if on {
+                crate::backend::install_compact_density();
+            }
+        }
+        Prop::Compact(on) if e.kind == WidgetKind::Button => {
+            // Bouton de barre d'état : petit, aligné sur le texte.
+            let c = el.cast::<IControl>()?;
+            c.SetPadding(if on { Thickness { left: 6.0, top: 1.0, right: 6.0, bottom: 1.0 } } else { Thickness { left: 11.0, top: 5.0, right: 11.0, bottom: 6.0 } })?;
+            c.SetFontSize(if on { 12.0 } else { 14.0 })?;
+            xaml::fe(&el)?.SetMinHeight(0.0)?;
+        }
+        Prop::Compact(on) => {
+            if let Ok(ic) = el.cast::<IItemsControl>() {
+                match on.then(|| xaml::style("Nui.ListItem.Compact")).flatten() {
+                    Some(st) => ic.SetItemContainerStyle(&st)?,
+                    None => ic.SetItemContainerStyle(None::<&Style>)?,
+                }
+            }
+        }
+        Prop::Focus => match &e.canvas {
+            Some(c) => c.focus()?,
+            None => {
+                if let Ok(u) = el.cast::<IUIElement>() {
+                    let _ = u.Focus(FocusState::Programmatic);
+                }
+            }
+        },
+        // Les propriétés de fenêtre passent par `set_window_prop`.
+        other => nativeui_platform::report_unsupported_prop(nativeui_platform::Platform::Windows, e.kind, &other),
+    }
+    Ok(Effect::None)
+}
