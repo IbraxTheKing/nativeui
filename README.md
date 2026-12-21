@@ -80,6 +80,16 @@ changent. Les canaux vers le thread UI existent en version non
 bornée, bornée (backpressure), « dernière valeur » et par lots. Voir
 [docs/architecture/canaux-et-listes.md](docs/architecture/canaux-et-listes.md).
 
+### Accessibilité, conformité, CI
+
+Rôle, nom, description, étiquette, états, régions vivantes et annonces
+(`set_accessible_name`, `set_accessible_role`, `app.announce(…)`), traduits
+vers AT-SPI, UI Automation et NSAccessibility. Une suite de conformité
+commune (`nativeui-conformance`) pilote chaque backend réel ; la CI la lance
+sur Linux, Windows et macOS. Voir
+[accessibilite.md](docs/architecture/accessibilite.md) et
+[conformite.md](docs/architecture/conformite.md).
+
 ### Capacités, erreurs explicites, cycle de vie
 
 Aucune fonctionnalité indisponible n'est ignorée en silence : chaque backend
