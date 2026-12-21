@@ -260,6 +260,18 @@ fn canvas_draws_once_and_routes_input() {
     assert_eq!(canvas.metrics().line_height, 18.0);
     assert!(canvas.has_focus());
 
+    // Composition IME : signal seulement si elle change ; vide = terminée.
+    let pre = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let p = pre.clone();
+    canvas.preedit_changed().connect(move |e| p.borrow_mut().push(e.clone()));
+    let kana = Preedit { text: "かな".into(), cursor: "かな".len() };
+    b.fire(UiEvent::TextPreedit(id, kana.clone()));
+    b.fire(UiEvent::TextPreedit(id, kana.clone()));
+    assert_eq!(canvas.preedit(), kana);
+    b.fire(UiEvent::TextPreedit(id, Preedit::default()));
+    assert_eq!(pre.borrow().len(), 2);
+    assert!(canvas.preedit().is_empty());
+
     clipboard::set_text("copié").unwrap();
     let got = std::rc::Rc::new(std::cell::RefCell::new(None));
     let g = got.clone();

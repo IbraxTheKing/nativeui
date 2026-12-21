@@ -53,6 +53,8 @@ pub enum UiEvent {
     KeyPressed(WidgetId, KeyEvent),
     /// Texte saisi (clavier ou méthode de saisie), déjà composé.
     TextInput(WidgetId, String),
+    /// Composition IME en cours (vide : terminée). Voir [`crate::Preedit`].
+    TextPreedit(WidgetId, crate::Preedit),
     FocusChanged(WidgetId, bool),
 
     // ── Ajouts (ThermoBox) ──
@@ -138,6 +140,7 @@ impl UiEvent {
             | UiEvent::Scroll(id, _, _)
             | UiEvent::KeyPressed(id, _)
             | UiEvent::TextInput(id, _)
+            | UiEvent::TextPreedit(id, _)
             | UiEvent::FocusChanged(id, _)
             | UiEvent::ValueChanged(id, _)
             | UiEvent::DateChanged(id, _)

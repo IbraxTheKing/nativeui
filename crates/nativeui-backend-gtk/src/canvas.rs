@@ -260,6 +260,18 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
             }
         });
     }
+    // Composition (preedit) : texte provisoire et position du curseur.
+    {
+        let e = emit.clone();
+        im.connect_preedit_changed(move |im| {
+            let (text, _attrs, cursor_chars) = im.preedit_string();
+            let text = text.to_string();
+            let cursor = text.char_indices().nth(cursor_chars.max(0) as usize).map_or(text.len(), |(i, _)| i);
+            e(UiEvent::TextPreedit(id, nativeui_platform::Preedit { text, cursor }));
+        });
+        let e = emit.clone();
+        im.connect_preedit_end(move |_| e(UiEvent::TextPreedit(id, nativeui_platform::Preedit::default())));
+    }
     let keys = gtk::EventControllerKey::new();
     keys.set_im_context(Some(&im));
     {

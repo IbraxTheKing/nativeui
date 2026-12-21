@@ -37,7 +37,7 @@ mod types;
 pub use accessibility::{AccessibleRole, AccessibleState, Politeness};
 pub use backend::{Backend, Dispatcher, EventSink, TimerToken};
 pub use canvas::{
-    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase,
+    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase, Preedit,
 };
 pub use capabilities::{Capabilities, OsVersion, Platform};
 pub use diagnostics::{prop_name, report_unsupported, report_unsupported_capability, report_unsupported_prop, strict_mode, unsupported_reports};

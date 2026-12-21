@@ -71,7 +71,7 @@ pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, RichTex
 pub use nativeui_core::{batch_channel, bounded_channel, channel, latest_channel, Connection, TrySendError, MAX_PER_WAKE, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
 pub use nativeui_platform::{
     Align, ButtonStyle, CanvasAppearance, CanvasFont, CanvasMetrics, Capabilities, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent,
-    Modifiers, MouseButton, PointerEvent, PointerPhase, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
+    Modifiers, MouseButton, PointerEvent, PointerPhase, Preedit, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
     Orientation, Platform, Shortcut, SidebarCollapse, SplitPane, StandardIcon, TabItem, TextStyle, Tone, VibrancyKind,
 };
 // Ajouts : dessin vectoriel, interactions, apparence.
