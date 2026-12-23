@@ -5,7 +5,13 @@ use std::rc::Rc;
 
 use crate::signal::Signal;
 
+/// Changement d'un [`ListModel`], émis **après** la modification : le modèle
+/// contient déjà son nouveau contenu. Rejouer les changements dans l'ordre
+/// sur une copie redonne le modèle (contrat testé dans `tests/modele.rs`).
+///
+/// Une variante inconnue doit être traitée comme [`ListChange::Reset`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub enum ListChange {
     Inserted { index: usize, count: usize },
     Removed { index: usize, count: usize },

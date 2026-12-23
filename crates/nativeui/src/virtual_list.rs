@@ -41,6 +41,7 @@ use crate::widget::{ctx, Widget};
 
 /// État d'une ligne au moment où le délégué la remplit.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub struct RowState {
     /// Position de l'élément dans le modèle.
     pub index: usize,
