@@ -8,7 +8,7 @@ introduit en phase 1 (fiche d'évolution, § 3).
 | Catégorie | Sens | Exemples (`Capability::…`) |
 |---|---|---|
 | **Core** | Garantie par l'API commune sur chaque plateforme officielle. Un backend officiel qui ne la fournit pas est non conforme (`Capabilities::missing_core()`). | `Widgets`, `Windows`, `MessageDialogs`, `FileDialogs`, `ClipboardWrite`, `ClipboardRead`, `OpenUri`, `SystemAppearance`, `Timers`, `Canvas` |
-| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements` |
+| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements`, et pour le mobile `ScreenMetrics`, `Touch`, `SoftKeyboard`, `OrientationLock`, `Permissions` |
 | **Native** | Seulement par une extension propre à la plateforme (phase 4). | `NativeHandles` |
 
 `Capability::tier()` donne la catégorie, `Capability::ALL` la liste complète.

@@ -81,6 +81,14 @@ pub enum UiEvent {
     /// Étape du cycle de vie de l'application ou d'une fenêtre (voir
     /// [`LifecycleEvent`] pour la cible et les garanties).
     Lifecycle(LifecycleEvent),
+
+    // ── Mobile ──
+    /// Taille, orientation, zones sûres ou clavier virtuel d'une fenêtre :
+    /// à la première présentation, puis à chaque changement
+    /// ([`Capability::ScreenMetrics`](crate::Capability::ScreenMetrics)).
+    ScreenChanged { window: WidgetId, metrics: crate::ScreenMetrics },
+    /// Contact sur un widget qui a demandé `Prop::ReportTouch`.
+    Touch(WidgetId, crate::TouchEvent),
 }
 
 /// Cycle de vie (fiche d'évolution, § 11). La sémantique est commune ; qui
@@ -142,6 +150,7 @@ impl UiEvent {
             | UiEvent::TextInput(id, _)
             | UiEvent::TextPreedit(id, _)
             | UiEvent::FocusChanged(id, _)
+            | UiEvent::Touch(id, _)
             | UiEvent::ValueChanged(id, _)
             | UiEvent::DateChanged(id, _)
             | UiEvent::BackRequested(id)
@@ -151,7 +160,7 @@ impl UiEvent {
             UiEvent::SizeChanged { id, .. } | UiEvent::ViewportChanged { id, .. } | UiEvent::TreeMoved { id, .. } | UiEvent::TreeExpanded { id, .. } => *id,
             UiEvent::Appearance(_) => APP,
             UiEvent::Lifecycle(l) => l.target(),
-            UiEvent::Resized { window, .. } => *window,
+            UiEvent::Resized { window, .. } | UiEvent::ScreenChanged { window, .. } => *window,
             UiEvent::ContextMenuRequested { id, .. } | UiEvent::FilesDropped { id, .. } | UiEvent::RowDropped { id, .. } => *id,
         }
     }

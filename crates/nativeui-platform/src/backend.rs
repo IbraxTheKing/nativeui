@@ -137,6 +137,25 @@ pub trait Backend {
         Err(self.unsupported(Capability::AccessibilityAnnouncements, "Backend::announce"))
     }
 
+    /// Demande au système de montrer ou de cacher le clavier virtuel de
+    /// `window`. Donner le focus à un champ de texte natif le montre déjà ;
+    /// ceci sert aux surfaces dessinées et pour le cacher. Le résultat
+    /// arrive par `UiEvent::ScreenChanged`. [`Capability::SoftKeyboard`]
+    fn set_soft_keyboard(&self, _window: WidgetId, _visible: bool) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::SoftKeyboard, "Backend::set_soft_keyboard"))
+    }
+
+    /// Restreint les orientations de `window`. [`Capability::OrientationLock`]
+    fn set_orientation_lock(&self, _window: WidgetId, _lock: crate::OrientationLock) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::OrientationLock, "Backend::set_orientation_lock"))
+    }
+
+    /// Demande une autorisation. Déjà accordée ou refusée pour de bon,
+    /// `done` répond sans rien afficher. [`Capability::Permissions`]
+    fn request_permission(&self, _permission: crate::Permission, _done: Box<dyn FnOnce(crate::PermissionStatus)>) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::Permissions, "Backend::request_permission"))
+    }
+
     /// Langue préférée du système (« fr-FR », « en-US »).
     ///
     /// Implémentation par défaut neutre et documentée : variable `LANG`,

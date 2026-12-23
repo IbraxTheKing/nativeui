@@ -425,6 +425,8 @@ impl AppKitBackend {
             }
             Prop::StyleClass(_) => {}
             // Traitées en tête de `set_prop` (accessibility.rs).
+            // Contrat mobile : la capacité `Touch` n'est pas déclarée ici.
+            Prop::ReportTouch(_) => nativeui_platform::report_unsupported_prop(nativeui_platform::Platform::MacOS, e.kind, &prop),
             Prop::AccessibleName(_) | Prop::AccessibleDescription(_) | Prop::AccessibleRole(_) | Prop::AccessibleLabelledBy(_) | Prop::AccessibleHidden(_) | Prop::AccessibleState(_) => {}
             Prop::Items(items) => extra::set_items(&v, &items),
             Prop::ListItems(items) => {

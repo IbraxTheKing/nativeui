@@ -8,6 +8,7 @@ members = [
     "crates/nativeui-backend-winui",
     "crates/nativeui-editor",
     "crates/nativeui",
+    "crates/nativeui-mobile",
     "crates/nativeui-conformance",
 ]
 
@@ -19,6 +20,7 @@ authors = ["ib - IbraxTheKing"]
 repository = "https://github.com/IbraxTheKing/nativeui"
 
 [workspace.dependencies]
+nativeui = { path = "crates/nativeui" }
 nativeui-platform = { path = "crates/nativeui-platform" }
 nativeui-editor = { path = "crates/nativeui-editor" }
 nativeui-core = { path = "crates/nativeui-core" }

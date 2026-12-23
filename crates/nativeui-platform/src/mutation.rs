@@ -241,6 +241,8 @@ pub enum Prop {
     AccessibleLabelledBy(Option<WidgetId>),
     /// Retire le widget et son contenu de l'arbre d'accessibilité.
     AccessibleHidden(bool),
+    /// Émettre `UiEvent::Touch` pour ce widget ([`Capability::Touch`](crate::Capability::Touch)).
+    ReportTouch(bool),
     AccessibleState(crate::AccessibleState),
     Focus,
 

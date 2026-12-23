@@ -560,6 +560,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nativeui-mobile"
+version = "0.1.0"
+dependencies = [
+ "nativeui",
+ "nativeui-core",
+ "nativeui-platform",
+]
+
+[[package]]
 name = "nativeui-platform"
 version = "0.1.0"
 

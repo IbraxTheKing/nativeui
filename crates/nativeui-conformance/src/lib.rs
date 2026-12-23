@@ -688,6 +688,12 @@ fn cases() -> Vec<Case> {
             s.insert(s.root(), probe, 0);
             check(Capability::WidgetBounds, "bounds", s.backend.bounds(probe).map(|_| ()));
             check(Capability::AccessibilityAnnouncements, "announce", s.backend.announce(Some(probe), "Conformité", Politeness::Polite));
+            let root = s.root();
+            check(Capability::SoftKeyboard, "set_soft_keyboard", s.backend.set_soft_keyboard(root, false));
+            check(Capability::OrientationLock, "set_orientation_lock", s.backend.set_orientation_lock(root, OrientationLock::Free));
+            if !caps.supports(Capability::Permissions) {
+                check(Capability::Permissions, "request_permission", s.backend.request_permission(Permission::Notifications, Box::new(|_| {})));
+            }
             if !caps.supports(Capability::Trash) {
                 check(Capability::Trash, "move_to_trash", s.backend.move_to_trash(std::path::Path::new("/nativeui/inexistant")));
             }

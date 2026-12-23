@@ -100,6 +100,12 @@ aux objets GTK, WinUI ou AppKit derrière un widget. Voir
 [extensions-natives.md](docs/architecture/extensions-natives.md) et
 [stabilite-api.md](docs/architecture/stabilite-api.md).
 
+### Préparation mobile
+
+`nativeui-mobile` : pile d'écrans, gestes, zones sûres, clavier virtuel. Il n'y
+a pas encore de backend Android ni iOS ; le contrat qu'ils devront suivre est
+dans [mobile.md](docs/architecture/mobile.md).
+
 ### Capacités, erreurs explicites, cycle de vie
 
 Aucune fonctionnalité indisponible n'est ignorée en silence : chaque backend

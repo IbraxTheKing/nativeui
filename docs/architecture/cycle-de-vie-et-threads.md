@@ -58,7 +58,7 @@ Sur desktop, `ApplicationSuspended` / `ApplicationResumed` ne sont pas émis
 | `WindowCreated` | `Mutation::Create { kind: Window }` puis `Mutation::Present` : la fenêtre existe dès sa construction côté API ; elle est affichée par `show()` / `present()`. |
 | `WindowResized` | `UiEvent::Resized { window, width, height }` (tous les backends desktop). |
 | `WindowFocused` / `WindowUnfocused` | `LifecycleEvent::WindowActivated(id, bool)`. Capacité `WindowFocusEvents` : **pas encore émis** par les backends desktop. |
-| `ViewAppeared` / `ViewDisappeared` | `LifecycleEvent::ViewVisible(id, bool)`. Réservé aux backends mobiles et aux pages de navigation (phase 5). |
+| `ViewAppeared` / `ViewDisappeared` | `LifecycleEvent::ViewVisible(id, bool)`. Émis pour le contenu de chaque `Screen` par `nativeui_mobile::Navigator`. |
 | Fermeture | `UiEvent::CloseRequested` → le Core ferme la fenêtre, sauf si `set_close_guard` / `MainWindow::set_confirm_close` : l'application décide. |
 
 ## Destruction et ressources natives
@@ -72,5 +72,5 @@ Sur desktop, `ApplicationSuspended` / `ApplicationResumed` ne sont pas émis
   dialogues et popovers sont seulement masqués (`Mutation::Close`) : leur
   propriétaire décide.
 - Les objets natifs ne sortent jamais du backend : l'API commune ne manipule
-  que des `WidgetId`. L'accès contrôlé aux objets natifs (capacité
-  `NativeHandles`) viendra avec les extensions natives (phase 4).
+  que des `WidgetId`. Seule exception, explicite : les
+  [extensions natives](extensions-natives.md) (capacité `NativeHandles`).
