@@ -63,9 +63,9 @@ harnais de test (`harness = false`) : AppKit exige le thread principal.
 
 | Backend | Déclaré | Justification |
 |---|---|---|
-| GTK 4 | `Conformance` | suite commune 16/16 (CI Linux) |
-| WinUI 3 | `Conformance` | suite commune 15/16 en CI Windows (`mise_en_page.positions` sautée : `WidgetBounds` pas encore fourni) |
-| AppKit | `Conformance` | suite commune 15/16 en CI macOS (même cas sauté) |
+| GTK 4 | `Conformance` | suite commune 16/16 |
+| WinUI 3 | `Conformance` | suite commune 14/15 en CI Windows avant l'ajout de `extensions_natives`, pas encore relancée (`mise_en_page.positions` sautée : `WidgetBounds` pas encore fourni) |
+| AppKit | `Conformance` | suite commune 14/15 en CI macOS avant le même ajout (même cas sauté) |
 
 `RealHardware` (dernier niveau) attend des essais sur les machines et
 versions du système annoncées.
