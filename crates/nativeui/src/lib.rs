@@ -31,6 +31,7 @@
 mod animation;
 mod app;
 mod canvas;
+mod code_editor;
 mod extra;
 mod containers;
 mod inputs;
@@ -54,6 +55,10 @@ pub use extra::{
     TreeView,
 };
 pub use canvas::{clipboard, Canvas};
+pub use code_editor::CodeEditorView;
+/// Moteur d'édition de [`CodeEditorView`] : commandes, sélections,
+/// coloration, thèmes, diagnostics.
+pub use nativeui_editor as editor;
 pub use containers::{Action, Card, MainWindow, ScrollArea, StackedWidget};
 pub use inputs::{ComboBox, ImageView, ListWidget, SegmentedControl, TextEdit};
 pub use layout::{GridLayout, HBoxLayout, VBoxLayout};

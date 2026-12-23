@@ -6,6 +6,7 @@ members = [
     "crates/nativeui-backend-gtk",
     "crates/nativeui-backend-appkit",
     "crates/nativeui-backend-winui",
+    "crates/nativeui-editor",
     "crates/nativeui",
     "crates/nativeui-conformance",
 ]
@@ -19,6 +20,7 @@ repository = "https://github.com/IbraxTheKing/nativeui"
 
 [workspace.dependencies]
 nativeui-platform = { path = "crates/nativeui-platform" }
+nativeui-editor = { path = "crates/nativeui-editor" }
 nativeui-core = { path = "crates/nativeui-core" }
 nativeui-backend-gtk = { path = "crates/nativeui-backend-gtk" }
 nativeui-backend-appkit = { path = "crates/nativeui-backend-appkit" }

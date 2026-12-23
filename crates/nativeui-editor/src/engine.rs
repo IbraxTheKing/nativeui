@@ -1,0 +1,1224 @@
+//! État complet d'un éditeur : texte, sélections, annulation, composition
+//! IME, défilement, souris. Aucune dépendance à un toolkit.
+
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
+
+use nativeui_platform::{CanvasMetrics, MouseButton, PointerEvent, PointerPhase, Preedit};
+
+use crate::buffer::{advance, Change, Position, Range, TextBuffer};
+use crate::command::{Command, Motion};
+use crate::layout;
+use crate::selection::{Selection, Selections};
+use crate::syntax::{Highlighter, LineState, StateCache, Token};
+use crate::theme::EditorTheme;
+
+/// Gravité d'un diagnostic, de la plus à la moins importante.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Severity {
+    Error,
+    Warning,
+    Info,
+    Hint,
+}
+
+/// Problème souligné dans le texte, avec un repère dans la marge. Sa
+/// position suit les modifications.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Diagnostic {
+    pub range: Range,
+    pub severity: Severity,
+    pub message: String,
+}
+
+/// Texte affiché après la fin d'une ligne, sans en faire partie (type
+/// déduit, auteur, valeur au débogage…). Suit sa ligne.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Annotation {
+    pub line: usize,
+    pub text: String,
+}
+
+/// Réglages d'édition et d'affichage.
+#[derive(Clone, PartialEq, Debug)]
+pub struct EditorOptions {
+    /// Largeur d'une tabulation et d'un niveau de retrait, en colonnes.
+    pub tab_width: usize,
+    /// Retrait avec des espaces plutôt qu'avec des tabulations.
+    pub insert_spaces: bool,
+    pub auto_indent: bool,
+    pub line_numbers: bool,
+    pub highlight_current_line: bool,
+    pub match_brackets: bool,
+    pub read_only: bool,
+    /// Préfixe de [`Command::ToggleLineComment`] (`//`, `#`).
+    pub line_comment: Option<String>,
+}
+
+impl Default for EditorOptions {
+    fn default() -> Self {
+        Self {
+            tab_width: 4,
+            insert_spaces: true,
+            auto_indent: true,
+            line_numbers: true,
+            highlight_current_line: true,
+            match_brackets: true,
+            read_only: false,
+            line_comment: None,
+        }
+    }
+}
+
+/// Texte copié : un morceau par sélection, dans l'ordre du texte.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct CopiedText {
+    pub parts: Vec<String>,
+}
+
+impl CopiedText {
+    /// Contenu à placer dans le presse-papiers.
+    pub fn text(&self) -> String {
+        self.parts.join("\n")
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum EditKind {
+    Typing,
+    Deleting,
+    Other,
+}
+
+#[derive(Clone, Debug)]
+struct Transaction {
+    id: u64,
+    kind: EditKind,
+    changes: Vec<Change>,
+    before: Selections,
+    after: Selections,
+}
+
+/// Remplacement voulu : intervalle, texte, puis octet du texte inséré où se
+/// place le curseur.
+struct Edit {
+    range: Range,
+    text: String,
+    caret: usize,
+}
+
+impl Edit {
+    fn new(range: Range, text: impl Into<String>) -> Self {
+        let text = text.into();
+        Self { range, caret: text.len(), text }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Granularity {
+    Character,
+    Word,
+    Line,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Drag {
+    /// Sélection à partir de `origin`.
+    Select { granularity: Granularity, origin: Range },
+    /// Sélection en colonnes (Alt) : ligne et colonne visuelle de départ.
+    Column { line: usize, column: usize },
+    /// Ascenseur : écart entre le pointeur et le haut du curseur.
+    Scrollbar { grab: f64 },
+}
+
+pub(crate) const SCROLLBAR_WIDTH: f64 = 12.0;
+
+/// Moteur d'édition. Voir le [module](crate).
+pub struct EditorEngine {
+    pub(crate) buffer: TextBuffer,
+    pub(crate) selections: Selections,
+    undo: Vec<Transaction>,
+    redo: Vec<Transaction>,
+    next_id: u64,
+    saved_id: u64,
+    /// La prochaine frappe peut rejoindre la dernière transaction.
+    coalesce: bool,
+    revision: u64,
+    pub(crate) options: EditorOptions,
+    pub(crate) theme: EditorTheme,
+    highlighter: Option<Box<dyn Highlighter>>,
+    states: StateCache,
+    /// Jetons des lignes affichées récemment.
+    tokens: HashMap<usize, (LineState, Rc<[Token]>)>,
+    pub(crate) diagnostics: Vec<Diagnostic>,
+    pub(crate) annotations: BTreeMap<usize, String>,
+    pub(crate) preedit: Preedit,
+    pub(crate) scroll: (f64, f64),
+    pub(crate) viewport: (f64, f64),
+    pub(crate) metrics: CanvasMetrics,
+    pub(crate) focused: bool,
+    drag: Option<Drag>,
+}
+
+impl EditorEngine {
+    pub fn new(text: &str) -> Self {
+        Self {
+            buffer: TextBuffer::new(text),
+            selections: Selections::default(),
+            undo: Vec::new(),
+            redo: Vec::new(),
+            next_id: 1,
+            saved_id: 0,
+            coalesce: false,
+            revision: 0,
+            options: EditorOptions::default(),
+            theme: EditorTheme::light(nativeui_platform::CanvasAppearance::default().accent),
+            highlighter: None,
+            states: StateCache::default(),
+            tokens: HashMap::new(),
+            diagnostics: Vec::new(),
+            annotations: BTreeMap::new(),
+            preedit: Preedit::default(),
+            scroll: (0.0, 0.0),
+            viewport: (0.0, 0.0),
+            metrics: CanvasMetrics { char_width: 8.0, line_height: 18.0, ascent: 14.0 },
+            focused: false,
+            drag: None,
+        }
+    }
+
+    // ── Texte ──────────────────────────────────────────────────
+
+    pub fn buffer(&self) -> &TextBuffer {
+        &self.buffer
+    }
+
+    pub fn text(&self) -> String {
+        self.buffer.to_text()
+    }
+
+    /// Remplace tout le document (ouverture d'un fichier) : l'historique, les
+    /// diagnostics, les annotations et le défilement repartent de zéro.
+    pub fn set_text(&mut self, text: &str) {
+        self.buffer = TextBuffer::new(text);
+        self.selections = Selections::default();
+        self.undo.clear();
+        self.redo.clear();
+        self.saved_id = 0;
+        self.coalesce = false;
+        self.states.reset();
+        self.tokens.clear();
+        self.diagnostics.clear();
+        self.annotations.clear();
+        self.preedit = Preedit::default();
+        self.scroll = (0.0, 0.0);
+        self.drag = None;
+        self.revision += 1;
+    }
+
+    /// Augmente à chaque modification du texte.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Le texte diffère-t-il de la dernière version enregistrée ?
+    /// Annuler jusqu'à l'enregistrement rend de nouveau `false`.
+    pub fn is_modified(&self) -> bool {
+        self.undo.last().map_or(0, |t| t.id) != self.saved_id
+    }
+
+    /// À appeler quand le document vient d'être enregistré.
+    pub fn mark_saved(&mut self) {
+        self.saved_id = self.undo.last().map_or(0, |t| t.id);
+        self.coalesce = false;
+    }
+
+    /// Remplace un intervalle (correction rapide, renommage…), annulable ;
+    /// les curseurs suivent le texte.
+    pub fn replace(&mut self, range: Range, text: &str) {
+        self.replace_all(vec![(range, text.to_string())]);
+    }
+
+    /// Plusieurs remplacements en une seule étape d'annulation. Les
+    /// intervalles sont donnés dans le texte actuel ; ceux qui se recouvrent
+    /// sont rognés.
+    pub fn replace_all(&mut self, edits: Vec<(Range, String)>) {
+        let edits = edits.into_iter().map(|(r, t)| Edit::new(self.buffer.clamp_range(r), t)).collect();
+        self.edit_mapped(edits);
+    }
+
+    // ── Réglages ───────────────────────────────────────────────
+
+    pub fn options(&self) -> &EditorOptions {
+        &self.options
+    }
+
+    pub fn set_options(&mut self, options: EditorOptions) {
+        self.options = options;
+        self.clamp_scroll();
+    }
+
+    pub fn theme(&self) -> &EditorTheme {
+        &self.theme
+    }
+
+    pub fn set_theme(&mut self, theme: EditorTheme) {
+        self.theme = theme;
+    }
+
+    pub fn set_highlighter(&mut self, h: Option<Box<dyn Highlighter>>) {
+        self.highlighter = h;
+        self.states.reset();
+        self.tokens.clear();
+    }
+
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+
+    pub fn set_diagnostics(&mut self, mut list: Vec<Diagnostic>) {
+        for d in &mut list {
+            d.range = self.buffer.clamp_range(d.range);
+        }
+        list.sort_by_key(|d| d.range.start);
+        self.diagnostics = list;
+    }
+
+    /// Diagnostics au point donné (infobulle).
+    pub fn diagnostics_at(&self, x: f64, y: f64) -> Vec<&Diagnostic> {
+        let p = self.position_at(x, y);
+        self.diagnostics.iter().filter(|d| d.range.contains(p) || (d.range.is_empty() && d.range.start == p)).collect()
+    }
+
+    /// Une annotation par ligne au plus : la dernière donnée l'emporte.
+    pub fn set_annotations(&mut self, list: Vec<Annotation>) {
+        self.annotations = list.into_iter().map(|a| (a.line, a.text)).collect();
+    }
+
+    // ── Sélections ─────────────────────────────────────────────
+
+    pub fn selections(&self) -> &[Selection] {
+        self.selections.all()
+    }
+
+    /// Sélection principale.
+    pub fn selection(&self) -> Selection {
+        self.selections.primary()
+    }
+
+    /// Remplace les sélections ; la dernière de la liste est la principale.
+    /// Une liste vide laisse un curseur au début du texte.
+    pub fn set_selections(&mut self, list: Vec<Selection>) {
+        let list: Vec<_> =
+            list.iter().map(|s| Selection::new(self.buffer.clamp(s.anchor), self.buffer.clamp(s.head))).collect();
+        let last = list.len().saturating_sub(1);
+        self.select(Selections::new(list, last));
+    }
+
+    fn select(&mut self, s: Selections) {
+        self.selections = s;
+        self.coalesce = false;
+    }
+
+    // ── Commandes ──────────────────────────────────────────────
+
+    /// Exécute une commande. Renvoie faux si elle ne s'applique pas ici :
+    /// presse-papiers (traité par la vue) ou modification en lecture seule.
+    pub fn execute(&mut self, command: Command) -> bool {
+        use Command::*;
+        let navigates = matches!(
+            command,
+            Move { .. } | SelectAll | SelectNextOccurrence | AddCaretAbove | AddCaretBelow | SingleCaret
+        );
+        if matches!(command, Copy | Cut | Paste) || (self.options.read_only && !navigates) {
+            return false;
+        }
+        match command {
+            Move { motion, extend } => {
+                let s = self.selections.map(|s| self.moved(s, motion, extend));
+                self.select(s);
+            }
+            SelectAll => {
+                let s = Selection::new(Position::default(), self.buffer.end());
+                self.select(Selections::single(s));
+                // La vue ne bouge pas : tout est sélectionné.
+                return true;
+            }
+            SelectNextOccurrence => self.select_next_occurrence(),
+            AddCaretAbove => self.add_caret(Motion::Up),
+            AddCaretBelow => self.add_caret(Motion::Down),
+            SingleCaret => {
+                let p = self.selections.primary();
+                let one = self.selections.len() == 1;
+                self.select(Selections::single(if one { Selection::caret(p.head) } else { p }));
+            }
+            Backspace => self.delete_with(|e, p| e.backspace_target(p)),
+            Delete => self.delete_with(|e, p| e.step(p, Motion::Right)),
+            DeleteWordLeft => self.delete_with(|e, p| e.step(p, Motion::WordLeft)),
+            DeleteWordRight => self.delete_with(|e, p| e.step(p, Motion::WordRight)),
+            Newline => self.newline(),
+            Indent => self.indent(),
+            Outdent => self.outdent(),
+            Undo => self.undo(),
+            Redo => self.redo(),
+            DuplicateLines => self.duplicate_lines(),
+            DeleteLines => self.delete_lines(),
+            MoveLinesUp => self.move_lines(true),
+            MoveLinesDown => self.move_lines(false),
+            ToggleLineComment => self.toggle_comment(),
+            Copy | Cut | Paste => unreachable!("filtrées plus haut"),
+        }
+        self.reveal_caret();
+        true
+    }
+
+    /// Texte tapé ou validé par la méthode de saisie, à chaque curseur.
+    pub fn insert_text(&mut self, text: &str) {
+        if self.options.read_only || text.is_empty() {
+            return;
+        }
+        self.preedit = Preedit::default();
+        // Un pas d'annulation par mot : on coupe quand un mot commence.
+        let after_space = self
+            .undo
+            .last()
+            .and_then(|t| t.changes.last())
+            .is_some_and(|c| c.inserted.ends_with(char::is_whitespace));
+        if after_space && !text.starts_with(char::is_whitespace) {
+            self.coalesce = false;
+        }
+        let edits = self.selections.all().iter().map(|s| Edit::new(s.range(), text)).collect();
+        self.edit_at_carets(EditKind::Typing, edits);
+        self.reveal_caret();
+    }
+
+    /// Composition IME en cours, dessinée au curseur principal sans toucher
+    /// au texte. Vide : terminée.
+    pub fn set_preedit(&mut self, preedit: Preedit) {
+        if !self.options.read_only {
+            self.preedit = preedit;
+        }
+    }
+
+    /// Texte des sélections ; sans sélection, la ligne entière du curseur.
+    pub fn copy(&self) -> CopiedText {
+        let mut parts: Vec<String> =
+            self.selections.all().iter().filter(|s| !s.is_empty()).map(|s| self.buffer.slice(s.range())).collect();
+        if parts.is_empty() {
+            parts = self.touched_lines().into_iter().map(|l| format!("{}\n", self.buffer.line(l))).collect();
+        }
+        CopiedText { parts }
+    }
+
+    /// Comme [`copy`](Self::copy), puis retire le texte copié.
+    pub fn cut(&mut self) -> CopiedText {
+        let copied = self.copy();
+        if self.options.read_only {
+            return copied;
+        }
+        if self.selections.all().iter().all(Selection::is_empty) {
+            self.delete_lines();
+        } else {
+            let edits = self.selections.all().iter().map(|s| Edit::new(s.range(), "")).collect();
+            self.edit_at_carets(EditKind::Other, edits);
+        }
+        self.reveal_caret();
+        copied
+    }
+
+    /// Colle `text`. S'il a autant de lignes que l'éditeur a de curseurs,
+    /// chacun reçoit la sienne.
+    pub fn paste(&mut self, text: &str) {
+        if self.options.read_only || text.is_empty() {
+            return;
+        }
+        let text = text.replace("\r\n", "\n");
+        let lines: Vec<&str> = text.strip_suffix('\n').unwrap_or(&text).split('\n').collect();
+        let spread = self.selections.len() > 1 && lines.len() == self.selections.len();
+        let edits = self
+            .selections
+            .all()
+            .iter()
+            .enumerate()
+            .map(|(i, s)| Edit::new(s.range(), if spread { lines[i] } else { &text }))
+            .collect();
+        self.edit_at_carets(EditKind::Other, edits);
+        self.reveal_caret();
+    }
+
+    // ── Application des modifications ──────────────────────────
+
+    /// Applique des remplacements triés et renvoie les curseurs voulus.
+    fn apply(&mut self, mut edits: Vec<Edit>) -> (Vec<Change>, Vec<Position>) {
+        edits.sort_by_key(|e| e.range.start);
+        let mut changes = Vec::with_capacity(edits.len());
+        let mut carets = Vec::with_capacity(edits.len());
+        // Fin de l'édition précédente, avant et après toutes les éditions.
+        let mut old = Position::default();
+        let mut new = Position::default();
+        for e in edits {
+            let start = e.range.start.max(old);
+            let end = e.range.end.max(start);
+            let range = Range { start: crate::buffer::shift(start, old, new), end: crate::buffer::shift(end, old, new) };
+            let c = self.buffer.replace(range, &e.text);
+            self.changed(&c);
+            carets.push(advance(c.start, &e.text[..e.caret]));
+            (old, new) = (end, c.new_end());
+            changes.push(c);
+        }
+        (changes, carets)
+    }
+
+    /// Répercute un changement sur tout ce qui a une position.
+    fn changed(&mut self, c: &Change) {
+        self.states.edit(c);
+        self.tokens.clear();
+        for d in &mut self.diagnostics {
+            d.range = Range::new(c.map(d.range.start), c.map(d.range.end));
+        }
+        let (old, new) = (c.old_end().line, c.new_end().line);
+        if old != new && !self.annotations.is_empty() {
+            // Texte retiré à partir d'un début de ligne : c'est la dernière
+            // ligne touchée qui survit ; sinon, la première.
+            let whole = c.start.column == 0;
+            let gone = if whole { c.start.line..old } else { c.start.line + 1..old + 1 };
+            let moved = std::mem::take(&mut self.annotations);
+            self.annotations = moved
+                .into_iter()
+                .filter(|(l, _)| !gone.contains(l))
+                .map(|(l, t)| (if l >= gone.end { l - old + new } else { l }, t))
+                .collect();
+        }
+        self.revision += 1;
+    }
+
+    /// Une édition par sélection ; chaque curseur finit après son texte.
+    fn edit_at_carets(&mut self, kind: EditKind, edits: Vec<Edit>) {
+        let before = self.selections.clone();
+        let (changes, carets) = self.apply(edits);
+        self.selections = Selections::new(carets.into_iter().map(Selection::caret).collect(), before.primary_index());
+        self.record(kind, changes, before);
+    }
+
+    /// Éditions sans rapport direct avec les curseurs, qui suivent le texte.
+    fn edit_mapped(&mut self, edits: Vec<Edit>) {
+        if edits.is_empty() {
+            return;
+        }
+        let before = self.selections.clone();
+        let (changes, _) = self.apply(edits);
+        let follow = |p: Position| changes.iter().fold(p, |p, c| c.map(p));
+        self.selections = before.map(|s| Selection::new(follow(s.anchor), follow(s.head)));
+        self.record(EditKind::Other, changes, before);
+    }
+
+    fn record(&mut self, kind: EditKind, mut changes: Vec<Change>, before: Selections) {
+        changes.retain(|c| c.removed != c.inserted);
+        if changes.is_empty() {
+            return;
+        }
+        self.redo.clear();
+        let after = self.selections.clone();
+        let saved = self.saved_id;
+        match self.undo.last_mut() {
+            Some(t) if self.coalesce && kind != EditKind::Other && t.kind == kind && t.id != saved => {
+                t.changes.extend(changes);
+                t.after = after;
+            }
+            _ => {
+                self.undo.push(Transaction { id: self.next_id, kind, changes, before, after });
+                self.next_id += 1;
+            }
+        }
+        self.coalesce = true;
+    }
+
+    fn undo(&mut self) {
+        let Some(t) = self.undo.pop() else { return };
+        for c in t.changes.iter().rev() {
+            self.replay(&c.inverse());
+        }
+        self.select(t.before.clone());
+        self.redo.push(t);
+    }
+
+    fn redo(&mut self) {
+        let Some(t) = self.redo.pop() else { return };
+        for c in &t.changes {
+            self.replay(c);
+        }
+        self.select(t.after.clone());
+        self.undo.push(t);
+    }
+
+    fn replay(&mut self, c: &Change) {
+        let c = self.buffer.replace(Range { start: c.start, end: c.old_end() }, &c.inserted);
+        self.changed(&c);
+    }
+
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
+
+    // ── Édition ────────────────────────────────────────────────
+
+    fn delete_with(&mut self, target: impl Fn(&Self, Position) -> Position) {
+        let edits = self
+            .selections
+            .all()
+            .iter()
+            .map(|s| Edit::new(if s.is_empty() { Range::new(target(self, s.head), s.head) } else { s.range() }, ""))
+            .collect();
+        self.edit_at_carets(EditKind::Deleting, edits);
+    }
+
+    /// Dans le retrait en espaces, efface jusqu'au taquet précédent.
+    fn backspace_target(&self, p: Position) -> Position {
+        let before = &self.buffer.line(p.line)[..p.column];
+        if self.options.insert_spaces && p.column > 0 && before.bytes().all(|b| b == b' ') {
+            let tab = self.options.tab_width.max(1);
+            return Position::new(p.line, (p.column - 1) / tab * tab);
+        }
+        self.step(p, Motion::Left)
+    }
+
+    fn indent_unit(&self) -> String {
+        if self.options.insert_spaces {
+            " ".repeat(self.options.tab_width.max(1))
+        } else {
+            "\t".into()
+        }
+    }
+
+    fn newline(&mut self) {
+        let unit = self.indent_unit();
+        let edits = self
+            .selections
+            .all()
+            .iter()
+            .map(|s| {
+                let r = s.range();
+                if !self.options.auto_indent {
+                    return Edit::new(r, "\n");
+                }
+                let before = &self.buffer.line(r.start.line)[..r.start.column];
+                let after = &self.buffer.line(r.end.line)[r.end.column..];
+                let blank = before.len() - before.trim_start_matches([' ', '\t']).len();
+                let indent = &before[..blank];
+                let closer = match before.trim_end().chars().next_back() {
+                    Some('{') => '}',
+                    Some('(') => ')',
+                    Some('[') => ']',
+                    _ => return Edit::new(r, format!("\n{indent}")),
+                };
+                let inner = format!("\n{indent}{unit}");
+                let caret = inner.len();
+                let text = if after.starts_with(closer) { format!("{inner}\n{indent}") } else { inner };
+                Edit { range: r, text, caret }
+            })
+            .collect();
+        self.edit_at_carets(EditKind::Other, edits);
+    }
+
+    /// Lignes touchées par une sélection. Une sélection de plusieurs lignes
+    /// qui finit au début d'une ligne ne touche pas cette dernière.
+    fn touched_lines(&self) -> Vec<usize> {
+        let mut out: Vec<usize> = Vec::new();
+        for s in self.selections.all() {
+            let r = s.range();
+            let last = if r.end.line > r.start.line && r.end.column == 0 { r.end.line - 1 } else { r.end.line };
+            let first = out.last().map_or(r.start.line, |l| r.start.line.max(l + 1));
+            out.extend(first..=last);
+        }
+        out
+    }
+
+    /// Lignes touchées, en blocs contigus `(première, dernière)`.
+    fn touched_blocks(&self) -> Vec<(usize, usize)> {
+        let mut out: Vec<(usize, usize)> = Vec::new();
+        for l in self.touched_lines() {
+            match out.last_mut() {
+                Some(b) if b.1 + 1 == l => b.1 = l,
+                _ => out.push((l, l)),
+            }
+        }
+        out
+    }
+
+    fn indent(&mut self) {
+        let unit = self.indent_unit();
+        if self.selections.all().iter().all(|s| s.anchor.line == s.head.line) {
+            let tab = self.options.tab_width.max(1);
+            let edits = self
+                .selections
+                .all()
+                .iter()
+                .map(|s| {
+                    let r = s.range();
+                    let at = layout::visual_column(self.buffer.line(r.start.line), r.start.column, tab);
+                    Edit::new(r, if self.options.insert_spaces { " ".repeat(tab - at % tab) } else { unit.clone() })
+                })
+                .collect();
+            self.edit_at_carets(EditKind::Other, edits);
+            return;
+        }
+        let lines = self.touched_lines();
+        let edits = lines
+            .into_iter()
+            .filter(|&l| !self.buffer.line(l).trim().is_empty())
+            .map(|l| Edit::new(Range::empty(Position::new(l, 0)), unit.clone()))
+            .collect();
+        self.edit_mapped(edits);
+    }
+
+    fn outdent(&mut self) {
+        let tab = self.options.tab_width.max(1);
+        let edits = self
+            .touched_lines()
+            .into_iter()
+            .filter_map(|l| {
+                let line = self.buffer.line(l);
+                let n = if line.starts_with('\t') { 1 } else { line.bytes().take(tab).take_while(|b| *b == b' ').count() };
+                (n > 0).then(|| Edit::new(Range::new(Position::new(l, 0), Position::new(l, n)), ""))
+            })
+            .collect();
+        self.edit_mapped(edits);
+    }
+
+    fn toggle_comment(&mut self) {
+        let Some(mark) = self.options.line_comment.clone() else { return };
+        let blank = |s: &str| s.len() - s.trim_start().len();
+        let lines: Vec<usize> =
+            self.touched_lines().into_iter().filter(|&l| !self.buffer.line(l).trim().is_empty()).collect();
+        let commented = lines.iter().all(|&l| self.buffer.line(l).trim_start().starts_with(&mark));
+        let column = lines.iter().map(|&l| blank(self.buffer.line(l))).min().unwrap_or(0);
+        let edits = lines
+            .into_iter()
+            .map(|l| {
+                if !commented {
+                    return Edit::new(Range::empty(Position::new(l, column)), format!("{mark} "));
+                }
+                let line = self.buffer.line(l);
+                let start = blank(line);
+                let mut end = start + mark.len();
+                if line[end..].starts_with(' ') {
+                    end += 1;
+                }
+                Edit::new(Range::new(Position::new(l, start), Position::new(l, end)), "")
+            })
+            .collect();
+        self.edit_mapped(edits);
+    }
+
+    fn duplicate_lines(&mut self) {
+        let edits = self
+            .touched_blocks()
+            .into_iter()
+            .map(|(a, b)| {
+                let start = Position::new(a, 0);
+                Edit::new(Range::empty(start), format!("{}\n", self.buffer.slice(Range::new(start, self.buffer.line_end(b)))))
+            })
+            .collect();
+        self.edit_mapped(edits);
+    }
+
+    fn delete_lines(&mut self) {
+        let last = self.buffer.line_count() - 1;
+        let edits = self
+            .touched_blocks()
+            .into_iter()
+            .map(|(a, b)| {
+                let r = if b < last {
+                    Range::new(Position::new(a, 0), Position::new(b + 1, 0))
+                } else if a > 0 {
+                    Range::new(self.buffer.line_end(a - 1), self.buffer.line_end(b))
+                } else {
+                    Range::new(Position::default(), self.buffer.end())
+                };
+                Edit::new(r, "")
+            })
+            .collect();
+        self.edit_at_carets(EditKind::Other, edits);
+    }
+
+    fn move_lines(&mut self, up: bool) {
+        let last = self.buffer.line_count() - 1;
+        let blocks: Vec<_> = self.touched_blocks().into_iter().filter(|&(a, b)| if up { a > 0 } else { b < last }).collect();
+        if blocks.is_empty() {
+            return;
+        }
+        let edits = blocks
+            .iter()
+            .map(|&(a, b)| {
+                let block = self.buffer.slice(Range::new(Position::new(a, 0), self.buffer.line_end(b)));
+                if up {
+                    let r = Range::new(Position::new(a - 1, 0), self.buffer.line_end(b));
+                    Edit::new(r, format!("{block}\n{}", self.buffer.line(a - 1)))
+                } else {
+                    let r = Range::new(Position::new(a, 0), self.buffer.line_end(b + 1));
+                    Edit::new(r, format!("{}\n{block}", self.buffer.line(b + 1)))
+                }
+            })
+            .collect();
+        let before = self.selections.clone();
+        let (changes, _) = self.apply(edits);
+        let shifted = before.map(|s| {
+            let first = s.range().start.line;
+            if !blocks.iter().any(|&(a, b)| (a..=b).contains(&first)) {
+                return *s;
+            }
+            let go = |p: Position| self.buffer.clamp(Position::new(if up { p.line - 1 } else { p.line + 1 }, p.column));
+            Selection::new(go(s.anchor), go(s.head))
+        });
+        self.selections = shifted;
+        self.record(EditKind::Other, changes, before);
+    }
+
+    // ── Déplacements ───────────────────────────────────────────
+
+    /// Position atteinte par un déplacement horizontal.
+    fn step(&self, p: Position, motion: Motion) -> Position {
+        let line = self.buffer.line(p.line);
+        let left = matches!(motion, Motion::Left | Motion::WordLeft);
+        if left && p.column == 0 {
+            return if p.line == 0 { p } else { self.buffer.line_end(p.line - 1) };
+        }
+        if !left && p.column >= line.len() {
+            return if p.line + 1 >= self.buffer.line_count() { p } else { Position::new(p.line + 1, 0) };
+        }
+        let column = match motion {
+            Motion::Left => layout::previous(line, p.column),
+            Motion::Right => layout::next(line, p.column),
+            Motion::WordLeft => layout::word_left(line, p.column),
+            Motion::WordRight => layout::word_right(line, p.column),
+            _ => p.column,
+        };
+        Position::new(p.line, column)
+    }
+
+    fn moved(&self, s: &Selection, motion: Motion, extend: bool) -> Selection {
+        let tab = self.options.tab_width;
+        let mut goal = None;
+        let head = match motion {
+            Motion::Left if !extend && !s.is_empty() => s.range().start,
+            Motion::Right if !extend && !s.is_empty() => s.range().end,
+            Motion::Left | Motion::Right | Motion::WordLeft | Motion::WordRight => self.step(s.head, motion),
+            Motion::LineStart => {
+                let line = self.buffer.line(s.head.line);
+                let blank = line.len() - line.trim_start().len();
+                Position::new(s.head.line, if s.head.column == blank { 0 } else { blank })
+            }
+            Motion::LineEnd => self.buffer.line_end(s.head.line),
+            Motion::DocumentStart => Position::default(),
+            Motion::DocumentEnd => self.buffer.end(),
+            Motion::Up | Motion::Down | Motion::PageUp | Motion::PageDown => {
+                let page = ((self.viewport.1 / self.line_height()) as usize).saturating_sub(1).max(1);
+                let n = if matches!(motion, Motion::Up | Motion::Down) { 1 } else { page };
+                let up = matches!(motion, Motion::Up | Motion::PageUp);
+                let last = self.buffer.line_count() - 1;
+                if up && s.head.line == 0 {
+                    Position::default()
+                } else if !up && s.head.line == last {
+                    self.buffer.end()
+                } else {
+                    let line = if up { s.head.line.saturating_sub(n) } else { (s.head.line + n).min(last) };
+                    let column =
+                        s.goal.unwrap_or_else(|| layout::visual_column(self.buffer.line(s.head.line), s.head.column, tab));
+                    goal = Some(column);
+                    Position::new(line, layout::byte_at(self.buffer.line(line), column as f32, tab))
+                }
+            }
+        };
+        Selection { anchor: if extend { s.anchor } else { head }, head, goal }
+    }
+
+    fn add_caret(&mut self, motion: Motion) {
+        let all = self.selections.all();
+        let from = if motion == Motion::Up { all[0] } else { all[all.len() - 1] };
+        let new = self.moved(&from, motion, false);
+        if new.head.line != from.head.line {
+            let s = self.selections.with(new);
+            self.select(s);
+        }
+    }
+
+    fn select_next_occurrence(&mut self) {
+        if self.selections.all().iter().any(Selection::is_empty) {
+            let s = self.selections.map(|s| {
+                if !s.is_empty() {
+                    return *s;
+                }
+                let (a, b) = layout::word_at(self.buffer.line(s.head.line), s.head.column);
+                Selection::new(Position::new(s.head.line, a), Position::new(s.head.line, b))
+            });
+            return self.select(s);
+        }
+        let from = self.selections.primary().range();
+        let needle = self.buffer.slice(from);
+        // Une occurrence tient sur une ligne ; une sélection plus longue
+        // n'en cherche pas d'autre.
+        if needle.contains('\n') {
+            return;
+        }
+        let count = self.buffer.line_count();
+        let taken = |r: Range| self.selections.all().iter().any(|s| s.range().start < r.end && r.start < s.range().end);
+        // `count + 1` : la ligne de départ est relue depuis son début.
+        for i in 0..=count {
+            let line = (from.end.line + i) % count;
+            let skip = if i == 0 { from.end.column } else { 0 };
+            let found = self.buffer.line(line)[skip..].match_indices(&needle).map(|(at, _)| {
+                Range::new(Position::new(line, skip + at), Position::new(line, skip + at + needle.len()))
+            });
+            if let Some(r) = found.into_iter().find(|r| !taken(*r)) {
+                let s = self.selections.with(Selection::new(r.start, r.end));
+                return self.select(s);
+            }
+        }
+    }
+
+    // ── Géométrie ──────────────────────────────────────────────
+
+    pub fn set_metrics(&mut self, m: CanvasMetrics) {
+        if m.char_width > 0.0 && m.line_height > 0.0 {
+            // Garde la première ligne visible en place (changement de police).
+            let ratio = m.line_height as f64 / self.line_height();
+            self.metrics = m;
+            self.scroll.1 *= ratio;
+            self.clamp_scroll();
+        }
+    }
+
+    pub fn set_viewport(&mut self, width: f64, height: f64) {
+        self.viewport = (width, height);
+        self.clamp_scroll();
+    }
+
+    pub fn set_focused(&mut self, focused: bool) {
+        self.focused = focused;
+        if !focused {
+            self.preedit = Preedit::default();
+        }
+    }
+
+    pub(crate) fn line_height(&self) -> f64 {
+        self.metrics.line_height as f64
+    }
+
+    pub(crate) fn char_width(&self) -> f64 {
+        self.metrics.char_width as f64
+    }
+
+    /// Largeur de la marge (repères et numéros de ligne).
+    pub fn gutter_width(&self) -> f64 {
+        let digits = if self.options.line_numbers { self.buffer.line_count().to_string().len().max(3) } else { 0 };
+        (digits + 3) as f64 * self.char_width()
+    }
+
+    /// Défilement courant `(x, y)` en pixels logiques.
+    pub fn scroll(&self) -> (f64, f64) {
+        self.scroll
+    }
+
+    pub(crate) fn max_scroll_y(&self) -> f64 {
+        (self.buffer.line_count() as f64 * self.line_height() - self.viewport.1).max(0.0)
+    }
+
+    fn clamp_scroll(&mut self) {
+        self.scroll.1 = self.scroll.1.clamp(0.0, self.max_scroll_y());
+        self.scroll.0 = self.scroll.0.max(0.0);
+    }
+
+    /// Fait défiler de `(dx, dy)` pixels. À droite, s'arrête à la fin de la
+    /// plus longue ligne **visible** : mesurer tout le texte coûterait trop.
+    pub fn scroll_by(&mut self, dx: f64, dy: f64) {
+        self.scroll.1 += dy;
+        self.clamp_scroll();
+        if dx != 0.0 {
+            let widest = self.visible_lines().map(|l| layout::width(self.buffer.line(l), self.options.tab_width)).max();
+            let content = (widest.unwrap_or(0) + 4) as f64 * self.char_width();
+            let max = (content - (self.viewport.0 - self.gutter_width())).max(0.0);
+            self.scroll.0 = (self.scroll.0 + dx).clamp(0.0, max);
+        }
+    }
+
+    /// Lignes au moins en partie visibles.
+    pub fn visible_lines(&self) -> std::ops::Range<usize> {
+        let lh = self.line_height();
+        let first = (self.scroll.1 / lh) as usize;
+        let last = ((self.scroll.1 + self.viewport.1) / lh).ceil() as usize;
+        let count = self.buffer.line_count();
+        first.min(count)..last.min(count)
+    }
+
+    /// Coin haut gauche d'une position, dans la surface.
+    pub fn point_at(&self, p: Position) -> (f64, f64) {
+        let p = self.buffer.clamp(p);
+        let column = layout::visual_column(self.buffer.line(p.line), p.column, self.options.tab_width);
+        (self.column_x(column), self.line_y(p.line))
+    }
+
+    pub(crate) fn column_x(&self, column: usize) -> f64 {
+        self.gutter_width() + column as f64 * self.char_width() - self.scroll.0
+    }
+
+    pub(crate) fn line_y(&self, line: usize) -> f64 {
+        line as f64 * self.line_height() - self.scroll.1
+    }
+
+    /// Position du texte la plus proche d'un point de la surface.
+    pub fn position_at(&self, x: f64, y: f64) -> Position {
+        let line = self.line_at(y);
+        let column = (self.column_at(x)) as f32;
+        Position::new(line, layout::byte_at(self.buffer.line(line), column, self.options.tab_width))
+    }
+
+    fn line_at(&self, y: f64) -> usize {
+        (((y + self.scroll.1) / self.line_height()).max(0.0) as usize).min(self.buffer.line_count() - 1)
+    }
+
+    fn column_at(&self, x: f64) -> f64 {
+        ((x - self.gutter_width() + self.scroll.0) / self.char_width()).max(0.0)
+    }
+
+    /// Rectangle `(x, y, largeur, hauteur)` du curseur principal, pour la
+    /// fenêtre de la méthode de saisie.
+    pub fn caret_rect(&self) -> (f64, f64, f64, f64) {
+        let (x, y) = self.point_at(self.selections.primary().head);
+        let shift = layout::width(&self.preedit.text[..self.preedit_cursor()], self.options.tab_width);
+        (x + shift as f64 * self.char_width(), y, 2.0, self.line_height())
+    }
+
+    pub(crate) fn preedit_cursor(&self) -> usize {
+        let p = &self.preedit;
+        if p.text.is_char_boundary(p.cursor) { p.cursor } else { p.text.len() }
+    }
+
+    /// Défile juste assez pour montrer le curseur principal.
+    pub fn reveal_caret(&mut self) {
+        if self.viewport.1 <= 0.0 {
+            return;
+        }
+        let (x, y) = self.point_at(self.selections.primary().head);
+        let (lh, cw) = (self.line_height(), self.char_width());
+        if y < 0.0 || self.viewport.1 < lh {
+            self.scroll.1 += y;
+        } else if y + lh > self.viewport.1 {
+            self.scroll.1 += y + lh - self.viewport.1;
+        }
+        let (left, right) = (self.gutter_width(), self.viewport.0 - SCROLLBAR_WIDTH - 2.0 * cw);
+        if x < left {
+            self.scroll.0 += x - left;
+        } else if x > right && right > left {
+            self.scroll.0 += x - right;
+        }
+        self.clamp_scroll();
+    }
+
+    /// Place le curseur sur `line` et la centre (aller à la ligne, à l'erreur).
+    pub fn go_to(&mut self, p: Position) {
+        let p = self.buffer.clamp(p);
+        self.select(Selections::single(Selection::caret(p)));
+        self.scroll.1 = p.line as f64 * self.line_height() - (self.viewport.1 - self.line_height()) / 2.0;
+        self.clamp_scroll();
+        self.reveal_caret();
+    }
+
+    /// Ascenseur : position et hauteur du curseur, `None` si tout tient.
+    pub(crate) fn scroll_thumb(&self) -> Option<(f64, f64)> {
+        let max = self.max_scroll_y();
+        let h = self.viewport.1;
+        if max <= 0.0 || h <= 0.0 {
+            return None;
+        }
+        let thumb = (h * h / (h + max)).max(24.0).min(h);
+        Some((self.scroll.1 / max * (h - thumb), thumb))
+    }
+
+    // ── Souris ─────────────────────────────────────────────────
+
+    /// Clic, double et triple clic, glisser, marge, ascenseur. Alt ajoute un
+    /// curseur, ou sélectionne en colonnes en glissant. Renvoie vrai si
+    /// l'événement a été utilisé.
+    pub fn pointer(&mut self, e: &PointerEvent) -> bool {
+        let (x, y) = (e.x as f64, e.y as f64);
+        match e.phase {
+            PointerPhase::Down if e.button == MouseButton::Primary => {
+                self.pointer_down(x, y, e);
+                true
+            }
+            PointerPhase::Move => {
+                let Some(d) = self.drag else { return false };
+                self.pointer_drag(x, y, d);
+                true
+            }
+            PointerPhase::Up | PointerPhase::Cancel => self.drag.take().is_some(),
+            _ => false,
+        }
+    }
+
+    /// Un glisser est en cours (sélection ou ascenseur).
+    pub fn is_dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    fn pointer_down(&mut self, x: f64, y: f64, e: &PointerEvent) {
+        if let Some((top, height)) = self.scroll_thumb().filter(|_| x >= self.viewport.0 - SCROLLBAR_WIDTH) {
+            // Hors du curseur de l'ascenseur, il se centre sous le pointeur.
+            let grab = if (top..top + height).contains(&y) { y - top } else { height / 2.0 };
+            self.drag = Some(Drag::Scrollbar { grab });
+            return self.pointer_drag(x, y, Drag::Scrollbar { grab });
+        }
+        let p = self.position_at(x, y);
+        let granularity = match e.clicks {
+            _ if x < self.gutter_width() => Granularity::Line,
+            0 | 1 => Granularity::Character,
+            2 => Granularity::Word,
+            _ => Granularity::Line,
+        };
+        if e.modifiers.alt && granularity == Granularity::Character {
+            self.drag = Some(Drag::Column { line: p.line, column: self.column_at(x).round() as usize });
+            let s = self.selections.with(Selection::caret(p));
+            return self.select(s);
+        }
+        let origin = if e.modifiers.shift { Range::empty(self.selections.primary().anchor) } else { self.unit(p, granularity) };
+        self.drag = Some(Drag::Select { granularity, origin });
+        self.select(Selections::single(self.selection_between(origin, p, granularity)));
+    }
+
+    fn pointer_drag(&mut self, x: f64, y: f64, d: Drag) {
+        match d {
+            Drag::Select { granularity, origin } => {
+                let s = self.selection_between(origin, self.position_at(x, y), granularity);
+                self.select(Selections::single(s));
+                self.reveal_caret();
+            }
+            Drag::Column { line, column } => {
+                let (to, end) = (self.line_at(y), self.column_at(x).round() as usize);
+                if (to, end) == (line, column) {
+                    return;
+                }
+                let tab = self.options.tab_width;
+                let lines: Vec<usize> = if to >= line { (line..=to).collect() } else { (to..=line).rev().collect() };
+                let list: Vec<_> = lines
+                    .into_iter()
+                    .map(|l| {
+                        let text = self.buffer.line(l);
+                        let at = |c: usize| Position::new(l, layout::byte_at(text, c as f32, tab));
+                        Selection::new(at(column), at(end))
+                    })
+                    .collect();
+                let last = list.len() - 1;
+                self.select(Selections::new(list, last));
+                self.reveal_caret();
+            }
+            Drag::Scrollbar { grab } => {
+                if let Some((_, height)) = self.scroll_thumb() {
+                    let room = (self.viewport.1 - height).max(1.0);
+                    self.scroll.1 = (y - grab) / room * self.max_scroll_y();
+                    self.clamp_scroll();
+                }
+            }
+        }
+    }
+
+    /// Unité de texte (caractère, mot, ligne) sous une position.
+    fn unit(&self, p: Position, g: Granularity) -> Range {
+        match g {
+            Granularity::Character => Range::empty(p),
+            Granularity::Word => {
+                let (a, b) = layout::word_at(self.buffer.line(p.line), p.column);
+                Range::new(Position::new(p.line, a), Position::new(p.line, b))
+            }
+            Granularity::Line => {
+                let next = Position::new(p.line + 1, 0);
+                let end = if next.line < self.buffer.line_count() { next } else { self.buffer.line_end(p.line) };
+                Range::new(Position::new(p.line, 0), end)
+            }
+        }
+    }
+
+    fn selection_between(&self, origin: Range, p: Position, g: Granularity) -> Selection {
+        let u = self.unit(p, g);
+        if u.start < origin.start {
+            Selection::new(origin.end, u.start)
+        } else {
+            Selection::new(origin.start, u.end.max(origin.end))
+        }
+    }
+
+    // ── Coloration ─────────────────────────────────────────────
+
+    /// Avance l'analyse jusqu'à la dernière ligne visible, sans dépasser
+    /// `budget` lignes. Renvoie vrai s'il en reste : la vue redemande alors
+    /// un dessin un peu plus tard, sans bloquer l'interface.
+    pub(crate) fn analyse_visible(&mut self, budget: usize) -> bool {
+        let last = self.visible_lines().end.saturating_sub(1);
+        match &self.highlighter {
+            Some(h) => !self.states.advance(&self.buffer, &**h, last, budget),
+            None => false,
+        }
+    }
+
+    pub(crate) fn tokens(&mut self, line: usize) -> Rc<[Token]> {
+        let Some(h) = &self.highlighter else { return Rc::from([]) };
+        let state = self.states.state(line);
+        if let Some((_, t)) = self.tokens.get(&line).filter(|(s, _)| *s == state) {
+            return t.clone();
+        }
+        let mut out = Vec::new();
+        h.highlight(self.buffer.line(line), state, &mut out);
+        if self.tokens.len() > 1000 {
+            self.tokens.clear();
+        }
+        let out: Rc<[Token]> = out.into();
+        self.tokens.insert(line, (state, out.clone()));
+        out
+    }
+
+    /// Parenthèse, crochet ou accolade au curseur, et son vis-à-vis.
+    pub(crate) fn matching_brackets(&self) -> Option<(Position, Position)> {
+        const PAIRS: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
+        /// Au-delà, on renonce : la recherche a lieu à chaque dessin.
+        const MAX_LINES: usize = 2000;
+        let s = self.selections.primary();
+        if !self.options.match_brackets || !s.is_empty() || self.selections.len() > 1 {
+            return None;
+        }
+        let head = s.head;
+        let line = self.buffer.line(head.line);
+        let bracket = |c: char| PAIRS.iter().find(|p| p.0 == c || p.1 == c).copied();
+        let after = line[head.column..].chars().next();
+        let before = line[..head.column].chars().next_back();
+        let (at, c, pair) = match (after.and_then(|c| Some((c, bracket(c)?))), before.and_then(|c| Some((c, bracket(c)?)))) {
+            (Some((c, p)), _) => (head, c, p),
+            (None, Some((c, p))) => (Position::new(head.line, head.column - 1), c, p),
+            _ => return None,
+        };
+        let mut depth = 0i32;
+        let mut hit = |d: char| {
+            depth += if d == c { 1 } else if d == pair.0 || d == pair.1 { -1 } else { 0 };
+            depth == 0
+        };
+        if c == pair.0 {
+            for l in at.line..self.buffer.line_count().min(at.line + MAX_LINES) {
+                let skip = if l == at.line { at.column } else { 0 };
+                if let Some((i, _)) = self.buffer.line(l)[skip..].char_indices().find(|&(_, d)| hit(d)) {
+                    return Some((at, Position::new(l, skip + i)));
+                }
+            }
+        } else {
+            for l in (at.line.saturating_sub(MAX_LINES)..=at.line).rev() {
+                let text = self.buffer.line(l);
+                let end = if l == at.line { at.column + 1 } else { text.len() };
+                if let Some((i, _)) = text[..end].char_indices().rev().find(|&(_, d)| hit(d)) {
+                    return Some((at, Position::new(l, i)));
+                }
+            }
+        }
+        None
+    }
+}
