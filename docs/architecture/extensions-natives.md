@@ -11,6 +11,8 @@ et l'API commune n'en porte aucune trace.
 | `nativeui::native::gtk` | Linux | `widget`, `focus_widget`, `window` | `gtk::Widget`, `adw::Window` |
 | `nativeui::native::winui` | Windows | `element`, `window`, `hwnd` | `IInspectable`, `HWND` (`isize`) |
 | `nativeui::native::appkit` | macOS | `view`, `focus_view`, `window` | `Retained<NSView>`, `Retained<NSWindow>` |
+| `nativeui::native::android` | Android | `with_activity`, `with_view` | `JObject`, le temps d'un appel |
+| `nativeui::native::uikit` | iOS | `view`, `window`, `top_controller` | `Retained<UIView>`, `Retained<UIWindow>`, `Retained<UIViewController>` |
 
 `widget` / `view` rend l'objet inséré chez le parent ; `focus_…` rend celui
 qui reçoit la saisie, parfois à l'intérieur (la `GtkTextView` d'un `TextEdit`).
@@ -33,7 +35,7 @@ let label = Label::new("Total");
 }
 ```
 
-Les crates du toolkit (`gtk`, `adw`, `objc2*`, `windows_core`) sont
+Les crates du toolkit (`gtk`, `adw`, `objc2*`, `windows_core`, `jni`) sont
 réexportées par chaque module : les utiliser garantit la même version que le
 backend. Sous Windows, `cast` convertit l'`IInspectable` vers les liaisons
 WinUI de l'application.
@@ -50,6 +52,8 @@ WinUI de l'application.
 3. **Propriétés gérées par NativeUI.** Une propriété déjà posée par l'API
    commune peut être réécrite à la prochaine mise à jour. Une extension sert à
    ce que NativeUI ne règle pas.
+   Sous Android, la vue est même recréée quand le thème change : d'où les
+   fonctions `with_…`, qui ne la prêtent que le temps d'un appel.
 4. **Arborescence.** Ne pas déplacer, détruire ni reparenter un objet rendu.
 
 ## Erreurs

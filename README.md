@@ -10,6 +10,8 @@ design de son système**.
 | Linux   | GTK 4 + libadwaita     | ✅ testé (captures ci-dessous)                               |
 | macOS   | AppKit (26 et ≤ 15)    | 🧪 compile et s'ouvre sur Mac — mise en page en cours de validation |
 | Windows | WinUI 3 (App SDK 2.7)  | 🧪 compile (vérifié depuis Linux) — à lancer sur Windows      |
+| Android | composants du framework (11+) | 🧪 testé dans une JVM sur le framework Android 15 — à lancer sur un téléphone |
+| iOS     | UIKit (17+)            | 🧪 compile (vérifié depuis Linux) — jamais exécuté |
 
 ![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)
 ![GNOME — barre latérale masquée](docs/screenshots/gnome-02-sidebar-masquee.png)
@@ -61,7 +63,7 @@ nativeui-core            Métier : Signal / Property / ListModel, arbre de widge
    │
 nativeui-platform        Contrats : Mutation, Prop, UiEvent, NavItem, ToolbarAction, Capabilities, trait Backend
    │
-nativeui-backend-gtk  │  nativeui-backend-appkit  │  nativeui-backend-winui
+nativeui-backend-gtk  │  nativeui-backend-appkit  │  nativeui-backend-winui  │  nativeui-backend-android  │  nativeui-backend-uikit
 ```
 
 Le métier émet des `Mutation`, les backends les appliquent sur les vrais
@@ -95,16 +97,18 @@ sur Linux, Windows et macOS. Voir
 `CodeEditorView` : lignes virtualisées, plusieurs curseurs, annulation,
 coloration, diagnostics, annotations (exemple `editeur`). Son moteur,
 `nativeui-editor`, ne dépend d'aucun toolkit. `nativeui::native` donne accès
-aux objets GTK, WinUI ou AppKit derrière un widget. Voir
+aux objets GTK, WinUI, AppKit, Android ou UIKit derrière un widget. Voir
 [editeur-de-code.md](docs/architecture/editeur-de-code.md),
 [extensions-natives.md](docs/architecture/extensions-natives.md) et
 [stabilite-api.md](docs/architecture/stabilite-api.md).
 
-### Préparation mobile
+### Mobile
 
-`nativeui-mobile` : pile d'écrans, gestes, zones sûres, clavier virtuel. Il n'y
-a pas encore de backend Android ni iOS ; le contrat qu'ils devront suivre est
-dans [mobile.md](docs/architecture/mobile.md).
+`nativeui-mobile` : pile d'écrans, onglets adaptatifs, gestes, zones sûres,
+clavier virtuel, point d'entrée commun. `demos/carnet` tourne avec le même code
+sur Android, iOS et desktop : `cargo run -p carnet`. Voir
+[mobile.md](docs/architecture/mobile.md), [android.md](docs/architecture/android.md)
+et [ios.md](docs/architecture/ios.md).
 
 ### Capacités, erreurs explicites, cycle de vie
 

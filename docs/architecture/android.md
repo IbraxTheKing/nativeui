@@ -1,0 +1,85 @@
+# Backend Android
+
+`nativeui-backend-android` : composants du framework Android, Android 11
+(API 30) ou plus récent. Contrat commun : [mobile.md](mobile.md).
+
+**État : `Compiles`.** Le backend réussit les 18 cas de la suite de conformité
+et les 8 essais de bout en bout de `demos/carnet`, mais dans une **JVM**, sur le
+vrai code du framework Android 15 (Robolectric). Il n'a encore tourné ni sur un
+émulateur ni sur un téléphone.
+
+## Deux moitiés
+
+```text
+application Rust ── nativeui ── nativeui-core
+                                    │ Mutation / UiEvent
+                 crates/nativeui-backend-android/src   (Rust, crate jni)
+                                    │ JSON, par lots, sur le thread UI
+                 crates/nativeui-backend-android/java  (org.nativeui)
+                                    │
+                 Button, EditText, Switch, ListView, Dialog…
+```
+
+La partie Java existe parce qu'Android l'impose : une vue personnalisée, une
+activité ou une connexion au clavier (`InputConnection`) sont des
+**sous-classes**, que JNI ne sait pas créer. Elle n'utilise ni AndroidX ni
+Material Components : aucune dépendance.
+
+## Boucle et cycle de vie
+
+- Le *main looper* appartient à Android : `Backend::has_external_loop()` vaut
+  `true`, `Application::exec` rend la main tout de suite.
+- Une seule activité, `NativeUiActivity`. Elle garde ses vues à une rotation
+  ou un changement de thème (`configChanges`).
+- Android garde souvent le **processus** après avoir détruit l'activité : la
+  fonction de l'application est alors appelée une seconde fois. Ne rien garder
+  de la première dans un `static`.
+- `onStop` → `ApplicationSuspended`, `onStart` → `ApplicationResumed`.
+
+## Faire une application
+
+1. La fonction de l'application dans une bibliothèque :
+
+   ```toml
+   [lib]
+   crate-type = ["cdylib", "rlib"]
+   ```
+
+   ```rust
+   pub fn app() { /* Application, MainWindow… */ app.exec(); }
+   nativeui_mobile::entry_point!(app);
+   ```
+
+2. Un projet Gradle : copier `demos/carnet/android` (manifeste, icône,
+   `build.gradle`). Il compile la partie Java du backend et lance `cargo` avec
+   l'éditeur de liens du NDK. Changer `applicationId`, `crate`, et la
+   métadonnée `org.nativeui.library` du manifeste.
+
+3. Construire et installer (SDK 35, NDK 27, JDK 17+, Gradle 8.11+) :
+
+   ```sh
+   rustup target add aarch64-linux-android
+   cd demos/carnet/android
+   gradle installDebug                 # téléphone ARM
+   gradle installDebug -Pabis=x86_64   # émulateur sur PC
+   adb logcat -s NativeUI              # messages et paniques Rust
+   ```
+
+**Autorisations.** Chaque `Permission` demandée doit aussi figurer dans le
+manifeste (`<uses-permission>`). Sinon `request_permission` répond `Failed` et
+nomme la ligne qui manque.
+
+## Essais sans appareil
+
+`crates/nativeui-backend-android/essais/lancer.sh` : voir
+[LISEZMOI.md](../../crates/nativeui-backend-android/essais/LISEZMOI.md).
+
+## Limites
+
+| Sujet | État |
+|---|---|
+| Fenêtres | un écran à la fois ; une seconde fenêtre recouvre la première |
+| Dialogues de fichiers | sélecteur du système ; l'application reçoit une **copie**, dans son cache |
+| Corbeille, gestionnaire de fichiers | `Unsupported` |
+| Extensions natives | `nativeui::native::android::{with_activity, with_view}` ; pas de rappel Java → application |
+| Services, tâches de fond, notifications planifiées | hors de NativeUI |

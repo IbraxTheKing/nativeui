@@ -426,7 +426,7 @@ impl Backend for UiKitBackend {
                     let media = if permission == Permission::Camera { AVMediaTypeVideo } else { AVMediaTypeAudio }.ok_or("AVFoundation indisponible")?;
                     // Déjà refusée : iOS ne redemandera pas, il faut les réglages.
                     if AVCaptureDevice::authorizationStatusForMediaType(media) == AVAuthorizationStatus::Denied {
-                        done(PermissionStatus::Blocked);
+                        self.later(move || done(PermissionStatus::Blocked));
                         return Ok(());
                     }
                     let answer = reply(done);

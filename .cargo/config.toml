@@ -1,0 +1,10 @@
+# Simulateur iOS : `cargo run -p carnet --target aarch64-apple-ios-sim` met le
+# programme dans une application, l'installe et l'ouvre.
+[target.aarch64-apple-ios-sim]
+runner = "tools/ios/simulateur.sh"
+
+[target.x86_64-apple-ios]
+runner = "tools/ios/simulateur.sh"
+
+[env]
+IPHONEOS_DEPLOYMENT_TARGET = "17.0"

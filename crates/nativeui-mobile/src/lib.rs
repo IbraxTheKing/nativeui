@@ -7,7 +7,6 @@
 //! | [`screen`] | zones sûres, clavier virtuel, orientation, classe de taille |
 //! | [`adaptive`] | onglets en bas ou sur le côté, liste et détail ensemble ou à tour de rôle |
 //! | [`gesture`] | toucher, appui long, glissement, balayage, pincement |
-//!
 //! | [`entry`] | point d'entrée commun à Android, iOS et au desktop |
 //!
 //! Tout repose sur le contrat de `nativeui-platform` et fonctionne donc aussi

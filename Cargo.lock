@@ -631,6 +631,7 @@ version = "0.1.0"
 dependencies = [
  "block2",
  "dispatch2",
+ "nativeui-conformance",
  "nativeui-platform",
  "objc2",
  "objc2-av-foundation",
