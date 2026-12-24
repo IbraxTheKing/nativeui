@@ -21,6 +21,8 @@ d'événements, un cas par tour de boucle :
 | `minuteurs` | un minuteur s'arrête quand son rappel renvoie `false` ; `stop_timer` empêche le déclenchement |
 | `thread_ui.dispatcher` | une closure postée depuis un autre thread s'exécute sur le thread UI |
 | `presse_papiers` | écriture puis relecture ; `Unsupported` si non déclaré |
+| `ecran.mesures` | `ScreenChanged` reçu à la première présentation, avec une place utile positive (si `ScreenMetrics`) |
+| `clavier.champ` | chaque type de clavier s'applique à un champ (si `SoftKeyboard`) |
 | `erreurs_explicites` | une capacité non déclarée renvoie `Unsupported`, une capacité déclarée ne le renvoie pas |
 | `accessibilite` | propriétés `Accessible*` sur une vue dessinée et un champ |
 | `extensions_natives` | `Backend::native()` concorde avec `Capability::NativeHandles` |
@@ -54,6 +56,10 @@ le contenu soit assez haut.
 | Linux (ubuntu-24.04) | tout l'espace de travail, clippy (`correctness`) | `cargo test --workspace` | GTK sous Xvfb, **bloquante** |
 | Windows (windows-2022) | backend WinUI, exemples | cœur et API | WinUI après installation du Windows App Runtime 2.7, **bloquante** |
 | macOS (macos-latest) | backend AppKit, exemples | cœur et API | AppKit, **bloquante** |
+| Android (ubuntu-24.04) | bibliothèque et APK de démonstration | `CarnetTest`, de bout en bout | dans une JVM (Robolectric), **bloquante** |
+| iOS (macos-latest) | iPhone et simulateur | capture de Carnet | UIKit dans le simulateur, **bloquante** |
+
+Les tâches Android et iOS n'ont pas encore tourné sur GitHub.
 
 Les rapports de conformité sont publiés comme artefacts de chaque exécution
 et affichés dans le journal. Les tests `conformite` n'utilisent pas le
@@ -66,6 +72,8 @@ harnais de test (`harness = false`) : AppKit exige le thread principal.
 | GTK 4 | `Conformance` | suite commune 16/16 |
 | WinUI 3 | `Conformance` | suite commune 14/15 en CI Windows avant l'ajout de `extensions_natives`, pas encore relancée (`mise_en_page.positions` sautée : `WidgetBounds` pas encore fourni) |
 | AppKit | `Conformance` | suite commune 14/15 en CI macOS avant le même ajout (même cas sauté) |
+| Android | `Starts` | `demos/carnet` parcourue à la main dans un émulateur Android 11 ; suite commune 18/18, mais dans une JVM sur le framework Android 15 ; aucun téléphone ([android.md](android.md)) |
+| UIKit | `Compiles` | types vérifiés, jamais exécuté ([ios.md](ios.md)) |
 
 `RealHardware` (dernier niveau) attend des essais sur les machines et
 versions du système annoncées.

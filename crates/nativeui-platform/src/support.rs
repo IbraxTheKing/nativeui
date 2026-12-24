@@ -108,6 +108,16 @@ pub enum Capability {
     AccessibilityAnnouncements,
     /// `LifecycleEvent::ApplicationSuspended` / `ApplicationResumed`.
     AppSuspendResume,
+    /// `UiEvent::ScreenChanged` : zones sûres, orientation, clavier virtuel.
+    ScreenMetrics,
+    /// `Prop::ReportTouch` et `UiEvent::Touch`.
+    Touch,
+    /// `Backend::set_soft_keyboard`.
+    SoftKeyboard,
+    /// `Backend::set_orientation_lock`.
+    OrientationLock,
+    /// `Backend::request_permission`.
+    Permissions,
 
     // ── Native : extensions propres à une plateforme ───────────
     /// Accès aux objets natifs (AppWindow, NSWindow, GtkWindow…) par une
@@ -146,6 +156,11 @@ impl Capability {
         Capability::Accessibility,
         Capability::AccessibilityAnnouncements,
         Capability::AppSuspendResume,
+        Capability::ScreenMetrics,
+        Capability::Touch,
+        Capability::SoftKeyboard,
+        Capability::OrientationLock,
+        Capability::Permissions,
         Capability::NativeHandles,
     ];
 

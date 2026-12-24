@@ -11,6 +11,8 @@ use nativeui_platform::*;
 pub type DialogDone = Box<dyn FnOnce(DialogResponse)>;
 pub type FileDialogDone = Box<dyn FnOnce(Vec<PathBuf>)>;
 
+pub type PermissionDone = Box<dyn FnOnce(PermissionStatus)>;
+
 /// Backend sans affichage : enregistre tout ce qu'il reçoit.
 pub struct RecordingBackend {
     pub caps: Capabilities,
@@ -31,13 +33,19 @@ pub struct RecordingBackend {
     pub opened_uris: RefCell<Vec<String>>,
     /// Annonces aux lecteurs d'écran (`Backend::announce`).
     pub announcements: RefCell<Vec<(Option<WidgetId>, String, Politeness)>>,
+    /// Dernière demande de clavier virtuel.
+    pub soft_keyboard: Cell<Option<(WidgetId, bool)>>,
+    /// Dernier verrouillage d'orientation.
+    pub orientation_lock: Cell<Option<(WidgetId, OrientationLock)>>,
+    /// Autorisations demandées, en attente de réponse.
+    pub permissions: RefCell<Vec<(Permission, PermissionDone)>>,
     /// Minuteurs démarrés et pas encore arrêtés.
     timers: RefCell<Vec<(TimerToken, Box<dyn FnMut() -> bool>)>>,
 }
 
 impl RecordingBackend {
     pub fn new(caps: Capabilities) -> Rc<Self> {
-        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
+        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), soft_keyboard: Cell::new(None), orientation_lock: Cell::new(None), permissions: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
     }
 
     /// Simule une action utilisateur.
@@ -199,6 +207,21 @@ impl Backend for RecordingBackend {
     fn reveal_in_file_manager(&self, _path: &Path) -> PlatformResult<()> {
         Ok(())
     }
+    fn set_soft_keyboard(&self, window: WidgetId, visible: bool) -> PlatformResult<()> {
+        self.caps.require(Capability::SoftKeyboard, "Backend::set_soft_keyboard")?;
+        self.soft_keyboard.set(Some((window, visible)));
+        Ok(())
+    }
+    fn set_orientation_lock(&self, window: WidgetId, lock: OrientationLock) -> PlatformResult<()> {
+        self.caps.require(Capability::OrientationLock, "Backend::set_orientation_lock")?;
+        self.orientation_lock.set(Some((window, lock)));
+        Ok(())
+    }
+    fn request_permission(&self, permission: Permission, done: Box<dyn FnOnce(PermissionStatus)>) -> PlatformResult<()> {
+        self.caps.require(Capability::Permissions, "Backend::request_permission")?;
+        self.permissions.borrow_mut().push((permission, done));
+        Ok(())
+    }
 }
 
 /// Capacités de référence par plateforme (utilisées par les tests de la
@@ -215,6 +238,23 @@ pub mod presets {
             .into_iter()
             .map(|c| (c, Support::Supported))
             .collect()
+    }
+
+    fn mobile(platform: Platform, os_version: OsVersion, toolkit: &str) -> Capabilities {
+        let mobile = [C::AppSuspendResume, C::ScreenMetrics, C::Touch, C::SoftKeyboard, C::OrientationLock, C::Permissions];
+        let mut caps = Capabilities::new(platform, os_version, toolkit).with_supported(&mobile);
+        caps.features.extend(headless_features());
+        caps
+    }
+
+    /// Android tel que le contrat mobile le prévoit (pas encore de backend).
+    pub fn android16() -> Capabilities {
+        mobile(Platform::Android, OsVersion::new(16, 0, 0), "Android SDK")
+    }
+
+    /// iOS tel que le contrat mobile le prévoit (pas encore de backend).
+    pub fn ios26() -> Capabilities {
+        mobile(Platform::IOS, OsVersion::new(26, 0, 0), "UIKit")
     }
 
     pub fn macos26() -> Capabilities {

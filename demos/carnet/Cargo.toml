@@ -1,0 +1,19 @@
+[package]
+name = "carnet"
+description = "Application de démonstration mobile de NativeUI : la même sur Android, iOS et desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+# `cdylib` : bibliothèque chargée par l'activité Android.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nativeui.workspace = true
+nativeui-mobile.workspace = true
+
+[features]
+android-hote = ["nativeui-mobile/android-hote"]

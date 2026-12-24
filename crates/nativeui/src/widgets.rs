@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use nativeui_core::{Property, Signal};
-use nativeui_platform::{ButtonStyle, Prop, StandardIcon, TextStyle, Tone, UiEvent, WidgetId, WidgetKind};
+use nativeui_platform::{ButtonStyle, Capability, KeyboardHint, KeyboardInput, ReturnKey, Prop, StandardIcon, TextStyle, Tone, UiEvent, WidgetId, WidgetKind};
 
 use crate::widget::{bind, ctx, impl_widget};
 
@@ -295,6 +295,16 @@ impl LineEdit {
 
     pub fn set_placeholder_text(&self, t: &str) {
         ctx().set(self.id, Prop::Placeholder(t.into()));
+    }
+
+    /// Clavier virtuel proposé pour ce champ et sa touche d'action (qui émet
+    /// [`return_pressed`](Self::return_pressed)). Sans effet là où il n'y a
+    /// pas de clavier virtuel.
+    pub fn set_keyboard(&self, input: KeyboardInput, return_key: ReturnKey) {
+        let c = ctx();
+        if c.capabilities().supports(Capability::SoftKeyboard) {
+            c.set(self.id, Prop::Keyboard(KeyboardHint { input, return_key }));
+        }
     }
 
     pub fn set_text(&self, t: impl Into<String>) {

@@ -273,6 +273,26 @@ pub fn run(backend: Rc<dyn Backend>) -> Report {
     runner.report()
 }
 
+/// Comme [`run`], pour un backend dont le système tient la boucle
+/// ([`Backend::has_external_loop`]) : rend la main tout de suite et appelle
+/// `done` quand la suite est finie.
+pub fn start(backend: Rc<dyn Backend>, done: impl FnOnce(Report) + 'static) {
+    let runner = Runner::new(backend.clone());
+    let mut done = Some(done);
+    backend.start_timer(
+        30,
+        Box::new(move || {
+            let more = runner.tick();
+            if !more {
+                if let Some(done) = done.take() {
+                    done(runner.report());
+                }
+            }
+            more
+        }),
+    );
+}
+
 const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Box(Orientation::Vertical),
     WidgetKind::Box(Orientation::Horizontal),
@@ -326,6 +346,7 @@ fn specific_props(kind: WidgetKind) -> Vec<Prop> {
         WidgetKind::Label | WidgetKind::Badge => vec![Prop::Text("Texte".into()), Prop::TextStyle(TextStyle::Title), Prop::Tone(Tone::Accent), Prop::Wrap(true)],
         WidgetKind::Button => vec![Prop::Text("Bouton".into()), Prop::Icon(StandardIcon::Home), Prop::ButtonStyle(ButtonStyle::Accent)],
         WidgetKind::LineEdit | WidgetKind::PasswordField | WidgetKind::SearchField => vec![Prop::Placeholder("Indice".into()), Prop::Text("valeur".into())],
+        // `Prop::Keyboard` dépend d'une capacité : voir `clavier.champ`.
         WidgetKind::TextEdit => vec![Prop::Text("ligne 1\nligne 2".into())],
         WidgetKind::Switch | WidgetKind::CheckBox => vec![Prop::Checked(true), Prop::Checked(false)],
         WidgetKind::ProgressBar | WidgetKind::Slider | WidgetKind::NumberField => vec![Prop::Value(0.5)],
@@ -365,7 +386,14 @@ fn cases() -> Vec<Case> {
             if caps.validation >= Validation::CoreFeatures && !missing.is_empty() {
                 return Poll::Done(Outcome::Failed(format!("validation {:?} déclarée mais capacités du cœur absentes : {missing:?}", caps.validation)));
             }
-            let expected = if cfg!(target_os = "linux") {
+            let expected = if s.backend.has_external_loop() {
+                // Un backend mobile peut tourner hors de son système (Android
+                // sur la JVM du poste, simulateur iOS).
+                if !caps.platform.is_mobile() {
+                    return Poll::Done(Outcome::Failed(format!("boucle externe déclarée par {:?}, qui n'est pas une plateforme mobile", caps.platform)));
+                }
+                None
+            } else if cfg!(target_os = "linux") {
                 Some(Platform::Linux)
             } else if cfg!(windows) {
                 Some(Platform::Windows)
@@ -409,6 +437,28 @@ fn cases() -> Vec<Case> {
             } else {
                 Poll::Done(Outcome::Passed)
             }
+        }),
+    );
+
+    add(
+        "ecran.mesures",
+        40,
+        Box::new(|s| {
+            if !s.caps.supports(Capability::ScreenMetrics) {
+                return Poll::Done(Outcome::Skipped("ScreenMetrics non déclarée".into()));
+            }
+            let events = s.events.borrow();
+            let Some(m) = events.iter().find_map(|e| match e {
+                UiEvent::ScreenChanged { window, metrics } if Some(*window) == s.window.get() => Some(*metrics),
+                _ => None,
+            }) else {
+                return Poll::Wait;
+            };
+            let i = m.insets();
+            if m.width <= i.left + i.right || m.height <= i.top + i.bottom {
+                return Poll::Done(Outcome::Failed(format!("aucune place utile : {m:?}")));
+            }
+            Poll::Done(Outcome::Passed)
         }),
     );
 
@@ -688,6 +738,12 @@ fn cases() -> Vec<Case> {
             s.insert(s.root(), probe, 0);
             check(Capability::WidgetBounds, "bounds", s.backend.bounds(probe).map(|_| ()));
             check(Capability::AccessibilityAnnouncements, "announce", s.backend.announce(Some(probe), "Conformité", Politeness::Polite));
+            let root = s.root();
+            check(Capability::SoftKeyboard, "set_soft_keyboard", s.backend.set_soft_keyboard(root, false));
+            check(Capability::OrientationLock, "set_orientation_lock", s.backend.set_orientation_lock(root, OrientationLock::Free));
+            if !caps.supports(Capability::Permissions) {
+                check(Capability::Permissions, "request_permission", s.backend.request_permission(Permission::Notifications, Box::new(|_| {})));
+            }
             if !caps.supports(Capability::Trash) {
                 check(Capability::Trash, "move_to_trash", s.backend.move_to_trash(std::path::Path::new("/nativeui/inexistant")));
             }
@@ -740,6 +796,31 @@ fn cases() -> Vec<Case> {
                 for id in [a, b, c] {
                     s.remove_destroy(Some(s.root()), id);
                 }
+            }
+            Poll::Done(Outcome::Passed)
+        }),
+    );
+
+    let mut fields: Vec<WidgetId> = Vec::new();
+    add(
+        "clavier.champ",
+        20,
+        Box::new(move |s| {
+            if !s.caps.supports(Capability::SoftKeyboard) {
+                return Poll::Done(Outcome::Skipped("SoftKeyboard non déclarée".into()));
+            }
+            if fields.is_empty() {
+                for input in [KeyboardInput::Text, KeyboardInput::Number, KeyboardInput::Decimal, KeyboardInput::Phone, KeyboardInput::Email, KeyboardInput::Url] {
+                    let f = s.create(WidgetKind::LineEdit);
+                    s.set(f, Prop::Keyboard(KeyboardHint { input, return_key: ReturnKey::Next }));
+                    s.set(f, Prop::Text("12".into()));
+                    s.insert(s.root(), f, 0);
+                    fields.push(f);
+                }
+                return Poll::Wait;
+            }
+            for f in fields.drain(..) {
+                s.remove_destroy(Some(s.root()), f);
             }
             Poll::Done(Outcome::Passed)
         }),

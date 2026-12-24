@@ -1,0 +1,89 @@
+// Une application NativeUI pour Android : la partie Java du backend, la
+// bibliothèque Rust compilée par cargo, un manifeste.
+plugins {
+    id 'com.android.application'
+}
+
+def workspace = rootDir.toPath().resolve('../../..').normalize().toFile()
+// Architectures à produire : -Pabis=x86_64 pour un émulateur sur PC.
+def abis = (findProperty('abis') ?: 'arm64-v8a').split(',') as List
+def triples = ['arm64-v8a': 'aarch64-linux-android', 'x86_64': 'x86_64-linux-android']
+
+android {
+    namespace 'org.nativeui.carnet'
+    compileSdk 35
+    ndkVersion '27.2.12479018'
+
+    defaultConfig {
+        applicationId 'org.nativeui.carnet'
+        minSdk 30
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+        ndk { abiFilters(*abis) }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    sourceSets.main.java.srcDir new File(workspace, 'crates/nativeui-backend-android/java')
+    buildTypes {
+        // Les classes appelées par JNI n'ont pas de références visibles.
+        release { minifyEnabled false }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def release = variant.buildType == 'release'
+        def cargo = tasks.register("cargo${variant.name.capitalize()}", CargoBuild) {
+            root = workspace
+            crate = 'carnet'
+            optimized = release
+            targets = triples.subMap(abis)
+            minSdk = 30
+            ndk = androidComponents.sdkComponents.ndkDirectory
+            output = layout.buildDirectory.dir("rust/${variant.name}")
+        }
+        variant.sources.jniLibs.addGeneratedSourceDirectory(cargo) { it.output }
+    }
+}
+
+/** `cargo build` pour chaque architecture, avec l'éditeur de liens du NDK. */
+abstract class CargoBuild extends DefaultTask {
+    @Internal File root
+    @Input String crate
+    @Input boolean optimized
+    @Input Map<String, String> targets
+    @Input int minSdk
+    @Internal abstract DirectoryProperty getNdk()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+    @javax.inject.Inject abstract ExecOperations getExec()
+    @javax.inject.Inject abstract FileSystemOperations getFs()
+
+    CargoBuild() {
+        // cargo sait mieux que Gradle ce qui a changé.
+        outputs.upToDateWhen { false }
+    }
+
+    @TaskAction
+    void build() {
+        def os = System.getProperty('os.name').toLowerCase()
+        def host = os.contains('win') ? 'windows-x86_64' : os.contains('mac') ? 'darwin-x86_64' : 'linux-x86_64'
+        def bin = ndk.get().dir("toolchains/llvm/prebuilt/$host/bin").asFile
+        def cmd = os.contains('win') ? '.cmd' : ''
+        targets.each { abi, triple ->
+            exec.exec {
+                workingDir root
+                // Pages de 16 Ko, exigées par les appareils récents.
+                environment "CARGO_TARGET_${triple.toUpperCase().replace('-', '_')}_LINKER", new File(bin, "${triple}${minSdk}-clang$cmd").path
+                environment "CARGO_TARGET_${triple.toUpperCase().replace('-', '_')}_RUSTFLAGS", '-Clink-arg=-Wl,-z,max-page-size=16384'
+                commandLine(['cargo', 'build', '-p', crate, '--lib', '--target', triple] + (optimized ? ['--release'] : []))
+            }
+            fs.copy {
+                from "$root/target/$triple/${optimized ? 'release' : 'debug'}/lib${crate}.so"
+                into output.dir(abi)
+            }
+        }
+    }
+}

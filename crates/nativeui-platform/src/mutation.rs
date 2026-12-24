@@ -229,7 +229,6 @@ pub enum Prop {
     /// Rectangle du curseur de texte, pour placer la fenêtre de la méthode de
     /// saisie (accents, CJK) : `x, y, largeur, hauteur`.
     CaretRect(f32, f32, f32, f32),
-    /// Donne le focus clavier au widget (action ponctuelle).
     // ── Accessibilité (capacité `Accessibility`, voir `accessibility.rs`) ──
     /// Nom lu par les lecteurs d'écran (remplace le nom déduit du texte).
     AccessibleName(String),
@@ -241,7 +240,13 @@ pub enum Prop {
     AccessibleLabelledBy(Option<WidgetId>),
     /// Retire le widget et son contenu de l'arbre d'accessibilité.
     AccessibleHidden(bool),
+    /// Émettre `UiEvent::Touch` pour ce widget ([`Capability::Touch`](crate::Capability::Touch)).
+    ReportTouch(bool),
+    /// Clavier virtuel d'un `LineEdit`, `PasswordField` ou `SearchField`
+    /// ([`Capability::SoftKeyboard`](crate::Capability::SoftKeyboard)).
+    Keyboard(crate::KeyboardHint),
     AccessibleState(crate::AccessibleState),
+    /// Donne le focus clavier au widget (action ponctuelle).
     Focus,
 
     // ── Menus contextuels ───────────────────────────────────

@@ -7,7 +7,11 @@
 #   Runtime installé sur la machine de CI).
 # - macOS : compilation du backend AppKit et des exemples, tests, puis la
 #   suite de conformité sur le vrai backend AppKit.
-# Les trois suites de conformité sont bloquantes.
+# - Android : le backend dans une JVM, sur le framework Android 15
+#   (Robolectric), puis un APK de démonstration.
+# - iOS : la suite de conformité et l'application de démonstration dans le
+#   simulateur.
+# Toutes les suites de conformité sont bloquantes.
 name: CI
 
 on:
@@ -66,7 +70,7 @@ jobs:
       - name: Compilation (backend WinUI, exemples)
         run: cargo build -p nativeui-backend-winui -p nativeui --examples
       - name: Tests
-        run: cargo test --workspace --exclude nativeui-backend-gtk --exclude nativeui-backend-appkit
+        run: cargo test --workspace --exclude nativeui-backend-gtk --exclude nativeui-backend-appkit --exclude nativeui-backend-uikit
       - name: Windows App Runtime
         shell: pwsh
         run: |
@@ -109,4 +113,75 @@ jobs:
         with:
           name: conformite-appkit
           path: ${{ runner.temp }}/conformite-appkit.md
+          if-no-files-found: ignore
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: Conformité et application de démonstration (framework Android 15 dans une JVM)
+        run: crates/nativeui-backend-android/essais/lancer.sh
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+      - name: APK de démonstration
+        working-directory: demos/carnet/android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-35" >/dev/null
+          gradle --no-daemon assembleDebug -Pabis=arm64-v8a,x86_64
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android
+          path: |
+            target/essais-android/captures
+            demos/carnet/android/app/build/outputs/apk
+          if-no-files-found: ignore
+
+  ios:
+    name: iOS (simulateur)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+      - name: Compilation (iPhone et simulateur)
+        run: |
+          cargo build -p carnet --bin carnet --target aarch64-apple-ios
+          cargo build -p carnet --bin carnet --target aarch64-apple-ios-sim
+      - name: Conformité (backend UIKit réel, simulateur)
+        timeout-minutes: 15
+        run: |
+          cargo test -p nativeui-backend-uikit --target aarch64-apple-ios-sim --test conformite
+          test -s "$NATIVEUI_CONFORMANCE_REPORT"
+        env:
+          NATIVEUI_CONFORMANCE: "1"
+          NATIVEUI_CONFORMANCE_REPORT: ${{ runner.temp }}/conformite-uikit.md
+      - name: Capture de Carnet
+        timeout-minutes: 5
+        run: |
+          cargo run -p carnet --target aarch64-apple-ios-sim &
+          sleep 40
+          xcrun simctl io booted screenshot "$RUNNER_TEMP/carnet-ios.png"
+          xcrun simctl terminate booted org.nativeui.carnet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios
+          path: |
+            ${{ runner.temp }}/conformite-uikit.md
+            ${{ runner.temp }}/carnet-ios.png
           if-no-files-found: ignore

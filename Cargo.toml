@@ -6,10 +6,16 @@ members = [
     "crates/nativeui-backend-gtk",
     "crates/nativeui-backend-appkit",
     "crates/nativeui-backend-winui",
+    "crates/nativeui-backend-android",
+    "crates/nativeui-backend-uikit",
     "crates/nativeui-editor",
     "crates/nativeui",
+    "crates/nativeui-mobile",
     "crates/nativeui-conformance",
+    "demos/carnet",
 ]
+# Lancés dans une JVM avec leurs propres options : voir essais/LISEZMOI.md.
+exclude = ["crates/nativeui-backend-android/essais"]
 
 [workspace.package]
 version = "0.1.0"
@@ -19,10 +25,14 @@ authors = ["ib - IbraxTheKing"]
 repository = "https://github.com/IbraxTheKing/nativeui"
 
 [workspace.dependencies]
+nativeui = { path = "crates/nativeui" }
 nativeui-platform = { path = "crates/nativeui-platform" }
 nativeui-editor = { path = "crates/nativeui-editor" }
 nativeui-core = { path = "crates/nativeui-core" }
 nativeui-backend-gtk = { path = "crates/nativeui-backend-gtk" }
 nativeui-backend-appkit = { path = "crates/nativeui-backend-appkit" }
 nativeui-backend-winui = { path = "crates/nativeui-backend-winui" }
+nativeui-backend-android = { path = "crates/nativeui-backend-android" }
+nativeui-backend-uikit = { path = "crates/nativeui-backend-uikit" }
+nativeui-mobile = { path = "crates/nativeui-mobile" }
 nativeui-conformance = { path = "crates/nativeui-conformance" }

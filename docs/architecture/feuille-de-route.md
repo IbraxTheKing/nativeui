@@ -56,14 +56,21 @@ Détails : [accessibilite.md](accessibilite.md), [conformite.md](conformite.md).
 
 ## Phase 5 — Préparation mobile
 
-- ☐ Abstractions de navigation, de cycle de vie mobile, d'interactions tactiles.
-- ☐ Clavier virtuel, IME, safe areas.
-- ☐ Contrats d'intégration Android et iOS.
+Détails et reste à faire : [mobile.md](mobile.md). Rien n'a encore tourné sur un appareil.
+
+- ✅ Abstractions de navigation, de cycle de vie mobile, d'interactions tactiles : crate `nativeui-mobile` (`Navigator`, `Screen`, `GestureDetector`, `SizeClass`, `AdaptiveTabs`, `ListDetail`).
+- ✅ Clavier virtuel, IME, safe areas : `ScreenMetrics`, `SafeArea`, `Backend::set_soft_keyboard`, `LineEdit::set_keyboard`.
+- ✅ Contrats d'intégration Android et iOS : cinq capacités, événements et services du backend, correspondances natives. Confirmés par les backends de la phase 6.
 
 ## Phase 6 — Développement mobile
 
-- ☐ `nativeui-backend-android` (NDK, JNI), `nativeui-backend-uikit`, `nativeui-mobile`.
-- ☐ Validation sur appareils réels.
+Détails : [android.md](android.md), [ios.md](ios.md).
+
+- ✅ Contrat : `Backend::has_external_loop`, point d'entrée commun (`nativeui_mobile::entry_point!`, `launch`).
+- ✅ `nativeui-backend-android` : composants du framework, JNI. Conformité 18/18 et 8 essais de bout en bout, dans une JVM sur le framework Android 15 ; Carnet parcourue dans un émulateur Android 11.
+- ◐ `nativeui-backend-uikit` : écrit, types vérifiés, mise en page testée. **Jamais exécuté.** Reste aussi `UITextInput` pour la composition dans un `Canvas`.
+- ✅ `demos/carnet` : application de démonstration, projet Gradle, lancement dans le simulateur iOS.
+- ☐ Validation sur appareils réels : téléphone et tablette Android ; simulateur puis iPhone et iPad ; TalkBack et VoiceOver.
 
 ## Changements incompatibles (phase 1)
 

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Info.plist d'une application NativeUI. simulateur.sh remplace @NOM@ et
+     @IDENTIFIANT@ ; dans un projet Xcode, les écrire en clair. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>fr</string>
+    <key>CFBundleExecutable</key><string>@NOM@</string>
+    <key>CFBundleIdentifier</key><string>@IDENTIFIANT@</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>@NOM@</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSRequiresIPhoneOS</key><true/>
+    <key>MinimumOSVersion</key><string>17.0</string>
+    <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+    <key>UILaunchScreen</key><dict/>
+    <!-- Obligatoire : NativeUI ouvre ses fenêtres dans une scène. -->
+    <key>UIApplicationSceneManifest</key>
+    <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <!-- Une phrase par autorisation demandée : sans elle,
+         `request_permission` répond `Failed` (iOS tuerait l'application).
+    <key>NSCameraUsageDescription</key><string>…</string>
+    <key>NSMicrophoneUsageDescription</key><string>…</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>…</string>
+    <key>NSPhotoLibraryUsageDescription</key><string>…</string> -->
+</dict>
+</plist>
