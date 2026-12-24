@@ -746,6 +746,19 @@ fn cases() -> Vec<Case> {
     );
 
     add(
+        "extensions_natives",
+        1,
+        Box::new(|s| {
+            let declared = s.caps.supports(Capability::NativeHandles);
+            match (declared, s.backend.native().is_some()) {
+                (true, true) | (false, false) => Poll::Done(Outcome::Passed),
+                (true, false) => Poll::Done(Outcome::Failed("NativeHandles déclarée mais Backend::native() renvoie None".into())),
+                (false, true) => Poll::Done(Outcome::Failed("Backend::native() disponible mais NativeHandles non déclarée".into())),
+            }
+        }),
+    );
+
+    add(
         "apparence",
         1,
         Box::new(|s| {

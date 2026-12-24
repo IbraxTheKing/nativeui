@@ -204,7 +204,8 @@ impl<T: Clone + 'static> ListView<T> {
                     self.insert_row(i);
                 }
             }
-            ListChange::Reset => {
+            // `Reset`, ou un changement inconnu : tout refaire.
+            _ => {
                 let n = self.state.borrow().rows.len();
                 for _ in 0..n {
                     self.remove_row(0);

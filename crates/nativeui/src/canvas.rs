@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use nativeui_core::Signal;
 use nativeui_platform::{
-    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, Drawing, KeyEvent, PointerEvent, Prop, Shortcut, UiEvent, WidgetId, WidgetKind,
+    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, Drawing, KeyEvent, PointerEvent, Preedit, Prop, Shortcut, UiEvent, WidgetId, WidgetKind,
 };
 
 use crate::widget::{ctx, impl_widget};
@@ -43,6 +43,8 @@ struct CanvasState {
     scrolled: Signal<(f32, f32)>,
     key_pressed: Signal<KeyEvent>,
     text_input: Signal<String>,
+    preedit: RefCell<Preedit>,
+    preedit_changed: Signal<Preedit>,
     focus_changed: Signal<bool>,
     context_menu: Signal<(f32, f32)>,
     popup: crate::system::PopupActions,
@@ -83,6 +85,12 @@ impl Canvas {
                 UiEvent::Scroll(_, dx, dy) => s.scrolled.emit(&(*dx, *dy)),
                 UiEvent::KeyPressed(_, k) => s.key_pressed.emit(k),
                 UiEvent::TextInput(_, t) => s.text_input.emit(t),
+                UiEvent::TextPreedit(_, p) => {
+                    if *s.preedit.borrow() != *p {
+                        *s.preedit.borrow_mut() = p.clone();
+                        s.preedit_changed.emit(p);
+                    }
+                }
                 UiEvent::FocusChanged(_, f) => {
                     s.focused.set(*f);
                     s.focus_changed.emit(f);
@@ -230,6 +238,19 @@ impl Canvas {
     /// Texte saisi (déjà composé par la méthode de saisie).
     pub fn text_input(&self) -> &Signal<String> {
         &self.state.text_input
+    }
+
+    /// Composition IME en cours, à dessiner au curseur (soulignée) tant
+    /// qu'elle n'est pas validée par [`Canvas::text_input`]. Émise avec une
+    /// composition vide à la fin. Sur les backends où `CanvasIme` est
+    /// partielle, seul le texte final arrive (jamais émis).
+    pub fn preedit_changed(&self) -> &Signal<Preedit> {
+        &self.state.preedit_changed
+    }
+
+    /// Composition IME courante (vide hors composition).
+    pub fn preedit(&self) -> Preedit {
+        self.state.preedit.borrow().clone()
     }
     pub fn focus_changed(&self) -> &Signal<bool> {
         &self.state.focus_changed

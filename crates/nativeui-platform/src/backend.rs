@@ -145,6 +145,14 @@ pub trait Backend {
         std::env::var("LANG").ok().and_then(|l| l.split('.').next().map(|s| s.replace('_', "-"))).filter(|l| !l.is_empty() && l != "C" && l != "POSIX").unwrap_or_else(|| "en".into())
     }
 
+    /// Le backend concret, pour les **extensions natives** propres à une
+    /// plateforme (`nativeui::native::gtk`, `…::winui`, `…::appkit`) :
+    /// elles le retrouvent par `downcast_ref`. `None` par défaut (backend
+    /// sans extension native). [`Capability::NativeHandles`]
+    fn native(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
+
     /// Erreur « non pris en charge » de ce backend pour `capability`.
     fn unsupported(&self, capability: Capability, what: &'static str) -> PlatformError {
         PlatformError::Unsupported(Unsupported::new(self.capabilities().platform, capability, what))

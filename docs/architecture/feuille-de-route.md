@@ -48,11 +48,11 @@ Détails : [accessibilite.md](accessibilite.md), [conformite.md](conformite.md).
 
 ## Phase 4 — Extensions et composants avancés
 
-- ☐ API des extensions natives (`Capability::NativeHandles`).
-- ☐ Améliorer `Canvas`.
-- ☐ `CodeEditorView` indépendant de `Canvas`.
-- ☐ Stabiliser les API de modèles et de vues.
-- ☐ Documenter les extensions natives.
+- ✅ API des extensions natives : `nativeui::native::{gtk, winui, appkit}`, `Backend::native`, `Capability::NativeHandles` déclarée par les trois backends et vérifiée par la suite de conformité (16 cas).
+- ✅ Améliorer `Canvas` : composition IME (`preedit_changed`). Il reste une surface générique. La composition n'est reliée que sous GTK ; WinUI et AppKit restent `Partial`.
+- ✅ `CodeEditorView` indépendant de `Canvas`, sur la crate `nativeui-editor` (sans toolkit). Fait, partiel et absent : [editeur-de-code.md](editeur-de-code.md).
+- ✅ Stabiliser les API de modèles et de vues : niveaux, contrats et changements incompatibles dans [stabilite-api.md](stabilite-api.md).
+- ✅ Documenter les extensions natives : [extensions-natives.md](extensions-natives.md).
 
 ## Phase 5 — Préparation mobile
 

@@ -127,6 +127,25 @@ pub struct KeyEvent {
     pub modifiers: Modifiers,
 }
 
+/// Composition en cours d'une méthode de saisie (IME : japonais, chinois,
+/// coréen, touches mortes…) dans un canvas : texte provisoire à afficher au
+/// curseur, souligné, tant qu'il n'est pas validé. Le texte validé arrive
+/// ensuite en [`crate::UiEvent::TextInput`] ; une composition vide signifie
+/// « fin de composition ». Capacité [`crate::Capability::CanvasIme`].
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Preedit {
+    pub text: String,
+    /// Position du curseur dans `text`, en octets (frontière de caractère).
+    pub cursor: usize,
+}
+
+impl Preedit {
+    /// Composition terminée ou annulée.
+    pub fn is_empty(&self) -> bool {
+        self.text.is_empty()
+    }
+}
+
 /// Phase d'un événement de pointeur.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PointerPhase {

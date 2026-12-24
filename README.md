@@ -90,6 +90,16 @@ sur Linux, Windows et macOS. Voir
 [accessibilite.md](docs/architecture/accessibilite.md) et
 [conformite.md](docs/architecture/conformite.md).
 
+### Éditeur de code et extensions natives
+
+`CodeEditorView` : lignes virtualisées, plusieurs curseurs, annulation,
+coloration, diagnostics, annotations (exemple `editeur`). Son moteur,
+`nativeui-editor`, ne dépend d'aucun toolkit. `nativeui::native` donne accès
+aux objets GTK, WinUI ou AppKit derrière un widget. Voir
+[editeur-de-code.md](docs/architecture/editeur-de-code.md),
+[extensions-natives.md](docs/architecture/extensions-natives.md) et
+[stabilite-api.md](docs/architecture/stabilite-api.md).
+
 ### Capacités, erreurs explicites, cycle de vie
 
 Aucune fonctionnalité indisponible n'est ignorée en silence : chaque backend

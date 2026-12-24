@@ -47,6 +47,7 @@ pub struct TreeRow<T> {
 
 /// État d'une ligne au moment où le délégué la remplit.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub struct TreeRowState {
     /// Position dans la liste des lignes visibles.
     pub index: usize,

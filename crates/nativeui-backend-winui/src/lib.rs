@@ -53,6 +53,8 @@ mod dnd;
 #[cfg(windows)]
 mod extra;
 #[cfg(windows)]
+mod native;
+#[cfg(windows)]
 mod services;
 mod vector;
 #[cfg(windows)]
@@ -69,5 +71,8 @@ mod xaml;
 
 #[cfg(windows)]
 pub use backend::WinUiBackend;
+/// `IInspectable` et `Interface::cast`, pour les extensions natives.
+#[cfg(windows)]
+pub use windows_core;
 #[cfg(windows)]
 pub(crate) use backend::{applying, emit, on_launched, store_application, window};

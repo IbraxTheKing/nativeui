@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 nativeui-platform.workspace = true
 nativeui-core.workspace = true
+nativeui-editor.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 nativeui-backend-gtk.workspace = true

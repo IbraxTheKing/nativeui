@@ -31,6 +31,7 @@
 mod animation;
 mod app;
 mod canvas;
+mod code_editor;
 mod extra;
 mod containers;
 mod inputs;
@@ -40,6 +41,7 @@ pub mod markdown;
 pub mod markup;
 pub mod system;
 mod timer;
+pub mod native;
 mod virtual_list;
 mod virtual_tree;
 mod widget;
@@ -53,6 +55,10 @@ pub use extra::{
     TreeView,
 };
 pub use canvas::{clipboard, Canvas};
+pub use code_editor::CodeEditorView;
+/// Moteur d'édition de [`CodeEditorView`] : commandes, sélections,
+/// coloration, thèmes, diagnostics.
+pub use nativeui_editor as editor;
 pub use containers::{Action, Card, MainWindow, ScrollArea, StackedWidget};
 pub use inputs::{ComboBox, ImageView, ListWidget, SegmentedControl, TextEdit};
 pub use layout::{GridLayout, HBoxLayout, VBoxLayout};
@@ -70,7 +76,7 @@ pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, RichTex
 pub use nativeui_core::{batch_channel, bounded_channel, channel, latest_channel, Connection, TrySendError, MAX_PER_WAKE, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
 pub use nativeui_platform::{
     Align, ButtonStyle, CanvasAppearance, CanvasFont, CanvasMetrics, Capabilities, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent,
-    Modifiers, MouseButton, PointerEvent, PointerPhase, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
+    Modifiers, MouseButton, PointerEvent, PointerPhase, Preedit, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
     Orientation, Platform, Shortcut, SidebarCollapse, SplitPane, StandardIcon, TabItem, TextStyle, Tone, VibrancyKind,
 };
 // Ajouts : dessin vectoriel, interactions, apparence.

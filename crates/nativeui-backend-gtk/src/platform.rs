@@ -4,6 +4,10 @@
 use super::*;
 
 impl Backend for GtkBackend {
+    fn native(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             platform: Platform::Linux,
@@ -48,6 +52,7 @@ impl Backend for GtkBackend {
             C::IncrementalLists,
             C::Accessibility,
             C::AccessibilityAnnouncements,
+            C::NativeHandles,
         ])
         .with(C::NativeBlur, Support::unsupported("GNOME ne propose pas de matériau translucide"))
     }

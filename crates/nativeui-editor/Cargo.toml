@@ -1,0 +1,13 @@
+[package]
+name = "nativeui-editor"
+description = "NativeUI — moteur d'édition de code, indépendant du backend graphique"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+nativeui-platform.workspace = true
+unicode-segmentation = "1.12"
+unicode-width = "0.2"
