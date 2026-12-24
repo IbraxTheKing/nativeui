@@ -79,7 +79,11 @@ jobs:
           & "$env:RUNNER_TEMP\wasr.exe" --quiet --force
       - name: Conformité (backend WinUI réel)
         timeout-minutes: 10
-        run: cargo test -p nativeui-backend-winui --test conformite -- --nocapture
+        run: |
+          foreach ($i in 1..10) {
+            cargo test -p nativeui-backend-winui --test conformite -- --nocapture
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
         env:
           NATIVEUI_CONFORMANCE: "1"
           NATIVEUI_CONFORMANCE_REPORT: ${{ runner.temp }}/conformite-winui.md
