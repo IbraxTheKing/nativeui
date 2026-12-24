@@ -189,6 +189,16 @@ pub fn icon(i: StandardIcon, size: f64) -> Option<Retained<UIImage>> {
     .imageWithRenderingMode(UIImageRenderingMode::AlwaysTemplate))
 }
 
+/// Icône tenant dans un carré de côté `side`. À corps égal, les SF Symbols
+/// ont des dimensions très différentes, souvent plus grandes que le corps.
+pub fn boxed_icon(i: StandardIcon, side: f64) -> Option<Retained<UIImage>> {
+    let image = icon(i, side)?;
+    // SAFETY : simple lecture.
+    let s = unsafe { image.size() };
+    let longest = s.width.max(s.height);
+    if longest <= side { Some(image) } else { icon(i, side * side / longest) }
+}
+
 pub fn symbol(name: &str) -> Option<Retained<UIImage>> {
     UIImage::systemImageNamed(&ns(name))
 }

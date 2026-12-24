@@ -411,6 +411,10 @@ pub fn raw_touch(e: &mut Entry, id: WidgetId, on: bool) {
 
 // ── Taille naturelle ────────────────────────────────────────────────────
 
+fn icon_side(l: &Look) -> f64 {
+    l.icon_size.unwrap_or(20) as f64
+}
+
 pub fn measure(e: &Entry, room: Size) -> Size {
     let v = &e.view;
     // UIKit n'aime pas l'infini.
@@ -439,11 +443,17 @@ pub fn measure(e: &Entry, room: Size) -> Size {
             Parts::Rows { rows, .. } => Size::new(200.0, rows.height()),
             _ => Size::default(),
         },
-        WidgetKind::Icon | WidgetKind::Image => {
+        // Un carré fixe, image centrée : les textes voisins restent alignés
+        // quel que soit le symbole.
+        WidgetKind::Icon => {
+            let side = if e.look.icon.is_some() { icon_side(&e.look) } else { 0.0 };
+            Size::new(side, side)
+        }
+        WidgetKind::Image => {
             let Some(image) = v.downcast_ref::<UIImageView>().and_then(|i| i.image()) else { return Size::default() };
             // SAFETY : simple lecture.
             let s = unsafe { image.size() };
-            let k = if s.width > room.w && e.kind == WidgetKind::Image { room.w / s.width } else { 1.0 };
+            let k = if s.width > room.w { room.w / s.width } else { 1.0 };
             Size::new(s.width * k, s.height * k)
         }
         WidgetKind::InfoBar => {
@@ -518,7 +528,7 @@ pub fn refresh(e: &Entry, id: WidgetId) {
         }
         WidgetKind::Icon => {
             let Some(i) = e.view.downcast_ref::<UIImageView>() else { return };
-            i.setImage(l.icon.and_then(|k| icon(k, l.icon_size.unwrap_or(20) as f64)).as_deref());
+            i.setImage(l.icon.and_then(|k| style::boxed_icon(k, icon_side(l))).as_deref());
             style::tint(i, &toned(Tone::Neutral));
         }
         WidgetKind::ProgressBar => style::tint(&e.view, &toned(Tone::Accent)),

@@ -59,8 +59,6 @@ le contenu soit assez haut.
 | Android (ubuntu-24.04) | bibliothèque et APK de démonstration | `CarnetTest`, de bout en bout | dans une JVM (Robolectric), **bloquante** |
 | iOS (macos-15) | iPhone et simulateur | capture de Carnet | UIKit dans le simulateur, **bloquante** |
 
-Les tâches Android et iOS n'ont pas encore tourné sur GitHub.
-
 Les rapports de conformité sont publiés comme artefacts de chaque exécution
 et affichés dans le journal. Les tests `conformite` n'utilisent pas le
 harnais de test (`harness = false`) : AppKit exige le thread principal.
@@ -73,7 +71,7 @@ harnais de test (`harness = false`) : AppKit exige le thread principal.
 | WinUI 3 | `Conformance` | suite commune en CI Windows : 15 réussis, 3 sautés (`WidgetBounds` pas encore fourni ; écran et clavier virtuel sans objet) |
 | AppKit | `Conformance` | suite commune en CI macOS : 15 réussis, 3 sautés (les mêmes) |
 | Android | `Starts` | `demos/carnet` parcourue à la main dans un émulateur Android 11 ; suite commune 18/18, mais dans une JVM sur le framework Android 15 ; aucun téléphone ([android.md](android.md)) |
-| UIKit | `Compiles` | types vérifiés, jamais exécuté ([ios.md](ios.md)) |
+| UIKit | `Starts` | suite commune en CI, simulateur d'iPhone : 18/18 ; Carnet démarre, pas encore parcourue à la main ; aucun iPhone ([ios.md](ios.md)) |
 
 `RealHardware` (dernier niveau) attend des essais sur les machines et
 versions du système annoncées.
