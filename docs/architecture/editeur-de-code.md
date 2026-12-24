@@ -46,11 +46,29 @@ Exemple complet : `cargo run -p nativeui --example editeur`.
 | Diagnostics, annotations | ✅ soulignés, repères dans la marge, texte en fin de ligne ; ils suivent les modifications |
 | Numéros de ligne, défilement, grands textes | ✅ l'analyse d'un saut lointain est étalée sur plusieurs dessins (20 000 lignes au plus chacun) |
 | Thèmes syntaxiques | ✅ `EditorTheme`, clair et sombre selon le système par défaut |
+| Recherche, remplacement | ✅ casse, mots entiers, occurrences surlignées et tenues à jour à la frappe, remplacement une à une ou en une seule étape d'annulation. Une occurrence tient sur une ligne ; pas d'expressions régulières |
+| Repli de blocs | ✅ d'après le retrait, donc pour tout langage ; repères dans la marge, blocs imbriqués. Modifier l'intérieur d'un bloc replié (annulation, remplacement) le déplie |
 | Navigation clavier avancée | ✅ conventions PC et Mac (`KeyProfile`) |
 
-Pas encore là : repli de blocs, recherche, retour à la ligne automatique,
+Pas encore là : retour à la ligne automatique,
 contenu exposé aux lecteurs d'écran (la surface a un rôle et un nom, pas son
 texte).
+
+## Recherche
+
+Le moteur trouve, surligne et remplace ; la barre de recherche appartient à
+l'application, qui la dessine avec ses propres widgets. Ctrl+F émet
+`find_requested`.
+
+```rust
+editor.update(|e| {
+    e.set_search(Some(SearchQuery::new("total")));
+    e.find_from_caret();       // pendant la frappe ; ensuite find_next, find_previous
+    e.replace_match("somme");  // l'occurrence sélectionnée, puis la suivante
+});
+```
+
+L'exemple `editeur` contient une barre complète.
 
 ## Raccourcis
 
@@ -63,6 +81,9 @@ texte).
 | Dupliquer / supprimer la ligne | Ctrl+Maj+D / Ctrl+Maj+K | ⇧⌘D / ⇧⌘K |
 | Déplacer la ligne | Alt+↑/↓ | ⌥↑/↓ |
 | Curseur au-dessus / en dessous | Ctrl+Alt+↑/↓ | ⌥⌘↑/↓ |
+| Rechercher | Ctrl+F | ⌘F |
+| Occurrence trouvée suivante / précédente | F3 / Maj+F3 | ⌘G / ⇧⌘G ou F3 |
+| Replier / déplier le bloc | Ctrl+- / Ctrl+= (ou Ctrl++) | ⌘- / ⌘= |
 | Commenter | Ctrl+/ | ⌘/ |
 
 ## Coloration

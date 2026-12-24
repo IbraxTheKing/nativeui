@@ -51,6 +51,16 @@ pub enum Command {
     MoveLinesUp,
     MoveLinesDown,
     ToggleLineComment,
+    /// Ouvre la recherche : traitée par la vue, l'application la dessine.
+    Find,
+    /// Occurrence suivante ou précédente de la recherche en cours.
+    FindNext,
+    FindPrevious,
+    /// Replie le bloc du curseur, ou celui qui l'entoure.
+    Fold,
+    Unfold,
+    FoldAll,
+    UnfoldAll,
 }
 
 /// Conventions clavier. Une donnée, pas une dépendance à l'OS : la vue la
@@ -102,6 +112,7 @@ impl Command {
             (Key::Enter, false, false) => Some(Newline),
             (Key::Tab, false, false) => Some(if shift { Outdent } else { Indent }),
             (Key::Escape, false, false) => Some(SingleCaret),
+            (Key::F(3), false, false) => Some(if shift { FindPrevious } else { FindNext }),
             (Key::Char(c), true, false) => match (c.to_ascii_lowercase(), shift) {
                 ('a', false) => Some(SelectAll),
                 ('c', false) => Some(Copy),
@@ -113,6 +124,11 @@ impl Command {
                 ('d', false) => Some(SelectNextOccurrence),
                 ('d', true) => Some(DuplicateLines),
                 ('k', true) => Some(DeleteLines),
+                ('f', false) => Some(Find),
+                ('g', _) if mac => Some(if shift { FindPrevious } else { FindNext }),
+                ('-', false) => Some(Fold),
+                // « + » demande Maj sur plusieurs dispositions (QWERTY).
+                ('=', false) | ('+', _) => Some(Unfold),
                 // « / » demande Maj sur plusieurs dispositions (AZERTY).
                 ('/', _) => Some(ToggleLineComment),
                 _ => None,
@@ -128,6 +144,7 @@ impl Command {
             Key::Left, Key::Right, Key::Up, Key::Down, Key::Home, Key::End, Key::Backspace, Key::Delete,
             Key::Char('a'), Key::Char('c'), Key::Char('x'), Key::Char('v'), Key::Char('z'), Key::Char('y'),
             Key::Char('d'), Key::Char('k'), Key::Char('/'),
+            Key::Char('f'), Key::Char('g'), Key::Char('-'), Key::Char('='), Key::Char('+'),
         ];
         let mut out = Vec::new();
         for key in keys {
