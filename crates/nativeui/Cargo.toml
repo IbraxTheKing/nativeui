@@ -23,6 +23,9 @@ android-hote = ["dep:nativeui-backend-android"]
 [target.'cfg(target_os = "android")'.dependencies]
 nativeui-backend-android.workspace = true
 
+[target.'cfg(target_os = "ios")'.dependencies]
+nativeui-backend-uikit.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 nativeui-backend-gtk.workspace = true
 

@@ -11,11 +11,12 @@
 //! | [`winui`] | Windows | `IInspectable` de l'élément ou de la fenêtre XAML, `HWND` |
 //! | [`appkit`] | macOS | `Retained<NSView>`, `Retained<NSWindow>` (crates `objc2*` réexportées) |
 //! | [`android`] | Android | `JObject` de l'activité ou de la vue, le temps d'un appel (crate `jni` réexportée) |
+//! | [`uikit`] | iOS | `Retained<UIView>`, `Retained<UIWindow>`, `Retained<UIViewController>` (crates `objc2*` réexportées) |
 //!
 //! Garanties :
 //!
 //! - **thread** : uniquement sur le thread UI, comme tout NativeUI (les
-//!   objets GTK et AppKit ne sont pas `Send`) ;
+//!   objets GTK, AppKit et UIKit ne sont pas `Send`) ;
 //! - **durée de vie** : les objets rendus sont des références comptées
 //!   (GObject, COM, Objective-C), jamais des pointeurs nus ; ils restent
 //!   valides en mémoire, mais NativeUI peut les retirer ou les détruire avec
@@ -164,6 +165,36 @@ pub mod android {
     pub fn with_view<R>(w: &dyn Widget, f: impl FnOnce(&mut JNIEnv, &JObject) -> JniResult<R>) -> PlatformResult<R> {
         let id = w.widget_id();
         super::with_backend("native::android::with_view", |b: &AndroidBackend| flat(b.with_view(id, f)).transpose())?
+    }
+}
+
+/// iOS : objets UIKit.
+#[cfg(target_os = "ios")]
+pub mod uikit {
+    pub use nativeui_backend_uikit::{objc2, objc2_foundation, objc2_ui_kit};
+    use nativeui_backend_uikit::UiKitBackend;
+    use nativeui_platform::PlatformResult;
+    use objc2::rc::Retained;
+    use objc2_ui_kit::{UIView, UIViewController, UIWindow};
+
+    use crate::widget::Widget;
+
+    /// Vue insérée chez le parent.
+    pub fn view(w: &dyn Widget) -> PlatformResult<Retained<UIView>> {
+        let id = w.widget_id();
+        super::with_backend("native::uikit::view", |b: &UiKitBackend| b.view(id))
+    }
+
+    /// `UIWindow` d'une `MainWindow`.
+    pub fn window(w: &crate::MainWindow) -> PlatformResult<Retained<UIWindow>> {
+        let id = w.widget_id();
+        super::with_backend("native::uikit::window", |b: &UiKitBackend| b.window(Some(id)))
+    }
+
+    /// Contrôleur au premier plan, d'où présenter un écran du système
+    /// (partage, appareil photo…).
+    pub fn top_controller() -> PlatformResult<Retained<UIViewController>> {
+        super::with_backend("native::uikit::top_controller", |b: &UiKitBackend| b.top_controller())
     }
 }
 

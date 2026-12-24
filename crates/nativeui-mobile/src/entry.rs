@@ -21,14 +21,17 @@
 //! appelée **plusieurs fois** dans le même processus : Android garde le
 //! processus quand il détruit l'activité.
 
-/// Lance l'application depuis un `main` (desktop, iOS).
+/// Lance l'application depuis un `main` (desktop, iOS). Sur iOS, ne rend
+/// jamais la main.
 pub fn launch(app: fn()) {
     #[cfg(any(target_os = "android", feature = "android-hote"))]
     {
         let _ = app;
         panic!("NativeUI : sur Android, l'activité lance l'application (nativeui_mobile::entry_point!)");
     }
-    #[cfg(not(any(target_os = "android", feature = "android-hote")))]
+    #[cfg(all(target_os = "ios", not(feature = "android-hote")))]
+    nativeui_backend_uikit::launch(app);
+    #[cfg(not(any(target_os = "android", target_os = "ios", feature = "android-hote")))]
     app();
 }
 

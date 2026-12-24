@@ -200,6 +200,14 @@ fn default_backend() -> Rc<dyn Backend> {
     }
 }
 
+#[cfg(all(target_os = "ios", not(feature = "android-hote")))]
+fn default_backend() -> Rc<dyn Backend> {
+    match nativeui_backend_uikit::UiKitBackend::new() {
+        Ok(b) => b,
+        Err(e) => panic!("NativeUI : {e}"),
+    }
+}
+
 #[cfg(all(windows, not(feature = "android-hote")))]
 fn default_backend() -> Rc<dyn Backend> {
     match nativeui_backend_winui::WinUiBackend::new() {
@@ -208,7 +216,7 @@ fn default_backend() -> Rc<dyn Backend> {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", windows, target_os = "android", feature = "android-hote")))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows, target_os = "android", target_os = "ios", feature = "android-hote")))]
 fn default_backend() -> Rc<dyn Backend> {
     panic!(
         "NativeUI : le backend natif de cette plateforme n'est pas encore disponible \
