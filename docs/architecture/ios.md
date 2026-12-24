@@ -1,0 +1,74 @@
+# Backend iOS et iPadOS
+
+`nativeui-backend-uikit` : composants UIKit, iOS 17 ou plus récent, par les
+crates `objc2`. Aucun fichier Swift ni Objective-C. Contrat commun :
+[mobile.md](mobile.md).
+
+**État : `Compiles`.** Les types sont vérifiés pour l'iPhone et pour le
+simulateur, et le calcul de mise en page est testé sur desktop. Le backend n'a
+**jamais été exécuté** : il faut un Mac avec Xcode. Premier essai à faire :
+
+```sh
+rustup target add aarch64-apple-ios-sim
+NATIVEUI_CONFORMANCE=1 cargo test -p nativeui-backend-uikit --target aarch64-apple-ios-sim --test conformite
+cargo run -p carnet --target aarch64-apple-ios-sim
+```
+
+`tools/ios/simulateur.sh`, appelé par cargo, met le programme dans une
+application, démarre un iPhone simulé au besoin, installe et lance.
+
+## Organisation
+
+| Fichier (`src/uikit/`) | Rôle |
+|---|---|
+| `app.rs` | `launch`, délégués d'application et de scène, clavier |
+| `mod.rs` | état du backend, événements différés, pose des vues |
+| `window.rs` | fenêtre, barre de navigation, volet, dialogue, bulle |
+| `widgets.rs`, `props.rs`, `rows.rs` | création, propriétés, listes et arborescences |
+| `canvas.rs`, `keys.rs` | surface de dessin, contacts bruts, clavier physique |
+| `services.rs` | services du système, permissions |
+| `../layout.rs` | mise en page, en Rust pur |
+
+**Mise en page.** Auto Layout ne sait pas exprimer simplement les règles de
+NativeUI (expansion, texte qui dépend de la largeur, colonnes partagées).
+`layout.rs` calcule les cadres ; UIKit ne donne que la taille naturelle de
+chaque contrôle (`sizeThatFits`).
+
+**Boucle.** `UIApplicationMain` ne rend jamais la main.
+`nativeui_mobile::launch(app)` le lance, et `app` est appelée quand la scène
+est prête. `Application::exec` rend alors la main tout de suite.
+
+**Scènes.** iOS peut détruire la scène d'une application en arrière-plan et en
+recréer une : les fenêtres y sont rattachées, l'application n'est pas rappelée.
+
+## Correspondances
+
+| NativeUI | UIKit |
+|---|---|
+| Fenêtre | `UIWindow` + `UINavigationController` (titre, retour, actions, recherche) |
+| Barre latérale | volet ; permanente à partir de 840 points |
+| Barre de menus | bouton « … » de la barre, raccourcis `UIKeyCommand` |
+| Dialogue | feuille ; ses boutons dans la barre |
+| Bouton | `UIButtonConfiguration` ; Liquid Glass à partir d'iOS 26 |
+| Case à cocher | bouton à symbole : iOS n'a pas de case |
+| Liste déroulante | menu natif |
+| `PopupMenu` demandé par le code | feuille d'actions : UIKit n'ouvre un menu que sous le doigt |
+
+## Dans un projet Xcode
+
+Compiler le binaire avec `cargo build --release --target aarch64-apple-ios`
+dans une phase de script, et le copier comme exécutable de l'application.
+L'`Info.plist` doit contenir `UIApplicationSceneManifest` et une phrase
+d'explication par autorisation demandée : modèle dans `tools/ios/Info.plist`.
+La signature et l'envoi à l'App Store restent l'affaire de Xcode.
+
+## Limites
+
+| Sujet | État |
+|---|---|
+| Composition IME dans un `Canvas` | texte validé seulement (`UIKeyInput`) ; `UITextInput` reste à écrire |
+| Dialogues de fichiers | ouverture d'une copie ; ni dossier ni enregistrement |
+| `Application::quit` | sans effet : Apple refuse qu'une application se ferme elle-même |
+| `DatePicker` | montre toujours une date, même quand la valeur est `None` |
+| Plusieurs scènes (iPad) | une seule |
+| Corbeille, dépôt de fichiers | `Unsupported` |

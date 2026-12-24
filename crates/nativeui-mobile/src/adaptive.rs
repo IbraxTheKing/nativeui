@@ -5,13 +5,13 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use nativeui::{
-    Align, GridLayout, HBoxLayout, Icon, Label, Separator, Signal, StackTransition, StackedWidget, StandardIcon, TextStyle, Tone,
+    Align, GridLayout, HBoxLayout, Icon, Label, MainWindow, Separator, Signal, StackTransition, StackedWidget, StandardIcon, TextStyle, Tone,
     VBoxLayout, Widget, WidgetExt, WidgetId,
 };
 use nativeui_core::Context;
-use nativeui_platform::{AccessibleRole, AccessibleState};
+use nativeui_platform::{AccessibleRole, AccessibleState, Platform};
 
-use crate::{ScreenInfo, SizeClass};
+use crate::{Navigator, ScreenInfo, SizeClass};
 
 /// L'état vit autant que le widget, même si l'application n'en garde pas
 /// la poignée.
@@ -64,6 +64,8 @@ struct TabsState {
     rail: VBoxLayout,
     /// Pour chaque onglet, son bouton dans la barre du bas et sur le côté.
     buttons: RefCell<Vec<[TabButton; 2]>>,
+    /// Pile d'écrans de chaque onglet qui en a une.
+    navigators: RefCell<Vec<Option<Navigator>>>,
     current: Cell<Option<usize>>,
     changed: Signal<usize>,
 }
@@ -86,11 +88,19 @@ impl TabsState {
         self.pages.set_current_index(index);
         self.changed.emit(&index);
     }
+
+    fn navigator(&self) -> Option<Navigator> {
+        self.navigators.borrow().get(self.current.get()?)?.clone()
+    }
+
+    fn can_go_back(&self) -> bool {
+        self.navigator().is_some_and(|n| n.can_go_back())
+    }
 }
 
 /// Destinations principales d'une application (deux à cinq) : barre en bas en
-/// `Compact`, colonne sur le côté au-delà. Chaque page garde son état ; ce
-/// peut être un [`Navigator`](crate::Navigator), un par onglet.
+/// `Compact`, colonne sur le côté au-delà. Chaque page garde son état ;
+/// [`add_navigator`](Self::add_navigator) donne une pile d'écrans à un onglet.
 #[derive(Clone)]
 pub struct AdaptiveTabs {
     state: Rc<TabsState>,
@@ -130,6 +140,7 @@ impl AdaptiveTabs {
             side,
             rail,
             buttons: RefCell::default(),
+            navigators: RefCell::default(),
             current: Cell::new(None),
             changed: Signal::new(),
         });
@@ -165,10 +176,52 @@ impl AdaptiveTabs {
         self.state.bar.add_widget(&pair[0].root);
         self.state.rail.add_widget(&pair[1].root);
         self.state.buttons.borrow_mut().push(pair);
+        self.state.navigators.borrow_mut().push(None);
         if index == 0 {
             self.state.select(0);
         }
         index
+    }
+
+    /// Ajoute une destination qui a sa propre pile d'écrans.
+    pub fn add_navigator(&self, title: &str, icon: StandardIcon, nav: &Navigator) -> usize {
+        let index = self.add_tab(title, icon, nav);
+        self.state.navigators.borrow_mut()[index] = Some(nav.clone());
+        index
+    }
+
+    /// Relie le retour du système à l'onglet **affiché** : sa pile d'abord,
+    /// puis le premier onglet, puis la sortie sous Android. À appeler une
+    /// fois les onglets ajoutés, à la place de
+    /// [`Navigator::handle_back`](crate::Navigator::handle_back), qui ne
+    /// connaît qu'une pile.
+    pub fn handle_back(&self, window: &MainWindow) {
+        let weak = Rc::downgrade(&self.state);
+        window.back_requested().connect(move |_| {
+            let Some(s) = weak.upgrade() else { return };
+            let c = Context::current();
+            if s.navigator().is_some_and(|n| n.back()) || c.capabilities().platform != Platform::Android {
+                return;
+            }
+            if s.current.get() == Some(0) {
+                c.quit();
+            } else {
+                s.select(0);
+            }
+        });
+        let weak = Rc::downgrade(&self.state);
+        let w = window.clone();
+        let refresh = Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                w.set_back_enabled(s.can_go_back());
+            }
+        });
+        refresh();
+        for n in self.state.navigators.borrow().iter().flatten() {
+            let r = refresh.clone();
+            n.changed().connect(move |_| r());
+        }
+        self.state.changed.connect(move |_| refresh());
     }
 
     pub fn set_current(&self, index: usize) {

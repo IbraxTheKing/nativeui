@@ -13,9 +13,9 @@ pub enum Platform {
     Linux,
     Windows,
     MacOS,
-    /// Réservé au futur backend `nativeui-backend-android`.
+    /// `nativeui-backend-android`.
     Android,
-    /// Réservé au futur backend `nativeui-backend-uikit`.
+    /// iOS et iPadOS : `nativeui-backend-uikit`.
     IOS,
     /// Backend sans affichage (tests unitaires de la couche métier).
     Headless,

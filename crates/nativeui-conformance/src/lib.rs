@@ -273,6 +273,26 @@ pub fn run(backend: Rc<dyn Backend>) -> Report {
     runner.report()
 }
 
+/// Comme [`run`], pour un backend dont le système tient la boucle
+/// ([`Backend::has_external_loop`]) : rend la main tout de suite et appelle
+/// `done` quand la suite est finie.
+pub fn start(backend: Rc<dyn Backend>, done: impl FnOnce(Report) + 'static) {
+    let runner = Runner::new(backend.clone());
+    let mut done = Some(done);
+    backend.start_timer(
+        30,
+        Box::new(move || {
+            let more = runner.tick();
+            if !more {
+                if let Some(done) = done.take() {
+                    done(runner.report());
+                }
+            }
+            more
+        }),
+    );
+}
+
 const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Box(Orientation::Vertical),
     WidgetKind::Box(Orientation::Horizontal),
@@ -366,7 +386,14 @@ fn cases() -> Vec<Case> {
             if caps.validation >= Validation::CoreFeatures && !missing.is_empty() {
                 return Poll::Done(Outcome::Failed(format!("validation {:?} déclarée mais capacités du cœur absentes : {missing:?}", caps.validation)));
             }
-            let expected = if cfg!(target_os = "linux") {
+            let expected = if s.backend.has_external_loop() {
+                // Un backend mobile peut tourner hors de son système (Android
+                // sur la JVM du poste, simulateur iOS).
+                if !caps.platform.is_mobile() {
+                    return Poll::Done(Outcome::Failed(format!("boucle externe déclarée par {:?}, qui n'est pas une plateforme mobile", caps.platform)));
+                }
+                None
+            } else if cfg!(target_os = "linux") {
                 Some(Platform::Linux)
             } else if cfg!(windows) {
                 Some(Platform::Windows)

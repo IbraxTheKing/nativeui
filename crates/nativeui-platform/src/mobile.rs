@@ -54,14 +54,16 @@ pub enum OrientationLock {
 /// mise en page intermédiaire se verrait.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct ScreenMetrics {
-    /// Taille de la fenêtre, bords compris, en pixels logiques.
+    /// Place offerte au **contenu** de la fenêtre, en pixels logiques : sans
+    /// la barre de titre native, zones sûres comprises.
     pub width: f32,
     pub height: f32,
     pub orientation: ScreenOrientation,
     /// Encoche, coins arrondis, barres du système : rien d'important ni
-    /// d'interactif ne doit s'y trouver. Sans le clavier.
+    /// d'interactif ne doit s'y trouver. Seulement ce qui recouvre le contenu :
+    /// une barre de titre native absorbe la zone du haut. Sans le clavier.
     pub safe_area: Insets,
-    /// Hauteur de la fenêtre couverte par le clavier virtuel, depuis le bas
+    /// Hauteur du contenu couverte par le clavier virtuel, depuis le bas
     /// (0 : caché). Peut recouvrir `safe_area.bottom` : ne pas additionner.
     pub keyboard: f32,
 }

@@ -720,7 +720,9 @@ impl Context {
             }),
         );
         self.inner.backend.run();
-        self.dispatch(UiEvent::Lifecycle(LifecycleEvent::ApplicationClosing));
+        if !self.inner.backend.has_external_loop() {
+            self.dispatch(UiEvent::Lifecycle(LifecycleEvent::ApplicationClosing));
+        }
     }
 
     pub fn quit(&self) {

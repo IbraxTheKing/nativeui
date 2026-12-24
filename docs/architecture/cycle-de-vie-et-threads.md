@@ -2,7 +2,7 @@
 
 Contrat entre le Core (`nativeui-core`), la couche Platform
 (`nativeui-platform`) et les backends, fixé en phase 1 (fiche d'évolution,
-§ 2, 5 et 11). Tout backend, présent ou futur (Android, UIKit), doit le
+§ 2, 5 et 11). Tout backend, y compris Android et UIKit, doit le
 respecter.
 
 ## Threads
@@ -31,6 +31,12 @@ respecter.
    n'est jamais appelé.
 7. **Minuteurs** : `start_timer` exécute son callback sur le thread UI ;
    un intervalle de 0 ms signifie « au prochain tour de boucle ».
+
+8. **Boucle tenue par le système** (Android, iOS). `has_external_loop()` vaut
+   `true` : l'application est appelée **depuis** la boucle, `exec()` rend la
+   main tout de suite, `ApplicationStarted` arrive au tour suivant et le
+   backend émet lui-même `ApplicationClosing`. Android peut appeler la
+   fonction de l'application plusieurs fois dans le même processus.
 
 > Limite connue (phase 2) : les canaux actuels sont non bornés
 > (`std::sync::mpsc::channel`). Les canaux bornés, « dernière valeur » et

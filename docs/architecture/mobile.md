@@ -1,9 +1,13 @@
-# Préparation mobile
+# Couche mobile
 
 Phase 5 de la [fiche d'évolution](fiche-evolution.md) (§ 9). Elle fixe ce que
-NativeUI attend d'Android et d'iOS, et fournit ce qui leur est commun. Il n'y a
-**pas encore de backend mobile** : ils viennent en phase 6. Rien ici n'a tourné
-sur un appareil.
+NativeUI attend d'Android et d'iOS, et fournit ce qui leur est commun. Les deux
+backends (phase 6) sont décrits dans [android.md](android.md) et
+[ios.md](ios.md). Android a tourné
+dans un émulateur, iOS jamais ; aucun appareil réel n'a encore servi.
+
+`demos/carnet` montre le tout : une application, le même code sur Android, iOS
+et desktop (`cargo run -p carnet`).
 
 ```text
 application
@@ -14,7 +18,7 @@ nativeui · nativeui-core   widgets, signaux, modèles (inchangés)
    │
 nativeui-platform          contrat : ScreenMetrics, TouchEvent, Permission…
    │
-backend-android (phase 6) │ backend-uikit (phase 6) │ backends desktop (aperçu)
+backend-android │ backend-uikit │ backends desktop (aperçu)
 ```
 
 Un backend desktop ne déclare aucune de ces capacités et n'a rien à
@@ -52,9 +56,8 @@ Règles communes :
 1. **Thread.** Les garanties de
    [cycle-de-vie-et-threads.md](cycle-de-vie-et-threads.md) valent telles
    quelles. Le thread UI est le *main looper* sous Android, le thread principal
-   sous iOS. Sous Android, `Backend::run` ne bloque pas une boucle à lui : le
-   système en tient déjà une. C'est le point du contrat à trancher en premier
-   en phase 6.
+   sous iOS. Le système tient déjà la boucle :
+   `Backend::has_external_loop()` vaut `true` et `run` rend la main.
 2. **Unités.** Pixels logiques partout : dp sous Android, points sous iOS.
 3. **`ScreenMetrics.keyboard` recouvre `safe_area.bottom`**, il ne s'y ajoute
    pas ; `ScreenMetrics::insets()` fait le bon calcul.
@@ -67,6 +70,20 @@ Règles communes :
 `RecordingBackend` avec `presets::android16()` ou `presets::ios26()` simule ces
 capacités : les tests de `nativeui-mobile` s'en servent. La suite de conformité
 vérifie déjà que chaque service refuse explicitement ce qu'il ne déclare pas.
+
+## Point d'entrée
+
+Une même fonction sert partout. Android l'appelle par JNI, iOS une fois
+`UIApplicationMain` lancé, un desktop directement.
+
+```rust
+// src/lib.rs, crate-type = ["cdylib", "rlib"]
+pub fn app() { /* Application, MainWindow… */ app.exec(); }
+nativeui_mobile::entry_point!(app);
+
+// src/main.rs : desktop et iOS
+fn main() { nativeui_mobile::launch(notes::app) }
+```
 
 ## Navigation
 
@@ -97,8 +114,8 @@ app.lifecycle().connect(move |e| {
   reçoit aussi `LifecycleEvent::ViewVisible`.
 - Un écran recouvert garde son état. Un écran fermé est détruit une fois la
   transition passée.
-- Au premier écran, le retour émet `exit_requested` : quitter sous Android,
-  ne rien faire sous iOS.
+- Au premier écran, le retour quitte sous Android et ne fait rien ailleurs ;
+  `exit_requested` est émis dans tous les cas.
 
 ## Gestes
 
@@ -117,8 +134,9 @@ double), appui long, glissement, balayage, pincement. Les seuils sont dans
 
 ```rust
 let tabs = AdaptiveTabs::new(&info);
-tabs.add_tab("Notes", StandardIcon::Document, &nav_notes);   // un Navigator par onglet
+tabs.add_navigator("Notes", StandardIcon::Document, &nav_notes);   // sa propre pile
 tabs.add_tab("Réglages", StandardIcon::Settings, &reglages);
+tabs.handle_back(&window);   // le retour agit sur l'onglet affiché
 
 let ld = ListDetail::new(&info, &liste, &detail);
 Screen::new("Notes", &ld).on_back({ let ld = ld.clone(); move || ld.back() });

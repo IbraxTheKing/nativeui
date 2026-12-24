@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use nativeui::{MainWindow, Signal, StackTransition, StackedWidget, Timer, Widget, WidgetId};
 use nativeui_core::Context;
-use nativeui_platform::{LifecycleEvent, UiEvent};
+use nativeui_platform::{LifecycleEvent, Platform, UiEvent};
 
 type Callback = Rc<dyn Fn()>;
 type BackGuard = Rc<dyn Fn() -> bool>;
@@ -255,13 +255,24 @@ impl Navigator {
 
     /// Relie le retour du système : bouton ou geste Android, balayage depuis
     /// le bord sous iOS, bouton de la barre de titre sur desktop.
+    ///
+    /// Au premier écran, le retour quitte l'application sous Android (après
+    /// [`exit_requested`](Self::exit_requested)), sauf si l'écran
+    /// l'intercepte ; ailleurs, il ne fait rien.
     pub fn handle_back(&self, window: &MainWindow) {
         let nav = Rc::downgrade(&self.state);
         window.back_requested().connect(move |_| {
             if let Some(state) = nav.upgrade() {
-                Navigator { state }.back();
+                let c = Context::current();
+                if !(Navigator { state }).back() && c.capabilities().platform == Platform::Android {
+                    c.quit();
+                }
             }
         });
+        // Bouton Retour de la fenêtre : visible quand il mène quelque part.
+        window.set_back_enabled(self.can_go_back());
+        let w = window.clone();
+        self.changed().connect(move |depth| w.set_back_enabled(*depth > 1));
     }
 
     /// Nombre d'écrans empilés.

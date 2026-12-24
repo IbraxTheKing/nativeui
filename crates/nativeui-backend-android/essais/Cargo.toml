@@ -1,0 +1,15 @@
+# Bibliothèque chargée par les tests Java : voir LISEZMOI.md.
+[package]
+name = "essais-android"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nativeui-backend-android = { path = ".." }
+nativeui-conformance = { path = "../../nativeui-conformance" }
+
+[workspace]
