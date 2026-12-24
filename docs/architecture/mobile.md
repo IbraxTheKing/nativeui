@@ -4,7 +4,8 @@ Phase 5 de la [fiche d'évolution](fiche-evolution.md) (§ 9). Elle fixe ce que
 NativeUI attend d'Android et d'iOS, et fournit ce qui leur est commun. Les deux
 backends (phase 6) sont décrits dans [android.md](android.md) et
 [ios.md](ios.md). Android a tourné
-dans un émulateur, iOS jamais ; aucun appareil réel n'a encore servi.
+dans un émulateur, iOS dans le simulateur ; aucun appareil réel n'a encore
+servi.
 
 `demos/carnet` montre le tout : une application, le même code sur Android, iOS
 et desktop (`cargo run -p carnet`).
