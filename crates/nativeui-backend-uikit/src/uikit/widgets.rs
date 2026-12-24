@@ -6,7 +6,7 @@ use std::rc::Rc;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2::{MainThreadMarker, MainThreadOnly};
+use objc2::{sel, MainThreadMarker, MainThreadOnly};
 use objc2_core_foundation::{CGAffineTransform, CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSCalendar, NSCalendarUnit, NSString};
 use objc2_ui_kit::*;
@@ -360,15 +360,15 @@ pub fn framed(e: &Entry, on: bool) -> bool {
 }
 
 pub fn keyboard(f: &UITextField, kind: WidgetKind, hint: KeyboardHint) {
-    f.setKeyboardType(match hint.input {
+    let input = match hint.input {
         KeyboardInput::Number => UIKeyboardType::NumberPad,
         KeyboardInput::Decimal => UIKeyboardType::NumbersAndPunctuation,
         KeyboardInput::Phone => UIKeyboardType::PhonePad,
         KeyboardInput::Email => UIKeyboardType::EmailAddress,
         KeyboardInput::Url => UIKeyboardType::URL,
         _ => UIKeyboardType::Default,
-    });
-    f.setReturnKeyType(match hint.return_key {
+    };
+    let return_key = match hint.return_key {
         ReturnKey::Done => UIReturnKeyType::Done,
         ReturnKey::Next => UIReturnKeyType::Next,
         ReturnKey::Go => UIReturnKeyType::Go,
@@ -376,10 +376,14 @@ pub fn keyboard(f: &UITextField, kind: WidgetKind, hint: KeyboardHint) {
         ReturnKey::Send => UIReturnKeyType::Send,
         _ if kind == WidgetKind::SearchField => UIReturnKeyType::Search,
         _ => UIReturnKeyType::Default,
-    });
+    };
     let plain = !matches!(hint.input, KeyboardInput::Email | KeyboardInput::Url);
-    f.setAutocapitalizationType(if plain { UITextAutocapitalizationType::Sentences } else { UITextAutocapitalizationType::None });
-    f.setAutocorrectionType(if plain { UITextAutocorrectionType::Default } else { UITextAutocorrectionType::No });
+    let capitals = if plain { UITextAutocapitalizationType::Sentences } else { UITextAutocapitalizationType::None };
+    let correction = if plain { UITextAutocorrectionType::Default } else { UITextAutocorrectionType::No };
+    style::input_trait(f, sel!(setKeyboardType:), input.0);
+    style::input_trait(f, sel!(setReturnKeyType:), return_key.0);
+    style::input_trait(f, sel!(setAutocapitalizationType:), capitals.0);
+    style::input_trait(f, sel!(setAutocorrectionType:), correction.0);
 }
 
 /// Vue qui prend le focus.
@@ -733,8 +737,8 @@ impl Number {
         let field = UITextField::new(mtm);
         field.setFont(Some(&style::font(TextStyle::Body)));
         field.setTextAlignment(NSTextAlignment::Center);
-        field.setKeyboardType(UIKeyboardType::NumbersAndPunctuation);
-        field.setReturnKeyType(UIReturnKeyType::Done);
+        style::input_trait(&field, sel!(setKeyboardType:), UIKeyboardType::NumbersAndPunctuation.0);
+        style::input_trait(&field, sel!(setReturnKeyType:), UIReturnKeyType::Done.0);
         frame_field(&field, true);
         let stepper = UIStepper::new(mtm);
         let stack = UIStackView::new(mtm);
