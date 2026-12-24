@@ -50,12 +50,14 @@ impl Folds {
         self.rebuild();
     }
 
-    /// Déplie tout ce qui cache `line`.
-    pub fn reveal(&mut self, line: usize) {
-        if self.is_hidden(line) {
+    /// Déplie tout ce qui cache `line`. Vrai si quelque chose a changé.
+    pub fn reveal(&mut self, line: usize) -> bool {
+        let hidden = self.is_hidden(line);
+        if hidden {
             self.list.retain(|&(h, last)| !(h < line && line <= last));
             self.rebuild();
         }
+        hidden
     }
 
     fn rebuild(&mut self) {

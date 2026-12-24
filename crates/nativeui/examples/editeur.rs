@@ -170,11 +170,20 @@ fn main() {
     editor.selection_changed().connect(move |_| s());
     editor.text_changed().connect(move |_| show());
 
+    let wrap = CheckBox::new("Retour à la ligne", false);
+    let e = editor.clone();
+    wrap.toggled().connect(move |on| e.set_soft_wrap(*on));
+    let footer = HBoxLayout::new();
+    footer.set_contents_margins(8, 0, 8, 0);
+    status.set_hexpand(true);
+    footer.add_widget(&status);
+    footer.add_widget(&wrap);
+
     let page = VBoxLayout::new();
     page.set_contents_margins(0, 0, 0, 6);
     page.add_widget(&find_bar(&editor));
     page.add_widget(&editor);
-    page.add_widget(&status);
+    page.add_widget(&footer);
     window.set_central_widget(&page);
     window.show();
     editor.set_focus();

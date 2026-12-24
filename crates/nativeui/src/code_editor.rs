@@ -303,6 +303,15 @@ impl CodeEditorView {
         });
     }
 
+    /// Coupe à l'écran les lignes plus larges que la vue. Désactivé par
+    /// défaut.
+    pub fn set_soft_wrap(&self, soft_wrap: bool) {
+        self.update(|e| {
+            let options = nativeui_editor::EditorOptions { soft_wrap, ..e.options().clone() };
+            e.set_options(options);
+        });
+    }
+
     pub fn set_diagnostics(&self, list: Vec<Diagnostic>) {
         self.update(|e| e.set_diagnostics(list));
     }
