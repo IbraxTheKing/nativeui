@@ -125,6 +125,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Le framework Android 15 (environ 500 Mo) n'est téléchargé qu'une fois.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-essais-${{ hashFiles('crates/nativeui-backend-android/essais/pom.xml') }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android, x86_64-linux-android
