@@ -338,3 +338,186 @@ fn shortcuts_differ_between_pc_and_mac() {
     assert!(captured.iter().any(|s| s.key == Key::Char('z') && s.shift));
     assert!(!captured.iter().any(|s| s.key == Key::Char('s')));
 }
+
+fn found(e: &EditorEngine) -> Vec<(usize, usize, usize)> {
+    e.matches().iter().map(|m| (m.start.line, m.start.column, m.end.column)).collect()
+}
+
+#[test]
+fn search_case_words_and_wrapping() {
+    let mut e = engine("Été, ÉTÉ\nl'été d'étés\nrien\nété");
+    e.set_search(Some(SearchQuery::new("été")));
+    assert_eq!(found(&e), [(0, 0, 5), (0, 7, 12), (1, 2, 7), (1, 10, 15), (3, 0, 5)]);
+    e.set_search(Some(SearchQuery { whole_word: true, ..SearchQuery::new("été") }));
+    assert_eq!(found(&e).len(), 4);
+    e.set_search(Some(SearchQuery { case_sensitive: true, ..SearchQuery::new("ÉTÉ") }));
+    assert_eq!(found(&e), [(0, 7, 12)]);
+
+    e.set_search(Some(SearchQuery::new("été")));
+    assert!(e.find_from_caret());
+    assert_eq!(e.current_match(), Some(0));
+    assert!(e.execute(Command::FindPrevious));
+    assert_eq!(e.current_match(), Some(4));
+    assert!(e.execute(Command::FindNext));
+    assert_eq!(e.current_match(), Some(0));
+    e.set_search(Some(SearchQuery::new("absent")));
+    assert!(!e.find_next());
+    e.set_search(Some(SearchQuery::new("")));
+    assert!(e.search().is_none());
+}
+
+#[test]
+fn matches_follow_edits() {
+    let mut e = engine("ab x\nab\nx ab ab");
+    let check = |e: &mut EditorEngine| {
+        let kept = found(e);
+        let q = e.search().cloned();
+        e.set_search(q);
+        assert_eq!(kept, found(e));
+    };
+    e.set_search(Some(SearchQuery::new("ab")));
+    carets(&mut e, &[(1, 1)]);
+    e.insert_text("\nab\n");
+    check(&mut e);
+    e.execute(Command::Backspace);
+    check(&mut e);
+    carets(&mut e, &[(0, 0), (2, 1)]);
+    e.insert_text("ab");
+    check(&mut e);
+    e.execute(Command::Undo);
+    check(&mut e);
+    e.execute(Command::Redo);
+    check(&mut e);
+    e.set_text("ab");
+    check(&mut e);
+}
+
+#[test]
+fn replace_one_then_all() {
+    let mut e = engine("un un un\nun");
+    e.set_search(Some(SearchQuery::new("un")));
+    // Rien n'est sélectionné : la première fois ne fait que trouver.
+    assert!(e.replace_match("deux"));
+    assert_eq!(e.text(), "un un un\nun");
+    assert!(e.replace_match("un deux"));
+    assert_eq!(e.text(), "un deux un un\nun");
+    assert_eq!(e.selection().range(), Range::new(p(0, 8), p(0, 10)));
+    assert_eq!(e.replace_matches("1"), 4);
+    assert_eq!(e.text(), "1 deux 1 1\n1");
+    e.execute(Command::Undo);
+    assert_eq!(e.text(), "un deux un un\nun");
+}
+
+const NESTED: &str = "fn a() {\n    if x {\n        y();\n    }\n\n    z();\n}\nfn b() {\n    w();\n}\n";
+
+#[test]
+fn folded_blocks_hide_lines() {
+    let mut e = engine(NESTED);
+    carets(&mut e, &[(2, 9)]);
+    e.execute(Command::Fold);
+    assert_eq!((e.folded_lines(), heads(&e)), (vec![1], vec![(1, 10)]));
+    // De nouveau : le bloc autour.
+    e.execute(Command::Fold);
+    assert_eq!((e.folded_lines(), heads(&e)), (vec![0, 1], vec![(0, 8)]));
+    let numbers: Vec<String> = texts(&mut e).into_iter().map(|t| t.2).filter(|t| t.parse::<usize>().is_ok()).collect();
+    assert_eq!(numbers, ["1", "7", "8", "9", "10", "11"]);
+    // Le point sous la première ligne est bien la ligne 7.
+    let (x, y) = e.point_at(p(6, 0));
+    assert_eq!((y, e.position_at(x, y)), (20.0, p(6, 0)));
+
+    // Les flèches traversent le bloc, dans les deux sens.
+    go(&mut e, Motion::Down);
+    assert_eq!(heads(&e), [(6, 1)]);
+    go(&mut e, Motion::Up);
+    assert_eq!(heads(&e), [(0, 8)]);
+    go(&mut e, Motion::Right);
+    assert_eq!(heads(&e), [(6, 0)]);
+    go(&mut e, Motion::Left);
+    assert_eq!(heads(&e), [(0, 8)]);
+
+    // Aller dans le bloc le déplie.
+    e.go_to(p(2, 0));
+    assert_eq!(e.folded_lines(), Vec::<usize>::new());
+    e.execute(Command::FoldAll);
+    assert_eq!(e.folded_lines(), [0, 1, 7]);
+    e.set_search(Some(SearchQuery::new("w()")));
+    e.find_next();
+    assert_eq!(e.folded_lines(), [0, 1]);
+    e.execute(Command::UnfoldAll);
+    assert_eq!(e.visible_lines(), 0..10);
+}
+
+#[test]
+fn folds_follow_or_open_with_edits() {
+    let mut e = engine(NESTED);
+    e.fold(7);
+    // Avant le bloc : il se décale.
+    carets(&mut e, &[(0, 0)]);
+    e.insert_text("// a\n// b\n");
+    assert_eq!(e.folded_lines(), [9]);
+    e.execute(Command::Undo);
+    assert_eq!(e.folded_lines(), [7]);
+    // Taper dans l'en-tête le laisse plié ; y effacer la fin de ligne l'ouvre.
+    carets(&mut e, &[(7, 8)]);
+    e.insert_text(" ");
+    assert_eq!(e.folded_lines(), [7]);
+    e.execute(Command::Delete);
+    assert!(e.folded_lines().is_empty());
+    assert!(e.text().contains("fn b() {     w();"));
+    // Tout sélectionner ne déplie rien, copier prend le texte caché.
+    let mut e = engine(NESTED);
+    e.execute(Command::FoldAll);
+    e.execute(Command::SelectAll);
+    assert_eq!(e.folded_lines(), [0, 1, 7]);
+    assert_eq!(e.copy().text(), NESTED);
+}
+
+#[test]
+fn fold_marker_answers_the_mouse() {
+    let mut e = engine(NESTED);
+    let x = (e.gutter_width() - 5.0) as f32;
+    e.pointer(&mouse(PointerPhase::Down, x, 30.0, 1, false));
+    assert_eq!(e.folded_lines(), [1]);
+    // Le « … » après « if x { » déplie.
+    let (end, y) = e.point_at(p(1, 10));
+    e.pointer(&mouse(PointerPhase::Down, end as f32 + 15.0, y as f32 + 5.0, 1, false));
+    assert!(e.folded_lines().is_empty());
+    // Triple clic sur un en-tête replié : tout le bloc.
+    e.fold(1);
+    e.pointer(&mouse(PointerPhase::Down, end as f32 - 20.0, y as f32 + 5.0, 3, false));
+    assert_eq!(e.selection().range(), Range::new(p(1, 0), p(3, 0)));
+    assert_eq!(e.folded_lines(), [1]);
+}
+
+/// Modifications au hasard : les blocs repliés restent dans le texte, et
+/// lignes et rangées se correspondent.
+#[test]
+fn folds_survive_random_edits() {
+    let mut e = engine(&NESTED.repeat(3));
+    let mut seed = 7u32;
+    let mut next = |n: usize| {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+        (seed >> 16) as usize % n
+    };
+    for _ in 0..3000 {
+        let lines = e.buffer().line_count();
+        match next(9) {
+            0 => e.fold(next(lines)),
+            1 => e.unfold(next(lines)),
+            2 => carets(&mut e, &[(next(lines), next(12)), (next(lines), next(12))]),
+            3 => e.insert_text("    q\n"),
+            4 => drop(e.execute(Command::Delete)),
+            5 => drop(e.execute(Command::Undo)),
+            6 => drop(e.execute(Command::MoveLinesDown)),
+            7 => go(&mut e, [Motion::Down, Motion::Up, Motion::Right, Motion::Left][next(4)]),
+            _ => drop(e.execute(Command::Redo)),
+        }
+        e.render();
+        let last = e.buffer().line_count() - 1;
+        assert!(e.folded_lines().iter().all(|l| *l < last), "{:?} / {last}", e.folded_lines());
+        for s in e.selections().to_vec() {
+            let (x, y) = e.point_at(s.head);
+            assert_eq!(e.position_at(x, y).line, s.head.line);
+        }
+    }
+}

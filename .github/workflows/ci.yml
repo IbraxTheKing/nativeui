@@ -121,10 +121,20 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      # `android-hote` compile aussi le backend du poste, GTK, sans le lancer.
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
+      # Le framework Android 15 (environ 500 Mo) n'est téléchargé qu'une fois.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-essais-${{ hashFiles('crates/nativeui-backend-android/essais/pom.xml') }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android, x86_64-linux-android
@@ -150,7 +160,8 @@ jobs:
 
   ios:
     name: iOS (simulateur)
-    runs-on: macos-latest
+    # Pas la même réserve de machines que la tâche macOS : moins d'attente.
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4

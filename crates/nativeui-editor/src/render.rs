@@ -37,13 +37,13 @@ impl EditorEngine {
         let mut ops = Vec::new();
         let (w, h) = self.viewport;
         rect(&mut ops, 0.0, 0.0, w, h, self.theme.background);
-        let lines = self.visible_lines();
-        self.render_backgrounds(&mut ops, lines.clone());
-        for line in lines.clone() {
+        let lines = &self.drawn_lines();
+        self.render_backgrounds(&mut ops, lines);
+        for &line in lines {
             self.render_text(&mut ops, line);
         }
-        self.render_diagnostics(&mut ops, lines.clone());
-        self.render_carets(&mut ops, lines.clone());
+        self.render_diagnostics(&mut ops, lines);
+        self.render_carets(&mut ops, lines);
         // Après le texte : la marge recouvre ce qui a défilé sous elle.
         self.render_gutter(&mut ops, lines);
         if let Some((top, height)) = self.scroll_thumb() {
@@ -72,21 +72,33 @@ impl EditorEngine {
         first..last
     }
 
-    fn render_backgrounds(&self, ops: &mut Vec<DrawOp>, lines: ByteRange<usize>) {
+    fn render_backgrounds(&self, ops: &mut Vec<DrawOp>, lines: &[usize]) {
         let (w, lh, cw) = (self.viewport.0, self.line_height(), self.char_width());
         let left = self.gutter_width();
         let all = self.selections.all();
         if self.options.highlight_current_line && all.iter().all(|s| s.is_empty()) {
-            for s in all.iter().filter(|s| lines.contains(&s.head.line)) {
+            for s in all.iter().filter(|s| drawn(lines, s.head.line)) {
                 rect(ops, 0.0, self.line_y(s.head.line), w, lh, self.theme.current_line);
+            }
+        }
+        let (Some(&start), Some(&end)) = (lines.first(), lines.last()) else { return };
+        // Sous la sélection : l'occurrence courante garde les deux couleurs.
+        let matches = &self.search.matches;
+        let first = matches.partition_point(|m| m.start.line < start);
+        for m in matches[first..].iter().take_while(|m| m.start.line <= end).filter(|m| drawn(lines, m.start.line)) {
+            let text = self.buffer.line(m.start.line);
+            let from = self.column_x(self.column(text, m.start.column)).max(left);
+            let to = self.column_x(self.column(text, m.end.column)).min(w);
+            if to > from {
+                rect(ops, from, self.line_y(m.start.line), to - from, lh, self.theme.search_match);
             }
         }
         let color = if self.focused { self.theme.selection } else { self.theme.inactive_selection };
         // Triées et disjointes : on saute celles d'avant la zone visible.
-        let first = all.partition_point(|s| s.range().end.line < lines.start);
-        for s in all[first..].iter().take_while(|s| s.range().start.line < lines.end).filter(|s| !s.is_empty()) {
+        let first = all.partition_point(|s| s.range().end.line < start);
+        for s in all[first..].iter().take_while(|s| s.range().start.line <= end).filter(|s| !s.is_empty()) {
             let r = s.range();
-            for line in r.start.line.max(lines.start)..(r.end.line + 1).min(lines.end) {
+            for &line in between(lines, r.start.line, r.end.line) {
                 let text = self.buffer.line(line);
                 let from = if line == r.start.line { self.column_x(self.column(text, r.start.column)) } else { left };
                 let to = if line == r.end.line {
@@ -102,7 +114,7 @@ impl EditorEngine {
             }
         }
         if let Some((a, b)) = self.matching_brackets() {
-            for p in [a, b].into_iter().filter(|p| lines.contains(&p.line)) {
+            for p in [a, b].into_iter().filter(|p| drawn(lines, p.line)) {
                 let (x, y) = self.point_at(p);
                 rect(ops, x, y, cw, lh, self.theme.bracket);
             }
@@ -160,6 +172,12 @@ impl EditorEngine {
             let (x, to) = (self.column_x(a), self.column_x(b));
             rect(ops, x, y + self.line_height() - 2.0, to - x, 1.0, self.theme.text);
         }
+        if let Some(x) = self.fold_badge_x(line).filter(|_| end < columns.end) {
+            let (cw, lh) = (self.char_width(), self.line_height());
+            rect(ops, x, y + 2.0, 3.0 * cw, lh - 4.0, self.theme.bracket);
+            self.text_op(ops, x + cw, y, "…", self.theme.text, false);
+            end += 4;
+        }
         if let Some(note) = self.annotations.get(&line).filter(|_| end < columns.end) {
             self.text_op(ops, self.column_x(end + 2), y, note.lines().next().unwrap_or(""), self.theme.annotation, true);
         }
@@ -171,17 +189,17 @@ impl EditorEngine {
         }
     }
 
-    fn render_diagnostics(&self, ops: &mut Vec<DrawOp>, lines: ByteRange<usize>) {
+    fn render_diagnostics(&self, ops: &mut Vec<DrawOp>, lines: &[usize]) {
         let (left, right) = (self.gutter_width(), self.viewport.0);
         // Du moins au plus grave : l'erreur reste au-dessus.
         let mut list: Vec<_> = self
             .diagnostics
             .iter()
-            .filter(|d| d.range.start.line < lines.end && d.range.end.line >= lines.start)
+            .filter(|d| !between(lines, d.range.start.line, d.range.end.line).is_empty())
             .collect();
         list.sort_by_key(|d| std::cmp::Reverse(d.severity));
         for d in list {
-            for line in d.range.start.line.max(lines.start)..(d.range.end.line + 1).min(lines.end) {
+            for &line in between(lines, d.range.start.line, d.range.end.line) {
                 let text = self.buffer.line(line);
                 let a = if line == d.range.start.line { d.range.start.column } else { text.len() - text.trim_start().len() };
                 let b = if line == d.range.end.line { d.range.end.column } else { text.len() };
@@ -197,12 +215,12 @@ impl EditorEngine {
         }
     }
 
-    fn render_carets(&self, ops: &mut Vec<DrawOp>, lines: ByteRange<usize>) {
+    fn render_carets(&self, ops: &mut Vec<DrawOp>, lines: &[usize]) {
         if !self.focused {
             return;
         }
         let primary = self.selections.primary_index();
-        for (i, s) in self.selections.all().iter().enumerate().filter(|(_, s)| lines.contains(&s.head.line)) {
+        for (i, s) in self.selections.all().iter().enumerate().filter(|(_, s)| drawn(lines, s.head.line)) {
             let (x, y) = if i == primary {
                 let (x, y, ..) = self.caret_rect();
                 (x, y)
@@ -213,10 +231,10 @@ impl EditorEngine {
         }
     }
 
-    fn render_gutter(&self, ops: &mut Vec<DrawOp>, lines: ByteRange<usize>) {
+    fn render_gutter(&self, ops: &mut Vec<DrawOp>, lines: &[usize]) {
         let (width, lh, cw) = (self.gutter_width(), self.line_height(), self.char_width());
         rect(ops, 0.0, 0.0, width - cw / 2.0, self.viewport.1, self.theme.background);
-        for line in lines {
+        for &line in lines {
             let y = self.line_y(line);
             if let Some(s) = self.worst(line) {
                 let size = (cw * 0.8).min(lh * 0.5);
@@ -228,6 +246,12 @@ impl EditorEngine {
                 let x = width - cw * (label.len() as f64 + 1.5);
                 let color = if active { self.theme.active_line_number } else { self.theme.line_number };
                 self.text_op(ops, x, y, &label, color, false);
+            }
+            if self.options.folding {
+                let folded = self.folds.is_folded(line);
+                if folded || self.is_foldable(line) {
+                    ops.push(chevron(width - cw, y + lh / 2.0, cw * 0.28, folded, self.theme.line_number));
+                }
             }
         }
     }
@@ -262,6 +286,28 @@ impl<'a> Kinds<'a> {
 
 fn rect(ops: &mut Vec<DrawOp>, x: f64, y: f64, width: f64, height: f64, color: Color) {
     ops.push(DrawOp::Rect { x: x as f32, y: y as f32, width: width as f32, height: height as f32, color });
+}
+
+/// `lines` est triée.
+fn drawn(lines: &[usize], line: usize) -> bool {
+    lines.binary_search(&line).is_ok()
+}
+
+/// Lignes dessinées de `first` à `last` comprises.
+fn between(lines: &[usize], first: usize, last: usize) -> &[usize] {
+    &lines[lines.partition_point(|l| *l < first)..lines.partition_point(|l| *l <= last)]
+}
+
+/// Repère de repli centré sur `(x, y)` : vers la droite, plié ; vers le bas,
+/// déplié.
+fn chevron(x: f64, y: f64, r: f64, folded: bool, color: Color) -> DrawOp {
+    let mut path = Path::new();
+    let points = if folded { [(-0.5, -1.0), (0.5, 0.0), (-0.5, 1.0)] } else { [(-1.0, -0.5), (0.0, 0.5), (1.0, -0.5)] };
+    path.move_to(x + points[0].0 * r, y + points[0].1 * r);
+    for (dx, dy) in &points[1..] {
+        path.line_to(x + dx * r, y + dy * r);
+    }
+    DrawOp::Path { path, fill: None, stroke: Some(Stroke::new(1.2, color)) }
 }
 
 fn squiggle(x: f64, to: f64, y: f64, color: Color) -> DrawOp {
