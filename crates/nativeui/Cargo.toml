@@ -12,6 +12,17 @@ nativeui-platform.workspace = true
 nativeui-core.workspace = true
 nativeui-editor.workspace = true
 
+# Seulement avec `android-hote` ; sur Android, voir plus bas.
+nativeui-backend-android = { workspace = true, optional = true }
+
+[features]
+# Backend Android sur le poste de développement, dans une JVM qui fait tourner
+# le framework Android (Robolectric) : tests seulement.
+android-hote = ["dep:nativeui-backend-android"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+nativeui-backend-android.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 nativeui-backend-gtk.workspace = true
 

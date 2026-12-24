@@ -121,7 +121,11 @@ impl Application {
     }
 
     /// Lance la boucle d'événements. Rend la main quand la dernière fenêtre
-    /// est fermée ou que [`Application::quit`] est appelée.
+    /// est fermée ou que [`Application::quit`] est appelée. Sur mobile, le
+    /// système tient la boucle : `exec` rend la main **tout de suite** et
+    /// l'interface continue de vivre. Ce que l'application garde doit donc
+    /// appartenir à ses callbacks, et la fin se traite sur
+    /// `LifecycleEvent::ApplicationClosing`, pas après `exec`.
     ///
     /// Avec `NATIVEUI_AUTO_SCREENSHOT=chemin.png`, la première fenêtre est
     /// capturée après `NATIVEUI_AUTO_SCREENSHOT_DELAY` ms (3000 par défaut)
@@ -172,7 +176,15 @@ impl Application {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "android", feature = "android-hote"))]
+fn default_backend() -> Rc<dyn Backend> {
+    match nativeui_backend_android::AndroidBackend::new() {
+        Ok(b) => b,
+        Err(e) => panic!("NativeUI : {e}"),
+    }
+}
+
+#[cfg(all(target_os = "linux", not(feature = "android-hote")))]
 fn default_backend() -> Rc<dyn Backend> {
     match nativeui_backend_gtk::GtkBackend::new() {
         Ok(b) => b,
@@ -180,7 +192,7 @@ fn default_backend() -> Rc<dyn Backend> {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(feature = "android-hote")))]
 fn default_backend() -> Rc<dyn Backend> {
     match nativeui_backend_appkit::AppKitBackend::new() {
         Ok(b) => b,
@@ -188,7 +200,7 @@ fn default_backend() -> Rc<dyn Backend> {
     }
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, not(feature = "android-hote")))]
 fn default_backend() -> Rc<dyn Backend> {
     match nativeui_backend_winui::WinUiBackend::new() {
         Ok(b) => b,
@@ -196,7 +208,7 @@ fn default_backend() -> Rc<dyn Backend> {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows, target_os = "android", feature = "android-hote")))]
 fn default_backend() -> Rc<dyn Backend> {
     panic!(
         "NativeUI : le backend natif de cette plateforme n'est pas encore disponible \

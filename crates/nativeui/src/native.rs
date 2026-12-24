@@ -10,6 +10,7 @@
 //! | [`gtk`] | Linux | `gtk::Widget`, `adw::Window` (crates `gtk`/`adw` réexportées) |
 //! | [`winui`] | Windows | `IInspectable` de l'élément ou de la fenêtre XAML, `HWND` |
 //! | [`appkit`] | macOS | `Retained<NSView>`, `Retained<NSWindow>` (crates `objc2*` réexportées) |
+//! | [`android`] | Android | `JObject` de l'activité ou de la vue, le temps d'un appel (crate `jni` réexportée) |
 //!
 //! Garanties :
 //!
@@ -135,6 +136,34 @@ pub mod appkit {
     pub fn window(w: &crate::MainWindow) -> PlatformResult<Retained<NSWindow>> {
         let id = w.widget_id();
         super::with_backend("native::appkit::window", |b: &AppKitBackend| b.native_window(id))
+    }
+}
+
+/// Android : activité et vues, par JNI.
+#[cfg(any(target_os = "android", feature = "android-hote"))]
+pub mod android {
+    pub use nativeui_backend_android::jni;
+    use jni::{errors::Result as JniResult, objects::JObject, JNIEnv};
+    use nativeui_backend_android::AndroidBackend;
+    use nativeui_platform::{PlatformError, PlatformResult};
+
+    use crate::widget::Widget;
+
+    fn flat<R>(r: JniResult<R>) -> PlatformResult<R> {
+        r.map_err(|e| PlatformError::Failed(format!("JNI : {e}")))
+    }
+
+    /// Appelle `f` avec l'`android.app.Activity` de l'application. Les
+    /// références JNI sont locales : en garder une demande un `GlobalRef`.
+    pub fn with_activity<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> JniResult<R>) -> PlatformResult<R> {
+        super::with_backend("native::android::with_activity", |b: &AndroidBackend| Some(flat(b.with_activity(f))))?
+    }
+
+    /// Appelle `f` avec l'`android.view.View` d'un widget. La vue est
+    /// **remplacée** quand le thème ou la taille des polices change.
+    pub fn with_view<R>(w: &dyn Widget, f: impl FnOnce(&mut JNIEnv, &JObject) -> JniResult<R>) -> PlatformResult<R> {
+        let id = w.widget_id();
+        super::with_backend("native::android::with_view", |b: &AndroidBackend| flat(b.with_view(id, f)).transpose())?
     }
 }
 

@@ -11,3 +11,10 @@ repository.workspace = true
 nativeui.workspace = true
 nativeui-core.workspace = true
 nativeui-platform.workspace = true
+nativeui-backend-android = { workspace = true, optional = true }
+
+[features]
+android-hote = ["nativeui/android-hote", "dep:nativeui-backend-android"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+nativeui-backend-android.workspace = true

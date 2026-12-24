@@ -8,17 +8,20 @@
 //! | [`adaptive`] | onglets en bas ou sur le côté, liste et détail ensemble ou à tour de rôle |
 //! | [`gesture`] | toucher, appui long, glissement, balayage, pincement |
 //!
+//! | [`entry`] | point d'entrée commun à Android, iOS et au desktop |
+//!
 //! Tout repose sur le contrat de `nativeui-platform` et fonctionne donc aussi
 //! sur un backend desktop, où il sert d'aperçu : pas de zone sûre, gestes à la
-//! souris sur un `Canvas`. Les backends Android et UIKit viendront en phase 6.
-//! Voir `docs/architecture/mobile.md`.
+//! souris sur un `Canvas`. Voir `docs/architecture/mobile.md`.
 
 pub mod adaptive;
+pub mod entry;
 pub mod gesture;
 pub mod navigation;
 pub mod screen;
 
 pub use adaptive::{AdaptiveTabs, ListDetail};
+pub use entry::launch;
 pub use gesture::{Direction, Gesture, GestureDetector, GesturePhase, GestureRecognizer, GestureSettings};
 pub use navigation::{Navigator, Screen, UnknownRoute};
 pub use nativeui_platform::{Insets, KeyboardHint, KeyboardInput, ReturnKey, OrientationLock, Permission, PermissionStatus, ScreenMetrics, ScreenOrientation, TouchEvent, TouchPhase};

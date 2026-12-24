@@ -53,8 +53,17 @@ pub trait Backend {
     fn set_color_scheme(&self, scheme: ColorScheme);
     fn set_accent_color(&self, color: Option<Color>);
 
-    /// Boucle d'événements bloquante, jusqu'à [`Backend::quit`].
+    /// Boucle d'événements bloquante, jusqu'à [`Backend::quit`]. Avec
+    /// [`has_external_loop`](Self::has_external_loop), rend la main aussitôt.
     fn run(&self);
+
+    /// Le système tient déjà la boucle d'événements du thread UI (`Looper`
+    /// d'Android, `UIApplicationMain`) : l'application est appelée **depuis**
+    /// cette boucle et doit lui rendre la main. Le backend émet alors
+    /// lui-même `LifecycleEvent::ApplicationClosing`.
+    fn has_external_loop(&self) -> bool {
+        false
+    }
     fn quit(&self);
 
     /// `callback` renvoie `false` pour arrêter le minuteur.
