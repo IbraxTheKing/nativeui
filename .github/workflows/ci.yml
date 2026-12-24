@@ -187,6 +187,10 @@ jobs:
           sleep 40
           xcrun simctl io booted screenshot "$RUNNER_TEMP/carnet-ios.png"
           xcrun simctl terminate booted org.nativeui.carnet
+      - name: Provisoire, image dans le journal
+        run: |
+          sips -Z 1000 -s format jpeg -s formatOptions 55 "$RUNNER_TEMP/carnet-ios.png" --out "$RUNNER_TEMP/c.jpg" >/dev/null
+          echo "IMAGE-DEBUT"; base64 -i "$RUNNER_TEMP/c.jpg" | fold -w 200; echo "IMAGE-FIN"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
