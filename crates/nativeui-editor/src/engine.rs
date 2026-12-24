@@ -8,10 +8,13 @@ use nativeui_platform::{CanvasMetrics, MouseButton, PointerEvent, PointerPhase, 
 
 use crate::buffer::{advance, Change, Position, Range, TextBuffer};
 use crate::command::{Command, Motion};
+use crate::fold::Folds;
 use crate::layout;
+use crate::search::{Search, SearchQuery};
 use crate::selection::{Selection, Selections};
 use crate::syntax::{Highlighter, LineState, StateCache, Token};
 use crate::theme::EditorTheme;
+use crate::wrap::{Segment, Wraps};
 
 /// Gravité d'un diagnostic, de la plus à la moins importante.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -51,6 +54,11 @@ pub struct EditorOptions {
     pub highlight_current_line: bool,
     pub match_brackets: bool,
     pub read_only: bool,
+    /// Repères de repli dans la marge.
+    pub folding: bool,
+    /// Retour à la ligne automatique à la largeur de la vue. Le texte n'est
+    /// pas modifié ; il n'y a plus de défilement horizontal.
+    pub soft_wrap: bool,
     /// Préfixe de [`Command::ToggleLineComment`] (`//`, `#`).
     pub line_comment: Option<String>,
 }
@@ -65,6 +73,8 @@ impl Default for EditorOptions {
             highlight_current_line: true,
             match_brackets: true,
             read_only: false,
+            folding: true,
+            soft_wrap: false,
             line_comment: None,
         }
     }
@@ -125,10 +135,38 @@ pub(crate) enum Granularity {
 enum Drag {
     /// Sélection à partir de `origin`.
     Select { granularity: Granularity, origin: Range },
-    /// Sélection en colonnes (Alt) : ligne et colonne visuelle de départ.
-    Column { line: usize, column: usize },
+    /// Sélection en colonnes (Alt) : rangée et colonne de départ, à l'écran.
+    Column { row: usize, column: usize },
     /// Ascenseur : écart entre le pointeur et le haut du curseur.
     Scrollbar { grab: f64 },
+}
+
+/// Largeur minimale du retour à la ligne, en colonnes.
+const MIN_WRAP: f64 = 10.0;
+
+/// Rangée affichée : une ligne, ou une partie de ligne coupée.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Row {
+    pub line: usize,
+    pub y: f64,
+    pub part: Segment,
+}
+
+impl Row {
+    /// Octets de `range` présents sur cette rangée. À une coupure, une
+    /// position appartient à la rangée qui suit. Un intervalle vide reste
+    /// présent là où est son curseur.
+    pub fn clip(&self, range: Range) -> Option<(usize, usize)> {
+        let part = &self.part;
+        let start = if range.start.line < self.line { 0 } else { range.start.column };
+        let end = if range.end.line > self.line { part.end } else { range.end.column };
+        if range.start.line > self.line || range.end.line < self.line {
+            return None;
+        }
+        let (a, b) = (start.max(part.start), end.min(part.end));
+        let here = a < b || (a == b && start == end && (a < part.end || part.last)) || (a == b && part.last && range.end.line > self.line);
+        here.then_some((a, b))
+    }
 }
 
 pub(crate) const SCROLLBAR_WIDTH: f64 = 12.0;
@@ -152,6 +190,9 @@ pub struct EditorEngine {
     tokens: HashMap<usize, (LineState, Rc<[Token]>)>,
     pub(crate) diagnostics: Vec<Diagnostic>,
     pub(crate) annotations: BTreeMap<usize, String>,
+    pub(crate) search: Search,
+    pub(crate) folds: Folds,
+    wraps: Wraps,
     pub(crate) preedit: Preedit,
     pub(crate) scroll: (f64, f64),
     pub(crate) viewport: (f64, f64),
@@ -178,6 +219,9 @@ impl EditorEngine {
             tokens: HashMap::new(),
             diagnostics: Vec::new(),
             annotations: BTreeMap::new(),
+            search: Search::default(),
+            folds: Folds::default(),
+            wraps: Wraps::default(),
             preedit: Preedit::default(),
             scroll: (0.0, 0.0),
             viewport: (0.0, 0.0),
@@ -210,8 +254,12 @@ impl EditorEngine {
         self.tokens.clear();
         self.diagnostics.clear();
         self.annotations.clear();
+        self.folds.clear();
+        self.wraps.measure_all(&self.buffer);
+        self.search.scan_all(&self.buffer);
         self.preedit = Preedit::default();
         self.scroll = (0.0, 0.0);
+        self.refresh_rows();
         self.drag = None;
         self.revision += 1;
     }
@@ -255,7 +303,7 @@ impl EditorEngine {
 
     pub fn set_options(&mut self, options: EditorOptions) {
         self.options = options;
-        self.clamp_scroll();
+        self.refresh_rows();
     }
 
     pub fn theme(&self) -> &EditorTheme {
@@ -318,6 +366,14 @@ impl EditorEngine {
     fn select(&mut self, s: Selections) {
         self.selections = s;
         self.coalesce = false;
+        // Un curseur n'est jamais dans un bloc replié.
+        let mut revealed = false;
+        for s in self.selections.all() {
+            revealed |= self.folds.reveal(s.head.line);
+        }
+        if revealed {
+            self.refresh_rows();
+        }
     }
 
     // ── Commandes ──────────────────────────────────────────────
@@ -328,9 +384,20 @@ impl EditorEngine {
         use Command::*;
         let navigates = matches!(
             command,
-            Move { .. } | SelectAll | SelectNextOccurrence | AddCaretAbove | AddCaretBelow | SingleCaret
+            Move { .. }
+                | SelectAll
+                | SelectNextOccurrence
+                | AddCaretAbove
+                | AddCaretBelow
+                | SingleCaret
+                | FindNext
+                | FindPrevious
+                | Fold
+                | Unfold
+                | FoldAll
+                | UnfoldAll
         );
-        if matches!(command, Copy | Cut | Paste) || (self.options.read_only && !navigates) {
+        if matches!(command, Copy | Cut | Paste | Find) || (self.options.read_only && !navigates) {
             return false;
         }
         match command {
@@ -340,7 +407,9 @@ impl EditorEngine {
             }
             SelectAll => {
                 let s = Selection::new(Position::default(), self.buffer.end());
-                self.select(Selections::single(s));
+                // Les blocs restent repliés.
+                self.selections = Selections::single(s);
+                self.coalesce = false;
                 // La vue ne bouge pas : tout est sélectionné.
                 return true;
             }
@@ -366,7 +435,13 @@ impl EditorEngine {
             MoveLinesUp => self.move_lines(true),
             MoveLinesDown => self.move_lines(false),
             ToggleLineComment => self.toggle_comment(),
-            Copy | Cut | Paste => unreachable!("filtrées plus haut"),
+            FindNext => return self.find_next(),
+            FindPrevious => return self.find_previous(),
+            Fold => self.fold(self.selections.primary().head.line),
+            Unfold => self.unfold(self.selections.primary().head.line),
+            FoldAll => self.fold_all(),
+            UnfoldAll => self.unfold_all(),
+            Copy | Cut | Paste | Find => unreachable!("filtrées plus haut"),
         }
         self.reveal_caret();
         true
@@ -466,12 +541,16 @@ impl EditorEngine {
             (old, new) = (end, c.new_end());
             changes.push(c);
         }
+        self.search.edited(&changes, &self.buffer);
+        self.refresh_rows();
         (changes, carets)
     }
 
     /// Répercute un changement sur tout ce qui a une position.
     fn changed(&mut self, c: &Change) {
         self.states.edit(c);
+        self.folds.edit(c);
+        self.wraps.edit(c, &self.buffer);
         self.tokens.clear();
         for d in &mut self.diagnostics {
             d.range = Range::new(c.map(d.range.start), c.map(d.range.end));
@@ -538,6 +617,8 @@ impl EditorEngine {
         for c in t.changes.iter().rev() {
             self.replay(&c.inverse());
         }
+        self.search.scan_all(&self.buffer);
+        self.refresh_rows();
         self.select(t.before.clone());
         self.redo.push(t);
     }
@@ -547,6 +628,8 @@ impl EditorEngine {
         for c in &t.changes {
             self.replay(c);
         }
+        self.search.scan_all(&self.buffer);
+        self.refresh_rows();
         self.select(t.after.clone());
         self.undo.push(t);
     }
@@ -801,35 +884,47 @@ impl EditorEngine {
     }
 
     fn moved(&self, s: &Selection, motion: Motion, extend: bool) -> Selection {
-        let tab = self.options.tab_width;
         let mut goal = None;
         let head = match motion {
             Motion::Left if !extend && !s.is_empty() => s.range().start,
             Motion::Right if !extend && !s.is_empty() => s.range().end,
-            Motion::Left | Motion::Right | Motion::WordLeft | Motion::WordRight => self.step(s.head, motion),
+            Motion::Left | Motion::Right | Motion::WordLeft | Motion::WordRight => self.skip_fold(self.step(s.head, motion), s.head),
             Motion::LineStart => {
+                let start = self.row_of(s.head).1.part.start;
                 let line = self.buffer.line(s.head.line);
                 let blank = line.len() - line.trim_start().len();
-                Position::new(s.head.line, if s.head.column == blank { 0 } else { blank })
+                // D'abord le début de la rangée, puis celui de la ligne.
+                let column = if start > 0 && s.head.column > start {
+                    start
+                } else if s.head.column == blank {
+                    0
+                } else {
+                    blank
+                };
+                Position::new(s.head.line, column)
             }
-            Motion::LineEnd => self.buffer.line_end(s.head.line),
+            Motion::LineEnd => {
+                // D'abord la fin de la rangée, puis celle de la ligne.
+                let row = self.row_of(s.head).1;
+                let end = self.row_end(&row);
+                if s.head.column < end { Position::new(row.line, end) } else { self.buffer.line_end(row.line) }
+            }
             Motion::DocumentStart => Position::default(),
             Motion::DocumentEnd => self.buffer.end(),
             Motion::Up | Motion::Down | Motion::PageUp | Motion::PageDown => {
                 let page = ((self.viewport.1 / self.line_height()) as usize).saturating_sub(1).max(1);
                 let n = if matches!(motion, Motion::Up | Motion::Down) { 1 } else { page };
                 let up = matches!(motion, Motion::Up | Motion::PageUp);
-                let last = self.buffer.line_count() - 1;
-                if up && s.head.line == 0 {
+                let ((index, row), last) = (self.row_of(s.head), self.row_count() - 1);
+                if up && index == 0 {
                     Position::default()
-                } else if !up && s.head.line == last {
-                    self.buffer.end()
+                } else if !up && index == last {
+                    self.buffer.line_end(row.line)
                 } else {
-                    let line = if up { s.head.line.saturating_sub(n) } else { (s.head.line + n).min(last) };
-                    let column =
-                        s.goal.unwrap_or_else(|| layout::visual_column(self.buffer.line(s.head.line), s.head.column, tab));
+                    let to = self.row(if up { index.saturating_sub(n) } else { (index + n).min(last) });
+                    let column = s.goal.unwrap_or_else(|| self.column_in(&row, s.head.column));
                     goal = Some(column);
-                    Position::new(line, layout::byte_at(self.buffer.line(line), column as f32, tab))
+                    self.position_in(&to, column as f32)
                 }
             }
         };
@@ -840,7 +935,7 @@ impl EditorEngine {
         let all = self.selections.all();
         let from = if motion == Motion::Up { all[0] } else { all[all.len() - 1] };
         let new = self.moved(&from, motion, false);
-        if new.head.line != from.head.line {
+        if self.row_of(new.head).0 != self.row_of(from.head).0 {
             let s = self.selections.with(new);
             self.select(s);
         }
@@ -880,6 +975,218 @@ impl EditorEngine {
         }
     }
 
+    // ── Recherche ──────────────────────────────────────────────
+
+    /// Texte à chercher ; `None` ou vide termine la recherche. Les
+    /// occurrences suivent ensuite les modifications.
+    pub fn set_search(&mut self, query: Option<SearchQuery>) {
+        self.search.set(query, &self.buffer);
+    }
+
+    pub fn search(&self) -> Option<&SearchQuery> {
+        self.search.query.as_ref()
+    }
+
+    /// Occurrences, triées.
+    pub fn matches(&self) -> &[Range] {
+        &self.search.matches
+    }
+
+    /// Rang de l'occurrence sélectionnée (« 3 sur 12 »).
+    pub fn current_match(&self) -> Option<usize> {
+        self.search.matches.binary_search_by_key(&(self.selections.primary().range().start, self.selections.primary().range().end), |m| (m.start, m.end)).ok()
+    }
+
+    /// Sélectionne l'occurrence du curseur ou la première après lui : pour
+    /// suivre la frappe dans le champ de recherche.
+    pub fn find_from_caret(&mut self) -> bool {
+        let at = self.selections.primary().range().start;
+        self.go_to_match(self.search.matches.partition_point(|m| m.start < at))
+    }
+
+    /// Occurrence suivante ; après la dernière, la première.
+    pub fn find_next(&mut self) -> bool {
+        let at = self.selections.primary().range().end;
+        self.go_to_match(self.search.matches.partition_point(|m| m.start < at))
+    }
+
+    /// Occurrence précédente ; avant la première, la dernière.
+    pub fn find_previous(&mut self) -> bool {
+        let at = self.selections.primary().range().start;
+        let n = self.search.matches.len();
+        self.go_to_match((self.search.matches.partition_point(|m| m.end <= at) + n).saturating_sub(1))
+    }
+
+    fn go_to_match(&mut self, index: usize) -> bool {
+        let n = self.search.matches.len();
+        if n == 0 {
+            return false;
+        }
+        let m = self.search.matches[index % n];
+        let y = self.point_at(m.start).1;
+        let seen = y > -self.line_height() && y < self.viewport.1;
+        self.select(Selections::single(Selection::new(m.start, m.end)));
+        if !seen {
+            self.center(m.start);
+        }
+        self.reveal_caret();
+        true
+    }
+
+    /// Remplace l'occurrence sélectionnée, puis va à la suivante. Si aucune
+    /// ne l'est, va seulement à la suivante. Faux s'il n'y a rien à trouver.
+    pub fn replace_match(&mut self, text: &str) -> bool {
+        if !self.options.read_only && self.current_match().is_some() {
+            let range = self.selections.primary().range();
+            self.selections = Selections::single(self.selections.primary());
+            self.edit_at_carets(EditKind::Other, vec![Edit::new(range, text)]);
+        }
+        self.find_next()
+    }
+
+    /// Remplace toutes les occurrences en une étape d'annulation ; renvoie
+    /// leur nombre.
+    pub fn replace_matches(&mut self, text: &str) -> usize {
+        if self.options.read_only {
+            return 0;
+        }
+        let edits: Vec<_> = self.search.matches.iter().map(|m| Edit::new(*m, text)).collect();
+        let count = edits.len();
+        self.edit_mapped(edits);
+        self.reveal_caret();
+        count
+    }
+
+    // ── Repli ──────────────────────────────────────────────────
+
+    /// Retrait d'une ligne en colonnes, `None` si elle est vide.
+    fn indent_of(&self, line: usize) -> Option<usize> {
+        let text = self.buffer.line(line);
+        let blank = text.len() - text.trim_start().len();
+        (blank < text.len()).then(|| layout::width(&text[..blank], self.options.tab_width))
+    }
+
+    /// La ligne commence-t-elle un bloc ? C'est le cas si la ligne non vide
+    /// qui la suit est plus en retrait.
+    pub fn is_foldable(&self, line: usize) -> bool {
+        let Some(indent) = self.indent_of(line) else { return false };
+        (line + 1..self.buffer.line_count()).find_map(|l| self.indent_of(l)).is_some_and(|i| i > indent)
+    }
+
+    /// Dernière ligne du bloc que commence `header`.
+    fn fold_end(&self, header: usize) -> Option<usize> {
+        let indent = self.indent_of(header)?;
+        let mut last = None;
+        for l in header + 1..self.buffer.line_count() {
+            match self.indent_of(l) {
+                Some(i) if i > indent => last = Some(l),
+                Some(_) => break,
+                None => {}
+            }
+        }
+        last
+    }
+
+    /// Bloc que commence `line`, ou le plus petit qui l'entoure.
+    fn block_around(&self, line: usize) -> Option<(usize, usize)> {
+        if let Some(last) = self.fold_end(line).filter(|_| !self.folds.is_folded(line)) {
+            return Some((line, last));
+        }
+        let indent = self.indent_of(line).unwrap_or(usize::MAX);
+        let header = (0..line).rev().find(|&l| self.indent_of(l).is_some_and(|i| i < indent))?;
+        self.fold_end(header).filter(|&last| last >= line).map(|last| (header, last))
+    }
+
+    /// Replie le bloc de `line` ; les curseurs qu'il contient vont à la fin
+    /// de sa première ligne.
+    pub fn fold(&mut self, line: usize) {
+        if let Some(block) = self.block_around(line) {
+            self.folds.add([block]);
+            self.refresh_rows();
+            self.leave_folds();
+        }
+    }
+
+    /// Déplie le bloc que commence `line`.
+    pub fn unfold(&mut self, line: usize) {
+        self.folds.remove(line);
+        self.refresh_rows();
+    }
+
+    pub fn fold_all(&mut self) {
+        // Blocs ouverts : en-tête et retrait. Un seul passage.
+        let mut open: Vec<(usize, usize)> = Vec::new();
+        let mut blocks = Vec::new();
+        let mut previous = 0;
+        for line in 0..self.buffer.line_count() {
+            let Some(indent) = self.indent_of(line) else { continue };
+            while let Some(&(header, _)) = open.last().filter(|b| b.1 >= indent) {
+                open.pop();
+                if previous > header {
+                    blocks.push((header, previous));
+                }
+            }
+            open.push((line, indent));
+            previous = line;
+        }
+        blocks.extend(open.into_iter().filter(|b| previous > b.0).map(|b| (b.0, previous)));
+        self.folds.add(blocks);
+        self.refresh_rows();
+        self.leave_folds();
+    }
+
+    pub fn unfold_all(&mut self) {
+        self.folds.clear();
+        self.refresh_rows();
+    }
+
+    /// Premières lignes des blocs repliés.
+    pub fn folded_lines(&self) -> Vec<usize> {
+        self.folds.headers().collect()
+    }
+
+    fn leave_folds(&mut self) {
+        let out = |p: Position| if self.folds.is_hidden(p.line) { self.buffer.line_end(self.folds.shown(p.line)) } else { p };
+        let s = self.selections.map(|s| if out(s.head) == s.head && out(s.anchor) == s.anchor { *s } else { Selection::new(out(s.anchor), out(s.head)) });
+        self.select(s);
+        self.clamp_scroll();
+    }
+
+    /// Un déplacement qui entre dans un bloc replié le traverse.
+    fn skip_fold(&self, p: Position, from: Position) -> Position {
+        if !self.folds.is_hidden(p.line) {
+            return p;
+        }
+        let header = self.folds.shown(p.line);
+        let after = self.folds.next_shown(header);
+        if p > from && after < self.buffer.line_count() {
+            Position::new(after, 0)
+        } else {
+            self.buffer.line_end(header)
+        }
+    }
+
+    /// Ligne dont le repère de repli (marge), ou le « … » d'un bloc replié,
+    /// est sous le point.
+    fn fold_marker_at(&self, x: f64, y: f64) -> Option<usize> {
+        if !self.options.folding || y + self.scroll.1 >= self.row_count() as f64 * self.line_height() {
+            return None;
+        }
+        let (row, cw) = (self.row(self.row_at(y)), self.char_width());
+        let (line, gutter) = (row.line, self.gutter_width());
+        if (gutter - 1.5 * cw..gutter).contains(&x) {
+            return (row.part.first && (self.folds.is_folded(line) || self.is_foldable(line))).then_some(line);
+        }
+        let badge = self.fold_badge_x(&row)?;
+        (x >= gutter && (badge..badge + 3.0 * cw).contains(&x)).then_some(line)
+    }
+
+    /// Bord gauche du « … » (3 colonnes) d'un bloc replié, à la fin de sa
+    /// première ligne.
+    pub(crate) fn fold_badge_x(&self, row: &Row) -> Option<f64> {
+        (row.part.last && self.folds.is_folded(row.line)).then(|| self.column_x(self.column_in(row, row.part.end) + 1))
+    }
+
     // ── Géométrie ──────────────────────────────────────────────
 
     pub fn set_metrics(&mut self, m: CanvasMetrics) {
@@ -888,13 +1195,13 @@ impl EditorEngine {
             let ratio = m.line_height as f64 / self.line_height();
             self.metrics = m;
             self.scroll.1 *= ratio;
-            self.clamp_scroll();
+            self.refresh_rows();
         }
     }
 
     pub fn set_viewport(&mut self, width: f64, height: f64) {
         self.viewport = (width, height);
-        self.clamp_scroll();
+        self.refresh_rows();
     }
 
     pub fn set_focused(&mut self, focused: bool) {
@@ -924,12 +1231,12 @@ impl EditorEngine {
     }
 
     pub(crate) fn max_scroll_y(&self) -> f64 {
-        (self.buffer.line_count() as f64 * self.line_height() - self.viewport.1).max(0.0)
+        (self.row_count() as f64 * self.line_height() - self.viewport.1).max(0.0)
     }
 
     fn clamp_scroll(&mut self) {
         self.scroll.1 = self.scroll.1.clamp(0.0, self.max_scroll_y());
-        self.scroll.0 = self.scroll.0.max(0.0);
+        self.scroll.0 = if self.options.soft_wrap { 0.0 } else { self.scroll.0.max(0.0) };
     }
 
     /// Fait défiler de `(dx, dy)` pixels. À droite, s'arrête à la fin de la
@@ -937,47 +1244,135 @@ impl EditorEngine {
     pub fn scroll_by(&mut self, dx: f64, dy: f64) {
         self.scroll.1 += dy;
         self.clamp_scroll();
-        if dx != 0.0 {
-            let widest = self.visible_lines().map(|l| layout::width(self.buffer.line(l), self.options.tab_width)).max();
+        if dx != 0.0 && !self.options.soft_wrap {
+            let widest = self.drawn_rows().iter().map(|r| self.column_in(r, r.part.end)).max();
             let content = (widest.unwrap_or(0) + 4) as f64 * self.char_width();
             let max = (content - (self.viewport.0 - self.gutter_width())).max(0.0);
             self.scroll.0 = (self.scroll.0 + dx).clamp(0.0, max);
         }
     }
 
-    /// Lignes au moins en partie visibles.
-    pub fn visible_lines(&self) -> std::ops::Range<usize> {
+    /// À appeler dès que les lignes, les blocs repliés ou la largeur
+    /// changent. Si les coupures changent toutes, la première ligne visible
+    /// reste en place.
+    fn refresh_rows(&mut self) {
+        let room = self.viewport.0 - self.gutter_width() - SCROLLBAR_WIDTH;
+        let limits = (self.options.soft_wrap && self.viewport.0 > 0.0)
+            .then(|| ((room / self.char_width()).max(MIN_WRAP) as usize, self.options.tab_width));
+        let position = self.scroll.1 / self.line_height();
+        let top = self.row((position as usize).min(self.row_count().saturating_sub(1)));
+        if self.wraps.set_limits(limits, &self.buffer) {
+            self.wraps.refresh(&self.folds);
+            let row = self.row_of(Position::new(top.line, top.part.start)).0;
+            self.scroll.1 = (row as f64 + position.fract()) * self.line_height();
+        } else {
+            self.wraps.refresh(&self.folds);
+        }
+        self.clamp_scroll();
+    }
+
+    /// Nombre de rangées : lignes visibles et suites des lignes coupées.
+    fn row_count(&self) -> usize {
+        self.buffer.line_count() - self.folds.hidden_count() + self.wraps.extra()
+    }
+
+    fn row(&self, index: usize) -> Row {
+        let (line, part) = self.wraps.at(&self.folds, index);
+        Row {
+            line,
+            y: index as f64 * self.line_height() - self.scroll.1,
+            part: self.wraps.segment(line, self.buffer.line(line).len(), part),
+        }
+    }
+
+    /// Rangée d'une position, et son rang. Dans un bloc replié : la fin de
+    /// sa première ligne.
+    fn row_of(&self, p: Position) -> (usize, Row) {
+        let p = self.shown_position(p);
+        let index = self.wraps.row(&self.folds, p.line) + self.wraps.index_of(p.line, p.column);
+        (index, self.row(index))
+    }
+
+    fn shown_position(&self, p: Position) -> Position {
+        if self.folds.is_hidden(p.line) { self.buffer.line_end(self.folds.shown(p.line)) } else { p }
+    }
+
+    /// Colonne à l'écran d'un octet de la ligne, compté sur `row`.
+    pub(crate) fn column_in(&self, row: &Row, byte: usize) -> usize {
+        let part = &row.part;
+        let text = &self.buffer.line(row.line)[part.start..];
+        let byte = byte.saturating_sub(part.start);
+        let mut end = part.column;
+        for (b, g, at, width) in layout::cells_from(text, part.column, self.options.tab_width) {
+            if byte < b + g.len() {
+                end = at;
+                break;
+            }
+            end = at + width;
+        }
+        end - part.column + part.hang
+    }
+
+    /// Dernière place du curseur sur une rangée : la fin de la ligne, ou le
+    /// caractère qui précède la coupure.
+    fn row_end(&self, row: &Row) -> usize {
+        if row.part.last { row.part.end } else { layout::previous(self.buffer.line(row.line), row.part.end) }
+    }
+
+    /// Position la plus proche d'une colonne à l'écran.
+    fn position_in(&self, row: &Row, column: f32) -> Position {
+        let part = &row.part;
+        let column = (column - part.hang as f32).max(0.0) + part.column as f32;
+        let end = self.row_end(row);
+        let byte = layout::cells_from(&self.buffer.line(row.line)[part.start..part.end], part.column, self.options.tab_width)
+            .find(|&(_, _, at, w)| column < at as f32 + w as f32 / 2.0)
+            .map_or(end, |(b, ..)| part.start + b);
+        Position::new(row.line, byte.min(end))
+    }
+
+    fn visible_rows(&self) -> std::ops::Range<usize> {
         let lh = self.line_height();
         let first = (self.scroll.1 / lh) as usize;
         let last = ((self.scroll.1 + self.viewport.1) / lh).ceil() as usize;
-        let count = self.buffer.line_count();
+        let count = self.row_count();
         first.min(count)..last.min(count)
     }
 
-    /// Coin haut gauche d'une position, dans la surface.
+    /// De la première à la dernière ligne au moins en partie visible. Des
+    /// blocs repliés peuvent en cacher entre les deux.
+    pub fn visible_lines(&self) -> std::ops::Range<usize> {
+        let rows = self.visible_rows();
+        if rows.is_empty() {
+            return 0..0;
+        }
+        self.row(rows.start).line..self.row(rows.end - 1).line + 1
+    }
+
+    /// Rangées à dessiner, de haut en bas.
+    pub(crate) fn drawn_rows(&self) -> Vec<Row> {
+        self.visible_rows().map(|r| self.row(r)).collect()
+    }
+
+    /// Coin haut gauche d'une position, dans la surface. Dans un bloc
+    /// replié : la fin de sa première ligne.
     pub fn point_at(&self, p: Position) -> (f64, f64) {
-        let p = self.buffer.clamp(p);
-        let column = layout::visual_column(self.buffer.line(p.line), p.column, self.options.tab_width);
-        (self.column_x(column), self.line_y(p.line))
+        let p = self.shown_position(self.buffer.clamp(p));
+        let row = self.row_of(p).1;
+        (self.column_x(self.column_in(&row, p.column)), row.y)
     }
 
     pub(crate) fn column_x(&self, column: usize) -> f64 {
         self.gutter_width() + column as f64 * self.char_width() - self.scroll.0
     }
 
-    pub(crate) fn line_y(&self, line: usize) -> f64 {
-        line as f64 * self.line_height() - self.scroll.1
-    }
-
     /// Position du texte la plus proche d'un point de la surface.
     pub fn position_at(&self, x: f64, y: f64) -> Position {
-        let line = self.line_at(y);
-        let column = (self.column_at(x)) as f32;
-        Position::new(line, layout::byte_at(self.buffer.line(line), column, self.options.tab_width))
+        self.position_in(&self.row(self.row_at(y)), self.column_at(x) as f32)
     }
 
-    fn line_at(&self, y: f64) -> usize {
-        (((y + self.scroll.1) / self.line_height()).max(0.0) as usize).min(self.buffer.line_count() - 1)
+    fn row_at(&self, y: f64) -> usize {
+        let row = ((y + self.scroll.1) / self.line_height()).max(0.0) as usize;
+        row.min(self.row_count() - 1)
     }
 
     fn column_at(&self, x: f64) -> f64 {
@@ -1022,9 +1417,13 @@ impl EditorEngine {
     pub fn go_to(&mut self, p: Position) {
         let p = self.buffer.clamp(p);
         self.select(Selections::single(Selection::caret(p)));
-        self.scroll.1 = p.line as f64 * self.line_height() - (self.viewport.1 - self.line_height()) / 2.0;
-        self.clamp_scroll();
+        self.center(p);
         self.reveal_caret();
+    }
+
+    fn center(&mut self, p: Position) {
+        self.scroll.1 = self.row_of(p).0 as f64 * self.line_height() - (self.viewport.1 - self.line_height()) / 2.0;
+        self.clamp_scroll();
     }
 
     /// Ascenseur : position et hauteur du curseur, `None` si tout tient.
@@ -1072,6 +1471,14 @@ impl EditorEngine {
             self.drag = Some(Drag::Scrollbar { grab });
             return self.pointer_drag(x, y, Drag::Scrollbar { grab });
         }
+        if let Some(line) = self.fold_marker_at(x, y) {
+            if self.folds.is_folded(line) {
+                self.unfold(line);
+            } else {
+                self.fold(line);
+            }
+            return;
+        }
         let p = self.position_at(x, y);
         let granularity = match e.clicks {
             _ if x < self.gutter_width() => Granularity::Line,
@@ -1080,7 +1487,7 @@ impl EditorEngine {
             _ => Granularity::Line,
         };
         if e.modifiers.alt && granularity == Granularity::Character {
-            self.drag = Some(Drag::Column { line: p.line, column: self.column_at(x).round() as usize });
+            self.drag = Some(Drag::Column { row: self.row_at(y), column: self.column_at(x).round() as usize });
             let s = self.selections.with(Selection::caret(p));
             return self.select(s);
         }
@@ -1096,19 +1503,17 @@ impl EditorEngine {
                 self.select(Selections::single(s));
                 self.reveal_caret();
             }
-            Drag::Column { line, column } => {
-                let (to, end) = (self.line_at(y), self.column_at(x).round() as usize);
-                if (to, end) == (line, column) {
+            Drag::Column { row, column } => {
+                let (to, end) = (self.row_at(y), self.column_at(x).round() as usize);
+                if (to, end) == (row, column) {
                     return;
                 }
-                let tab = self.options.tab_width;
-                let lines: Vec<usize> = if to >= line { (line..=to).collect() } else { (to..=line).rev().collect() };
-                let list: Vec<_> = lines
+                let rows: Vec<usize> = if to >= row { (row..=to).collect() } else { (to..=row).rev().collect() };
+                let list: Vec<_> = rows
                     .into_iter()
-                    .map(|l| {
-                        let text = self.buffer.line(l);
-                        let at = |c: usize| Position::new(l, layout::byte_at(text, c as f32, tab));
-                        Selection::new(at(column), at(end))
+                    .map(|r| {
+                        let r = self.row(r);
+                        Selection::new(self.position_in(&r, column as f32), self.position_in(&r, end as f32))
                     })
                     .collect();
                 let last = list.len() - 1;
@@ -1134,8 +1539,9 @@ impl EditorEngine {
                 Range::new(Position::new(p.line, a), Position::new(p.line, b))
             }
             Granularity::Line => {
-                let next = Position::new(p.line + 1, 0);
-                let end = if next.line < self.buffer.line_count() { next } else { self.buffer.line_end(p.line) };
+                // Un bloc replié est pris en entier.
+                let next = Position::new(self.folds.next_shown(p.line), 0);
+                let end = if next.line < self.buffer.line_count() { next } else { self.buffer.end() };
                 Range::new(Position::new(p.line, 0), end)
             }
         }

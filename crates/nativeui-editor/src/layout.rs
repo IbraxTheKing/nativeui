@@ -22,7 +22,12 @@ pub fn cell_width(grapheme: &str, at: usize, tab: usize) -> usize {
 
 /// Graphèmes d'une ligne : décalage en octets, texte, colonne, largeur.
 pub fn cells(line: &str, tab: usize) -> impl Iterator<Item = (usize, &str, usize, usize)> {
-    line.grapheme_indices(true).scan(0, move |column, (byte, g)| {
+    cells_from(line, 0, tab)
+}
+
+/// Comme [`cells`], pour un morceau de ligne qui commence à `column`.
+pub fn cells_from(text: &str, column: usize, tab: usize) -> impl Iterator<Item = (usize, &str, usize, usize)> {
+    text.grapheme_indices(true).scan(column, move |column, (byte, g)| {
         let at = *column;
         let w = cell_width(g, at, tab);
         *column += w;

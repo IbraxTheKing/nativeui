@@ -55,6 +55,7 @@ struct EditorState {
     selection_changed: Signal<()>,
     modified_changed: Signal<bool>,
     focus_changed: Signal<bool>,
+    find_requested: Signal<()>,
     context_menu: Signal<(f32, f32)>,
     popup: crate::system::PopupActions,
 }
@@ -143,6 +144,7 @@ impl EditorState {
                 });
                 report(r);
             }
+            Command::Find => self.find_requested.emit(&()),
             c => {
                 self.update(|e| e.execute(c));
             }
@@ -183,6 +185,7 @@ impl CodeEditorView {
             selection_changed: Signal::new(),
             modified_changed: Signal::new(),
             focus_changed: Signal::new(),
+            find_requested: Signal::new(),
             context_menu: Signal::new(),
             popup: Default::default(),
         });
@@ -300,6 +303,15 @@ impl CodeEditorView {
         });
     }
 
+    /// Coupe à l'écran les lignes plus larges que la vue. Désactivé par
+    /// défaut.
+    pub fn set_soft_wrap(&self, soft_wrap: bool) {
+        self.update(|e| {
+            let options = nativeui_editor::EditorOptions { soft_wrap, ..e.options().clone() };
+            e.set_options(options);
+        });
+    }
+
     pub fn set_diagnostics(&self, list: Vec<Diagnostic>) {
         self.update(|e| e.set_diagnostics(list));
     }
@@ -337,6 +349,12 @@ impl CodeEditorView {
 
     pub fn focus_changed(&self) -> &Signal<bool> {
         &self.state.focus_changed
+    }
+
+    /// Ctrl+F ou ⌘F : à l'application d'ouvrir son champ de recherche, puis
+    /// d'appeler `EditorEngine::set_search`, `find_from_caret`, `find_next`…
+    pub fn find_requested(&self) -> &Signal<()> {
+        &self.state.find_requested
     }
 
     /// Clic droit ou touche Menu, au point donné ; répondre par

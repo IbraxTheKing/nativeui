@@ -11,7 +11,7 @@ design de son système**.
 | macOS   | AppKit (26 et ≤ 15)    | 🧪 compile et s'ouvre sur Mac — mise en page en cours de validation |
 | Windows | WinUI 3 (App SDK 2.7)  | 🧪 compile (vérifié depuis Linux) — à lancer sur Windows      |
 | Android | composants du framework (11+) | 🧪 testé dans un émulateur — à lancer sur un téléphone |
-| iOS     | UIKit (17+)            | 🧪 compile (vérifié depuis Linux) — jamais exécuté |
+| iOS     | UIKit (17+)            | 🧪 testé dans le simulateur (CI) — à lancer sur un iPhone |
 
 ![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)
 ![GNOME — barre latérale masquée](docs/screenshots/gnome-02-sidebar-masquee.png)
@@ -207,7 +207,7 @@ Le `Canvas` remonte la taille, les dimensions de la police (`CanvasMetrics`),
 le thème sombre/clair et l'accent du système, souris (nombre de clics de
 l'OS), molette en pixels, touches et texte saisi (accents, AltGr, touches
 mortes). Limite actuelle : la composition des méthodes de saisie CJK n'est
-reliée que sous GNOME.
+reliée que sous GNOME et macOS, pas encore sous Windows.
 
 ### Formulaires, retours, bulles
 
