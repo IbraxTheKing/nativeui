@@ -57,7 +57,7 @@ le contenu soit assez haut.
 | Windows (windows-2022) | backend WinUI, exemples | cœur et API | WinUI après installation du Windows App Runtime 2.7, **bloquante** |
 | macOS (macos-latest) | backend AppKit, exemples | cœur et API | AppKit, **bloquante** |
 | Android (ubuntu-24.04) | bibliothèque et APK de démonstration | `CarnetTest`, de bout en bout | dans une JVM (Robolectric), **bloquante** |
-| iOS (macos-latest) | iPhone et simulateur | capture de Carnet | UIKit dans le simulateur, **bloquante** |
+| iOS (macos-15) | iPhone et simulateur | capture de Carnet | UIKit dans le simulateur, **bloquante** |
 
 Les tâches Android et iOS n'ont pas encore tourné sur GitHub.
 
@@ -69,9 +69,9 @@ harnais de test (`harness = false`) : AppKit exige le thread principal.
 
 | Backend | Déclaré | Justification |
 |---|---|---|
-| GTK 4 | `Conformance` | suite commune 16/16 |
-| WinUI 3 | `Conformance` | suite commune 14/15 en CI Windows avant l'ajout de `extensions_natives`, pas encore relancée (`mise_en_page.positions` sautée : `WidgetBounds` pas encore fourni) |
-| AppKit | `Conformance` | suite commune 14/15 en CI macOS avant le même ajout (même cas sauté) |
+| GTK 4 | `Conformance` | suite commune : 16 réussis, 2 sautés (écran et clavier virtuel sans objet) |
+| WinUI 3 | `Conformance` | suite commune en CI Windows : 15 réussis, 3 sautés (`WidgetBounds` pas encore fourni ; écran et clavier virtuel sans objet) |
+| AppKit | `Conformance` | suite commune en CI macOS : 15 réussis, 3 sautés (les mêmes) |
 | Android | `Starts` | `demos/carnet` parcourue à la main dans un émulateur Android 11 ; suite commune 18/18, mais dans une JVM sur le framework Android 15 ; aucun téléphone ([android.md](android.md)) |
 | UIKit | `Compiles` | types vérifiés, jamais exécuté ([ios.md](ios.md)) |
 

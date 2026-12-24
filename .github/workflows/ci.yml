@@ -160,7 +160,8 @@ jobs:
 
   ios:
     name: iOS (simulateur)
-    runs-on: macos-latest
+    # Pas la même réserve de machines que la tâche macOS : moins d'attente.
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
