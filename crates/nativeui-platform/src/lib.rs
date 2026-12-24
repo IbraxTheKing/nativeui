@@ -42,7 +42,7 @@ pub use canvas::{
 };
 pub use capabilities::{Capabilities, OsVersion, Platform};
 pub use diagnostics::{prop_name, report_unsupported, report_unsupported_capability, report_unsupported_prop, strict_mode, unsupported_reports};
-pub use mobile::{Insets, OrientationLock, Permission, PermissionStatus, ScreenMetrics, ScreenOrientation, TouchEvent, TouchPhase};
+pub use mobile::{Insets, KeyboardHint, KeyboardInput, ReturnKey, OrientationLock, Permission, PermissionStatus, ScreenMetrics, ScreenOrientation, TouchEvent, TouchPhase};
 pub use splice::Splice;
 pub use support::{Capability, CapabilityTier, PlatformError, PlatformResult, Support, Unsupported, Validation};
 pub use drawing::{Drawing, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, Point, Rect, Stroke, TextAlign, TextBaseline};

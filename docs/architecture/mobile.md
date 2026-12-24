@@ -108,17 +108,32 @@ double), appui long, glissement, balayage, pincement. Les seuils sont dans
 `GestureSettings`. Un geste interrompu par le système se termine par
 `GesturePhase::Cancelled` : revenir à l'état de départ.
 
-## Reste à faire
+## Navigation adaptative
 
-Dans la phase 5 :
+| Composant | `Compact` | `Medium` | `Expanded` |
+|---|---|---|---|
+| `AdaptiveTabs` | onglets en bas | onglets sur le côté | onglets sur le côté |
+| `ListDetail` | liste **ou** détail | liste **ou** détail | liste **et** détail |
 
-- navigation adaptative toute faite (liste et détail côte à côte en
-  `Expanded`, onglets en bas en `Compact`) ; aujourd'hui, l'application réagit
-  à `size_class_changed` ;
-- type de clavier et touche d'action par champ (e-mail, nombre, « Suivant ») ;
-- défilement automatique jusqu'au champ caché par le clavier ;
-- cas de conformité pour `ScreenChanged` et `Touch`, à écrire avec le premier
-  backend qui les émet.
+```rust
+let tabs = AdaptiveTabs::new(&info);
+tabs.add_tab("Notes", StandardIcon::Document, &nav_notes);   // un Navigator par onglet
+tabs.add_tab("Réglages", StandardIcon::Settings, &reglages);
 
-En phase 6 : les backends, la boucle d'événements Android, les essais sur
-appareils réels.
+let ld = ListDetail::new(&info, &liste, &detail);
+Screen::new("Notes", &ld).on_back({ let ld = ld.clone(); move || ld.back() });
+```
+
+La classe vient de la **fenêtre** : une tablette en écran partagé passe en
+`Compact`. L'onglet et le détail affichés survivent à la rotation.
+
+## Clavier virtuel
+
+- `LineEdit::set_keyboard(KeyboardInput::Email, ReturnKey::Next)` choisit le
+  clavier et sa touche d'action, qui émet `return_pressed`. `Next` laisse le
+  clavier ouvert. Sans effet sur desktop.
+- Dans une `SafeArea`, le contenu s'arrête au-dessus du clavier.
+- **Champ caché.** Quand le clavier apparaît, le backend fait défiler la
+  `ScrollArea` qui contient le champ actif jusqu'à le rendre visible.
+  L'application n'a rien à faire, à condition de placer ses formulaires dans
+  une `ScrollArea`.

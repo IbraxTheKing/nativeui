@@ -5,6 +5,7 @@
 //! |---|---|
 //! | [`navigation`] | pile d'écrans, retour, apparition et disparition, reprise après arrêt |
 //! | [`screen`] | zones sûres, clavier virtuel, orientation, classe de taille |
+//! | [`adaptive`] | onglets en bas ou sur le côté, liste et détail ensemble ou à tour de rôle |
 //! | [`gesture`] | toucher, appui long, glissement, balayage, pincement |
 //!
 //! Tout repose sur le contrat de `nativeui-platform` et fonctionne donc aussi
@@ -12,11 +13,13 @@
 //! souris sur un `Canvas`. Les backends Android et UIKit viendront en phase 6.
 //! Voir `docs/architecture/mobile.md`.
 
+pub mod adaptive;
 pub mod gesture;
 pub mod navigation;
 pub mod screen;
 
+pub use adaptive::{AdaptiveTabs, ListDetail};
 pub use gesture::{Direction, Gesture, GestureDetector, GesturePhase, GestureRecognizer, GestureSettings};
 pub use navigation::{Navigator, Screen, UnknownRoute};
-pub use nativeui_platform::{Insets, OrientationLock, Permission, PermissionStatus, ScreenMetrics, ScreenOrientation, TouchEvent, TouchPhase};
+pub use nativeui_platform::{Insets, KeyboardHint, KeyboardInput, ReturnKey, OrientationLock, Permission, PermissionStatus, ScreenMetrics, ScreenOrientation, TouchEvent, TouchPhase};
 pub use screen::{request_permission, SafeArea, ScreenInfo, SizeClass};

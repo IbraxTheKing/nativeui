@@ -58,8 +58,8 @@ Détails : [accessibilite.md](accessibilite.md), [conformite.md](conformite.md).
 
 Détails et reste à faire : [mobile.md](mobile.md). Rien n'a encore tourné sur un appareil.
 
-- ◐ Abstractions de navigation, de cycle de vie mobile, d'interactions tactiles : crate `nativeui-mobile` (`Navigator`, `Screen`, `GestureDetector`, `SizeClass`). Reste : composants de navigation adaptative tout faits.
-- ◐ Clavier virtuel, IME, safe areas : `ScreenMetrics`, `SafeArea`, `Backend::set_soft_keyboard`. Reste : type de clavier par champ, défilement jusqu'au champ caché.
+- ✅ Abstractions de navigation, de cycle de vie mobile, d'interactions tactiles : crate `nativeui-mobile` (`Navigator`, `Screen`, `GestureDetector`, `SizeClass`, `AdaptiveTabs`, `ListDetail`).
+- ✅ Clavier virtuel, IME, safe areas : `ScreenMetrics`, `SafeArea`, `Backend::set_soft_keyboard`, `LineEdit::set_keyboard`.
 - ✅ Contrats d'intégration Android et iOS : cinq capacités, événements et services du backend, correspondances natives. À confirmer par les premiers backends.
 
 ## Phase 6 — Développement mobile

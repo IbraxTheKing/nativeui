@@ -21,6 +21,8 @@ d'événements, un cas par tour de boucle :
 | `minuteurs` | un minuteur s'arrête quand son rappel renvoie `false` ; `stop_timer` empêche le déclenchement |
 | `thread_ui.dispatcher` | une closure postée depuis un autre thread s'exécute sur le thread UI |
 | `presse_papiers` | écriture puis relecture ; `Unsupported` si non déclaré |
+| `ecran.mesures` | `ScreenChanged` reçu à la première présentation, avec une place utile positive (si `ScreenMetrics`) |
+| `clavier.champ` | chaque type de clavier s'applique à un champ (si `SoftKeyboard`) |
 | `erreurs_explicites` | une capacité non déclarée renvoie `Unsupported`, une capacité déclarée ne le renvoie pas |
 | `accessibilite` | propriétés `Accessible*` sur une vue dessinée et un champ |
 | `extensions_natives` | `Backend::native()` concorde avec `Capability::NativeHandles` |

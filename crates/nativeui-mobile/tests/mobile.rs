@@ -269,3 +269,86 @@ fn detector_uses_touch_on_mobile_and_mouse_on_desktop() {
     }
     assert_eq!(seen.borrow().last(), Some(&Gesture::Tap { x: 2.0, y: 2.0, count: 1 }));
 }
+
+/// Derniers `Prop::Visible` reçus, par widget.
+fn visibility(log: &[Mutation]) -> Vec<bool> {
+    let mut last: Vec<(WidgetId, bool)> = Vec::new();
+    for m in log {
+        if let Mutation::Set { id, prop: Prop::Visible(v) } = m {
+            last.retain(|(w, _)| w != id);
+            last.push((*id, *v));
+        }
+    }
+    last.sort();
+    last.into_iter().map(|(_, v)| v).collect()
+}
+
+fn resize(b: &RecordingBackend, window: &MainWindow, width: f32) {
+    b.fire(UiEvent::ScreenChanged { window: window.widget_id(), metrics: ScreenMetrics { width, height: 800.0, ..Default::default() } });
+}
+
+#[test]
+fn tabs_move_from_the_bottom_to_the_side() {
+    let (_app, b) = android();
+    let window = MainWindow::new();
+    let info = ScreenInfo::of(&window);
+    let tabs = AdaptiveTabs::new(&info);
+    tabs.add_tab("Accueil", StandardIcon::Home, &Label::new("a"));
+    tabs.add_tab("Réglages", StandardIcon::Settings, &Label::new("b"));
+    assert_eq!(tabs.current(), Some(0));
+    // Créés dans l'ordre : barre du bas, puis colonne.
+    let log = b.take_log();
+    let named = |name: &str| -> Vec<WidgetId> {
+        log.iter().filter_map(|m| match m { Mutation::Set { id, prop: Prop::AccessibleName(n) } if n == name => Some(*id), _ => None }).collect()
+    };
+    let settings = named("Réglages");
+    assert_eq!(visibility(&log), [true, false]);
+    resize(&b, &window, 700.0);
+    assert_eq!(visibility(&b.take_log()), [false, true]);
+    resize(&b, &window, 1000.0); // Medium → Expanded : déjà sur le côté.
+    assert_eq!(visibility(&b.take_log()), [false, true]);
+
+    let seen = Rc::new(Cell::new(None));
+    let s = seen.clone();
+    tabs.changed().connect(move |i| s.set(Some(*i)));
+    let kept = tabs.widget_id();
+    window.set_central_widget(&tabs);
+    drop(tabs);
+    // La poignée est perdue, le widget vit toujours.
+    assert!(nativeui_core::Context::current().exists(kept));
+    b.fire(UiEvent::Clicked(settings[1]));
+    assert_eq!(seen.get(), Some(1));
+}
+
+#[test]
+fn list_and_detail_share_a_wide_screen_only() {
+    let (_app, b) = android();
+    let window = MainWindow::new();
+    let info = ScreenInfo::of(&window);
+    resize(&b, &window, 390.0);
+    let ld = ListDetail::new(&info, &Label::new("liste"), &Label::new("détail"));
+    // Liste, séparateur, détail.
+    assert_eq!(visibility(&b.take_log()), [true, false, false]);
+    ld.show_detail();
+    assert_eq!(visibility(&b.take_log()), [false, false, true]);
+    resize(&b, &window, 1000.0);
+    assert_eq!(visibility(&b.take_log()), [true, true, true]);
+    assert!(!ld.back(), "rien à fermer quand tout est visible");
+    ld.show_detail();
+    resize(&b, &window, 390.0);
+    assert!(ld.back());
+    assert!(!ld.back());
+}
+
+#[test]
+fn keyboard_hint_only_where_there_is_a_soft_keyboard() {
+    let hint = |m: &Mutation| matches!(m, Mutation::Set { prop: Prop::Keyboard(KeyboardHint { input: KeyboardInput::Email, return_key: ReturnKey::Next }), .. });
+    let (_app, b) = android();
+    LineEdit::new().set_keyboard(KeyboardInput::Email, ReturnKey::Next);
+    assert!(b.take_log().iter().any(hint));
+
+    let b = RecordingBackend::new(presets::linux_gtk());
+    let _app = Application::with_backend("test.bureau", b.clone());
+    LineEdit::new().set_keyboard(KeyboardInput::Email, ReturnKey::Next);
+    assert!(!b.take_log().iter().any(hint));
+}

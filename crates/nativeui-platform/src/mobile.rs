@@ -99,6 +99,44 @@ pub struct TouchEvent {
     pub time_ms: u64,
 }
 
+/// Clavier virtuel adapté à ce qu'un champ attend. Une indication : elle ne
+/// restreint pas la saisie (coller du texte, clavier physique).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[non_exhaustive]
+pub enum KeyboardInput {
+    #[default]
+    Text,
+    /// Entier positif.
+    Number,
+    /// Nombre signé à virgule.
+    Decimal,
+    Phone,
+    Email,
+    Url,
+}
+
+/// Touche d'action du clavier virtuel. Toutes émettent `UiEvent::Activated`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[non_exhaustive]
+pub enum ReturnKey {
+    #[default]
+    Default,
+    Done,
+    /// Le clavier reste ouvert : l'application donne le focus au champ suivant.
+    Next,
+    Go,
+    Search,
+    Send,
+}
+
+/// Clavier virtuel d'un champ de saisie
+/// ([`Prop::Keyboard`](crate::Prop::Keyboard)).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct KeyboardHint {
+    pub input: KeyboardInput,
+    pub return_key: ReturnKey,
+}
+
 /// Autorisation demandée à l'utilisateur à l'exécution.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[non_exhaustive]

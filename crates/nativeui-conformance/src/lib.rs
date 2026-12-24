@@ -326,6 +326,7 @@ fn specific_props(kind: WidgetKind) -> Vec<Prop> {
         WidgetKind::Label | WidgetKind::Badge => vec![Prop::Text("Texte".into()), Prop::TextStyle(TextStyle::Title), Prop::Tone(Tone::Accent), Prop::Wrap(true)],
         WidgetKind::Button => vec![Prop::Text("Bouton".into()), Prop::Icon(StandardIcon::Home), Prop::ButtonStyle(ButtonStyle::Accent)],
         WidgetKind::LineEdit | WidgetKind::PasswordField | WidgetKind::SearchField => vec![Prop::Placeholder("Indice".into()), Prop::Text("valeur".into())],
+        // `Prop::Keyboard` dépend d'une capacité : voir `clavier.champ`.
         WidgetKind::TextEdit => vec![Prop::Text("ligne 1\nligne 2".into())],
         WidgetKind::Switch | WidgetKind::CheckBox => vec![Prop::Checked(true), Prop::Checked(false)],
         WidgetKind::ProgressBar | WidgetKind::Slider | WidgetKind::NumberField => vec![Prop::Value(0.5)],
@@ -409,6 +410,28 @@ fn cases() -> Vec<Case> {
             } else {
                 Poll::Done(Outcome::Passed)
             }
+        }),
+    );
+
+    add(
+        "ecran.mesures",
+        40,
+        Box::new(|s| {
+            if !s.caps.supports(Capability::ScreenMetrics) {
+                return Poll::Done(Outcome::Skipped("ScreenMetrics non déclarée".into()));
+            }
+            let events = s.events.borrow();
+            let Some(m) = events.iter().find_map(|e| match e {
+                UiEvent::ScreenChanged { window, metrics } if Some(*window) == s.window.get() => Some(*metrics),
+                _ => None,
+            }) else {
+                return Poll::Wait;
+            };
+            let i = m.insets();
+            if m.width <= i.left + i.right || m.height <= i.top + i.bottom {
+                return Poll::Done(Outcome::Failed(format!("aucune place utile : {m:?}")));
+            }
+            Poll::Done(Outcome::Passed)
         }),
     );
 
@@ -746,6 +769,31 @@ fn cases() -> Vec<Case> {
                 for id in [a, b, c] {
                     s.remove_destroy(Some(s.root()), id);
                 }
+            }
+            Poll::Done(Outcome::Passed)
+        }),
+    );
+
+    let mut fields: Vec<WidgetId> = Vec::new();
+    add(
+        "clavier.champ",
+        20,
+        Box::new(move |s| {
+            if !s.caps.supports(Capability::SoftKeyboard) {
+                return Poll::Done(Outcome::Skipped("SoftKeyboard non déclarée".into()));
+            }
+            if fields.is_empty() {
+                for input in [KeyboardInput::Text, KeyboardInput::Number, KeyboardInput::Decimal, KeyboardInput::Phone, KeyboardInput::Email, KeyboardInput::Url] {
+                    let f = s.create(WidgetKind::LineEdit);
+                    s.set(f, Prop::Keyboard(KeyboardHint { input, return_key: ReturnKey::Next }));
+                    s.set(f, Prop::Text("12".into()));
+                    s.insert(s.root(), f, 0);
+                    fields.push(f);
+                }
+                return Poll::Wait;
+            }
+            for f in fields.drain(..) {
+                s.remove_destroy(Some(s.root()), f);
             }
             Poll::Done(Outcome::Passed)
         }),
