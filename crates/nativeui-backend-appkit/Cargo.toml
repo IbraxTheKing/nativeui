@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["gui", "native", "nativeui"]
+categories = ["gui"]
 
 [features]
 # Vérification de types depuis Linux (runtime GNUstep) — ne produit pas
@@ -38,4 +42,8 @@ nativeui-conformance.workspace = true
 
 [[test]]
 name = "conformite"
+harness = false
+
+[[test]]
+name = "saisie"
 harness = false

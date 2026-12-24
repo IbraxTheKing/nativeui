@@ -2,31 +2,35 @@
 //! `drawRect:` avec Core Text (`NSAttributedString`) et `NSBezierPath`.
 //!
 //! * clavier : `keyDown:` ; les touches de navigation et les raccourcis ⌘
-//!   gardés remontent en `KeyPressed`, le texte (`characters`, touches mortes
-//!   et Option comprises) en `TextInput` ;
+//!   gardés remontent en `KeyPressed`. Le reste passe par la méthode de saisie
+//!   du système (`NSTextInputClient`) : texte validé en `TextInput`,
+//!   composition (touches mortes, japonais, chinois…) en `TextPreedit` ;
 //! * souris : `mouseDown:`/`mouseDragged:`/`mouseUp:` avec le nombre de clics
 //!   d'AppKit, molette et pavé tactile en points ;
 //! * apparence : `viewDidChangeEffectiveAppearance` (sombre/clair) et
 //!   couleur d'accentuation du système.
 //!
-//! Limite connue : pas encore de `NSTextInputClient` (composition CJK).
+//! Le texte appartient à l'application : la méthode de saisie ne voit que la
+//! composition en cours, jamais ce qui l'entoure.
 
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
 use objc2::rc::Retained;
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyObject, Sel};
 use objc2::{define_class, msg_send, AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSBezierPath, NSColor, NSColorSpace, NSCursor, NSEvent,
     NSEventModifierFlags, NSFont, NSFontAttributeName, NSForegroundColorAttributeName, NSFontWeightRegular,
-    NSAppearanceCustomization, NSAttributedStringNSStringDrawing, NSView,
+    NSAppearanceCustomization, NSAttributedStringNSStringDrawing, NSTextInputClient, NSView,
 };
-use objc2_foundation::{NSArray, NSAttributedString, NSDictionary, NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{
+    NSArray, NSAttributedString, NSAttributedStringKey, NSDictionary, NSNotFound, NSPoint, NSRange, NSRangePointer, NSRect, NSSize, NSString, NSUInteger,
+};
 
 use nativeui_platform::{
     CanvasAppearance, CanvasFont, CanvasMetrics, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent, Modifiers,
-    MouseButton, PointerEvent, PointerPhase, Shortcut, UiEvent, WidgetId,
+    MouseButton, PointerEvent, PointerPhase, Preedit, Shortcut, UiEvent, WidgetId,
 };
 
 use crate::util::{color, ns};
@@ -43,6 +47,13 @@ pub struct CanvasIvars {
     size: Cell<(f64, f64)>,
     cursor: Cell<CursorShape>,
     pressed: Cell<MouseButton>,
+    /// Curseur de texte de l'application : la fenêtre de candidats s'ouvre là.
+    caret: Cell<NSRect>,
+    /// Composition en cours (vide : aucune).
+    marked: RefCell<Preedit>,
+    /// Touche en cours d'examen par la méthode de saisie, rendue à
+    /// l'application si celle-ci n'en veut pas (`doCommandBySelector:`).
+    pending: Cell<Option<KeyEvent>>,
 }
 
 define_class!(
@@ -70,6 +81,7 @@ define_class!(
 
         #[unsafe(method(resignFirstResponder))]
         fn resign_first_responder(&self) -> bool {
+            self.finish_composition();
             (self.ivars().emit)(UiEvent::FocusChanged(self.ivars().id, false));
             true
         }
@@ -99,6 +111,7 @@ define_class!(
                 CursorShape::Default => NSCursor::arrowCursor(),
                 CursorShape::Text => NSCursor::IBeamCursor(),
                 CursorShape::Pointer => NSCursor::pointingHandCursor(),
+                _ => NSCursor::arrowCursor(),
             };
             self.addCursorRect_cursor(self.bounds(), &cursor);
         }
@@ -150,7 +163,85 @@ define_class!(
             (self.ivars().emit)(UiEvent::Scroll(self.ivars().id, -dx as f32, -dy as f32));
         }
     }
+
+    unsafe impl NSTextInputClient for NuiCanvas {
+        #[unsafe(method(insertText:replacementRange:))]
+        fn insert_text(&self, string: &AnyObject, _replacement: NSRange) {
+            self.set_marked(Preedit::default());
+            self.send_text(&plain(string));
+        }
+
+        #[unsafe(method(doCommandBySelector:))]
+        fn do_command(&self, _selector: Sel) {
+            if let Some(k) = self.ivars().pending.take() {
+                (self.ivars().emit)(UiEvent::KeyPressed(self.ivars().id, k));
+            }
+        }
+
+        #[unsafe(method(setMarkedText:selectedRange:replacementRange:))]
+        fn set_marked_text(&self, string: &AnyObject, selected: NSRange, _replacement: NSRange) {
+            self.set_marked(Preedit::from_utf16(plain(string), selected.location.saturating_add(selected.length)));
+        }
+
+        /// Le système valide la composition telle quelle.
+        #[unsafe(method(unmarkText))]
+        fn unmark_text(&self) {
+            self.commit_marked();
+        }
+
+        #[unsafe(method(selectedRange))]
+        fn selected_range(&self) -> NSRange {
+            let m = self.ivars().marked.borrow();
+            NSRange::new(m.text[..m.cursor].encode_utf16().count(), 0)
+        }
+
+        #[unsafe(method(markedRange))]
+        fn marked_range(&self) -> NSRange {
+            let m = self.ivars().marked.borrow();
+            if m.is_empty() {
+                NSRange::new(NSNotFound as NSUInteger, 0)
+            } else {
+                NSRange::new(0, m.text.encode_utf16().count())
+            }
+        }
+
+        #[unsafe(method(hasMarkedText))]
+        fn has_marked_text(&self) -> bool {
+            self.composing()
+        }
+
+        #[unsafe(method_id(attributedSubstringForProposedRange:actualRange:))]
+        fn substring(&self, _range: NSRange, _actual: NSRangePointer) -> Option<Retained<NSAttributedString>> {
+            None
+        }
+
+        #[unsafe(method_id(validAttributesForMarkedText))]
+        fn valid_attributes(&self) -> Retained<NSArray<NSAttributedStringKey>> {
+            NSArray::new()
+        }
+
+        /// À l'écran, origine en bas à gauche.
+        #[unsafe(method(firstRectForCharacterRange:actualRange:))]
+        fn first_rect(&self, _range: NSRange, _actual: NSRangePointer) -> NSRect {
+            let r = self.convertRect_toView(self.ivars().caret.get(), None);
+            self.window().map_or(r, |w| w.convertRectToScreen(r))
+        }
+
+        #[unsafe(method(characterIndexForPoint:))]
+        fn character_index(&self, _point: NSPoint) -> NSUInteger {
+            NSNotFound as NSUInteger
+        }
+    }
 );
+
+/// Texte reçu de la méthode de saisie : `NSString` ou `NSAttributedString`.
+fn plain(string: &AnyObject) -> String {
+    match (string.downcast_ref::<NSAttributedString>(), string.downcast_ref::<NSString>()) {
+        (Some(a), _) => a.string().to_string(),
+        (_, Some(s)) => s.to_string(),
+        _ => String::new(),
+    }
+}
 
 fn modifiers(flags: NSEventModifierFlags) -> Modifiers {
     Modifiers {
@@ -195,6 +286,9 @@ impl NuiCanvas {
             size: Cell::new((0.0, 0.0)),
             cursor: Cell::new(CursorShape::Text),
             pressed: Cell::new(MouseButton::None),
+            caret: Cell::new(NSRect::ZERO),
+            marked: RefCell::default(),
+            pending: Cell::new(None),
         });
         unsafe { msg_send![super(this), init] }
     }
@@ -221,6 +315,7 @@ impl NuiCanvas {
             FontFamily::Monospace => Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular })),
             FontFamily::Ui => Some(NSFont::systemFontOfSize(size)),
             FontFamily::Named(n) => NSFont::fontWithName_size(&ns(n), size),
+            _ => Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular })),
         }
         .unwrap_or_else(|| NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular }));
         let bold = NSFont::monospacedSystemFontOfSize_weight(size, 0.4);
@@ -249,6 +344,51 @@ impl NuiCanvas {
 
     pub fn set_captured(&self, list: Vec<Shortcut>) {
         *self.ivars().captured.borrow_mut() = list;
+    }
+
+    pub fn set_caret(&self, x: f32, y: f32, width: f32, height: f32) {
+        self.ivars().caret.set(NSRect::new(NSPoint::new(x as f64, y as f64), NSSize::new(width as f64, height as f64)));
+        if self.composing() {
+            if let Some(c) = self.inputContext() {
+                c.invalidateCharacterCoordinates();
+            }
+        }
+    }
+
+    fn composing(&self) -> bool {
+        !self.ivars().marked.borrow().is_empty()
+    }
+
+    /// Remplace la composition ; renvoie l'ancien texte.
+    fn set_marked(&self, new: Preedit) -> String {
+        let old = self.ivars().marked.replace(new.clone());
+        if old != new {
+            (self.ivars().emit)(UiEvent::TextPreedit(self.ivars().id, new));
+        }
+        old.text
+    }
+
+    fn commit_marked(&self) {
+        let text = self.set_marked(Preedit::default());
+        self.send_text(&text);
+    }
+
+    /// Le focus ou le curseur s'en va : la composition est validée, comme
+    /// dans les champs de texte du système.
+    fn finish_composition(&self) {
+        if self.composing() {
+            if let Some(c) = self.inputContext() {
+                c.discardMarkedText();
+            }
+            self.commit_marked();
+        }
+    }
+
+    fn send_text(&self, text: &str) {
+        let text: String = text.chars().filter(|c| !c.is_control() && !(0xF700..=0xF8FF).contains(&(*c as u32))).collect();
+        if !text.is_empty() {
+            (self.ivars().emit)(UiEvent::TextInput(self.ivars().id, text));
+        }
     }
 
     pub fn focus(&self) {
@@ -281,6 +421,7 @@ impl NuiCanvas {
                 }
                 DrawOp::PushClip(r) => vector::push_clip(*r),
                 DrawOp::PopClip => vector::pop_clip(),
+                other => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
             }
         }
         vector::reset_clips();
@@ -291,6 +432,18 @@ impl NuiCanvas {
         let m = modifiers(event.modifierFlags());
         let chars = event.charactersIgnoringModifiers().map(|s| s.to_string()).unwrap_or_default();
         let first = chars.chars().next();
+        if self.composing() && !m.primary {
+            // Flèches, Entrée, Échap… : la méthode de saisie d'abord.
+            iv.pending.set(first.and_then(special_key).map(|key| KeyEvent { key, modifiers: m }));
+            let handled = self.inputContext().is_some_and(|c| c.handleEvent(event));
+            let left = iv.pending.take();
+            if !handled {
+                if let Some(k) = left {
+                    (iv.emit)(UiEvent::KeyPressed(iv.id, k));
+                }
+            }
+            return;
+        }
         if let Some(key) = first.and_then(special_key) {
             if m.primary && !self.captured(key, m) {
                 return;
@@ -310,17 +463,14 @@ impl NuiCanvas {
             }
             return;
         }
-        // Texte : Option sert à taper des caractères sous macOS.
-        let text: String = event
-            .characters()
-            .map(|s| s.to_string())
-            .unwrap_or_default()
-            .chars()
-            .filter(|c| !c.is_control() && !(0xF700..=0xF8FF).contains(&(*c as u32)))
-            .collect();
-        if !text.is_empty() {
-            (iv.emit)(UiEvent::TextInput(iv.id, text));
+        // Une touche maintenue répète son caractère : la méthode de saisie
+        // ouvrirait à la place le choix d'accents, qui remplace un texte
+        // qu'elle ne voit pas.
+        if !event.isARepeat() && self.inputContext().is_some_and(|c| c.handleEvent(event)) {
+            return;
         }
+        // Option sert à taper des caractères sous macOS.
+        self.send_text(&event.characters().map(|s| s.to_string()).unwrap_or_default());
     }
 
     fn captured(&self, key: Key, m: Modifiers) -> bool {
@@ -335,6 +485,7 @@ impl NuiCanvas {
         let iv = self.ivars();
         let p = self.convertPoint_fromView(event.locationInWindow(), None);
         if phase == PointerPhase::Down {
+            self.finish_composition();
             self.focus();
             iv.pressed.set(button);
         }
@@ -451,6 +602,7 @@ mod vector {
             }
             Some(Paint::Linear { from, to, stops }) => gradient(&b, (from.x, from.y), (to.x, to.y), stops),
             None => {}
+            Some(other) => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
         }
         let Some(s) = stroke else { return };
         b.setLineWidth(s.width);
@@ -480,6 +632,7 @@ mod vector {
                 color(first).setStroke();
                 b.stroke();
             }
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
         }
     }
 
@@ -490,6 +643,7 @@ mod vector {
                 FontWeight::Regular => NSFontWeightRegular,
                 FontWeight::Semibold => NSFontWeightSemibold,
                 FontWeight::Bold => NSFontWeightBold,
+                _ => NSFontWeightRegular,
             }
         };
         let font = if tabular { NSFont::monospacedDigitSystemFontOfSize_weight(size, w) } else { NSFont::systemFontOfSize_weight(size, w) };

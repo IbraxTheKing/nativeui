@@ -1,6 +1,7 @@
 # Feuille de route de NativeUI
 
-Avancement des six phases de la [fiche d'évolution](fiche-evolution.md).
+Avancement des six phases de la [fiche d'évolution](fiche-evolution.md), puis de
+la version 1.0.
 ✅ fait · ◐ en partie · ☐ à faire.
 
 ## Phase 1 — Stabilisation architecturale (priorité absolue)
@@ -16,10 +17,9 @@ Avancement des six phases de la [fiche d'évolution](fiche-evolution.md).
 - ✅ Méthodes par défaut du trait `Backend` : plus aucun no-op silencieux ;
   `appearance` devient obligatoire ; seule `locale` garde un défaut neutre
   et documenté.
-- ◐ Stabiliser les contrats entre Core et Platform : contrat écrit dans la
-  documentation du trait `Backend` et testé (`crates/nativeui/tests/contrat.rs`).
-  Reste : versionner le contrat (`Backend` 1.0) une fois les phases 2 et 3
-  passées, car elles le modifieront encore (canaux, accessibilité).
+- ✅ Stabiliser les contrats entre Core et Platform : contrat écrit dans la
+  documentation du trait `Backend`, testé (`crates/nativeui/tests/contrat.rs`)
+  et versionné ([stabilite-api.md](stabilite-api.md#contrat-des-backends)).
 - ✅ Métadonnées : URL du dépôt dans `Cargo.toml`, héritée par chaque crate.
 - ✅ Garanties de cycle de vie et de thread : [cycle-de-vie-et-threads.md](cycle-de-vie-et-threads.md),
   `LifecycleEvent`, `Application::lifecycle()` ; `Platform::Android` et
@@ -43,13 +43,13 @@ Détails : [accessibilite.md](accessibilite.md), [conformite.md](conformite.md).
 - ✅ Modulariser les gros fichiers des backends : GTK et AppKit (`lib.rs` → `widgets/create.rs`, `widgets/props.rs`, `layouts.rs`, `platform.rs`, `menus.rs`, `accessibility.rs`), WinUI (`widgets.rs` → `widgets/{create,props,lists,layout}.rs`). Restent au-dessus de 800 lignes : `extra.rs` WinUI, `more.rs` AppKit, `widgets/props.rs` GTK.
 - ✅ Contrats d'accessibilité (rôle, nom, description, étiquette, caché, états, régions vivantes, annonces) et ponts natifs AT-SPI, UI Automation, NSAccessibility (WinUI et AppKit : `Partial`, limites documentées).
 - ✅ Suite de conformité commune `nativeui-conformance` (15 cas), lancée sur les trois backends.
-- ✅ Validation réelle par la CI sur chaque système : GTK 15/15, WinUI et AppKit 14/15 (un cas sauté : `WidgetBounds` pas encore fourni) ; les trois déclarent `Conformance`. Reste `RealHardware` : essais sur les versions annoncées.
+- ✅ Validation réelle par la CI sur chaque système : la suite passe sur GTK, WinUI et AppKit, `WidgetBounds` compris ; les trois déclarent `Conformance`. Reste `RealHardware` : essais sur les versions annoncées.
 - ✅ CI multiplateforme : Linux, Windows, macOS (`.github/workflows/ci.yml`).
 
 ## Phase 4 — Extensions et composants avancés
 
 - ✅ API des extensions natives : `nativeui::native::{gtk, winui, appkit}`, `Backend::native`, `Capability::NativeHandles` déclarée par les trois backends et vérifiée par la suite de conformité (16 cas).
-- ✅ Améliorer `Canvas` : composition IME (`preedit_changed`). Il reste une surface générique. La composition n'est reliée que sous GTK ; WinUI et AppKit restent `Partial`.
+- ✅ Améliorer `Canvas` : composition IME (`preedit_changed`). Il reste une surface générique. La composition est reliée sous GTK et AppKit (`NSTextInputClient`) ; WinUI reste `Partial`.
 - ✅ `CodeEditorView` indépendant de `Canvas`, sur la crate `nativeui-editor` (sans toolkit). Fait, partiel et absent : [editeur-de-code.md](editeur-de-code.md).
 - ✅ Stabiliser les API de modèles et de vues : niveaux, contrats et changements incompatibles dans [stabilite-api.md](stabilite-api.md).
 - ✅ Documenter les extensions natives : [extensions-natives.md](extensions-natives.md).
@@ -68,9 +68,18 @@ Détails : [android.md](android.md), [ios.md](ios.md).
 
 - ✅ Contrat : `Backend::has_external_loop`, point d'entrée commun (`nativeui_mobile::entry_point!`, `launch`).
 - ✅ `nativeui-backend-android` : composants du framework, JNI. Conformité 18/18 et 8 essais de bout en bout, dans une JVM sur le framework Android 15 ; Carnet parcourue dans un émulateur Android 11.
-- ◐ `nativeui-backend-uikit` : écrit, types vérifiés, mise en page testée. **Jamais exécuté.** Reste aussi `UITextInput` pour la composition dans un `Canvas`.
+- ◐ `nativeui-backend-uikit` : conformité 18/18 dans le simulateur d'iPhone, en CI ; Carnet y démarre. Reste `UITextInput` pour la composition dans un `Canvas`.
 - ✅ `demos/carnet` : application de démonstration, projet Gradle, lancement dans le simulateur iOS.
-- ☐ Validation sur appareils réels : téléphone et tablette Android ; simulateur puis iPhone et iPad ; TalkBack et VoiceOver.
+- ☐ Validation sur appareils réels : téléphone et tablette Android ; iPhone et iPad ; TalkBack et VoiceOver.
+
+## Version 1.0
+
+- ✅ API figée et versionnée : règles, dépréciations, énumérations extensibles ([stabilite-api.md](stabilite-api.md)).
+- ✅ Chaque élément public documenté, vérifié en CI.
+- ✅ Compatibilité de l'API vérifiée en CI (`tools/verifier_api.sh`), ainsi que Rust 1.85.
+- ✅ Guides : [démarrer](../guides/demarrage.md), [composants](../guides/composants.md), [écrire un backend](../guides/ecrire-un-backend.md) ; [journal des changements](../../CHANGELOG.md).
+- ☐ 1.0.0-rc.1 → 1.0.0 : après les essais sur appareils réels (phase 6).
+- ☐ Publication sur crates.io.
 
 ## Changements incompatibles (phase 1)
 

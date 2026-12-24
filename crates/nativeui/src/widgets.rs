@@ -18,6 +18,7 @@ pub struct Label {
 }
 
 impl Label {
+    /// Texte simple.
     pub fn new(text: &str) -> Self {
         let id = ctx().create(WidgetKind::Label);
         let l = Self { id, text: Rc::new(RefCell::new(String::new())) };
@@ -32,24 +33,29 @@ impl Label {
         l
     }
 
+    /// Change le texte.
     pub fn set_text(&self, text: impl Into<String>) {
         let t = text.into();
         *self.text.borrow_mut() = t.clone();
         ctx().set(self.id, Prop::Text(t));
     }
 
+    /// Texte affiché.
     pub fn text(&self) -> String {
         self.text.borrow().clone()
     }
 
+    /// Style de la rampe typographique du système.
     pub fn set_text_style(&self, s: TextStyle) {
         ctx().set(self.id, Prop::TextStyle(s));
     }
 
+    /// Couleur, selon le sens du texte.
     pub fn set_tone(&self, t: Tone) {
         ctx().set(self.id, Prop::Tone(t));
     }
 
+    /// Autorise le texte à passer à la ligne.
     pub fn set_word_wrap(&self, v: bool) {
         ctx().set(self.id, Prop::Wrap(v));
     }
@@ -69,6 +75,7 @@ impl Label {
         });
     }
 
+    /// La couleur suit une propriété.
     pub fn bind_tone<T: Clone + PartialEq + 'static>(&self, p: &Property<T>, f: impl Fn(&T) -> Tone + 'static) {
         bind(self.id, p, move |v| Prop::Tone(f(v)));
     }
@@ -92,6 +99,7 @@ impl Default for RichText {
 }
 
 impl RichText {
+    /// Paragraphe vide.
     pub fn new() -> Self {
         let id = ctx().create(WidgetKind::RichText);
         Self { id, spans: Rc::new(RefCell::new(Vec::new())) }
@@ -104,6 +112,7 @@ impl RichText {
         t
     }
 
+    /// Remplace le contenu.
     pub fn set_spans(&self, spans: Vec<nativeui_platform::TextSpan>) {
         if *self.spans.borrow() == spans {
             return;
@@ -112,10 +121,12 @@ impl RichText {
         ctx().set(self.id, Prop::Spans(spans));
     }
 
+    /// Remplace le contenu par du Markdown en ligne (gras, italique, code, liens).
     pub fn set_markdown(&self, text: &str) {
         self.set_spans(crate::markdown::inline(text));
     }
 
+    /// Contenu.
     pub fn spans(&self) -> Vec<nativeui_platform::TextSpan> {
         self.spans.borrow().clone()
     }
@@ -125,14 +136,17 @@ impl RichText {
         nativeui_platform::TextSpan::concat(&self.spans.borrow())
     }
 
+    /// Style de la rampe typographique du système.
     pub fn set_text_style(&self, s: TextStyle) {
         ctx().set(self.id, Prop::TextStyle(s));
     }
 
+    /// Couleur, selon le sens du texte.
     pub fn set_tone(&self, t: Tone) {
         ctx().set(self.id, Prop::Tone(t));
     }
 
+    /// Permet de sélectionner et de copier le texte.
     pub fn set_selectable(&self, v: bool) {
         ctx().set(self.id, Prop::Selectable(v));
     }
@@ -149,6 +163,7 @@ pub struct Badge {
 }
 
 impl Badge {
+    /// Pastille.
     pub fn new(text: &str, tone: Tone) -> Self {
         let id = ctx().create(WidgetKind::Badge);
         let b = Self { id };
@@ -156,9 +171,11 @@ impl Badge {
         b.set_tone(tone);
         b
     }
+    /// Change le texte.
     pub fn set_text(&self, text: impl Into<String>) {
         ctx().set(self.id, Prop::Text(text.into()));
     }
+    /// Change la couleur.
     pub fn set_tone(&self, t: Tone) {
         ctx().set(self.id, Prop::Tone(t));
     }
@@ -185,6 +202,7 @@ pub struct PushButton {
 }
 
 impl PushButton {
+    /// Bouton à texte.
     pub fn new(text: &str) -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Button);
@@ -202,24 +220,29 @@ impl PushButton {
         Self { id, clicked }
     }
 
+    /// Bouton à icône ; un texte vide ne laisse que l'icône.
     pub fn with_icon(icon: StandardIcon, text: &str) -> Self {
         let b = Self::new(text);
         b.set_icon(icon);
         b
     }
 
+    /// Clic, ou activation au clavier.
     pub fn clicked(&self) -> &Signal<()> {
         &self.clicked
     }
 
+    /// Change le texte.
     pub fn set_text(&self, text: impl Into<String>) {
         ctx().set(self.id, Prop::Text(text.into()));
     }
 
+    /// Change l'icône.
     pub fn set_icon(&self, icon: StandardIcon) {
         ctx().set(self.id, Prop::Icon(icon));
     }
 
+    /// Change l'apparence.
     pub fn set_style(&self, s: ButtonStyle) {
         ctx().set(self.id, Prop::ButtonStyle(s));
     }
@@ -235,6 +258,7 @@ impl PushButton {
         ctx().set(self.id, Prop::Checked(v));
     }
 
+    /// L'état enfoncé suit une propriété.
     pub fn bind_checked(&self, p: &Property<bool>) {
         bind(self.id, p, |v| Prop::Checked(*v));
     }
@@ -257,6 +281,7 @@ pub struct LineEdit {
 }
 
 impl LineEdit {
+    /// Champ vide.
     pub fn new() -> Self {
         Self::create(WidgetKind::LineEdit)
     }
@@ -293,6 +318,7 @@ impl LineEdit {
         Self { id, text, text_changed, return_pressed }
     }
 
+    /// Texte montré quand le champ est vide.
     pub fn set_placeholder_text(&self, t: &str) {
         ctx().set(self.id, Prop::Placeholder(t.into()));
     }
@@ -307,12 +333,14 @@ impl LineEdit {
         }
     }
 
+    /// Remplace le texte.
     pub fn set_text(&self, t: impl Into<String>) {
         let t = t.into();
         self.text.set(t.clone());
         ctx().set(self.id, Prop::Text(t));
     }
 
+    /// Texte saisi.
     pub fn text(&self) -> String {
         self.text.get()
     }
@@ -322,10 +350,12 @@ impl LineEdit {
         self.text.clone()
     }
 
+    /// Le texte change.
     pub fn text_changed(&self) -> &Signal<String> {
         &self.text_changed
     }
 
+    /// Touche Entrée.
     pub fn return_pressed(&self) -> &Signal<()> {
         &self.return_pressed
     }
@@ -348,6 +378,7 @@ pub struct Switch {
 }
 
 impl Switch {
+    /// Interrupteur et son état de départ.
     pub fn new(checked: bool) -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Switch);
@@ -367,14 +398,17 @@ impl Switch {
         Self { id, checked: prop, toggled }
     }
 
+    /// L'interrupteur change d'état.
     pub fn toggled(&self) -> &Signal<bool> {
         &self.toggled
     }
 
+    /// L'interrupteur est-il allumé ?
     pub fn is_checked(&self) -> bool {
         self.checked.get()
     }
 
+    /// Allume ou éteint.
     pub fn set_checked(&self, v: bool) {
         self.checked.set(v);
         ctx().set(self.id, Prop::Checked(v));
@@ -399,27 +433,33 @@ pub struct ProgressBar {
 }
 
 impl ProgressBar {
+    /// Barre vide, de 0 à 100 ; voir [`ProgressBar::set_range`].
     pub fn new() -> Self {
         Self { id: ctx().create(WidgetKind::ProgressBar), range: Rc::new(RefCell::new((0.0, 100.0))) }
     }
 
+    /// Change les bornes, pour les valeurs réglées ensuite.
     pub fn set_range(&self, min: f64, max: f64) {
         *self.range.borrow_mut() = (min, max);
     }
 
+    /// Change la valeur.
     pub fn set_value(&self, v: f64) {
         ctx().set(self.id, Prop::Value(normalize(*self.range.borrow(), v)));
     }
 
+    /// Change la couleur.
     pub fn set_tone(&self, t: Tone) {
         ctx().set(self.id, Prop::Tone(t));
     }
 
+    /// La valeur suit une propriété.
     pub fn bind_value(&self, p: &Property<f64>) {
         let range = self.range.clone();
         bind(self.id, p, move |v| Prop::Value(normalize(*range.borrow(), *v)));
     }
 
+    /// La couleur dépend de la valeur.
     pub fn bind_tone(&self, p: &Property<f64>, f: impl Fn(f64) -> Tone + 'static) {
         bind(self.id, p, move |v| Prop::Tone(f(*v)));
     }
@@ -448,34 +488,41 @@ pub struct Icon {
 }
 
 impl Icon {
+    /// Icône à la taille ordinaire.
     pub fn new(icon: StandardIcon) -> Self {
         let id = ctx().create(WidgetKind::Icon);
         ctx().set(id, Prop::Icon(icon));
         Self { id }
     }
 
+    /// Icône de côté `px`.
     pub fn sized(icon: StandardIcon, px: i32) -> Self {
         let i = Self::new(icon);
         i.set_size(px);
         i
     }
 
+    /// Change l'icône.
     pub fn set_icon(&self, icon: StandardIcon) {
         ctx().set(self.id, Prop::Icon(icon));
     }
 
+    /// Change le côté.
     pub fn set_size(&self, px: i32) {
         ctx().set(self.id, Prop::IconSize(px));
     }
 
+    /// Change la couleur.
     pub fn set_tone(&self, t: Tone) {
         ctx().set(self.id, Prop::Tone(t));
     }
 
+    /// L'icône suit une propriété.
     pub fn bind<T: Clone + PartialEq + 'static>(&self, p: &Property<T>, f: impl Fn(&T) -> StandardIcon + 'static) {
         bind(self.id, p, move |v| Prop::Icon(f(v)));
     }
 
+    /// La couleur suit une propriété.
     pub fn bind_tone<T: Clone + PartialEq + 'static>(&self, p: &Property<T>, f: impl Fn(&T) -> Tone + 'static) {
         bind(self.id, p, move |v| Prop::Tone(f(v)));
     }
@@ -490,6 +537,7 @@ pub struct Separator {
 }
 
 impl Separator {
+    /// Trait de séparation.
     pub fn new() -> Self {
         Self { id: ctx().create(WidgetKind::Separator) }
     }

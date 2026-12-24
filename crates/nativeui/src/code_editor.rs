@@ -55,6 +55,7 @@ struct EditorState {
     selection_changed: Signal<()>,
     modified_changed: Signal<bool>,
     focus_changed: Signal<bool>,
+    find_requested: Signal<()>,
     context_menu: Signal<(f32, f32)>,
     popup: crate::system::PopupActions,
 }
@@ -143,6 +144,7 @@ impl EditorState {
                 });
                 report(r);
             }
+            Command::Find => self.find_requested.emit(&()),
             c => {
                 self.update(|e| e.execute(c));
             }
@@ -165,6 +167,7 @@ fn report(r: nativeui_platform::PlatformResult<()>) {
 }
 
 impl CodeEditorView {
+    /// Éditeur vide.
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Canvas);
@@ -183,6 +186,7 @@ impl CodeEditorView {
             selection_changed: Signal::new(),
             modified_changed: Signal::new(),
             focus_changed: Signal::new(),
+            find_requested: Signal::new(),
             context_menu: Signal::new(),
             popup: Default::default(),
         });
@@ -245,6 +249,7 @@ impl CodeEditorView {
         self.state.engine.borrow().is_modified()
     }
 
+    /// À appeler une fois le document enregistré.
     pub fn mark_saved(&self) {
         self.state.update(EditorEngine::mark_saved);
     }
@@ -272,6 +277,7 @@ impl CodeEditorView {
 
     // ── Présentation ───────────────────────────────────────────
 
+    /// Police du texte.
     pub fn set_font(&self, font: CanvasFont) {
         ctx().set(self.id, Prop::CanvasFont(font));
     }
@@ -289,10 +295,12 @@ impl CodeEditorView {
         self.state.repaint();
     }
 
+    /// Coloration du langage.
     pub fn set_highlighter(&self, h: impl Highlighter + 'static) {
         self.update(|e| e.set_highlighter(Some(Box::new(h))));
     }
 
+    /// Interdit les modifications ; la sélection et la copie restent possibles.
     pub fn set_read_only(&self, read_only: bool) {
         self.update(|e| {
             let options = nativeui_editor::EditorOptions { read_only, ..e.options().clone() };
@@ -300,16 +308,28 @@ impl CodeEditorView {
         });
     }
 
+    /// Coupe à l'écran les lignes plus larges que la vue. Désactivé par
+    /// défaut.
+    pub fn set_soft_wrap(&self, soft_wrap: bool) {
+        self.update(|e| {
+            let options = nativeui_editor::EditorOptions { soft_wrap, ..e.options().clone() };
+            e.set_options(options);
+        });
+    }
+
+    /// Problèmes à souligner.
     pub fn set_diagnostics(&self, list: Vec<Diagnostic>) {
         self.update(|e| e.set_diagnostics(list));
     }
 
+    /// Textes affichés en fin de ligne.
     pub fn set_annotations(&self, list: Vec<Annotation>) {
         self.update(|e| e.set_annotations(list));
     }
 
     // ── Interaction ────────────────────────────────────────────
 
+    /// Donne le focus à l'éditeur.
     pub fn set_focus(&self) {
         ctx().set(self.id, Prop::Focus);
     }
@@ -335,8 +355,15 @@ impl CodeEditorView {
         &self.state.modified_changed
     }
 
+    /// L'éditeur gagne ou perd le focus.
     pub fn focus_changed(&self) -> &Signal<bool> {
         &self.state.focus_changed
+    }
+
+    /// Ctrl+F ou ⌘F : à l'application d'ouvrir son champ de recherche, puis
+    /// d'appeler `EditorEngine::set_search`, `find_from_caret`, `find_next`…
+    pub fn find_requested(&self) -> &Signal<()> {
+        &self.state.find_requested
     }
 
     /// Clic droit ou touche Menu, au point donné ; répondre par
@@ -345,6 +372,7 @@ impl CodeEditorView {
         &self.state.context_menu
     }
 
+    /// Ouvre un menu au point donné.
     pub fn popup_menu(&self, menu: &crate::Menu, x: f32, y: f32) {
         self.state.popup.popup(self.id, menu, x, y);
     }

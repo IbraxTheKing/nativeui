@@ -265,6 +265,7 @@ impl AppKitBackend {
                 g.setStyle(match style {
                     GlassStyle::Regular => NSGlassEffectViewStyle::Regular,
                     GlassStyle::Clear => NSGlassEffectViewStyle::Clear,
+                    _ => NSGlassEffectViewStyle::Regular,
                 });
                 g.setCornerRadius(e.radius.max(16.0));
                 if let Some(t) = e.tint {
@@ -281,6 +282,7 @@ impl AppKitBackend {
                     VibrancyKind::HudWindow => NSVisualEffectMaterial::HUDWindow,
                     VibrancyKind::Popover => NSVisualEffectMaterial::Popover,
                     VibrancyKind::Menu => NSVisualEffectMaterial::Menu,
+                    _ => NSVisualEffectMaterial::WindowBackground,
                 });
                 v.setBlendingMode(NSVisualEffectBlendingMode::WithinWindow);
                 v.setState(NSVisualEffectState::FollowsWindowActiveState);

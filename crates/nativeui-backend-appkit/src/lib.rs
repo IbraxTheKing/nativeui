@@ -48,7 +48,7 @@ use objc2_foundation::{NSDictionary, NSEdgeInsets, NSPoint, NSProcessInfo, NSSiz
 
 use nativeui_platform::{
     Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, GlassStyle,
-    Margins, Menu, MenuEntry, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, SplitPane, TabItem, TextStyle,
+    Margins, Menu, MenuEntry, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, SplitPane, Rect, TabItem, TextStyle,
     TimerToken, Tone, UiEvent, VibrancyKind, WidgetId, WidgetKind,
 };
 use nativeui_platform::{Capability as C, PlatformResult, Support, Validation};
@@ -311,6 +311,7 @@ fn text_font(s: TextStyle) -> Retained<NSFont> {
             TextStyle::Strong => return NSFont::systemFontOfSize_weight(NSFont::systemFontSize(), NSFontWeightSemibold),
             TextStyle::Numeric => return NSFont::monospacedDigitSystemFontOfSize_weight(26.0, NSFontWeightSemibold),
             TextStyle::Monospace => return NSFont::monospacedSystemFontOfSize_weight(12.0, NSFontWeightRegular),
+            _ => NSFontTextStyleBody,
         };
         NSFont::preferredFontForTextStyle_options(style, &NSDictionary::new())
     }

@@ -10,34 +10,60 @@ use crate::syntax::TokenKind;
 /// et changer ce qu'on veut.
 #[derive(Clone, PartialEq, Debug)]
 pub struct EditorTheme {
+    /// Fond.
     pub background: Color,
+    /// Texte.
     pub text: Color,
+    /// Numéros de ligne.
     pub line_number: Color,
+    /// Numéro de la ligne du curseur.
     pub active_line_number: Color,
+    /// Fond de la ligne du curseur.
     pub current_line: Color,
+    /// Fond de la sélection.
     pub selection: Color,
     /// Sélection quand l'éditeur n'a pas le focus.
     pub inactive_selection: Color,
+    /// Curseur.
     pub caret: Color,
+    /// Parenthèses associées.
     pub bracket: Color,
+    /// Fond des occurrences d'une recherche.
+    pub search_match: Color,
+    /// Barre de défilement.
     pub scrollbar: Color,
+    /// Annotations de fin de ligne.
     pub annotation: Color,
+    /// Erreurs.
     pub error: Color,
+    /// Avertissements.
     pub warning: Color,
+    /// Informations.
     pub info: Color,
+    /// Conseils.
     pub hint: Color,
+    /// Commentaires.
     pub comment: Color,
+    /// Mots-clés.
     pub keyword: Color,
+    /// Chaînes.
     pub string: Color,
+    /// Nombres.
     pub number: Color,
+    /// Types.
     pub type_name: Color,
+    /// Fonctions.
     pub function: Color,
+    /// Constantes.
     pub constant: Color,
+    /// Attributs.
     pub attribute: Color,
+    /// Ponctuation.
     pub punctuation: Color,
 }
 
 impl EditorTheme {
+    /// Couleurs claires.
     pub fn light(accent: Color) -> Self {
         let text = Color::rgb(0x24, 0x29, 0x2f);
         Self {
@@ -50,6 +76,7 @@ impl EditorTheme {
             inactive_selection: Color::rgba(0, 0, 0, 28),
             caret: accent,
             bracket: accent.with_alpha(60),
+            search_match: Color::rgba(0xff, 0xc8, 0x3d, 110),
             scrollbar: Color::rgba(0, 0, 0, 70),
             annotation: Color::rgb(0x6e, 0x77, 0x81),
             error: Color::rgb(0xcf, 0x22, 0x2e),
@@ -68,6 +95,7 @@ impl EditorTheme {
         }
     }
 
+    /// Couleurs sombres.
     pub fn dark(accent: Color) -> Self {
         let text = Color::rgb(0xd4, 0xd8, 0xde);
         Self {
@@ -80,6 +108,7 @@ impl EditorTheme {
             inactive_selection: Color::rgba(255, 255, 255, 30),
             caret: accent.mix(Color::rgb(255, 255, 255), 0.35),
             bracket: accent.with_alpha(90),
+            search_match: Color::rgba(0xe3, 0xb3, 0x41, 80),
             scrollbar: Color::rgba(255, 255, 255, 70),
             annotation: Color::rgb(0x86, 0x8d, 0x99),
             error: Color::rgb(0xf8, 0x72, 0x6b),
@@ -98,6 +127,7 @@ impl EditorTheme {
         }
     }
 
+    /// Couleur d'un élément du langage.
     pub fn token(&self, kind: TokenKind) -> Color {
         match kind {
             TokenKind::Text => self.text,
@@ -113,6 +143,7 @@ impl EditorTheme {
         }
     }
 
+    /// Couleur d'une gravité.
     pub fn severity(&self, s: Severity) -> Color {
         match s {
             Severity::Error => self.error,

@@ -5,13 +5,43 @@ de rendu maison) à partir d'**une seule** description d'interface, via une
 API inspirée de Qt. Chaque fenêtre suit automatiquement les **codes de
 design de son système**.
 
-| OS      | Toolkit                | État                                                        |
-|---------|------------------------|-------------------------------------------------------------|
-| Linux   | GTK 4 + libadwaita     | ✅ testé (captures ci-dessous)                               |
-| macOS   | AppKit (26 et ≤ 15)    | 🧪 compile et s'ouvre sur Mac — mise en page en cours de validation |
-| Windows | WinUI 3 (App SDK 2.7)  | 🧪 compile (vérifié depuis Linux) — à lancer sur Windows      |
-| Android | composants du framework (11+) | 🧪 testé dans un émulateur — à lancer sur un téléphone |
-| iOS     | UIKit (17+)            | 🧪 compile (vérifié depuis Linux) — jamais exécuté |
+| OS      | Toolkit                       | État |
+|---------|-------------------------------|------|
+| Linux   | GTK 4 + libadwaita            | ✅ suite de conformité en CI, captures ci-dessous |
+| Windows | WinUI 3 (App SDK 2.7)         | ✅ suite de conformité en CI |
+| macOS   | AppKit                        | ✅ suite de conformité en CI |
+| Android | composants du framework (11+) | 🧪 testé dans un émulateur, pas encore sur un téléphone |
+| iOS     | UIKit (17+)                   | 🧪 suite de conformité dans le simulateur, pas encore sur un iPhone |
+
+Version **1.0.0-rc.1** : l'API est figée, [ce qu'elle garantit est écrit](docs/architecture/stabilite-api.md).
+Changements : [CHANGELOG.md](CHANGELOG.md).
+
+## Commencer
+
+```sh
+cargo add nativeui --git https://github.com/IbraxTheKing/nativeui
+```
+
+```rust
+use nativeui::prelude::*;
+
+fn main() {
+    let app = Application::new("org.exemple.bonjour");
+    let window = MainWindow::new();
+    window.set_window_title("Bonjour");
+    window.set_central_widget(&Label::styled("Bonjour !", TextStyle::Title));
+    window.show();
+    app.exec();
+}
+```
+
+- [Démarrer](docs/guides/demarrage.md) : installation par système, idées à
+  connaître, exemples, limites.
+- [Écrire un composant](docs/guides/composants.md) ·
+  [Écrire un backend](docs/guides/ecrire-un-backend.md) ·
+  [Vues et styles](docs/vues-et-styles.md) ·
+  [Architecture](docs/architecture/)
+- Référence de l'API : `cargo doc --open -p nativeui`.
 
 ![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)
 ![GNOME — barre latérale masquée](docs/screenshots/gnome-02-sidebar-masquee.png)
@@ -49,7 +79,7 @@ système, tout reste en apparence Adwaita.
 | `Surface`    | Solid              | Solid              | Mica       | Solid      | Solid |
 | `Sidebar`    | Liquid Glass       | Vibrancy Sidebar   | Mica Alt   | Acrylic    | Solid |
 
-Règle commune aux trois HIG : le verre est réservé à la couche
+Règle commune aux trois guides de style : le verre est réservé à la couche
 **navigation / flottante** (barres, panneaux posés sur le contenu). Les
 cartes de contenu (`Card::new()`) prennent le style standard de l'OS.
 
@@ -88,7 +118,7 @@ Rôle, nom, description, étiquette, états, régions vivantes et annonces
 (`set_accessible_name`, `set_accessible_role`, `app.announce(…)`), traduits
 vers AT-SPI, UI Automation et NSAccessibility. Une suite de conformité
 commune (`nativeui-conformance`) pilote chaque backend réel ; la CI la lance
-sur Linux, Windows et macOS. Voir
+sur les cinq systèmes. Voir
 [accessibilite.md](docs/architecture/accessibilite.md) et
 [conformite.md](docs/architecture/conformite.md).
 
@@ -119,9 +149,6 @@ les services du système renvoient `PlatformResult` (`Unsupported` ou
 (`NATIVEUI_STRICT=1` pour en faire une erreur). Voir
 [docs/architecture](docs/architecture/) : fiche d'évolution, feuille de
 route, capacités, cycle de vie et threads.
-
-Projets construits avec NativeUI : [`nativeui-designer`](../nativeui-designer)
-(créateur de fenêtres) et [`thermobox-native`](../thermobox-native).
 
 ## Vues `.nuiv` et styles `.nuis`
 
@@ -207,7 +234,7 @@ Le `Canvas` remonte la taille, les dimensions de la police (`CanvasMetrics`),
 le thème sombre/clair et l'accent du système, souris (nombre de clics de
 l'OS), molette en pixels, touches et texte saisi (accents, AltGr, touches
 mortes). Limite actuelle : la composition des méthodes de saisie CJK n'est
-reliée que sous GNOME.
+reliée que sous GNOME et macOS, pas encore sous Windows.
 
 ### Formulaires, retours, bulles
 
@@ -261,7 +288,7 @@ quand l'utilisateur réduit les animations :
   (mises à jour ligne par ligne, filtre), `Timer`, `channel()` pour les
   threads de travail. Les liaisons meurent avec leur widget.
 
-## Lancer
+## Travailler sur NativeUI
 
 ```sh
 # Linux
@@ -290,3 +317,16 @@ Capture de n'importe quelle application NativeUI :
 Capture d'Orbit : `NATIVEUI_SCREENSHOT=capture.png` (variables `ORBIT_PAGE`,
 `ORBIT_SIDEBAR=hidden`). `tools/present.py` pose la capture sur un fond
 neutre (coins arrondis, ombre) sans toucher au contenu de la fenêtre.
+
+Avant une pull request :
+
+```sh
+cargo test --workspace --exclude nativeui-backend-winui --exclude nativeui-backend-appkit
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p nativeui -p nativeui-mobile  # tout élément public est documenté
+tools/verifier_api.sh   # aucune rupture de l'API (cargo install cargo-semver-checks)
+```
+
+## Licence
+
+Au choix : [MIT](LICENSE-MIT) ou [Apache 2.0](LICENSE-APACHE). Sauf mention
+contraire, une contribution est proposée sous ces deux licences.

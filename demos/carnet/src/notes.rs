@@ -92,9 +92,9 @@ fn detail(nav: &Navigator, notes: &Notes, changed: &Signal<()>, index: usize) ->
     text.set_minimum_size(0, 160);
     crate::labelled(&body, "Texte", &text);
     let c = contact.clone();
-    title.return_pressed().connect(move |_| c.grab_focus());
+    title.return_pressed().connect(move |_| c.set_focus());
     let t = text.clone();
-    contact.return_pressed().connect(move |_| t.grab_focus());
+    contact.return_pressed().connect(move |_| t.set_focus());
 
     let buttons = HBoxLayout::with_spacing(12);
     let cancel = PushButton::new("Annuler");

@@ -189,6 +189,7 @@ fn build_menu(m: &Menu, group: &gio::SimpleActionGroup, id: WidgetId, emit: &Emi
                 }
                 section.append_item(&mi);
             }
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Linux, other),
         }
     }
     if section.n_items() > 0 {

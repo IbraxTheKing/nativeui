@@ -8,14 +8,19 @@ use std::sync::Arc;
 
 use nativeui_platform::*;
 
+/// Réponse attendue par un dialogue.
 pub type DialogDone = Box<dyn FnOnce(DialogResponse)>;
+/// Réponse attendue par un sélecteur de fichiers.
 pub type FileDialogDone = Box<dyn FnOnce(Vec<PathBuf>)>;
 
+/// Réponse attendue par une demande d'autorisation.
 pub type PermissionDone = Box<dyn FnOnce(PermissionStatus)>;
 
 /// Backend sans affichage : enregistre tout ce qu'il reçoit.
 pub struct RecordingBackend {
+    /// Capacités annoncées.
     pub caps: Capabilities,
+    /// Mutations reçues.
     pub log: RefCell<Vec<Mutation>>,
     sink: RefCell<Option<EventSink>>,
     next_timer: Cell<u64>,
@@ -44,6 +49,7 @@ pub struct RecordingBackend {
 }
 
 impl RecordingBackend {
+    /// Backend qui annonce ces capacités.
     pub fn new(caps: Capabilities) -> Rc<Self> {
         Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), soft_keyboard: Cell::new(None), orientation_lock: Cell::new(None), permissions: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
     }
@@ -73,6 +79,7 @@ impl RecordingBackend {
         }
     }
 
+    /// Répond au plus ancien sélecteur de fichiers.
     pub fn answer_file_dialog(&self, paths: Vec<PathBuf>) -> bool {
         let first = { let mut d = self.file_dialogs.borrow_mut(); (!d.is_empty()).then(|| d.remove(0)) };
         match first {
@@ -84,6 +91,7 @@ impl RecordingBackend {
         }
     }
 
+    /// Mutations reçues depuis le dernier appel.
     pub fn take_log(&self) -> Vec<Mutation> {
         std::mem::take(&mut *self.log.borrow_mut())
     }
@@ -257,6 +265,7 @@ pub mod presets {
         mobile(Platform::IOS, OsVersion::new(26, 0, 0), "UIKit")
     }
 
+    /// macOS 26, avec Liquid Glass.
     pub fn macos26() -> Capabilities {
         let all = vec![
             N::LiquidGlass(GlassStyle::Regular),
@@ -279,6 +288,7 @@ pub mod presets {
         }
     }
 
+    /// macOS 15, sans Liquid Glass.
     pub fn macos15() -> Capabilities {
         let all = vec![
             N::Vibrancy(V::Sidebar),
@@ -299,6 +309,7 @@ pub mod presets {
         }
     }
 
+    /// Windows 11, avec Mica.
     pub fn windows11() -> Capabilities {
         Capabilities {
             platform: Platform::Windows,
@@ -312,6 +323,7 @@ pub mod presets {
         }
     }
 
+    /// Windows 10, sans Mica.
     pub fn windows10() -> Capabilities {
         Capabilities {
             platform: Platform::Windows,
@@ -325,6 +337,7 @@ pub mod presets {
         }
     }
 
+    /// Linux avec GTK 4.
     pub fn linux_gtk() -> Capabilities {
         Capabilities {
             platform: Platform::Linux,

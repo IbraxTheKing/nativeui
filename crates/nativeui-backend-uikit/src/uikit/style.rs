@@ -5,10 +5,10 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyObject, Sel};
 use objc2::{AnyThread, Message};
 use objc2_core_foundation::{CGPoint, CGSize};
-use objc2_foundation::{NSAttributedString, NSDictionary, NSMutableAttributedString, NSNumber, NSString, NSURL};
+use objc2_foundation::{NSAttributedString, NSDictionary, NSInteger, NSMutableAttributedString, NSNumber, NSString, NSURL};
 use objc2_ui_kit::*;
 
 use nativeui_platform::{Color, IconSet, Path, PathSeg, StandardIcon, TextSpan, TextStyle, Tone};
@@ -57,6 +57,7 @@ pub fn tone(t: Tone) -> Retained<UIColor> {
         Tone::Warning => UIColor::systemOrangeColor(),
         Tone::Error => UIColor::systemRedColor(),
         Tone::Dim => UIColor::secondaryLabelColor(),
+        _ => UIColor::labelColor(),
     }
 }
 
@@ -82,6 +83,7 @@ pub fn font(s: TextStyle) -> Retained<UIFont> {
                 };
                 return UIFontMetrics::defaultMetrics().scaledFontForFont(&base);
             }
+            _ => (UIFontTextStyleBody, false),
         };
         let base = UIFont::preferredFontForTextStyle(style);
         // Police de l'application : mêmes tailles que les styles du système.
@@ -189,6 +191,16 @@ pub fn icon(i: StandardIcon, size: f64) -> Option<Retained<UIImage>> {
     .imageWithRenderingMode(UIImageRenderingMode::AlwaysTemplate))
 }
 
+/// Icône tenant dans un carré de côté `side`. À corps égal, les SF Symbols
+/// ont des dimensions très différentes, souvent plus grandes que le corps.
+pub fn boxed_icon(i: StandardIcon, side: f64) -> Option<Retained<UIImage>> {
+    let image = icon(i, side)?;
+    // SAFETY : simple lecture.
+    let s = unsafe { image.size() };
+    let longest = s.width.max(s.height);
+    if longest <= side { Some(image) } else { icon(i, side * side / longest) }
+}
+
 pub fn symbol(name: &str) -> Option<Retained<UIImage>> {
     UIImage::systemImageNamed(&ns(name))
 }
@@ -226,4 +238,19 @@ pub fn ink(l: &UILabel, font: &UIFont, color: &UIColor) {
 pub fn tint(v: &UIView, color: &UIColor) {
     // SAFETY : valeur non nulle.
     unsafe { v.setTintColor(Some(color)) }
+}
+
+/// Appelle un réglage de `UITextInputTraits` (clavier, touche retour…).
+///
+/// `UITextField` ne définit pas ces méthodes : il les transmet à l'exécution à
+/// un objet interne. `objc2` ne les trouve donc pas dans la classe et
+/// s'arrête dans les versions de mise au point ; l'envoi se fait ici sans
+/// cette vérification.
+pub fn input_trait(f: &UITextField, setter: Sel, value: NSInteger) {
+    let send: unsafe extern "C-unwind" fn(*const UITextField, Sel, NSInteger) =
+        // SAFETY : `objc_msgSend` s'appelle avec la signature de la méthode visée.
+        unsafe { std::mem::transmute(objc2::ffi::objc_msgSend as unsafe extern "C-unwind" fn()) };
+    // SAFETY : tous ces réglages prennent un entier de type `NSInteger` et ne
+    // renvoient rien ; `UITextField` adopte `UITextInputTraits`.
+    unsafe { send(f, setter, value) }
 }

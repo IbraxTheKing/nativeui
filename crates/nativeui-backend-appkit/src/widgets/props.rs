@@ -389,6 +389,7 @@ impl AppKitBackend {
                                 b.setBezelStyle(NSBezelStyle::Glass);
                             }
                         }
+                        _ => {}
                     }
                 }
             }
@@ -461,7 +462,11 @@ impl AppKitBackend {
                     c.set_captured(list);
                 }
             }
-            Prop::CaretRect(..) => {}
+            Prop::CaretRect(x, y, w, h) => {
+                if let Some(c) = &e.canvas {
+                    c.set_caret(x, y, w, h);
+                }
+            }
             Prop::PopupMenu { menu, x, y } => {
                 let target = e.inner.clone().unwrap_or_else(|| v.clone());
                 drop(entries);

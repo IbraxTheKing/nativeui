@@ -13,27 +13,39 @@ use crate::{ButtonRole, Color, StandardIcon, Tone};
 /// Bouton d'un dialogue à contenu ([`WidgetKind::Dialog`](crate::WidgetKind)).
 #[derive(Clone, PartialEq, Debug)]
 pub struct ContentButton {
+    /// Identifiant renvoyé par le dialogue.
     pub id: String,
+    /// Texte.
     pub label: String,
+    /// Rôle : place et apparence selon le système.
     pub role: ButtonRole,
+    /// Peut-on l'activer ?
     pub enabled: bool,
 }
 
 impl ContentButton {
+    /// Bouton actif.
     pub fn new(id: &str, label: &str, role: ButtonRole) -> Self {
         Self { id: id.into(), label: label.into(), role, enabled: true }
     }
 }
 
+/// Nœud d'une arborescence, donnée à plat : chaque nœud désigne son parent.
 #[derive(Clone, PartialEq, Debug)]
 pub struct TreeItem {
+    /// Identifiant, unique dans l'arborescence.
     pub id: u64,
+    /// Identifiant du parent ; `None` : racine.
     pub parent: Option<u64>,
+    /// Texte principal.
     pub title: String,
+    /// Texte secondaire.
     pub subtitle: Option<String>,
+    /// Icône.
     pub icon: Option<StandardIcon>,
     /// Pastille à droite (température, état).
     pub badge: Option<(String, Tone)>,
+    /// Déplié à l'affichage.
     pub expanded: bool,
     /// Peut être déplacé par glisser-déposer.
     pub draggable: bool,
@@ -44,12 +56,14 @@ pub struct TreeItem {
 /// Raccourci clavier de fenêtre.
 #[derive(Clone, PartialEq, Debug)]
 pub struct FileFilter {
+    /// Nom affiché (« Images »).
     pub name: String,
     /// Extensions sans point (« png », « jpg »).
     pub extensions: Vec<String>,
 }
 
 impl FileFilter {
+    /// Construit un filtre.
     pub fn new(name: &str, extensions: &[&str]) -> Self {
         Self { name: name.into(), extensions: extensions.iter().map(|s| s.to_string()).collect() }
     }
@@ -64,27 +78,34 @@ pub struct Appearance {
     pub accent: Option<Color>,
     /// L'utilisateur demande moins d'animations.
     pub reduced_motion: bool,
+    /// Contraste élevé demandé.
     pub high_contrast: bool,
 }
 
 /// Transition d'une pile de pages ([`Prop::StackTransition`](crate::Prop)).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[non_exhaustive]
 pub enum StackTransition {
     /// Convention de la plateforme : Frame WinUI (la page monte et apparaît),
     /// fondu GNOME, fondu AppKit.
     #[default]
     Platform,
+    /// Changement immédiat.
     None,
+    /// Fondu enchaîné.
     Crossfade,
     /// Glissement horizontal (navigation en profondeur : vers la droite pour
     /// avancer, vers la gauche pour revenir).
     SlideForward,
+    /// Glissement de retour.
     SlideBack,
 }
 
 /// Courbe d'une animation.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[non_exhaustive]
 pub enum Easing {
+    /// Vitesse constante.
     Linear,
     /// Décélération (entrée d'un élément) — `FastOutSlowIn` de Fluent.
     #[default]

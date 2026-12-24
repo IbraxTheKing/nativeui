@@ -7,6 +7,7 @@ use std::ops::Range;
 /// leur suffixe communs : retirer `remove` éléments de `old` à partir de
 /// `index`, puis insérer `new[insert]` à cet endroit.
 #[derive(Clone, PartialEq, Eq, Debug)]
+#[allow(missing_docs)]
 pub struct Splice {
     pub index: usize,
     pub remove: usize,

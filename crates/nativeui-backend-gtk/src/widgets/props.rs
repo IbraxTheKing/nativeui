@@ -314,6 +314,7 @@ impl GtkBackend {
                         StackTransition::None => gtk::StackTransitionType::None,
                         StackTransition::SlideForward => gtk::StackTransitionType::SlideLeft,
                         StackTransition::SlideBack => gtk::StackTransitionType::SlideRight,
+                        _ => gtk::StackTransitionType::Crossfade,
                     });
                     st.set_transition_duration(match t {
                         StackTransition::SlideForward | StackTransition::SlideBack => 250,
@@ -652,6 +653,7 @@ impl GtkBackend {
                     TextStyle::Monospace => vec!["monospace"],
                     TextStyle::Display => vec!["nui-display", "numeric"],
                     TextStyle::Strong => vec!["heading"],
+                    _ => vec!["body"],
                 };
                 e.set_classes("text-style", classes);
             }
@@ -669,6 +671,7 @@ impl GtkBackend {
                     Tone::Warning => "nui-tone-warning",
                     Tone::Error => "nui-tone-error",
                     Tone::Dim => "nui-tone-dim",
+                    _ => "nui-tone-neutral",
                 };
                 e.set_classes("tone", if class.is_empty() { vec![] } else { vec![class] });
             }
@@ -682,6 +685,7 @@ impl GtkBackend {
                     ButtonStyle::Glass => vec![],
                     ButtonStyle::Link => vec!["flat", "nui-link"],
                     ButtonStyle::Tonal => vec!["nui-tonal"],
+                    _ => vec![],
                 };
                 if let Some(b) = &e.button {
                     b.content.set_halign(if s == ButtonStyle::Flat { gtk::Align::Start } else { gtk::Align::Center });

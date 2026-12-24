@@ -37,6 +37,7 @@ impl<T: 'static> Default for Signal<T> {
 }
 
 impl<T: 'static> Signal<T> {
+    /// Signal sans abonné.
     pub fn new() -> Self {
         Self { inner: Rc::new(Inner { slots: RefCell::new(Vec::new()), next_id: Cell::new(1) }) }
     }
@@ -68,6 +69,7 @@ impl<T: 'static> Signal<T> {
         }
     }
 
+    /// Nombre d'abonnés.
     pub fn slot_count(&self) -> usize {
         self.inner.slots.borrow().len()
     }
@@ -83,6 +85,7 @@ impl Connection {
         Self { disconnect: Some(Box::new(f)) }
     }
 
+    /// Retire l'abonné.
     pub fn disconnect(mut self) {
         if let Some(f) = self.disconnect.take() {
             f();

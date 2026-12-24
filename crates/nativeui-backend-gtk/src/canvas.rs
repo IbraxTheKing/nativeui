@@ -157,6 +157,7 @@ fn font_description(font: &CanvasFont) -> pango::FontDescription {
             .filter(|f| !f.is_empty())
             .unwrap_or_else(|| "Sans".into()),
         FontFamily::Named(n) => format!("{n},Monospace"),
+        _ => "Monospace".to_string(),
     };
     let mut desc = pango::FontDescription::new();
     desc.set_family(&family);
@@ -456,6 +457,7 @@ pub(crate) fn set_cursor(s: &CanvasState, shape: CursorShape) {
         CursorShape::Default => "default",
         CursorShape::Text => "text",
         CursorShape::Pointer => "pointer",
+        _ => "default",
     }));
 }
 

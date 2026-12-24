@@ -1,7 +1,7 @@
 //! Coloration syntaxique ligne par ligne.
 //!
 //! Un [`Highlighter`] colore une ligne à partir de l'état laissé par la
-//! précédente (commentaire de bloc ouvert…). [`StateCache`] retient l'état
+//! précédente (commentaire de bloc ouvert…). `StateCache` retient l'état
 //! d'entrée de chaque ligne : une modification ne fait relire que les lignes
 //! dont l'état change vraiment.
 
@@ -11,24 +11,37 @@ use crate::buffer::{Change, TextBuffer};
 
 /// Nature d'un jeton, traduite en couleur par le thème.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+#[non_exhaustive]
 pub enum TokenKind {
+    /// Texte ordinaire.
     #[default]
     Text,
+    /// Commentaire.
     Comment,
+    /// Mot-clé.
     Keyword,
+    /// Chaîne.
     String,
+    /// Nombre.
     Number,
+    /// Type.
     Type,
+    /// Fonction.
     Function,
+    /// Constante.
     Constant,
+    /// Attribut ou annotation.
     Attribute,
+    /// Ponctuation.
     Punctuation,
 }
 
 /// Jeton d'une ligne : octets `range`, frontières de caractère.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Token {
+    /// Place dans la ligne, en octets.
     pub range: ByteRange<usize>,
+    /// Nature.
     pub kind: TokenKind,
 }
 
@@ -124,7 +137,9 @@ impl StateCache {
 /// serveur de langage…) se branche en implémentant [`Highlighter`].
 #[derive(Clone, Debug, Default)]
 pub struct SimpleHighlighter {
+    /// Mots-clés.
     pub keywords: Vec<String>,
+    /// Constantes (`true`, `None`…).
     pub constants: Vec<String>,
     /// Début de commentaire de ligne (`//`, `#`).
     pub line_comment: Option<String>,
@@ -139,6 +154,7 @@ impl SimpleHighlighter {
         list.split_whitespace().map(str::to_string).collect()
     }
 
+    /// Coloration de Rust.
     pub fn rust() -> Self {
         Self {
             keywords: Self::words(

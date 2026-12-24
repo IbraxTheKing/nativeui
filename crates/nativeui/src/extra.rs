@@ -2,7 +2,7 @@
 //! date, section repliable, arborescence, disposition fluide,
 //! superposition, bandeau, indicateur d'activité, dialogue et popover.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use nativeui_core::{Property, Signal};
@@ -25,6 +25,7 @@ macro_rules! value_widget {
         }
 
         impl $name {
+            /// Champ entre `min` et `max`, au pas `step`.
             pub fn new(min: f64, max: f64, step: f64) -> Self {
                 let c = ctx();
                 let id = c.create($kind);
@@ -44,13 +45,16 @@ macro_rules! value_widget {
                 c.set(id, Prop::Value(min));
                 Self { id, value, changed }
             }
+            /// Change les bornes et le pas.
             pub fn set_range(&self, min: f64, max: f64, step: f64) {
                 ctx().set(self.id, Prop::Range { min, max, step });
             }
+            /// Change la valeur.
             pub fn set_value(&self, v: f64) {
                 self.value.set(v);
                 ctx().set(self.id, Prop::Value(v));
             }
+            /// Valeur courante.
             pub fn value(&self) -> f64 {
                 self.value.get()
             }
@@ -94,6 +98,7 @@ pub struct CheckBox {
 }
 
 impl CheckBox {
+    /// Case et son texte.
     pub fn new(text: &str, checked: bool) -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::CheckBox);
@@ -113,16 +118,20 @@ impl CheckBox {
         c.set(id, Prop::Checked(checked));
         Self { id, checked: prop, toggled }
     }
+    /// La case change d'état.
     pub fn toggled(&self) -> &Signal<bool> {
         &self.toggled
     }
+    /// La case est-elle cochée ?
     pub fn is_checked(&self) -> bool {
         self.checked.get()
     }
+    /// Coche ou décoche.
     pub fn set_checked(&self, v: bool) {
         self.checked.set(v);
         ctx().set(self.id, Prop::Checked(v));
     }
+    /// Change le texte.
     pub fn set_text(&self, t: &str) {
         ctx().set(self.id, Prop::Text(t.into()));
     }
@@ -142,6 +151,7 @@ pub struct DatePicker {
 }
 
 impl DatePicker {
+    /// Champ sans date.
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::DatePicker);
@@ -159,13 +169,16 @@ impl DatePicker {
         );
         Self { id, date, changed }
     }
+    /// Change la date, ou l'efface.
     pub fn set_date(&self, d: Option<Date>) {
         self.date.set(d);
         ctx().set(self.id, Prop::Date(d));
     }
+    /// Date choisie.
     pub fn date(&self) -> Option<Date> {
         self.date.get()
     }
+    /// La date change.
     pub fn date_changed(&self) -> &Signal<Option<Date>> {
         &self.changed
     }
@@ -189,6 +202,7 @@ pub struct Expander {
 }
 
 impl Expander {
+    /// Section dépliée.
     pub fn new(title: &str) -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Expander);
@@ -208,6 +222,7 @@ impl Expander {
         c.set(id, Prop::Expanded(true));
         Self { id, expanded, toggled }
     }
+    /// Change le titre.
     pub fn set_title(&self, t: &str) {
         ctx().set(self.id, Prop::Title(t.into()));
     }
@@ -215,16 +230,20 @@ impl Expander {
     pub fn set_subtitle(&self, t: &str) {
         ctx().set(self.id, Prop::Subtitle(t.into()));
     }
+    /// Contenu de la section.
     pub fn set_widget(&self, w: &impl Widget) {
         ctx().append(self.id, w.widget_id());
     }
+    /// Déplie ou replie.
     pub fn set_expanded(&self, v: bool) {
         self.expanded.set(v);
         ctx().set(self.id, Prop::Expanded(v));
     }
+    /// La section est-elle dépliée ?
     pub fn is_expanded(&self) -> bool {
         self.expanded.get()
     }
+    /// La section se déplie ou se replie.
     pub fn toggled(&self) -> &Signal<bool> {
         &self.toggled
     }
@@ -237,6 +256,7 @@ impl Expander {
 #[derive(Clone)]
 pub struct TreeView {
     id: WidgetId,
+    current: Rc<Cell<Option<u64>>>,
     selected: Signal<Option<u64>>,
     activated: Signal<u64>,
     moved: Signal<(u64, Option<u64>)>,
@@ -246,22 +266,28 @@ pub struct TreeView {
 }
 
 impl TreeView {
+    /// Arborescence vide.
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Tree);
         let me = Self {
             id,
+            current: Rc::default(),
             selected: Signal::new(),
             activated: Signal::new(),
             moved: Signal::new(),
             expanded: Signal::new(),
             items: Rc::default(),
         };
+        let current = me.current.clone();
         let (s, a, m, x) = (me.selected.clone(), me.activated.clone(), me.moved.clone(), me.expanded.clone());
         c.on_event(
             id,
             Rc::new(move |e| match e {
-                UiEvent::TreeSelected(_, i) => s.emit(i),
+                UiEvent::TreeSelected(_, i) => {
+                    current.set(*i);
+                    s.emit(i);
+                }
                 UiEvent::TreeActivated(_, i) => a.emit(i),
                 UiEvent::TreeMoved { item, parent, .. } => m.emit(&(*item, *parent)),
                 UiEvent::TreeExpanded { item, expanded, .. } => x.emit(&(*item, *expanded)),
@@ -280,12 +306,25 @@ impl TreeView {
         *self.items.borrow_mut() = items.clone();
         ctx().set(self.id, Prop::TreeItems(items));
     }
-    pub fn select(&self, item: Option<u64>) {
+    /// Sélectionne un nœud, ou aucun.
+    pub fn set_selected(&self, item: Option<u64>) {
+        self.current.set(item);
         ctx().set(self.id, Prop::SelectedItem(item));
     }
+    /// Nœud sélectionné.
+    pub fn selected(&self) -> Option<u64> {
+        self.current.get()
+    }
+    #[doc(hidden)]
+    #[deprecated(since = "1.0.0", note = "remplacé par `set_selected`")]
+    pub fn select(&self, item: Option<u64>) {
+        self.set_selected(item);
+    }
+    /// La sélection change.
     pub fn selection_changed(&self) -> &Signal<Option<u64>> {
         &self.selected
     }
+    /// Double-clic ou Entrée sur un nœud.
     pub fn item_activated(&self) -> &Signal<u64> {
         &self.activated
     }
@@ -293,6 +332,7 @@ impl TreeView {
     pub fn item_moved(&self) -> &Signal<(u64, Option<u64>)> {
         &self.moved
     }
+    /// Un nœud se déplie (`true`) ou se replie.
     pub fn item_expanded(&self) -> &Signal<(u64, bool)> {
         &self.expanded
     }
@@ -314,6 +354,7 @@ pub struct FlowLayout {
 }
 
 impl FlowLayout {
+    /// Disposition vide.
     pub fn new() -> Self {
         Self { id: ctx().create(WidgetKind::Flow) }
     }
@@ -321,24 +362,30 @@ impl FlowLayout {
     pub fn set_item_width(&self, px: i32) {
         ctx().set(self.id, Prop::MinSize { width: px, height: -1 });
     }
+    /// Espace entre les éléments.
     pub fn set_spacing(&self, px: i32) {
         ctx().set(self.id, Prop::Spacing(px));
     }
+    /// Ajoute un widget à la fin.
     pub fn add_widget(&self, w: &impl Widget) {
         ctx().append(self.id, w.widget_id());
     }
+    /// Insère un widget.
     pub fn insert_widget(&self, index: usize, w: &impl Widget) {
         ctx().insert(self.id, w.widget_id(), index);
     }
+    /// Retire le widget sans le détruire.
     pub fn remove_widget(&self, w: &impl Widget) {
         ctx().remove(self.id, w.widget_id());
     }
+    /// Retire et détruit tous les widgets.
     pub fn clear(&self) {
         let c = ctx();
         for child in c.children(self.id) {
             c.destroy(child);
         }
     }
+    /// Nombre de widgets.
     pub fn count(&self) -> usize {
         ctx().children(self.id).len()
     }
@@ -357,12 +404,15 @@ pub struct Overlay {
 }
 
 impl Overlay {
+    /// Superposition vide.
     pub fn new() -> Self {
         Self { id: ctx().create(WidgetKind::Overlay) }
     }
+    /// Ajoute un widget au-dessus des autres.
     pub fn add_widget(&self, w: &impl Widget) {
         ctx().append(self.id, w.widget_id());
     }
+    /// Retire le widget sans le détruire.
     pub fn remove_widget(&self, w: &impl Widget) {
         ctx().remove(self.id, w.widget_id());
     }
@@ -385,6 +435,7 @@ pub struct InfoBar {
 }
 
 impl InfoBar {
+    /// Bandeau et son message.
     pub fn new(title: &str, text: &str, tone: Tone) -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::InfoBar);
@@ -404,15 +455,19 @@ impl InfoBar {
         c.set(id, Prop::Tone(tone));
         Self { id, action, closed }
     }
+    /// Change le titre.
     pub fn set_title(&self, t: &str) {
         ctx().set(self.id, Prop::Title(t.into()));
     }
+    /// Change le message.
     pub fn set_text(&self, t: &str) {
         ctx().set(self.id, Prop::Text(t.into()));
     }
+    /// Change la gravité.
     pub fn set_tone(&self, t: Tone) {
         ctx().set(self.id, Prop::Tone(t));
     }
+    /// Montre ou cache le bouton de fermeture.
     pub fn set_closable(&self, v: bool) {
         ctx().set(self.id, Prop::Closable(v));
     }
@@ -420,9 +475,11 @@ impl InfoBar {
     pub fn set_action(&self, id: &str, title: &str) {
         ctx().set(self.id, Prop::InfoAction(Some((id.into(), title.into()))));
     }
+    /// Identifiant de l'action choisie.
     pub fn action_triggered(&self) -> &Signal<String> {
         &self.action
     }
+    /// L'utilisateur ferme le bandeau.
     pub fn closed(&self) -> &Signal<()> {
         &self.closed
     }
@@ -435,13 +492,16 @@ pub struct Spinner {
 }
 
 impl Spinner {
+    /// Indicateur en marche.
     pub fn new() -> Self {
         Self { id: ctx().create(WidgetKind::Spinner) }
     }
+    /// Démarre ou arrête l'animation.
     pub fn set_active(&self, v: bool) {
         ctx().set(self.id, Prop::Checked(v));
         ctx().set(self.id, Prop::Visible(v));
     }
+    /// Côté, en pixels logiques.
     pub fn set_size(&self, px: i32) {
         ctx().set(self.id, Prop::MinSize { width: px, height: px });
     }
@@ -470,6 +530,7 @@ pub struct Dialog {
 }
 
 impl Dialog {
+    /// Dialogue rattaché à la fenêtre de `owner`.
     pub fn new(owner: &impl Widget, title: &str) -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Dialog);
@@ -488,9 +549,11 @@ impl Dialog {
         c.set(id, Prop::Title(title.into()));
         Self { id, response, rejected, buttons: Rc::new(RefCell::new(Vec::new())) }
     }
+    /// Change le titre.
     pub fn set_title(&self, t: &str) {
         ctx().set(self.id, Prop::Title(t.into()));
     }
+    /// Contenu du dialogue.
     pub fn set_content(&self, w: &impl Widget) {
         ctx().append(self.id, w.widget_id());
     }
@@ -506,10 +569,12 @@ impl Dialog {
         *self.buttons.borrow_mut() = buttons;
         self.push_buttons();
     }
+    /// Ajoute un bouton.
     pub fn add_button(&self, id: &str, title: &str, role: ButtonRole) {
         self.buttons.borrow_mut().push(ContentButton::new(id, title, role));
         self.push_buttons();
     }
+    /// Active ou grise un bouton.
     pub fn set_button_enabled(&self, id: &str, enabled: bool) {
         for b in self.buttons.borrow_mut().iter_mut() {
             if b.id == id {
@@ -525,6 +590,7 @@ impl Dialog {
     pub fn set_width(&self, px: i32) {
         ctx().set(self.id, Prop::MinSize { width: px, height: -1 });
     }
+    /// Affiche le dialogue.
     pub fn show(&self) {
         ctx().present(self.id);
     }
@@ -532,9 +598,11 @@ impl Dialog {
     pub fn close(&self) {
         ctx().close_window(self.id);
     }
+    /// Identifiant du bouton choisi.
     pub fn response(&self) -> &Signal<String> {
         &self.response
     }
+    /// L'utilisateur a fermé le dialogue sans choisir.
     pub fn rejected(&self) -> &Signal<()> {
         &self.rejected
     }
@@ -551,6 +619,7 @@ pub struct Popover {
 }
 
 impl Popover {
+    /// Bulle rattachée à `anchor`.
     pub fn new(anchor: &impl Widget) -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Popover);
@@ -567,12 +636,15 @@ impl Popover {
         c.set(id, Prop::Owner(anchor.widget_id()));
         Self { id, closed }
     }
+    /// Change le widget auquel la bulle se rattache.
     pub fn set_anchor(&self, anchor: &impl Widget) {
         ctx().set(self.id, Prop::Owner(anchor.widget_id()));
     }
+    /// Contenu de la bulle.
     pub fn set_content(&self, w: &impl Widget) {
         ctx().append(self.id, w.widget_id());
     }
+    /// Affiche la bulle.
     pub fn show(&self) {
         ctx().present(self.id);
     }
@@ -584,6 +656,7 @@ impl Popover {
     pub fn close(&self) {
         ctx().close_window(self.id);
     }
+    /// La bulle se ferme.
     pub fn closed(&self) -> &Signal<()> {
         &self.closed
     }

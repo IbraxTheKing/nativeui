@@ -46,6 +46,7 @@ pub(crate) fn text_style_name(s: TextStyle) -> &'static str {
         TextStyle::Monospace => "Monospace",
         TextStyle::Display => "Display",
         TextStyle::Strong => "Strong",
+        _ => "Body",
     }
 }
 
@@ -57,6 +58,7 @@ pub(crate) fn tone_name(t: Tone) -> &'static str {
         Tone::Warning => "Warning",
         Tone::Error => "Error",
         Tone::Dim => "Dim",
+        _ => "Neutral",
     }
 }
 
@@ -88,6 +90,7 @@ pub(crate) fn button_key(s: ButtonStyle, checked: bool) -> Option<&'static str> 
         (ButtonStyle::Link, _) => Some("Nui.Button.Link"),
         (ButtonStyle::Tonal, false) => Some("Nui.Button.Tonal"),
         (ButtonStyle::Tonal, true) => Some("Nui.Button.Checked"),
+        _ => None,
     }
 }
 
@@ -100,6 +103,7 @@ pub(crate) fn tone_foreground(t: Tone) -> Option<&'static str> {
         Tone::Warning => Some("SystemFillColorCautionBrush"),
         Tone::Error => Some("SystemFillColorCriticalBrush"),
         Tone::Dim => Some("TextFillColorSecondaryBrush"),
+        _ => None,
     }
 }
 
@@ -129,6 +133,7 @@ fn badge_colors(t: Tone) -> (&'static str, &'static str) {
             "SystemFillColorNeutralBackgroundBrush",
             "TextFillColorSecondaryBrush",
         ),
+        _ => ("SystemFillColorNeutralBackgroundBrush", "TextFillColorPrimaryBrush"),
     }
 }
 
@@ -145,6 +150,7 @@ fn ramp(s: TextStyle) -> (u32, u32, &'static str, Option<&'static str>) {
         // Display de la rampe Fluent (température d'une salle, cadran).
         TextStyle::Display => (40, 52, "SemiBold", None),
         TextStyle::Strong => (14, 20, "SemiBold", None),
+        _ => (14, 20, "Normal", None),
     }
 }
 

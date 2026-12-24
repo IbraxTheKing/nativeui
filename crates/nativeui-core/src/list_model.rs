@@ -13,9 +13,16 @@ use crate::signal::Signal;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[non_exhaustive]
 pub enum ListChange {
+    /// `count` éléments insérés à partir de `index`.
+    #[allow(missing_docs)]
     Inserted { index: usize, count: usize },
+    /// `count` éléments retirés à partir de `index`.
+    #[allow(missing_docs)]
     Removed { index: usize, count: usize },
+    /// Élément `index` remplacé.
+    #[allow(missing_docs)]
     Changed { index: usize },
+    /// Tout le contenu a changé.
     Reset,
 }
 
@@ -24,6 +31,7 @@ struct Inner<T: 'static> {
     changed: Signal<ListChange>,
 }
 
+/// Liste observable : les vues suivent ses changements. Se clone sans copier les éléments.
 pub struct ListModel<T: 'static> {
     inner: Rc<Inner<T>>,
 }
@@ -41,39 +49,48 @@ impl<T: Clone + 'static> Default for ListModel<T> {
 }
 
 impl<T: Clone + 'static> ListModel<T> {
+    /// Liste vide.
     pub fn new() -> Self {
         Self::from_vec(Vec::new())
     }
 
+    /// Liste remplie.
     pub fn from_vec(items: Vec<T>) -> Self {
         Self { inner: Rc::new(Inner { items: RefCell::new(items), changed: Signal::new() }) }
     }
 
+    /// Émis après chaque changement.
     pub fn changed(&self) -> &Signal<ListChange> {
         &self.inner.changed
     }
 
+    /// Nombre d'éléments.
     pub fn len(&self) -> usize {
         self.inner.items.borrow().len()
     }
 
+    /// La liste est-elle vide ?
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
+    /// Copie d'un élément.
     pub fn get(&self, index: usize) -> Option<T> {
         self.inner.items.borrow().get(index).cloned()
     }
 
+    /// Copie de tous les éléments.
     pub fn to_vec(&self) -> Vec<T> {
         self.inner.items.borrow().clone()
     }
 
+    /// Ajoute un élément à la fin.
     pub fn push(&self, item: T) {
         let index = self.len();
         self.insert(index, item);
     }
 
+    /// Insère un élément.
     pub fn insert(&self, index: usize, item: T) {
         let index = index.min(self.len());
         self.inner.items.borrow_mut().insert(index, item);
@@ -108,6 +125,7 @@ impl<T: Clone + 'static> ListModel<T> {
         out
     }
 
+    /// Retire et renvoie un élément.
     pub fn remove(&self, index: usize) -> Option<T> {
         if index >= self.len() {
             return None;
@@ -117,6 +135,7 @@ impl<T: Clone + 'static> ListModel<T> {
         Some(item)
     }
 
+    /// Remplace un élément.
     pub fn set(&self, index: usize, item: T) {
         if index < self.len() {
             self.inner.items.borrow_mut()[index] = item;
@@ -124,6 +143,7 @@ impl<T: Clone + 'static> ListModel<T> {
         }
     }
 
+    /// Modifie un élément sur place.
     pub fn update(&self, index: usize, f: impl FnOnce(&mut T)) {
         if index < self.len() {
             f(&mut self.inner.items.borrow_mut()[index]);
@@ -150,19 +170,23 @@ impl<T: Clone + 'static> ListModel<T> {
         }
     }
 
+    /// Ne garde que les `len` premiers éléments.
     pub fn truncate(&self, len: usize) {
         self.remove_range(len..self.len());
     }
 
+    /// Remplace tout le contenu.
     pub fn replace_all(&self, items: Vec<T>) {
         *self.inner.items.borrow_mut() = items;
         self.inner.changed.emit(&ListChange::Reset);
     }
 
+    /// Vide la liste.
     pub fn clear(&self) {
         self.replace_all(Vec::new());
     }
 
+    /// Index du premier élément qui satisfait `pred`.
     pub fn position(&self, pred: impl Fn(&T) -> bool) -> Option<usize> {
         self.inner.items.borrow().iter().position(pred)
     }

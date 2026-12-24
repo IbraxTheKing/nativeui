@@ -18,21 +18,22 @@ members = [
 exclude = ["crates/nativeui-backend-android/essais"]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0-rc.1"
 edition = "2021"
+rust-version = "1.85"
 license = "MIT OR Apache-2.0"
 authors = ["ib - IbraxTheKing"]
 repository = "https://github.com/IbraxTheKing/nativeui"
 
 [workspace.dependencies]
-nativeui = { path = "crates/nativeui" }
-nativeui-platform = { path = "crates/nativeui-platform" }
-nativeui-editor = { path = "crates/nativeui-editor" }
-nativeui-core = { path = "crates/nativeui-core" }
-nativeui-backend-gtk = { path = "crates/nativeui-backend-gtk" }
-nativeui-backend-appkit = { path = "crates/nativeui-backend-appkit" }
-nativeui-backend-winui = { path = "crates/nativeui-backend-winui" }
-nativeui-backend-android = { path = "crates/nativeui-backend-android" }
-nativeui-backend-uikit = { path = "crates/nativeui-backend-uikit" }
-nativeui-mobile = { path = "crates/nativeui-mobile" }
+nativeui = { version = "1.0.0-rc.1", path = "crates/nativeui" }
+nativeui-platform = { version = "1.0.0-rc.1", path = "crates/nativeui-platform" }
+nativeui-editor = { version = "1.0.0-rc.1", path = "crates/nativeui-editor" }
+nativeui-core = { version = "1.0.0-rc.1", path = "crates/nativeui-core" }
+nativeui-backend-gtk = { version = "1.0.0-rc.1", path = "crates/nativeui-backend-gtk" }
+nativeui-backend-appkit = { version = "1.0.0-rc.1", path = "crates/nativeui-backend-appkit" }
+nativeui-backend-winui = { version = "1.0.0-rc.1", path = "crates/nativeui-backend-winui" }
+nativeui-backend-android = { version = "1.0.0-rc.1", path = "crates/nativeui-backend-android" }
+nativeui-backend-uikit = { version = "1.0.0-rc.1", path = "crates/nativeui-backend-uikit" }
+nativeui-mobile = { version = "1.0.0-rc.1", path = "crates/nativeui-mobile" }
 nativeui-conformance = { path = "crates/nativeui-conformance" }

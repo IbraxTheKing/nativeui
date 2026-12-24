@@ -23,7 +23,7 @@
 //! ```
 //!
 //! Les propriétés qu'un backend signale comme non appliquées
-//! ([`report_unsupported_prop`](nativeui_platform::report_unsupported_prop))
+//! ([`report_unsupported_prop`])
 //! ne font pas échouer la suite : elles sont listées dans le rapport, qui
 //! sert de matrice de prise en charge.
 
@@ -598,6 +598,7 @@ fn cases() -> Vec<Case> {
     );
 
     let mut scroll: Option<WidgetId> = None;
+    let mut seen_offsets = 0;
     add(
         "evenements.defilement",
         100,
@@ -618,6 +619,15 @@ fn cases() -> Vec<Case> {
                 sc
             });
             let moved = s.has_event(|e| matches!(e, UiEvent::ViewportChanged { id, offset, height } if *id == sc && *offset > 100.0 && *height > 0.0));
+            // Une note par position reçue : le rapport dit où le défilement s'est arrêté.
+            let seen: Vec<String> = s.events.borrow().iter().filter_map(|e| match e {
+                UiEvent::ViewportChanged { id, offset, height } if *id == sc => Some(format!("partie visible reçue : {offset} (hauteur {height})")),
+                _ => None,
+            }).collect();
+            for n in seen.iter().skip(seen_offsets) {
+                s.note(n.clone());
+            }
+            seen_offsets = seen.len();
             if moved {
                 s.remove_destroy(Some(s.root()), sc);
                 Poll::Done(Outcome::Passed)

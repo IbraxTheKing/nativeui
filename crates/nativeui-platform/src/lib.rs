@@ -15,6 +15,8 @@
 //! Le métier ne connaît que le trait [`Backend`]. Chaque backend ne connaît
 //! que les DTO de ce module. Les deux côtés évoluent indépendamment.
 
+#![warn(missing_docs)]
+
 mod accessibility;
 mod backend;
 mod canvas;
@@ -41,7 +43,7 @@ pub use canvas::{
     CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase, Preedit,
 };
 pub use capabilities::{Capabilities, OsVersion, Platform};
-pub use diagnostics::{prop_name, report_unsupported, report_unsupported_capability, report_unsupported_prop, strict_mode, unsupported_reports};
+pub use diagnostics::{prop_name, report_unsupported, report_unsupported_capability, report_unhandled, report_unsupported_prop, strict_mode, unsupported_reports};
 pub use mobile::{Insets, KeyboardHint, KeyboardInput, ReturnKey, OrientationLock, Permission, PermissionStatus, ScreenMetrics, ScreenOrientation, TouchEvent, TouchPhase};
 pub use splice::Splice;
 pub use support::{Capability, CapabilityTier, PlatformError, PlatformResult, Support, Unsupported, Validation};

@@ -65,6 +65,7 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 nativeui_platform::StackTransition::Crossfade => Some((0.0, 0.0)),
                 nativeui_platform::StackTransition::SlideForward => Some((60.0, 0.0)),
                 nativeui_platform::StackTransition::SlideBack => Some((-60.0, 0.0)),
+                _ => Some((0.0, 40.0)),
             };
             match offsets {
                 Some((h, v)) => {
@@ -546,8 +547,9 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         }
         Prop::ReportViewport(_) => {}
         Prop::ScrollOffset(y) if e.scroll.is_some() => {
+            e.scroll_target = Some(y);
             if let Some(s) = &e.scroll {
-                crate::dnd::scroll_to(id, s, y, 60)?;
+                crate::dnd::scroll_to(id, s, y)?;
             }
         }
         Prop::FollowEnd(true) if !e.follows => {
