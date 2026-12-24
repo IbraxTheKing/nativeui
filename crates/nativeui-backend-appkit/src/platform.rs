@@ -192,18 +192,23 @@ impl Backend for AppKitBackend {
     }
 
     fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {
-        let entries = self.entries.borrow();
-        let Some(e) = entries.get(&id) else { return Ok(None) };
-        // Une fenêtre : la zone de son contenu.
-        let v = match &e.window {
-            Some(w) => w.window.contentView(),
-            None => Some(e.view.clone()),
+        let v = {
+            let entries = self.entries.borrow();
+            let Some(e) = entries.get(&id) else { return Ok(None) };
+            // Une fenêtre : la zone de son contenu.
+            match &e.window {
+                Some(w) => w.window.contentView(),
+                None => Some(e.view.clone()),
+            }
         };
         let Some(v) = v else { return Ok(None) };
         let Some(content) = v.window().and_then(|w| w.contentView()) else { return Ok(None) };
         if v.isHiddenOrHasHiddenAncestor() {
             return Ok(None);
         }
+        // Avant la mise en page, une vue a déjà une taille mais pas de place.
+        // `entries` est libre : la mise en page peut émettre des événements.
+        content.layoutSubtreeIfNeeded();
         let r = v.convertRect_toView(v.bounds(), Some(&content));
         // Origine en haut à gauche, comme sur les autres systèmes.
         let y = if content.isFlipped() { r.origin.y } else { content.bounds().size.height - r.origin.y - r.size.height };
