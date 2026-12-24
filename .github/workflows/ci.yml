@@ -125,6 +125,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      # `android-hote` compile aussi le backend du poste, GTK, sans le lancer.
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
