@@ -7,11 +7,11 @@
 //!
 //! | Module | Système | Objets rendus |
 //! |---|---|---|
-//! | [`gtk`] | Linux | `gtk::Widget`, `adw::Window` (crates `gtk`/`adw` réexportées) |
-//! | [`winui`] | Windows | `IInspectable` de l'élément ou de la fenêtre XAML, `HWND` |
-//! | [`appkit`] | macOS | `Retained<NSView>`, `Retained<NSWindow>` (crates `objc2*` réexportées) |
-//! | [`android`] | Android | `JObject` de l'activité ou de la vue, le temps d'un appel (crate `jni` réexportée) |
-//! | [`uikit`] | iOS | `Retained<UIView>`, `Retained<UIWindow>`, `Retained<UIViewController>` (crates `objc2*` réexportées) |
+//! | `gtk` | Linux | `gtk::Widget`, `adw::Window` (crates `gtk`/`adw` réexportées) |
+//! | `winui` | Windows | `IInspectable` de l'élément ou de la fenêtre XAML, `HWND` |
+//! | `appkit` | macOS | `Retained<NSView>`, `Retained<NSWindow>` (crates `objc2*` réexportées) |
+//! | `android` | Android | `JObject` de l'activité ou de la vue, le temps d'un appel (crate `jni` réexportée) |
+//! | `uikit` | iOS | `Retained<UIView>`, `Retained<UIWindow>`, `Retained<UIViewController>` (crates `objc2*` réexportées) |
 //!
 //! Garanties :
 //!

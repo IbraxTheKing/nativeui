@@ -61,6 +61,7 @@ fn note(nav: &Navigator, id: &str) -> Screen {
             Gesture::Pan { dx, dy, .. } => format!("Glissement {dx:.0}, {dy:.0}"),
             Gesture::Swipe { direction, velocity } => format!("Balayage {direction:?} à {velocity:.0} px/s"),
             Gesture::Pinch { scale, .. } => format!("Pincement × {scale:.2}"),
+            _ => return,
         });
     });
     page.add_widget(&pad);

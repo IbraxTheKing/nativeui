@@ -38,10 +38,13 @@ use crate::widget::Widget;
 /// Ligne visible de l'arbre aplati.
 #[derive(Clone, Debug)]
 pub struct TreeRow<T> {
+    /// Élément.
     pub item: T,
     /// 0 pour les racines.
     pub depth: usize,
+    /// Déplié ?
     pub expanded: bool,
+    /// A-t-il des enfants ?
     pub has_children: bool,
 }
 
@@ -51,9 +54,13 @@ pub struct TreeRow<T> {
 pub struct TreeRowState {
     /// Position dans la liste des lignes visibles.
     pub index: usize,
+    /// Profondeur, 0 pour une racine.
     pub depth: usize,
+    /// Déplié ?
     pub expanded: bool,
+    /// A-t-il des enfants ?
     pub has_children: bool,
+    /// Sélectionné ?
     pub selected: bool,
 }
 
@@ -70,7 +77,7 @@ struct Inner<T: Clone + 'static> {
     expanded_changed: Signal<(usize, bool)>,
 }
 
-/// Arborescence virtualisée ; voir la [documentation du module](self).
+/// Arborescence virtualisée ; voir `docs/architecture/canaux-et-listes.md`.
 pub struct VirtualTreeView<T: Clone + 'static, W: Widget + Clone + 'static> {
     list: VirtualListView<TreeRow<T>, W>,
     inner: Rc<Inner<T>>,
@@ -130,6 +137,7 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualTreeView<T, W> {
         self.inner.rows.clone()
     }
 
+    /// Ligne affichée à cet index.
     pub fn row(&self, index: usize) -> Option<TreeRow<T>> {
         self.inner.rows.get(index)
     }
@@ -140,6 +148,7 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualTreeView<T, W> {
         self.inner.rows.position(|r| k(&r.item) == key)
     }
 
+    /// Le nœud de cette clé est-il déplié ?
     pub fn is_expanded(&self, key: u64) -> bool {
         self.inner.expanded.borrow().contains(&key)
     }
@@ -211,26 +220,32 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualTreeView<T, W> {
         &self.inner.expanded_changed
     }
 
+    /// Index de la ligne sélectionnée.
     pub fn selected(&self) -> Option<usize> {
         self.list.selected()
     }
 
+    /// Élément sélectionné.
     pub fn selected_item(&self) -> Option<T> {
         self.list.selected().and_then(|i| self.inner.rows.get(i)).map(|r| r.item)
     }
 
+    /// Sélectionne une ligne, ou aucune.
     pub fn set_selected(&self, index: Option<usize>) {
         self.list.set_selected(index);
     }
 
+    /// La sélection change.
     pub fn selection_changed(&self) -> &Signal<Option<usize>> {
         self.list.selection_changed()
     }
 
+    /// Fait défiler jusqu'à une ligne.
     pub fn scroll_to(&self, index: usize) {
         self.list.scroll_to(index);
     }
 
+    /// Lignes préparées hors de la vue, de chaque côté.
     pub fn set_overscan(&self, rows: usize) {
         self.list.set_overscan(rows);
     }

@@ -198,6 +198,7 @@ pub(crate) fn to_xaml(ops: &[DrawOp], font: &LegacyFont) -> String {
                     FontWeight::Regular => "Normal",
                     FontWeight::Semibold => "SemiBold",
                     FontWeight::Bold => "Bold",
+                    _ => "Normal",
                 };
                 let _ = write!(
                     out,
@@ -233,6 +234,7 @@ pub(crate) fn to_xaml(ops: &[DrawOp], font: &LegacyFont) -> String {
                     out.push_str("</Canvas>");
                 }
             }
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Windows, other),
         }
     }
     for _ in 0..depth {

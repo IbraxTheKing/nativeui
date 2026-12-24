@@ -14,6 +14,7 @@ use crate::{
 
 /// Type de widget natif à créer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[allow(missing_docs)]
 pub enum WidgetKind {
     /// Fenêtre de premier niveau (avec barre de titre native).
     Window,
@@ -89,6 +90,7 @@ pub enum WidgetKind {
 }
 
 impl WidgetKind {
+    /// Peut-il avoir des enfants ?
     pub fn is_container(self) -> bool {
         matches!(
             self,
@@ -125,6 +127,7 @@ impl WidgetKind {
 /// Propriété native. Un backend qui ne sait pas appliquer une propriété à un
 /// type de widget le signale (`report_unsupported_prop`) au lieu de l'ignorer.
 #[derive(Clone, PartialEq, Debug)]
+#[allow(missing_docs)]
 pub enum Prop {
     // ── Contenu ─────────────────────────────────────────────
     Text(String),
@@ -328,17 +331,22 @@ pub enum Prop {
 /// Morceau de texte d'un [`WidgetKind::RichText`] avec sa mise en forme.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct TextSpan {
+    /// Texte.
     pub text: String,
+    /// Gras.
     pub bold: bool,
+    /// Italique.
     pub italic: bool,
     /// Code en ligne : police à chasse fixe sur fond discret.
     pub code: bool,
+    /// Barré.
     pub strike: bool,
     /// Lien : ouvert par le navigateur du système.
     pub link: Option<String>,
 }
 
 impl TextSpan {
+    /// Morceau sans mise en forme.
     pub fn plain(text: impl Into<String>) -> Self {
         Self { text: text.into(), ..Self::default() }
     }
@@ -349,7 +357,9 @@ impl TextSpan {
     }
 }
 
+/// Ordre envoyé par la couche métier à un backend.
 #[derive(Clone, PartialEq, Debug)]
+#[allow(missing_docs)]
 pub enum Mutation {
     Create { id: WidgetId, kind: WidgetKind },
     Set { id: WidgetId, prop: Prop },
@@ -365,16 +375,21 @@ pub enum Mutation {
 /// Volet d'un [`WidgetKind::Splitter`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum SplitPane {
+    /// Volet de gauche ou du haut.
     #[default]
     Start,
+    /// Volet de droite ou du bas.
     End,
 }
 
 /// Ligne d'une [`WidgetKind::ItemList`].
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct ListItem {
+    /// Texte principal.
     pub title: String,
+    /// Texte secondaire.
     pub subtitle: Option<String>,
+    /// Icône.
     pub icon: Option<StandardIcon>,
     /// Niveau d'indentation (arborescences).
     pub indent: u32,
@@ -386,8 +401,11 @@ pub struct ListItem {
 /// Image RGBA 8 bits, non prémultipliée, lignes contiguës.
 #[derive(Clone, Debug)]
 pub struct ImageData {
+    /// Largeur en pixels.
     pub width: u32,
+    /// Hauteur en pixels.
     pub height: u32,
+    /// Pixels, ligne par ligne, quatre octets chacun.
     pub rgba: Arc<Vec<u8>>,
 }
 

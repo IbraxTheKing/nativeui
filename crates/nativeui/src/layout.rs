@@ -20,6 +20,7 @@ macro_rules! box_layout {
         }
 
         impl $name {
+            /// Disposition vide.
             pub fn new() -> Self {
                 let id = ctx().create(WidgetKind::Box($orientation));
                 Self { id }
@@ -32,6 +33,7 @@ macro_rules! box_layout {
                 l
             }
 
+            /// Ajoute un widget à la fin.
             pub fn add_widget(&self, w: &impl Widget) {
                 ctx().append(self.id, w.widget_id());
             }
@@ -41,6 +43,7 @@ macro_rules! box_layout {
                 self.add_widget(l);
             }
 
+            /// Insère un widget.
             pub fn insert_widget(&self, index: usize, w: &impl Widget) {
                 ctx().insert(self.id, w.widget_id(), index);
             }
@@ -65,6 +68,7 @@ macro_rules! box_layout {
                 ctx().set(s, Prop::VExpand(false));
             }
 
+            /// Espace entre les widgets.
             pub fn set_spacing(&self, spacing: i32) {
                 ctx().set(self.id, Prop::Spacing(spacing));
             }
@@ -74,6 +78,7 @@ macro_rules! box_layout {
                 ctx().set(self.id, Prop::Homogeneous(v));
             }
 
+            /// Nombre de widgets.
             pub fn count(&self) -> usize {
                 ctx().children(self.id).len()
             }
@@ -112,6 +117,7 @@ impl Default for GridLayout {
 }
 
 impl GridLayout {
+    /// Grille vide.
     pub fn new() -> Self {
         Self { id: ctx().create(WidgetKind::Grid) }
     }
@@ -124,10 +130,12 @@ impl GridLayout {
         }
     }
 
+    /// Place un widget dans une case.
     pub fn add_widget(&self, w: &impl Widget, row: i32, column: i32) {
         self.add_widget_span(w, row, column, 1, 1);
     }
 
+    /// Place un widget sur plusieurs cases.
     pub fn add_widget_span(&self, w: &impl Widget, row: i32, column: i32, row_span: i32, column_span: i32) {
         let c = ctx();
         c.set(w.widget_id(), Prop::GridCell { row, column, row_span, column_span });
@@ -147,15 +155,19 @@ impl GridLayout {
         c.insert(self.id, id, index.unwrap_or(usize::MAX).min(c.children(self.id).len()));
     }
 
+    /// Espace entre les lignes et entre les colonnes.
     pub fn set_spacing(&self, s: i32) {
         ctx().set(self.id, Prop::Spacing(s));
     }
+    /// Espace entre les colonnes.
     pub fn set_horizontal_spacing(&self, s: i32) {
         ctx().set(self.id, Prop::ColumnSpacing(s));
     }
+    /// Espace entre les lignes.
     pub fn set_vertical_spacing(&self, s: i32) {
         ctx().set(self.id, Prop::RowSpacing(s));
     }
+    /// Donne la même taille à toutes les cases.
     pub fn set_homogeneous(&self, v: bool) {
         ctx().set(self.id, Prop::Homogeneous(v));
     }

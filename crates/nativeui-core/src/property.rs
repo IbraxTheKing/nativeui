@@ -14,6 +14,7 @@ struct Inner<T: 'static> {
     changed: Signal<T>,
 }
 
+/// Valeur observable. Se clone : toutes les copies partagent la valeur.
 pub struct Property<T: 'static> {
     inner: Rc<Inner<T>>,
 }
@@ -37,14 +38,17 @@ impl<T: Clone + PartialEq + fmt::Debug + 'static> fmt::Debug for Property<T> {
 }
 
 impl<T: Clone + PartialEq + 'static> Property<T> {
+    /// Propriété et sa valeur de départ.
     pub fn new(value: T) -> Self {
         Self { inner: Rc::new(Inner { value: RefCell::new(value), changed: Signal::new() }) }
     }
 
+    /// Copie de la valeur.
     pub fn get(&self) -> T {
         self.inner.value.borrow().clone()
     }
 
+    /// Lit la valeur sans la copier.
     pub fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
         f(&self.inner.value.borrow())
     }
@@ -69,6 +73,7 @@ impl<T: Clone + PartialEq + 'static> Property<T> {
         self.set(next);
     }
 
+    /// Émis quand la valeur change.
     pub fn changed(&self) -> &Signal<T> {
         &self.inner.changed
     }

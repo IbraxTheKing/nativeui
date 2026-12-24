@@ -220,6 +220,7 @@ impl TreeState {
                 Tone::Warning => "nui-tone-warning",
                 Tone::Error => "nui-tone-error",
                 Tone::Dim => "nui-tone-dim",
+                _ => "nui-tone-neutral",
             });
             l.set_valign(gtk::Align::Center);
             b.append(&l);

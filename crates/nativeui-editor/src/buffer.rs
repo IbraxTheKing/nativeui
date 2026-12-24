@@ -4,11 +4,14 @@
 /// la ligne, toujours ramené à une frontière de caractère par le buffer.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub struct Position {
+    /// Ligne, à partir de 0.
     pub line: usize,
+    /// Colonne, à partir de 0.
     pub column: usize,
 }
 
 impl Position {
+    /// Construit une position.
     pub const fn new(line: usize, column: usize) -> Self {
         Self { line, column }
     }
@@ -17,23 +20,29 @@ impl Position {
 /// Intervalle `start..end` (`start <= end`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Range {
+    /// Début.
     pub start: Position,
+    /// Fin, non comprise.
     pub end: Position,
 }
 
 impl Range {
+    /// Plage entre deux positions, dans n'importe quel ordre.
     pub fn new(a: Position, b: Position) -> Self {
         Self { start: a.min(b), end: a.max(b) }
     }
 
+    /// Plage vide.
     pub const fn empty(at: Position) -> Self {
         Self { start: at, end: at }
     }
 
+    /// La plage est-elle vide ?
     pub fn is_empty(&self) -> bool {
         self.start == self.end
     }
 
+    /// La position est-elle dans la plage ?
     pub fn contains(&self, p: Position) -> bool {
         self.start <= p && p < self.end
     }
@@ -43,8 +52,11 @@ impl Range {
 /// l'a remplacé.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Change {
+    /// Début de la modification.
     pub start: Position,
+    /// Texte retiré.
     pub removed: String,
+    /// Texte inséré.
     pub inserted: String,
 }
 
@@ -104,12 +116,14 @@ impl Default for TextBuffer {
 }
 
 impl TextBuffer {
+    /// Document rempli.
     pub fn new(text: &str) -> Self {
         let crlf = text.find('\n').is_some_and(|i| i > 0 && text.as_bytes()[i - 1] == b'\r');
         let lines = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l).to_string()).collect();
         Self { lines, crlf }
     }
 
+    /// Nombre de lignes, au moins une.
     pub fn line_count(&self) -> usize {
         self.lines.len()
     }
@@ -149,6 +163,7 @@ impl TextBuffer {
         Position::new(p.line, column)
     }
 
+    /// Ramène la plage dans le document.
     pub fn clamp_range(&self, r: Range) -> Range {
         Range::new(self.clamp(r.start), self.clamp(r.end))
     }

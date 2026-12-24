@@ -38,6 +38,7 @@ pub fn tone_color(t: Tone) -> Retained<NSColor> {
         Tone::Warning => NSColor::systemOrangeColor(),
         Tone::Error => NSColor::systemRedColor(),
         Tone::Dim => NSColor::secondaryLabelColor(),
+        _ => NSColor::labelColor(),
     }
 }
 

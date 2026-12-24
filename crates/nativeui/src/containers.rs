@@ -27,6 +27,7 @@ pub struct Action {
 }
 
 impl Action {
+    /// Action de titre `title`, reconnue par `id`.
     pub fn new(id: &str, title: &str) -> Self {
         Self {
             def: Rc::new(RefCell::new(ToolbarAction {
@@ -41,6 +42,7 @@ impl Action {
         }
     }
 
+    /// Ajoute une icône.
     pub fn with_icon(self, icon: StandardIcon) -> Self {
         self.def.borrow_mut().icon = Some(icon);
         self
@@ -64,10 +66,12 @@ impl Action {
         self
     }
 
+    /// Raccourci clavier.
     pub fn shortcut(&self) -> Option<Shortcut> {
         self.shortcut.get()
     }
 
+    /// Identifiant.
     pub fn id(&self) -> String {
         self.def.borrow().id.clone()
     }
@@ -76,10 +80,12 @@ impl Action {
         self.def.borrow().clone()
     }
 
+    /// L'action est choisie : bouton, menu ou raccourci.
     pub fn triggered(&self) -> &Signal<()> {
         &self.triggered
     }
 
+    /// Déclenche l'action par le code.
     pub fn trigger(&self) {
         self.triggered.emit(&());
     }
@@ -133,6 +139,7 @@ pub struct MainWindow {
 }
 
 impl MainWindow {
+    /// Fenêtre vide, pas encore affichée.
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Window);
@@ -186,6 +193,7 @@ impl MainWindow {
         w
     }
 
+    /// Titre de la fenêtre.
     pub fn set_window_title(&self, title: &str) {
         ctx().set(self.id, Prop::Title(title.into()));
     }
@@ -195,10 +203,12 @@ impl MainWindow {
         ctx().set(self.id, Prop::Subtitle(subtitle.into()));
     }
 
+    /// Le sous-titre suit une propriété.
     pub fn bind_subtitle(&self, p: &Property<String>) {
         bind(self.id, p, |s| Prop::Subtitle(s.clone()));
     }
 
+    /// Taille du contenu, en pixels logiques.
     pub fn resize(&self, width: i32, height: i32) {
         ctx().set(self.id, Prop::DefaultSize { width, height });
         self.update_width(width);
@@ -273,6 +283,7 @@ impl MainWindow {
         &self.files_dropped
     }
 
+    /// Taille en dessous de laquelle on ne peut pas réduire la fenêtre.
     pub fn set_minimum_window_size(&self, width: i32, height: i32) {
         ctx().set(self.id, Prop::MinSize { width, height });
     }
@@ -412,6 +423,7 @@ impl MainWindow {
         ctx().set(self.id, Prop::BackEnabled(v));
     }
 
+    /// Bouton Retour.
     pub fn back_requested(&self) -> &Signal<()> {
         &self.back_requested
     }
@@ -433,10 +445,12 @@ impl MainWindow {
         ctx().set(self.id, Prop::Toast { text: text.into(), tone });
     }
 
+    /// Identifiant de la page affichée.
     pub fn current_page(&self) -> Option<String> {
         self.state.borrow().current.clone()
     }
 
+    /// Une autre page s'affiche.
     pub fn current_page_changed(&self) -> &Signal<String> {
         &self.current_page_changed
     }
@@ -472,16 +486,19 @@ impl MainWindow {
         ctx().set(self.id, Prop::SidebarVisible(v));
     }
 
+    /// La barre latérale est-elle visible ?
     pub fn is_sidebar_visible(&self) -> bool {
         self.sidebar_visible.get()
     }
 
+    /// La barre latérale s'ouvre ou se ferme.
     pub fn sidebar_toggled(&self) -> &Signal<bool> {
         &self.sidebar_toggled
     }
 
     // ── Actions & recherche ──
 
+    /// Ajoute une action à la barre d'outils.
     pub fn add_action(&self, action: &Action) {
         self.state.borrow_mut().actions.push(action.clone());
         self.push_actions();
@@ -548,16 +565,19 @@ impl MainWindow {
         ctx().set(self.id, Prop::Search(Some(placeholder.into())));
     }
 
+    /// Texte du champ de recherche.
     pub fn search_changed(&self) -> &Signal<String> {
         &self.search_changed
     }
 
     // ── Cycle de vie ──
 
+    /// Affiche la fenêtre.
     pub fn show(&self) {
         ctx().present(self.id);
     }
 
+    /// Ferme la fenêtre.
     pub fn close(&self) {
         ctx().close_window(self.id);
     }
@@ -570,10 +590,12 @@ impl MainWindow {
         ctx().set_close_guard(self.id, confirm);
     }
 
+    /// L'utilisateur veut fermer (voir [`MainWindow::set_confirm_close`]).
     pub fn close_requested(&self) -> &Signal<()> {
         &self.close_requested
     }
 
+    /// Nouvelle taille, en pixels logiques.
     pub fn resized(&self) -> &Signal<(i32, i32)> {
         &self.resized
     }
@@ -600,6 +622,7 @@ pub struct StackedWidget {
 }
 
 impl StackedWidget {
+    /// Pile vide.
     pub fn new() -> Self {
         Self { id: ctx().create(WidgetKind::Stack), current: Rc::new(Cell::new(0)) }
     }
@@ -611,11 +634,13 @@ impl StackedWidget {
         c.children(self.id).len() - 1
     }
 
+    /// Affiche la page `i`.
     pub fn set_current_index(&self, i: usize) {
         self.current.set(i);
         ctx().set(self.id, Prop::CurrentPage(i));
     }
 
+    /// Index de la page affichée.
     pub fn current_index(&self) -> usize {
         self.current.get()
     }
@@ -625,6 +650,7 @@ impl StackedWidget {
         ctx().set(self.id, Prop::StackTransition(t));
     }
 
+    /// Nombre de pages.
     pub fn count(&self) -> usize {
         ctx().children(self.id).len()
     }
@@ -646,6 +672,7 @@ pub struct Card {
 }
 
 impl Card {
+    /// Carte dans le style du système.
     pub fn new() -> Self {
         let id = ctx().create(WidgetKind::Card);
         ctx().set(id, Prop::Padding(Margins::all(16)));
@@ -660,6 +687,7 @@ impl Card {
         c
     }
 
+    /// Contenu de la carte.
     pub fn set_layout(&self, l: &impl Widget) {
         let c = ctx();
         for child in c.children(self.id) {
@@ -668,14 +696,17 @@ impl Card {
         c.append(self.id, l.widget_id());
     }
 
+    /// Marge intérieure, égale des quatre côtés.
     pub fn set_padding(&self, px: i32) {
         ctx().set(self.id, Prop::Padding(Margins::all(px)));
     }
 
+    /// Marges intérieures.
     pub fn set_padding_margins(&self, m: Margins) {
         ctx().set(self.id, Prop::Padding(m));
     }
 
+    /// Rayon des coins.
     pub fn set_corner_radius(&self, px: i32) {
         ctx().set(self.id, Prop::CornerRadius(px));
     }
@@ -696,10 +727,12 @@ pub struct ScrollArea {
 }
 
 impl ScrollArea {
+    /// Zone vide.
     pub fn new() -> Self {
         Self { id: ctx().create(WidgetKind::ScrollArea) }
     }
 
+    /// Contenu à faire défiler.
     pub fn set_widget(&self, w: &impl Widget) {
         ctx().append(self.id, w.widget_id());
     }

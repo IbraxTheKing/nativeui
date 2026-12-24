@@ -10,6 +10,8 @@
 //!   devient Liquid Glass, Acrylic, Vibrancy ou une émulation selon l'OS ;
 //! * les **minuteurs** et le **canal inter-threads** ([`channel`]).
 
+#![warn(missing_docs)]
+
 mod channel;
 mod context;
 mod list_model;

@@ -54,6 +54,7 @@ struct CanvasState {
 }
 
 impl Canvas {
+    /// Surface vide.
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Canvas);
@@ -136,6 +137,7 @@ impl Canvas {
         self.draw(d.into_ops());
     }
 
+    /// Clic droit ou touche Menu, au point donné.
     pub fn context_menu_requested(&self) -> &Signal<(f32, f32)> {
         &self.state.context_menu
     }
@@ -161,6 +163,7 @@ impl Canvas {
         self.state.appearance.get()
     }
 
+    /// Le thème ou l'accent du système change.
     pub fn appearance_changed(&self) -> &Signal<CanvasAppearance> {
         &self.state.appearance_changed
     }
@@ -170,6 +173,7 @@ impl Canvas {
         self.state.size.get()
     }
 
+    /// La surface a-t-elle le focus ?
     pub fn has_focus(&self) -> bool {
         self.state.focused.get()
     }
@@ -193,6 +197,7 @@ impl Canvas {
         self.state.last_ops.borrow().clone().unwrap_or_default()
     }
 
+    /// Forme du pointeur au-dessus de la surface.
     pub fn set_cursor(&self, shape: CursorShape) {
         ctx().set(self.id, Prop::Cursor(shape));
     }
@@ -219,12 +224,15 @@ impl Canvas {
         ctx().set(self.id, Prop::Focus);
     }
 
+    /// Nouvelle taille, en pixels logiques.
     pub fn resized(&self) -> &Signal<(f32, f32)> {
         &self.state.resized
     }
+    /// Les dimensions de la police changent.
     pub fn metrics_changed(&self) -> &Signal<CanvasMetrics> {
         &self.state.metrics_changed
     }
+    /// Événements de la souris.
     pub fn pointer(&self) -> &Signal<PointerEvent> {
         &self.state.pointer
     }
@@ -232,6 +240,7 @@ impl Canvas {
     pub fn scrolled(&self) -> &Signal<(f32, f32)> {
         &self.state.scrolled
     }
+    /// Touche qui ne produit pas de texte, ou raccourci retenu.
     pub fn key_pressed(&self) -> &Signal<KeyEvent> {
         &self.state.key_pressed
     }
@@ -252,6 +261,7 @@ impl Canvas {
     pub fn preedit(&self) -> Preedit {
         self.state.preedit.borrow().clone()
     }
+    /// La surface gagne ou perd le focus.
     pub fn focus_changed(&self) -> &Signal<bool> {
         &self.state.focus_changed
     }
@@ -271,6 +281,7 @@ pub mod clipboard {
 
     use crate::widget::ctx;
 
+    /// Copie un texte.
     pub fn set_text(text: &str) -> PlatformResult<()> {
         ctx().backend().set_clipboard_text(text)
     }

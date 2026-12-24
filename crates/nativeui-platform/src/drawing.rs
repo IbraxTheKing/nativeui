@@ -13,19 +13,24 @@
 
 use crate::{Color, DrawOp};
 
+/// Point, en pixels logiques.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[allow(missing_docs)]
 pub struct Point {
     pub x: f64,
     pub y: f64,
 }
 
 impl Point {
+    /// Construit un point.
     pub const fn new(x: f64, y: f64) -> Self {
         Self { x, y }
     }
 }
 
+/// Rectangle, en pixels logiques ; `(x, y)` est le coin haut gauche.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[allow(missing_docs)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
@@ -34,51 +39,66 @@ pub struct Rect {
 }
 
 impl Rect {
+    /// Construit un rectangle.
     pub const fn new(x: f64, y: f64, width: f64, height: f64) -> Self {
         Self { x, y, width, height }
     }
+    /// Le point est-il dans le rectangle ?
     pub fn contains(&self, p: Point) -> bool {
         p.x >= self.x && p.y >= self.y && p.x <= self.x + self.width && p.y <= self.y + self.height
     }
+    /// Centre du rectangle.
     pub fn center(&self) -> Point {
         Point::new(self.x + self.width / 2.0, self.y + self.height / 2.0)
     }
 }
 
+/// Étape d'un tracé.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum PathSeg {
+    /// Lève le crayon et le pose au point donné.
     MoveTo(Point),
+    /// Droite jusqu'au point donné.
     LineTo(Point),
+    /// Courbe de Bézier : deux points de contrôle, puis l'arrivée.
     CubicTo(Point, Point, Point),
+    /// Revient au début du sous-tracé.
     Close,
 }
 
 /// Chemin : suite de segments (sous-chemins séparés par `MoveTo`).
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Path {
+    /// Étapes, dans l'ordre.
     pub segs: Vec<PathSeg>,
 }
 
 impl Path {
+    /// Tracé vide.
     pub fn new() -> Self {
         Self::default()
     }
+    /// Commence un sous-tracé.
     pub fn move_to(&mut self, x: f64, y: f64) -> &mut Self {
         self.segs.push(PathSeg::MoveTo(Point::new(x, y)));
         self
     }
+    /// Ajoute une droite.
     pub fn line_to(&mut self, x: f64, y: f64) -> &mut Self {
         self.segs.push(PathSeg::LineTo(Point::new(x, y)));
         self
     }
+    /// Ajoute une courbe de Bézier de points de contrôle `c1` et `c2`.
     pub fn cubic_to(&mut self, c1: Point, c2: Point, p: Point) -> &mut Self {
         self.segs.push(PathSeg::CubicTo(c1, c2, p));
         self
     }
+    /// Ferme le sous-tracé.
     pub fn close(&mut self) -> &mut Self {
         self.segs.push(PathSeg::Close);
         self
     }
+    /// Le tracé est-il vide ?
     pub fn is_empty(&self) -> bool {
         self.segs.is_empty()
     }
@@ -109,6 +129,7 @@ impl Path {
         self
     }
 
+    /// Rectangle.
     pub fn rect(r: Rect) -> Self {
         let mut p = Path::new();
         p.move_to(r.x, r.y)
@@ -119,6 +140,7 @@ impl Path {
         p
     }
 
+    /// Rectangle aux coins arrondis.
     pub fn rounded_rect(r: Rect, radius: f64) -> Self {
         let rad = radius.min(r.width / 2.0).min(r.height / 2.0).max(0.0);
         if rad <= 0.0 {
@@ -139,6 +161,7 @@ impl Path {
         p
     }
 
+    /// Cercle de centre `(cx, cy)`.
     pub fn circle(cx: f64, cy: f64, r: f64) -> Self {
         let mut p = Path::new();
         p.segs.push(PathSeg::MoveTo(Point::new(cx + r, cy)));
@@ -217,102 +240,144 @@ impl Path {
     }
 }
 
+/// Remplissage d'un tracé.
 #[derive(Clone, PartialEq, Debug)]
+#[non_exhaustive]
 pub enum Paint {
+    /// Couleur unie.
     Solid(Color),
     /// Dégradé linéaire de `from` à `to`, arrêts en 0…1.
+    /// Dégradé de `from` à `to` ; chaque étape a une position de 0 à 1.
+    #[allow(missing_docs)]
     Linear { from: Point, to: Point, stops: Vec<(f32, Color)> },
 }
 
+/// Extrémité d'un trait.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum LineCap {
+    /// S'arrête net au dernier point.
     #[default]
     Butt,
+    /// Demi-cercle au-delà du dernier point.
     Round,
+    /// Demi-carré au-delà du dernier point.
     Square,
 }
 
+/// Angle entre deux segments.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum LineJoin {
+    /// Angle vif.
     #[default]
     Miter,
+    /// Angle arrondi.
     Round,
+    /// Angle coupé.
     Bevel,
 }
 
+/// Trait d'un tracé.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Stroke {
+    /// Épaisseur.
     pub width: f64,
+    /// Couleur ou dégradé.
     pub paint: Paint,
+    /// Forme des extrémités.
     pub cap: LineCap,
+    /// Forme des angles.
     pub join: LineJoin,
     /// Tirets (longueurs alternées trait / espace), vide = trait plein.
     pub dash: Vec<f64>,
 }
 
 impl Stroke {
+    /// Trait uni aux extrémités et aux angles arrondis.
     pub fn new(width: f64, color: Color) -> Self {
         Self { width, paint: Paint::Solid(color), cap: LineCap::Round, join: LineJoin::Round, dash: Vec::new() }
     }
+    /// Tirets : longueurs alternées de trait et de vide.
     pub fn dashed(mut self, dash: &[f64]) -> Self {
         self.dash = dash.to_vec();
         self
     }
+    /// Extrémités nettes.
     pub fn butt(mut self) -> Self {
         self.cap = LineCap::Butt;
         self
     }
 }
 
+/// Alignement horizontal d'un texte dessiné.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum TextAlign {
+    /// Commence au point donné.
     #[default]
     Start,
+    /// Centré sur le point donné.
     Center,
+    /// Finit au point donné.
     End,
 }
 
+/// Alignement vertical d'un texte dessiné.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum TextBaseline {
+    /// Sous le point donné.
     Top,
+    /// Centré sur le point donné.
     #[default]
     Middle,
+    /// Au-dessus du point donné.
     Bottom,
 }
 
+/// Graisse d'un texte dessiné.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[non_exhaustive]
 pub enum FontWeight {
+    /// Normale.
     #[default]
     Regular,
+    /// Demi-grasse.
     Semibold,
+    /// Grasse.
     Bold,
 }
 
+/// Dessin vectoriel : une suite d'opérations pour [`DrawOp`].
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct Drawing {
+    /// Opérations, dans l'ordre du dessin.
     pub ops: Vec<DrawOp>,
 }
 
 impl Drawing {
+    /// Dessin vide.
     pub fn new() -> Self {
         Self::default()
     }
+    /// Remplit un tracé d'une couleur.
     pub fn fill(&mut self, path: Path, color: Color) -> &mut Self {
         self.ops.push(DrawOp::Path { path, fill: Some(Paint::Solid(color)), stroke: None });
         self
     }
+    /// Remplit un tracé d'une couleur ou d'un dégradé.
     pub fn fill_paint(&mut self, path: Path, paint: Paint) -> &mut Self {
         self.ops.push(DrawOp::Path { path, fill: Some(paint), stroke: None });
         self
     }
+    /// Entoure un tracé.
     pub fn stroke(&mut self, path: Path, stroke: Stroke) -> &mut Self {
         self.ops.push(DrawOp::Path { path, fill: None, stroke: Some(stroke) });
         self
     }
+    /// Remplit, puis entoure un tracé.
     pub fn fill_and_stroke(&mut self, path: Path, fill: Color, stroke: Stroke) -> &mut Self {
         self.ops.push(DrawOp::Path { path, fill: Some(Paint::Solid(fill)), stroke: Some(stroke) });
         self
     }
+    /// Écrit un texte ancré au point donné.
     #[allow(clippy::too_many_arguments)]
     pub fn text(
         &mut self,
@@ -363,10 +428,12 @@ impl Drawing {
         });
         self
     }
+    /// Limite la suite du dessin à un rectangle.
     pub fn push_clip(&mut self, r: Rect) -> &mut Self {
         self.ops.push(DrawOp::PushClip(r));
         self
     }
+    /// Retire la dernière découpe.
     pub fn pop_clip(&mut self) -> &mut Self {
         self.ops.push(DrawOp::PopClip);
         self
@@ -376,6 +443,7 @@ impl Drawing {
         self.ops.push(DrawOp::Rect { x: r.x as f32, y: r.y as f32, width: r.width as f32, height: r.height as f32, color });
         self
     }
+    /// Donne les opérations.
     pub fn into_ops(self) -> Vec<DrawOp> {
         self.ops
     }

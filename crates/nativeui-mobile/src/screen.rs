@@ -21,6 +21,7 @@ pub enum SizeClass {
 }
 
 impl SizeClass {
+    /// Classe d'une largeur, en pixels logiques.
     pub fn from_width(width: f32) -> Self {
         match width {
             w if w < 600.0 => Self::Compact,
@@ -91,14 +92,17 @@ impl ScreenInfo {
         self.state.metrics.get()
     }
 
+    /// Classe de taille courante.
     pub fn size_class(&self) -> SizeClass {
         SizeClass::from_width(self.metrics().width)
     }
 
+    /// Le clavier virtuel est-il ouvert ?
     pub fn keyboard_visible(&self) -> bool {
         self.metrics().keyboard > 0.0
     }
 
+    /// Taille, zone sûre, clavier ou orientation changent.
     pub fn changed(&self) -> &Signal<ScreenMetrics> {
         &self.state.changed
     }
@@ -115,6 +119,7 @@ impl ScreenInfo {
         Context::current().backend().set_soft_keyboard(self.state.window, visible)
     }
 
+    /// Bloque l'orientation, ou la libère.
     pub fn set_orientation_lock(&self, lock: OrientationLock) -> PlatformResult<()> {
         Context::current().backend().set_orientation_lock(self.state.window, lock)
     }
@@ -128,6 +133,7 @@ pub struct SafeArea {
 }
 
 impl SafeArea {
+    /// Tient `content` à l'écart des encoches et du clavier.
     pub fn new(info: &ScreenInfo, content: &impl Widget) -> Self {
         let layout = VBoxLayout::with_spacing(0);
         content.set_vexpand(true);

@@ -61,6 +61,10 @@ pub fn native(mtm: MainThreadMarker, id: WidgetId, menu: &Menu) -> Retained<UIMe
                     MenuEntry::Item(i) => Some(Retained::into_super(action(mtm, id, i))),
                     MenuEntry::Submenu(m) => Some(Retained::into_super(native(mtm, id, m))),
                     MenuEntry::Separator => None,
+                    other => {
+                        nativeui_platform::report_unhandled(nativeui_platform::Platform::IOS, other);
+                        None
+                    }
                 })
                 .collect();
             let group = UIMenu::menuWithTitle_image_identifier_options_children(&ns(""), None, None, UIMenuOptions::DisplayInline, &NSArray::from_retained_slice(&items), mtm);
@@ -124,6 +128,7 @@ pub fn sheet(view: &UIView, id: WidgetId, menu: &Menu, x: f64, y: f64) {
                 );
             }
             MenuEntry::Separator => {}
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::IOS, other),
         }
     }
     add(&super::label("Annuler", "Cancel"), UIAlertActionStyle::Cancel, true, Box::new(|| {}));

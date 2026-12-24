@@ -1,0 +1,56 @@
+# Journal des changements
+
+Les règles de version sont dans
+[docs/architecture/stabilite-api.md](docs/architecture/stabilite-api.md).
+
+## 1.0.0-rc.1 — non publiée
+
+Première version candidate. Avant elle, NativeUI était en 0.1.0 et se prenait
+directement depuis le dépôt.
+
+### Ajouté
+
+- Cinq systèmes avec le même code : Linux (GTK 4), Windows (WinUI 3), macOS
+  (AppKit), Android et iOS (UIKit).
+- `WidgetExt::set_focus`, `set_maximum_width`, `add_native_class` ;
+  `TreeView::set_selected` et `selected`.
+- `nativeui_platform::report_unhandled` : un backend signale une variante qu'il
+  ne connaît pas encore.
+- Guides : démarrer, écrire un composant, écrire un backend. Exemples
+  `bonjour`, `formulaire`, `composant`, `arriere_plan`.
+- Documentation de tous les éléments publics.
+- Licence MIT, au choix avec Apache 2.0 (déjà annoncée dans `Cargo.toml`, le
+  texte manquait).
+- Version minimale de Rust déclarée : 1.85.
+
+### Corrigé
+
+- Linux : `Application::locale()` rend « fr-FR », comme ailleurs, et non
+  « fr_FR.UTF-8 ».
+
+### Déprécié
+
+Les anciens noms fonctionnent jusqu'à la 2.0.
+
+| Avant | Après | Raison |
+|---|---|---|
+| `grab_focus()` | `set_focus()` | même nom que `Canvas` et `CodeEditorView` |
+| `set_max_width()` | `set_maximum_width()` | même forme que `set_minimum_size` |
+| `add_style_class()` | `add_native_class()` | à ne pas confondre avec `add_class`, qui vise les feuilles `.nuis` |
+| `TreeView::select()` | `TreeView::set_selected()` | même vocabulaire que les autres vues |
+| `KeyCode` | `Key` | un seul nom |
+
+### Incompatible
+
+Ces énumérations sont maintenant `#[non_exhaustive]` : un `match` doit avoir une
+branche `_`. C'est ce qui permettra d'y ajouter des variantes dans la 1.x.
+
+`StandardIcon`, `Key`, `DrawOp`, `Paint`, `TextStyle`, `ButtonStyle`, `Tone`,
+`GlassStyle`, `VibrancyKind`, `NativeMaterial`, `FontFamily`, `FontWeight`,
+`CursorShape`, `MouseButton`, `StackTransition`, `Easing`, `MenuEntry`,
+`PlatformError`, `Material`, `StyleValue`, `AnyWidget`, `markdown::Block`,
+`nativeui_mobile::Gesture`, `editor::Motion`, `editor::TokenKind`.
+
+Changements des phases précédentes : [phase 1](docs/architecture/feuille-de-route.md#changements-incompatibles-phase-1).
+En phase 4, `ListChange`, `RowState` et `TreeRowState` sont devenus
+`#[non_exhaustive]` et `UiEvent` a reçu `TextPreedit`.

@@ -167,6 +167,7 @@ fn report(r: nativeui_platform::PlatformResult<()>) {
 }
 
 impl CodeEditorView {
+    /// Éditeur vide.
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Canvas);
@@ -248,6 +249,7 @@ impl CodeEditorView {
         self.state.engine.borrow().is_modified()
     }
 
+    /// À appeler une fois le document enregistré.
     pub fn mark_saved(&self) {
         self.state.update(EditorEngine::mark_saved);
     }
@@ -275,6 +277,7 @@ impl CodeEditorView {
 
     // ── Présentation ───────────────────────────────────────────
 
+    /// Police du texte.
     pub fn set_font(&self, font: CanvasFont) {
         ctx().set(self.id, Prop::CanvasFont(font));
     }
@@ -292,10 +295,12 @@ impl CodeEditorView {
         self.state.repaint();
     }
 
+    /// Coloration du langage.
     pub fn set_highlighter(&self, h: impl Highlighter + 'static) {
         self.update(|e| e.set_highlighter(Some(Box::new(h))));
     }
 
+    /// Interdit les modifications ; la sélection et la copie restent possibles.
     pub fn set_read_only(&self, read_only: bool) {
         self.update(|e| {
             let options = nativeui_editor::EditorOptions { read_only, ..e.options().clone() };
@@ -312,16 +317,19 @@ impl CodeEditorView {
         });
     }
 
+    /// Problèmes à souligner.
     pub fn set_diagnostics(&self, list: Vec<Diagnostic>) {
         self.update(|e| e.set_diagnostics(list));
     }
 
+    /// Textes affichés en fin de ligne.
     pub fn set_annotations(&self, list: Vec<Annotation>) {
         self.update(|e| e.set_annotations(list));
     }
 
     // ── Interaction ────────────────────────────────────────────
 
+    /// Donne le focus à l'éditeur.
     pub fn set_focus(&self) {
         ctx().set(self.id, Prop::Focus);
     }
@@ -347,6 +355,7 @@ impl CodeEditorView {
         &self.state.modified_changed
     }
 
+    /// L'éditeur gagne ou perd le focus.
     pub fn focus_changed(&self) -> &Signal<bool> {
         &self.state.focus_changed
     }
@@ -363,6 +372,7 @@ impl CodeEditorView {
         &self.state.context_menu
     }
 
+    /// Ouvre un menu au point donné.
     pub fn popup_menu(&self, menu: &crate::Menu, x: f32, y: f32) {
         self.state.popup.popup(self.id, menu, x, y);
     }

@@ -21,6 +21,7 @@ use crate::material::{Material, MaterialTarget};
 use crate::signal::Connection;
 use crate::style::{self, InlineStyle, StyleError, StyleSheet, StyleTree, StyleValue};
 
+/// Abonné aux événements d'un widget.
 pub type EventHandler = Rc<dyn Fn(&UiEvent)>;
 
 struct Node {
@@ -94,6 +95,7 @@ struct Inner {
     style_reported: RefCell<HashSet<String>>,
 }
 
+/// Arbre de widgets, styles, abonnés et backend de l'application. Se clone sans copier l'arbre ; ne quitte pas le thread de l'interface.
 #[derive(Clone)]
 pub struct Context {
     inner: Rc<Inner>,
@@ -144,24 +146,29 @@ impl Context {
             .expect("NativeUI : créez une Application avant tout widget (Application::new)")
     }
 
+    /// Contexte en service, `None` avant la création de l'application.
     pub fn try_current() -> Option<Context> {
         CURRENT.with(|c| c.borrow().clone())
     }
 
+    /// Oublie le contexte en service (tests).
     pub fn uninstall() {
         CURRENT.with(|c| *c.borrow_mut() = None);
     }
 
+    /// Ce que fournit le backend.
     pub fn capabilities(&self) -> &Capabilities {
         &self.inner.caps
     }
 
+    /// Backend en service.
     pub fn backend(&self) -> &Rc<dyn Backend> {
         &self.inner.backend
     }
 
     // ── Arbre ────────────────────────────────────────────────────────────
 
+    /// Crée un widget, sans parent.
     pub fn create(&self, kind: WidgetKind) -> WidgetId {
         let id = WidgetId(self.inner.next_id.get());
         self.inner.next_id.set(id.0 + 1);
@@ -177,18 +184,22 @@ impl Context {
         id
     }
 
+    /// Le widget existe-t-il encore ?
     pub fn exists(&self, id: WidgetId) -> bool {
         self.inner.nodes.borrow().contains_key(&id)
     }
 
+    /// Type du widget.
     pub fn kind(&self, id: WidgetId) -> Option<WidgetKind> {
         self.inner.nodes.borrow().get(&id).map(|n| n.kind)
     }
 
+    /// Parent du widget.
     pub fn parent(&self, id: WidgetId) -> Option<WidgetId> {
         self.inner.nodes.borrow().get(&id).and_then(|n| n.parent)
     }
 
+    /// Enfants, dans l'ordre.
     pub fn children(&self, id: WidgetId) -> Vec<WidgetId> {
         self.inner.nodes.borrow().get(&id).map(|n| n.children.clone()).unwrap_or_default()
     }
@@ -225,6 +236,7 @@ impl Context {
                 nativeui_platform::report_unsupported_capability(self.inner.caps.platform, Capability::AccessibilityAnnouncements, match e {
                     PlatformError::Unsupported(_) => "région vivante (Context::set_live_region)",
                     PlatformError::Failed(_) => "région vivante : annonce échouée",
+                    _ => "région vivante",
                 });
             }
         }
@@ -291,6 +303,7 @@ impl Context {
         self.restyle(child);
     }
 
+    /// Ajoute un enfant à la fin.
     pub fn append(&self, parent: WidgetId, child: WidgetId) {
         let n = self.children(parent).len();
         self.insert(parent, child, n);
@@ -381,6 +394,7 @@ impl Context {
         self.restyle(id);
     }
 
+    /// Nom de style du widget (`#nom`).
     pub fn style_name(&self, id: WidgetId) -> Option<String> {
         self.inner.nodes.borrow().get(&id).and_then(|n| n.style.name.clone())
     }
@@ -405,6 +419,7 @@ impl Context {
         }
     }
 
+    /// Classes de style du widget (`.classe`).
     pub fn style_classes(&self, id: WidgetId) -> Vec<String> {
         self.inner.nodes.borrow().get(&id).map(|n| n.style.classes.clone()).unwrap_or_default()
     }
@@ -445,11 +460,13 @@ impl Context {
         self.restyle_all();
     }
 
+    /// Retire une feuille de style.
     pub fn remove_style_sheet(&self, layer: &str) {
         self.inner.sheets.borrow_mut().retain(|(l, _)| l != layer);
         self.restyle_all();
     }
 
+    /// Noms des feuilles de style, dans l'ordre de la cascade.
     pub fn style_layers(&self) -> Vec<String> {
         self.inner.sheets.borrow().iter().map(|(l, _)| l.clone()).collect()
     }
@@ -593,6 +610,7 @@ impl Context {
 
     // ── Événements ───────────────────────────────────────────────────────
 
+    /// Abonné principal d'un widget ; remplace le précédent.
     pub fn on_event(&self, id: WidgetId, handler: EventHandler) {
         self.inner.handlers.borrow_mut().insert(id, handler);
     }
@@ -608,6 +626,7 @@ impl Context {
         self.inner.app_handlers.borrow_mut().push(handler);
     }
 
+    /// Transmet un événement du backend aux abonnés.
     pub fn dispatch(&self, event: UiEvent) {
         let target = event.target();
         if target == APP {
@@ -648,6 +667,7 @@ impl Context {
 
     // ── Fenêtres & application ───────────────────────────────────────────
 
+    /// Affiche une fenêtre.
     pub fn present(&self, window: WidgetId) {
         self.inner.backend.apply(Mutation::Present { window });
     }
@@ -670,6 +690,7 @@ impl Context {
         }
     }
 
+    /// Ferme une fenêtre.
     pub fn close_window(&self, window: WidgetId) {
         self.inner.guarded.borrow_mut().retain(|w| *w != window);
         if !self.exists(window) {
@@ -692,14 +713,17 @@ impl Context {
         self.inner.windows.borrow().clone()
     }
 
+    /// Quitter à la fermeture de la dernière fenêtre ?
     pub fn set_quit_on_last_window_closed(&self, v: bool) {
         self.inner.quit_on_last_window_closed.set(v);
     }
 
+    /// Impose un thème, ou suit celui du système.
     pub fn set_color_scheme(&self, scheme: ColorScheme) {
         self.inner.backend.set_color_scheme(scheme);
     }
 
+    /// Impose une couleur d'accent, ou suit celle du système.
     pub fn set_accent_color(&self, color: Option<Color>) {
         self.inner.backend.set_accent_color(color);
     }
@@ -725,28 +749,34 @@ impl Context {
         }
     }
 
+    /// Ferme l'application.
     pub fn quit(&self) {
         self.inner.backend.quit();
     }
 
+    /// Démarre un minuteur ; il s'arrête quand la fonction renvoie `false`.
     pub fn start_timer(&self, interval_ms: u64, cb: Box<dyn FnMut() -> bool>) -> TimerToken {
         self.inner.backend.start_timer(interval_ms, cb)
     }
 
+    /// Arrête un minuteur.
     pub fn stop_timer(&self, token: TimerToken) {
         self.inner.backend.stop_timer(token);
     }
 
+    /// Moyen d'exécuter du code sur le thread de l'interface depuis un autre.
     pub fn dispatcher(&self) -> Arc<dyn Dispatcher> {
         self.inner.backend.dispatcher()
     }
 
+    /// Enregistre l'image d'une fenêtre.
     pub fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {
         self.inner.backend.grab_to_png(window, path)
     }
 
     // ── Services du système (ajouts) ─────────────────────────────────────
 
+    /// Thème, accent et réglages d'affichage du système.
     pub fn appearance(&self) -> Appearance {
         self.inner.appearance.get()
     }
@@ -757,14 +787,17 @@ impl Context {
         self.inner.backend.bounds(id)
     }
 
+    /// Ouvre une adresse dans l'application prévue par le système.
     pub fn open_uri(&self, uri: &str) -> PlatformResult<()> {
         self.inner.backend.open_uri(uri)
     }
 
+    /// Envoie une notification.
     pub fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {
         self.inner.backend.notify(title, body)
     }
 
+    /// Langue de l'utilisateur (`fr-FR`).
     pub fn locale(&self) -> String {
         self.inner.backend.locale()
     }

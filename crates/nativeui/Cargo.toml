@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["gui", "native", "gtk", "winui", "appkit"]
+categories = ["gui"]
 
 [dependencies]
 nativeui-platform.workspace = true

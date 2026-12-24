@@ -287,6 +287,7 @@ pub(crate) fn tone_class(t: Tone) -> &'static str {
         Tone::Warning => "nui-tone-warning",
         Tone::Error => "nui-tone-error",
         Tone::Dim => "nui-tone-dim",
+        _ => "nui-tone-neutral",
     }
 }
 

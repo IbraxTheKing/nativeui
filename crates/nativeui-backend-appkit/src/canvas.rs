@@ -111,6 +111,7 @@ define_class!(
                 CursorShape::Default => NSCursor::arrowCursor(),
                 CursorShape::Text => NSCursor::IBeamCursor(),
                 CursorShape::Pointer => NSCursor::pointingHandCursor(),
+                _ => NSCursor::arrowCursor(),
             };
             self.addCursorRect_cursor(self.bounds(), &cursor);
         }
@@ -314,6 +315,7 @@ impl NuiCanvas {
             FontFamily::Monospace => Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular })),
             FontFamily::Ui => Some(NSFont::systemFontOfSize(size)),
             FontFamily::Named(n) => NSFont::fontWithName_size(&ns(n), size),
+            _ => Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular })),
         }
         .unwrap_or_else(|| NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular }));
         let bold = NSFont::monospacedSystemFontOfSize_weight(size, 0.4);
@@ -419,6 +421,7 @@ impl NuiCanvas {
                 }
                 DrawOp::PushClip(r) => vector::push_clip(*r),
                 DrawOp::PopClip => vector::pop_clip(),
+                other => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
             }
         }
         vector::reset_clips();
@@ -599,6 +602,7 @@ mod vector {
             }
             Some(Paint::Linear { from, to, stops }) => gradient(&b, (from.x, from.y), (to.x, to.y), stops),
             None => {}
+            Some(other) => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
         }
         let Some(s) = stroke else { return };
         b.setLineWidth(s.width);
@@ -628,6 +632,7 @@ mod vector {
                 color(first).setStroke();
                 b.stroke();
             }
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
         }
     }
 
@@ -638,6 +643,7 @@ mod vector {
                 FontWeight::Regular => NSFontWeightRegular,
                 FontWeight::Semibold => NSFontWeightSemibold,
                 FontWeight::Bold => NSFontWeightBold,
+                _ => NSFontWeightRegular,
             }
         };
         let font = if tabular { NSFont::monospacedDigitSystemFontOfSize_weight(size, w) } else { NSFont::systemFontOfSize_weight(size, w) };

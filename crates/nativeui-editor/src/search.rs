@@ -7,13 +7,16 @@ use crate::layout::{class, Class};
 /// lignes n'en a aucune.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct SearchQuery {
+    /// Texte cherché.
     pub text: String,
+    /// Distingue majuscules et minuscules.
     pub case_sensitive: bool,
     /// Seulement les mots entiers.
     pub whole_word: bool,
 }
 
 impl SearchQuery {
+    /// Recherche qui ignore la casse.
     pub fn new(text: impl Into<String>) -> Self {
         Self { text: text.into(), ..Self::default() }
     }

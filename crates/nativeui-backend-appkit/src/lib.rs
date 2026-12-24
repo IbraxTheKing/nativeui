@@ -311,6 +311,7 @@ fn text_font(s: TextStyle) -> Retained<NSFont> {
             TextStyle::Strong => return NSFont::systemFontOfSize_weight(NSFont::systemFontSize(), NSFontWeightSemibold),
             TextStyle::Numeric => return NSFont::monospacedDigitSystemFontOfSize_weight(26.0, NSFontWeightSemibold),
             TextStyle::Monospace => return NSFont::monospacedSystemFontOfSize_weight(12.0, NSFontWeightRegular),
+            _ => NSFontTextStyleBody,
         };
         NSFont::preferredFontForTextStyle_options(style, &NSDictionary::new())
     }

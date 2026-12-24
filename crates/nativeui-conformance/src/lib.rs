@@ -23,7 +23,7 @@
 //! ```
 //!
 //! Les propriétés qu'un backend signale comme non appliquées
-//! ([`report_unsupported_prop`](nativeui_platform::report_unsupported_prop))
+//! ([`report_unsupported_prop`])
 //! ne font pas échouer la suite : elles sont listées dans le rapport, qui
 //! sert de matrice de prise en charge.
 

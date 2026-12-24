@@ -16,35 +16,49 @@ use nativeui_platform::{Capability, MouseButton, PointerPhase, Prop, TouchEvent,
 /// Étape d'un geste continu.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum GesturePhase {
+    /// Le geste commence.
     Began,
+    /// Le geste continue.
     Changed,
+    /// Les doigts se lèvent.
     Ended,
     /// Interrompu : revenir à l'état d'avant le geste.
     Cancelled,
 }
 
+/// Sens d'un balayage.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Direction {
+    /// Vers la gauche.
     Left,
+    /// Vers la droite.
     Right,
+    /// Vers le haut.
     Up,
+    /// Vers le bas.
     Down,
 }
 
 /// Geste reconnu. Coordonnées dans le widget, en pixels logiques.
 #[derive(Clone, Copy, PartialEq, Debug)]
+#[non_exhaustive]
 pub enum Gesture {
     /// `count` : 2 pour un double toucher. Le premier toucher a déjà été
     /// annoncé avec `count` à 1, sans attendre.
+    #[allow(missing_docs)]
     Tap { x: f32, y: f32, count: u32 },
     /// Équivalent tactile du clic droit.
+    #[allow(missing_docs)]
     LongPress { x: f32, y: f32 },
     /// Glissement d'un doigt ; `dx`, `dy` : distance depuis le début.
+    #[allow(missing_docs)]
     Pan { phase: GesturePhase, x: f32, y: f32, dx: f32, dy: f32 },
     /// Balayage : suit un `Pan` terminé assez vite (vitesse en pixels par
     /// seconde).
+    #[allow(missing_docs)]
     Swipe { direction: Direction, velocity: f32 },
     /// Pincement à deux doigts, autour de `(x, y)` ; `scale` : 1 au début.
+    #[allow(missing_docs)]
     Pinch { phase: GesturePhase, x: f32, y: f32, scale: f32 },
 }
 
@@ -53,9 +67,11 @@ pub enum Gesture {
 pub struct GestureSettings {
     /// Distance en deçà de laquelle un doigt est immobile.
     pub slop: f32,
+    /// Durée d'un appui long.
     pub long_press_ms: u64,
     /// Délai et distance au plus entre deux touchers d'un double toucher.
     pub double_tap_ms: u64,
+    /// Distance au plus entre deux touchers d'un double toucher.
     pub double_tap_distance: f32,
     /// Vitesse au moins d'un balayage, en pixels par seconde.
     pub swipe_velocity: f32,
@@ -102,6 +118,7 @@ pub struct GestureRecognizer {
 const VELOCITY_WINDOW_MS: u64 = 100;
 
 impl GestureRecognizer {
+    /// Aucun doigt posé.
     pub fn new(settings: GestureSettings) -> Self {
         Self { settings, state: State::Idle, fingers: Vec::new(), samples: VecDeque::new(), last_tap: None }
     }
@@ -320,10 +337,12 @@ pub struct GestureDetector {
 }
 
 impl GestureDetector {
+    /// Écoute les contacts du widget, avec les seuils par défaut.
     pub fn attach(widget: &dyn Widget) -> Self {
         Self::with_settings(widget, GestureSettings::default())
     }
 
+    /// Écoute les contacts du widget, avec ces seuils.
     pub fn with_settings(widget: &dyn Widget, settings: GestureSettings) -> Self {
         let c = Context::current();
         let state = Rc::new(DetectorState {
@@ -356,6 +375,7 @@ impl GestureDetector {
         Self { state }
     }
 
+    /// Un geste est reconnu.
     pub fn recognized(&self) -> &Signal<Gesture> {
         &self.state.recognized
     }

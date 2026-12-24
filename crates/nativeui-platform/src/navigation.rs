@@ -17,8 +17,11 @@ use crate::{Color, Menu, StandardIcon};
 /// Entrée de la barre latérale (correspond à une page).
 #[derive(Clone, PartialEq, Debug)]
 pub struct NavItem {
+    /// Identifiant de la page.
     pub id: String,
+    /// Texte.
     pub title: String,
+    /// Icône.
     pub icon: Option<StandardIcon>,
     /// Pastille (compteur, « Nouveau »…).
     pub badge: Option<String>,
@@ -33,28 +36,34 @@ pub struct NavItem {
 }
 
 impl NavItem {
+    /// Ajoute un texte secondaire.
     pub fn with_subtitle(mut self, s: &str) -> Self {
         self.subtitle = Some(s.into());
         self
     }
+    /// Remplace l'icône par des initiales.
     pub fn with_avatar(mut self, initials: &str) -> Self {
         self.avatar = Some(initials.into());
         self
     }
+    /// Ouvre un menu au lieu d'une page.
     pub fn with_menu(mut self, menu: Menu) -> Self {
         self.menu = Some(menu);
         self
     }
+    /// Ajoute une pastille.
     pub fn with_badge(mut self, b: &str) -> Self {
         self.badge = Some(b.into());
         self
     }
 
+    /// Entrée qui ouvre la page `id`.
     pub fn new(id: &str, title: &str, icon: StandardIcon) -> Self {
         Self { id: id.into(), title: title.into(), icon: Some(icon), badge: None, tint: None, subtitle: None, avatar: None, menu: None }
     }
 }
 
+/// Place d'une action dans la barre d'outils.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum ActionRole {
     /// Action principale de la vue (« Ajouter », « Nouveau »).
@@ -67,10 +76,15 @@ pub enum ActionRole {
 /// Action de barre d'outils (`QAction`).
 #[derive(Clone, PartialEq, Debug)]
 pub struct ToolbarAction {
+    /// Identifiant renvoyé par l'événement.
     pub id: String,
+    /// Texte.
     pub title: String,
+    /// Icône.
     pub icon: Option<StandardIcon>,
+    /// Place dans la barre.
     pub role: ActionRole,
+    /// Peut-on l'activer ?
     pub enabled: bool,
 }
 

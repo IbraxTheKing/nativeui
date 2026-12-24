@@ -40,6 +40,7 @@ pub struct TextEdit {
 }
 
 impl TextEdit {
+    /// Zone de texte vide.
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::TextEdit);
@@ -76,12 +77,14 @@ impl TextEdit {
         ctx().set(self.id, Prop::Framed(framed));
     }
 
+    /// Remplace le texte.
     pub fn set_plain_text(&self, t: impl Into<String>) {
         let t = t.into();
         self.text.set(t.clone());
         ctx().set(self.id, Prop::Text(t));
     }
 
+    /// Texte complet.
     pub fn to_plain_text(&self) -> String {
         self.text.get()
     }
@@ -107,6 +110,7 @@ pub struct ImageView {
 }
 
 impl ImageView {
+    /// Image vide.
     pub fn new() -> Self {
         Self { id: ctx().create(WidgetKind::Image) }
     }
@@ -116,6 +120,7 @@ impl ImageView {
         ctx().set(self.id, Prop::ImageData(Some(ImageData { width, height, rgba: Arc::new(rgba) })));
     }
 
+    /// Retire l'image.
     pub fn clear(&self) {
         ctx().set(self.id, Prop::ImageData(None));
     }
@@ -141,6 +146,7 @@ macro_rules! choice_widget {
         }
 
         impl $name {
+            /// Choix proposés.
             pub fn new(items: &[&str]) -> Self {
                 let (id, current, changed) = selection_widget($kind);
                 let w = Self { id, current, changed, items: Rc::new(RefCell::new(Vec::new())) };
@@ -148,21 +154,25 @@ macro_rules! choice_widget {
                 w
             }
 
+            /// Remplace les choix.
             pub fn set_items(&self, items: &[&str]) {
                 let v: Vec<String> = items.iter().map(|s| s.to_string()).collect();
                 *self.items.borrow_mut() = v.clone();
                 ctx().set(self.id, Prop::Items(v));
             }
 
+            /// Change le choix.
             pub fn set_current_index(&self, i: Option<usize>) {
                 *self.current.borrow_mut() = i;
                 ctx().set(self.id, Prop::SelectedIndex(i));
             }
 
+            /// Index du choix courant.
             pub fn current_index(&self) -> Option<usize> {
                 *self.current.borrow()
             }
 
+            /// Texte du choix courant.
             pub fn current_text(&self) -> Option<String> {
                 self.current_index().and_then(|i| self.items.borrow().get(i).cloned())
             }
@@ -201,6 +211,7 @@ pub struct ListWidget {
 }
 
 impl ListWidget {
+    /// Liste vide.
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::ItemList);
@@ -313,10 +324,12 @@ impl ListWidget {
         self.items.borrow().clone()
     }
 
+    /// Nombre de lignes.
     pub fn len(&self) -> usize {
         self.items.borrow().len()
     }
 
+    /// La liste est-elle vide ?
     pub fn is_empty(&self) -> bool {
         self.items.borrow().is_empty()
     }
@@ -336,15 +349,18 @@ impl ListWidget {
         }
     }
 
+    /// Sélectionne une ligne, ou aucune.
     pub fn set_current_row(&self, i: Option<usize>) {
         *self.current.borrow_mut() = i;
         ctx().set(self.id, Prop::SelectedIndex(i));
     }
 
+    /// Ligne sélectionnée.
     pub fn current_row(&self) -> Option<usize> {
         *self.current.borrow()
     }
 
+    /// La sélection change.
     pub fn current_row_changed(&self) -> &Signal<Option<usize>> {
         &self.changed
     }

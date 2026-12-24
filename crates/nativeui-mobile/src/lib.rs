@@ -13,6 +13,8 @@
 //! sur un backend desktop, où il sert d'aperçu : pas de zone sûre, gestes à la
 //! souris sur un `Canvas`. Voir `docs/architecture/mobile.md`.
 
+#![warn(missing_docs)]
+
 pub mod adaptive;
 pub mod entry;
 pub mod gesture;

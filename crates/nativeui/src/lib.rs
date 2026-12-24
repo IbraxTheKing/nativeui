@@ -28,6 +28,8 @@
 //! app.exec();
 //! ```
 
+#![warn(missing_docs)]
+
 mod animation;
 mod app;
 mod canvas;
@@ -81,10 +83,13 @@ pub use nativeui_platform::{
 };
 // Ajouts : dessin vectoriel, interactions, apparence.
 pub use nativeui_platform::{
-    Appearance, ButtonRole, ContentButton, Drawing, Easing, FileFilter, FontWeight, ImageData, Key as KeyCode, LineCap, LineJoin,
+    Appearance, ButtonRole, ContentButton, Drawing, Easing, FileFilter, FontWeight, ImageData, LineCap, LineJoin,
     Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect, StackTransition, Stroke, TextAlign, TextBaseline,
     TextSpan, TreeItem, WidgetId, APP,
 };
+#[doc(hidden)]
+#[deprecated(since = "1.0.0", note = "remplacé par `Key`")]
+pub type KeyCode = Key;
 // Capacités, erreurs explicites et cycle de vie (fiche d'évolution, phase 1).
 pub use nativeui_platform::{
     unsupported_reports, Capability, CapabilityTier, LifecycleEvent, PlatformError, PlatformResult, Support, Unsupported, Validation,
