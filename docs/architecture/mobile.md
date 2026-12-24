@@ -3,7 +3,8 @@
 Phase 5 de la [fiche d'évolution](fiche-evolution.md) (§ 9). Elle fixe ce que
 NativeUI attend d'Android et d'iOS, et fournit ce qui leur est commun. Les deux
 backends (phase 6) sont décrits dans [android.md](android.md) et
-[ios.md](ios.md). Rien n'a encore tourné sur un appareil.
+[ios.md](ios.md). Android a tourné
+dans un émulateur, iOS jamais ; aucun appareil réel n'a encore servi.
 
 `demos/carnet` montre le tout : une application, le même code sur Android, iOS
 et desktop (`cargo run -p carnet`).
@@ -133,8 +134,9 @@ double), appui long, glissement, balayage, pincement. Les seuils sont dans
 
 ```rust
 let tabs = AdaptiveTabs::new(&info);
-tabs.add_tab("Notes", StandardIcon::Document, &nav_notes);   // un Navigator par onglet
+tabs.add_navigator("Notes", StandardIcon::Document, &nav_notes);   // sa propre pile
 tabs.add_tab("Réglages", StandardIcon::Settings, &reglages);
+tabs.handle_back(&window);   // le retour agit sur l'onglet affiché
 
 let ld = ListDetail::new(&info, &liste, &detail);
 Screen::new("Notes", &ld).on_back({ let ld = ld.clone(); move || ld.back() });

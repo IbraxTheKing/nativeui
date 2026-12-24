@@ -72,7 +72,7 @@ harnais de test (`harness = false`) : AppKit exige le thread principal.
 | GTK 4 | `Conformance` | suite commune 16/16 |
 | WinUI 3 | `Conformance` | suite commune 14/15 en CI Windows avant l'ajout de `extensions_natives`, pas encore relancée (`mise_en_page.positions` sautée : `WidgetBounds` pas encore fourni) |
 | AppKit | `Conformance` | suite commune 14/15 en CI macOS avant le même ajout (même cas sauté) |
-| Android | `Compiles` | suite commune 18/18, mais dans une JVM sur le framework Android 15 ; jamais sur ART ni sur un appareil ([android.md](android.md)) |
+| Android | `Starts` | `demos/carnet` parcourue à la main dans un émulateur Android 11 ; suite commune 18/18, mais dans une JVM sur le framework Android 15 ; aucun téléphone ([android.md](android.md)) |
 | UIKit | `Compiles` | types vérifiés, jamais exécuté ([ios.md](ios.md)) |
 
 `RealHardware` (dernier niveau) attend des essais sur les machines et

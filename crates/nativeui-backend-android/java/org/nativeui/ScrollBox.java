@@ -21,6 +21,8 @@ final class ScrollBox extends ScrollView {
     ScrollBox(Context c) {
         super(c);
         slot = new LayerPane(c);
+        // Sans quoi la première touche d'un clavier physique grise toute la page.
+        setDefaultFocusHighlightEnabled(false);
         setFillViewport(true);
         addView(slot, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }

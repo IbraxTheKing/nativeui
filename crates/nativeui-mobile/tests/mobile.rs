@@ -321,6 +321,37 @@ fn tabs_move_from_the_bottom_to_the_side() {
 }
 
 #[test]
+fn back_follows_the_visible_tab() {
+    let (_app, b) = android();
+    let window = MainWindow::new();
+    let info = ScreenInfo::of(&window);
+    let (nav, _log) = navigator();
+    nav.push("liste").unwrap();
+    let tabs = AdaptiveTabs::new(&info);
+    tabs.add_navigator("Notes", StandardIcon::Document, &nav);
+    tabs.add_tab("Réglages", StandardIcon::Settings, &Label::new("b"));
+    tabs.handle_back(&window);
+    b.take_log();
+    let shown = || b.take_log().iter().rev().find_map(|m| match m {
+        Mutation::Set { prop: Prop::BackEnabled(on), .. } => Some(*on),
+        _ => None,
+    });
+    let back = || b.fire(UiEvent::BackRequested(window.widget_id()));
+
+    nav.push("note/7").unwrap();
+    assert_eq!(shown(), Some(true));
+    // L'autre onglet n'a pas de pile : le retour ne touche pas à celle qu'on
+    // ne voit pas.
+    tabs.set_current(1);
+    assert_eq!(shown(), Some(false));
+    back();
+    assert_eq!((tabs.current(), nav.depth()), (Some(0), 2));
+    assert_eq!(shown(), Some(true));
+    back();
+    assert_eq!(nav.depth(), 1);
+}
+
+#[test]
 fn list_and_detail_share_a_wide_screen_only() {
     let (_app, b) = android();
     let window = MainWindow::new();

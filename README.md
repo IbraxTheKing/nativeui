@@ -10,7 +10,7 @@ design de son système**.
 | Linux   | GTK 4 + libadwaita     | ✅ testé (captures ci-dessous)                               |
 | macOS   | AppKit (26 et ≤ 15)    | 🧪 compile et s'ouvre sur Mac — mise en page en cours de validation |
 | Windows | WinUI 3 (App SDK 2.7)  | 🧪 compile (vérifié depuis Linux) — à lancer sur Windows      |
-| Android | composants du framework (11+) | 🧪 testé dans une JVM sur le framework Android 15 — à lancer sur un téléphone |
+| Android | composants du framework (11+) | 🧪 testé dans un émulateur — à lancer sur un téléphone |
 | iOS     | UIKit (17+)            | 🧪 compile (vérifié depuis Linux) — jamais exécuté |
 
 ![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)

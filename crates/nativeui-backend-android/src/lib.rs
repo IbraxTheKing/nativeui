@@ -112,7 +112,7 @@ fn capabilities(sdk: u32, version: &str) -> Capabilities {
         .with(C::Trash, Support::unsupported("Android n'a pas de corbeille pour les chemins de fichiers"))
         .with(C::RevealInFileManager, Support::unsupported("Android n'a pas de gestionnaire de fichiers commun"))
         .with(C::FileDrop, Support::unsupported("glisser-déposer de fichiers non implémenté"));
-    caps.validation = Validation::Compiles;
+    caps.validation = Validation::Starts;
     caps
 }
 

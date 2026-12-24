@@ -22,10 +22,11 @@ pub fn app() {
     let info = ScreenInfo::of(&window);
 
     let tabs = AdaptiveTabs::new(&info);
-    tabs.add_tab("Notes", StandardIcon::Document, &notes::page(&window, &info));
+    tabs.add_navigator("Notes", StandardIcon::Document, &notes::page());
     tabs.add_tab("Dessin", StandardIcon::Edit, &dessin::page());
     tabs.add_tab("Contrôles", StandardIcon::Layers, &controles::page());
     tabs.add_tab("Réglages", StandardIcon::Settings, &reglages::page(&info));
+    tabs.handle_back(&window);
 
     window.set_central_widget(&SafeArea::new(&info, &tabs));
     window.show();

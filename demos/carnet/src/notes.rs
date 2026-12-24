@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use nativeui::prelude::*;
-use nativeui_mobile::{KeyboardInput, Navigator, ReturnKey, Screen, ScreenInfo};
+use nativeui_mobile::{KeyboardInput, Navigator, ReturnKey, Screen};
 
 #[derive(Clone)]
 struct Note {
@@ -26,7 +26,7 @@ fn samples() -> Vec<Note> {
     .into()
 }
 
-pub fn page(window: &MainWindow, _info: &ScreenInfo) -> Navigator {
+pub fn page() -> Navigator {
     let notes: Notes = Rc::new(RefCell::new(samples()));
     let nav = Navigator::new();
     let changed = Signal::new();
@@ -35,7 +35,6 @@ pub fn page(window: &MainWindow, _info: &ScreenInfo) -> Navigator {
     nav.register("liste", move |_| list(&weak, &n, &c));
     let weak = nav.clone();
     nav.register("note", move |id| detail(&weak, &notes, &changed, id.parse().unwrap_or(0)));
-    nav.handle_back(window);
     nav.push("liste").expect("route enregistrée");
     nav
 }

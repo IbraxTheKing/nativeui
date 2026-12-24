@@ -54,6 +54,8 @@ final class WindowView extends LayerPane {
         setBackgroundColor(theme.background);
         // Une fenêtre couvre la précédente : elle garde les touchers.
         setClickable(true);
+        // Cliquable rend focusable : une touche physique griserait tout l'écran.
+        setFocusable(false);
 
         bar = new BoxPane(c, true);
         BoxPane titles = new BoxPane(c, false);
@@ -129,6 +131,7 @@ final class WindowView extends LayerPane {
         drawer = new BoxPane(c, false);
         drawer.setBackgroundColor(theme.surface);
         drawer.setClickable(true);
+        drawer.setFocusable(false);
         drawer.setVisibility(GONE);
         Lp d = new Lp().align("Start", "Fill");
         d.minWidth = d.maxWidth = theme.px(300);
