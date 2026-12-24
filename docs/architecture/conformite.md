@@ -70,8 +70,8 @@ harnais de test (`harness = false`) : AppKit exige le thread principal.
 | Backend | Déclaré | Justification |
 |---|---|---|
 | GTK 4 | `Conformance` | suite commune : 16 réussis, 2 sautés (écran et clavier virtuel sans objet) |
-| WinUI 3 | `Conformance` | suite commune en CI Windows : 15 réussis, 3 sautés (`WidgetBounds` pas encore fourni ; écran et clavier virtuel sans objet) |
-| AppKit | `Conformance` | suite commune en CI macOS : 15 réussis, 3 sautés (les mêmes) |
+| WinUI 3 | `Conformance` | suite commune en CI Windows : 16 réussis, 2 sautés (écran et clavier virtuel sans objet) |
+| AppKit | `Conformance` | suite commune en CI macOS : 16 réussis, 2 sautés (les mêmes) ; composition d'un `Canvas` : `tests/saisie.rs` |
 | Android | `Starts` | `demos/carnet` parcourue à la main dans un émulateur Android 11 ; suite commune 18/18, mais dans une JVM sur le framework Android 15 ; aucun téléphone ([android.md](android.md)) |
 | UIKit | `Compiles` | types vérifiés, jamais exécuté ([ios.md](ios.md)) |
 

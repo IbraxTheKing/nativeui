@@ -39,3 +39,7 @@ nativeui-conformance.workspace = true
 [[test]]
 name = "conformite"
 harness = false
+
+[[test]]
+name = "saisie"
+harness = false

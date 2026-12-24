@@ -167,6 +167,7 @@ const FILTERS: &[&str] = &[
     "Microsoft.UI.Xaml.Media.Geometry",
     "Microsoft.UI.Xaml.Media.RectangleGeometry",
     "Windows.Foundation.Rect",
+    "Microsoft.UI.Xaml.Media.GeneralTransform",
     "Microsoft.UI.Xaml.Media.Brush",
     "Microsoft.UI.Xaml.Media.SolidColorBrush",
     "Microsoft.UI.Xaml.Media.AcrylicBrush",

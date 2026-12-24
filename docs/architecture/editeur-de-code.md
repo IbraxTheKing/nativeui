@@ -41,7 +41,7 @@ Exemple complet : `cargo run -p nativeui --example editeur`.
 | Virtualisation des lignes | ✅ lignes **et** colonnes : seul ce qui est visible devient une opération |
 | Rendu incrémental | ◐ la coloration ne relit que les lignes dont l'état change, les jetons visibles sont gardés, un dessin identique n'est pas renvoyé. Un dessin différent est renvoyé en entier (la partie visible) |
 | Sélection avancée, multi-curseurs | ✅ Alt+clic, colonnes avec Alt+glisser, occurrence suivante, curseur au-dessus ou en dessous, copier-coller réparti |
-| IME | ◐ composition dessinée au curseur sous GNOME ; WinUI et AppKit ne transmettent que le texte final (`CanvasIme` : `Partial`) |
+| IME | ◐ composition dessinée au curseur sous GNOME et macOS ; WinUI ne transmet que le texte final (`CanvasIme` : `Partial`) |
 | Ligatures, façonnage | ◐ chaque jeton est façonné d'un bloc par le moteur de texte natif, donc avec les ligatures de la police. Les colonnes restent celles d'une grille : écritures de droite à gauche et écritures à chasse variable ne sont pas positionnées correctement |
 | Diagnostics, annotations | ✅ soulignés, repères dans la marge, texte en fin de ligne ; ils suivent les modifications |
 | Numéros de ligne, défilement, grands textes | ✅ l'analyse d'un saut lointain est étalée sur plusieurs dessins (20 000 lignes au plus chacun) |

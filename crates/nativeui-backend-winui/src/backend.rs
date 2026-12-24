@@ -179,6 +179,7 @@ impl WinUiBackend {
             C::Trash,
             C::RevealInFileManager,
             C::WindowCapture,
+            C::WidgetBounds,
             C::NativeAnimations,
             C::AdaptiveSidebar,
             C::ContextMenus,
@@ -190,8 +191,7 @@ impl WinUiBackend {
             C::NativeHandles,
         ])
         .with(C::Accessibility, Support::partial("rôle donné par LocalizedControlType et HeadingLevel ; états coché/déplié/sélectionné/occupé/invalide seulement ceux des contrôles natifs (pas de pair d'automatisation personnalisé)"))
-        .with(C::CanvasIme, Support::partial("texte final seulement : composition (CoreTextEditContext) non reliée"))
-        .with(C::WidgetBounds, Support::unsupported("Backend::bounds pas encore implémenté pour WinUI"));
+        .with(C::CanvasIme, Support::partial("texte final seulement : composition (CoreTextEditContext) non reliée"));
         let me = Rc::new(Self {
             entries: RefCell::new(HashMap::new()),
             sink: RefCell::new(None),
@@ -686,6 +686,31 @@ impl Backend for WinUiBackend {
             }
         }));
         Ok(())
+    }
+
+    fn bounds(&self, id: WidgetId) -> PlatformResult<Option<nativeui_platform::Rect>> {
+        let entries = self.entries.borrow();
+        let measure = || -> windows_core::Result<Option<nativeui_platform::Rect>> {
+            // Un parent replié garde à ses enfants leur dernière taille.
+            let mut at = Some(id);
+            while let Some(e) = at.and_then(|id| entries.get(&id)) {
+                if e.window.is_none() && e.element.cast::<IUIElement>()?.Visibility()? != Visibility::Visible {
+                    return Ok(None);
+                }
+                at = e.parent;
+            }
+            let Some(e) = entries.get(&id) else { return Ok(None) };
+            let el = e.element.cast::<IFrameworkElement>()?;
+            let (width, height) = (el.ActualWidth()?, el.ActualHeight()?);
+            if !el.IsLoaded()? || width <= 0.0 || height <= 0.0 {
+                return Ok(None);
+            }
+            // `None` : par rapport à la racine de la fenêtre.
+            let to_root = e.element.cast::<IUIElement>()?.TransformToVisual(None::<&UIElement>)?;
+            let p = to_root.cast::<IGeneralTransform>()?.TransformPoint(Point { x: 0.0, y: 0.0 })?;
+            Ok(Some(nativeui_platform::Rect::new(p.x as f64, p.y as f64, width, height)))
+        };
+        measure().map_err(|e| format!("position illisible : {e}").into())
     }
 
     fn move_to_trash(&self, path: &Path) -> PlatformResult<()> {

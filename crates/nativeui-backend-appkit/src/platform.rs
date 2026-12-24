@@ -83,6 +83,8 @@ impl Backend for AppKitBackend {
             C::Trash,
             C::RevealInFileManager,
             C::WindowCapture,
+            C::WidgetBounds,
+            C::CanvasIme,
             C::AdaptiveSidebar,
             C::ContextMenus,
             C::FileDrop,
@@ -93,9 +95,7 @@ impl Backend for AppKitBackend {
             C::NativeHandles,
         ])
         .with(C::Accessibility, Support::partial("AccessibleHidden ne retire que la vue (pas son sous-arbre) ; états occupé et invalide non exposés"))
-        .with(C::CanvasIme, Support::partial("texte final seulement : NSTextInputClient non implémenté"))
         .with(C::NativeAnimations, Support::partial("changement de page instantané (choix volontaire)"))
-        .with(C::WidgetBounds, Support::unsupported("Backend::bounds pas encore implémenté pour AppKit"))
     }
 
     fn set_event_sink(&self, sink: EventSink) {
@@ -189,6 +189,25 @@ impl Backend for AppKitBackend {
     fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         system::show_file_dialog(self.mtm, self.parent_window(parent), dialog, done);
         Ok(())
+    }
+
+    fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {
+        let entries = self.entries.borrow();
+        let Some(e) = entries.get(&id) else { return Ok(None) };
+        // Une fenêtre : la zone de son contenu.
+        let v = match &e.window {
+            Some(w) => w.window.contentView(),
+            None => Some(e.view.clone()),
+        };
+        let Some(v) = v else { return Ok(None) };
+        let Some(content) = v.window().and_then(|w| w.contentView()) else { return Ok(None) };
+        if v.isHiddenOrHasHiddenAncestor() {
+            return Ok(None);
+        }
+        let r = v.convertRect_toView(v.bounds(), Some(&content));
+        // Origine en haut à gauche, comme sur les autres systèmes.
+        let y = if content.isFlipped() { r.origin.y } else { content.bounds().size.height - r.origin.y - r.size.height };
+        Ok(Some(Rect::new(r.origin.x, y, r.size.width, r.size.height)))
     }
 
     fn move_to_trash(&self, path: &Path) -> PlatformResult<()> {
