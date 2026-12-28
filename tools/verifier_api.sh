@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compare l'API publique à une version de référence (cargo-semver-checks).
 #
-#   tools/verifier_api.sh                 # dernière version publiée (étiquette v*), sinon origin/main
+#   tools/verifier_api.sh                 # dernière version publiée (étiquette 1.2.3 ou v1.2.3), sinon origin/main
 #   tools/verifier_api.sh origin/main     # une référence au choix
 #
 # Une rupture n'est admise que si le numéro majeur change ; voir
@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-reference="${1:-$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo origin/main)}"
+reference="${1:-$(git describe --tags --abbrev=0 --match 'v[0-9]*' --match '[0-9]*' 2>/dev/null || echo origin/main)}"
 
 majeure() { sed -n 's/^version = "\([0-9]*\)\..*/\1/p' | head -1; }
 avant="$(git show "$reference:Cargo.toml" | majeure)"
