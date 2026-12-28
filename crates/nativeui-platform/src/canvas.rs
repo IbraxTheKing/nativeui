@@ -140,6 +140,20 @@ pub struct Preedit {
 }
 
 impl Preedit {
+    /// Position donnée en unités UTF-16 (Cocoa, UIKit, Windows), ramenée à
+    /// une frontière de caractère.
+    pub fn from_utf16(text: impl Into<String>, utf16: usize) -> Self {
+        let text = text.into();
+        let mut units = 0;
+        let cursor = text.char_indices().find(|(_, c)| {
+            let here = units;
+            units += c.len_utf16();
+            here >= utf16
+        });
+        let cursor = cursor.map_or(text.len(), |(i, _)| i);
+        Self { text, cursor }
+    }
+
     /// Composition terminée ou annulée.
     pub fn is_empty(&self) -> bool {
         self.text.is_empty()
@@ -179,4 +193,20 @@ pub struct PointerEvent {
     /// Nombre de clics (1 simple, 2 double, 3 triple) pour `Down`.
     pub clicks: u8,
     pub modifiers: Modifiers,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Preedit;
+
+    #[test]
+    fn preedit_cursor_from_utf16() {
+        let at = |text: &str, units| Preedit::from_utf16(text, units).cursor;
+        assert_eq!(at("にほん", 2), 6);
+        assert_eq!(at("😀に", 2), 4);
+        // Au milieu d'un caractère, ou après la fin.
+        assert_eq!(at("😀に", 1), 4);
+        assert_eq!(at("é", 9), 2);
+        assert_eq!(at("", 0), 0);
+    }
 }

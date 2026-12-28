@@ -13,6 +13,8 @@
 //! | [`command`] | commandes d'édition et raccourcis PC / Mac |
 //! | [`syntax`] | coloration ligne par ligne, reprise après modification |
 //! | [`theme`] | couleurs de l'éditeur et des jetons |
+//! | [`search`] | recherche : casse, mots entiers, occurrences tenues à jour |
+//! | `fold` | blocs repliés, correspondance lignes et rangées |
 //! | [`layout`] | colonnes visuelles : tabulations, graphèmes, caractères larges |
 //! | [`engine`] | état complet : édition, annulation, souris, défilement |
 //! | `render` | dessin des seules lignes visibles |
@@ -22,8 +24,10 @@
 pub mod buffer;
 pub mod command;
 pub mod engine;
+mod fold;
 pub mod layout;
 mod render;
+pub mod search;
 pub mod selection;
 pub mod syntax;
 pub mod theme;
@@ -32,6 +36,7 @@ pub use buffer::{Change, Position, Range, TextBuffer};
 pub use command::{Command, KeyProfile, Motion};
 pub use render::Frame;
 pub use engine::{Annotation, CopiedText, Diagnostic, EditorEngine, EditorOptions, Severity};
+pub use search::SearchQuery;
 pub use selection::Selection;
 pub use syntax::{Highlighter, LineState, SimpleHighlighter, Token, TokenKind};
 pub use theme::EditorTheme;

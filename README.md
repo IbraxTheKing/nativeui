@@ -207,7 +207,7 @@ Le `Canvas` remonte la taille, les dimensions de la police (`CanvasMetrics`),
 le thème sombre/clair et l'accent du système, souris (nombre de clics de
 l'OS), molette en pixels, touches et texte saisi (accents, AltGr, touches
 mortes). Limite actuelle : la composition des méthodes de saisie CJK n'est
-reliée que sous GNOME.
+reliée que sous GNOME et macOS, pas encore sous Windows.
 
 ### Formulaires, retours, bulles
 

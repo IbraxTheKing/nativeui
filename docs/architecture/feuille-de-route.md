@@ -43,13 +43,13 @@ Détails : [accessibilite.md](accessibilite.md), [conformite.md](conformite.md).
 - ✅ Modulariser les gros fichiers des backends : GTK et AppKit (`lib.rs` → `widgets/create.rs`, `widgets/props.rs`, `layouts.rs`, `platform.rs`, `menus.rs`, `accessibility.rs`), WinUI (`widgets.rs` → `widgets/{create,props,lists,layout}.rs`). Restent au-dessus de 800 lignes : `extra.rs` WinUI, `more.rs` AppKit, `widgets/props.rs` GTK.
 - ✅ Contrats d'accessibilité (rôle, nom, description, étiquette, caché, états, régions vivantes, annonces) et ponts natifs AT-SPI, UI Automation, NSAccessibility (WinUI et AppKit : `Partial`, limites documentées).
 - ✅ Suite de conformité commune `nativeui-conformance` (15 cas), lancée sur les trois backends.
-- ✅ Validation réelle par la CI sur chaque système : GTK 15/15, WinUI et AppKit 14/15 (un cas sauté : `WidgetBounds` pas encore fourni) ; les trois déclarent `Conformance`. Reste `RealHardware` : essais sur les versions annoncées.
+- ✅ Validation réelle par la CI sur chaque système : la suite passe sur GTK, WinUI et AppKit, `WidgetBounds` compris ; les trois déclarent `Conformance`. Reste `RealHardware` : essais sur les versions annoncées.
 - ✅ CI multiplateforme : Linux, Windows, macOS (`.github/workflows/ci.yml`).
 
 ## Phase 4 — Extensions et composants avancés
 
 - ✅ API des extensions natives : `nativeui::native::{gtk, winui, appkit}`, `Backend::native`, `Capability::NativeHandles` déclarée par les trois backends et vérifiée par la suite de conformité (16 cas).
-- ✅ Améliorer `Canvas` : composition IME (`preedit_changed`). Il reste une surface générique. La composition n'est reliée que sous GTK ; WinUI et AppKit restent `Partial`.
+- ✅ Améliorer `Canvas` : composition IME (`preedit_changed`). Il reste une surface générique. La composition est reliée sous GTK et AppKit (`NSTextInputClient`) ; WinUI reste `Partial`.
 - ✅ `CodeEditorView` indépendant de `Canvas`, sur la crate `nativeui-editor` (sans toolkit). Fait, partiel et absent : [editeur-de-code.md](editeur-de-code.md).
 - ✅ Stabiliser les API de modèles et de vues : niveaux, contrats et changements incompatibles dans [stabilite-api.md](stabilite-api.md).
 - ✅ Documenter les extensions natives : [extensions-natives.md](extensions-natives.md).

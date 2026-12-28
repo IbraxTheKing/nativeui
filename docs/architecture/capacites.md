@@ -82,9 +82,9 @@ propriété qu'il ne sait pas appliquer à un type de widget, il appelle
 | `NativeBlur` | ❌ GNOME n'en propose pas | ✅ Mica / Acrylic | ✅ Vibrancy / Liquid Glass |
 | `SystemNotifications` | ✅ | ✅ | ✅ |
 | `Trash`, `RevealInFileManager` | ✅ | ✅ | ✅ |
-| `WidgetBounds` | ✅ | ❌ pas encore | ❌ pas encore |
+| `WidgetBounds` | ✅ | ✅ | ✅ |
 | `WindowCapture` | ✅ | ✅ | ✅ |
-| `CanvasIme` | ✅ | ◐ texte final seulement | ◐ texte final seulement |
+| `CanvasIme` | ✅ | ◐ texte final seulement | ✅ |
 | `NativeAnimations` | ✅ | ✅ | ◐ changement de page instantané |
 | `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText` | ✅ | ✅ | ✅ |
 | `ViewportEvents`, `IncrementalLists` | ✅ | ✅ | ✅ |
