@@ -54,6 +54,7 @@ le contenu soit assez haut.
 | Tâche | Compile | Tests | Conformité |
 |---|---|---|---|
 | Linux (ubuntu-24.04) | tout l'espace de travail, clippy (`correctness`) | `cargo test --workspace` | GTK sous Xvfb, **bloquante** |
+| API (ubuntu-24.04) | `nativeui` avec Rust 1.85 | documentation complète, `tools/verifier_api.sh` | sans objet |
 | Windows (windows-2022) | backend WinUI, exemples | cœur et API | WinUI après installation du Windows App Runtime 2.7, **bloquante** |
 | macOS (macos-latest) | backend AppKit, exemples | cœur et API | AppKit, **bloquante** |
 | Android (ubuntu-24.04) | bibliothèque et APK de démonstration | `CarnetTest`, de bout en bout | dans une JVM (Robolectric), **bloquante** |

@@ -16,6 +16,7 @@ const HIGHLIGHT_BUDGET: usize = 20_000;
 
 /// Résultat d'un dessin.
 pub struct Frame {
+    /// Opérations de dessin.
     pub ops: Vec<DrawOp>,
     /// La coloration des lignes visibles est encore provisoire : redessiner
     /// dès que l'interface est libre.

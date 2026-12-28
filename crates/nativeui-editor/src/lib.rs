@@ -22,6 +22,8 @@
 //!
 //! Voir `docs/architecture/editeur-de-code.md`.
 
+#![warn(missing_docs)]
+
 pub mod buffer;
 pub mod command;
 pub mod engine;

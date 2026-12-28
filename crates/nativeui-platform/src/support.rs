@@ -164,6 +164,7 @@ impl Capability {
         Capability::NativeHandles,
     ];
 
+    /// Catégorie de la capacité.
     pub const fn tier(self) -> CapabilityTier {
         use Capability::*;
         match self {
@@ -186,21 +187,30 @@ pub enum Support {
     /// Disponible, comportement natif complet.
     Supported,
     /// Disponible avec des limites décrites (`note`).
+    /// Fourni avec une limite, décrite par `note`.
+    #[allow(missing_docs)]
     Partial { note: Cow<'static, str> },
     /// Indisponible sur ce système ou ce backend.
+    /// Pas fourni, pour la raison donnée.
+    #[allow(missing_docs)]
     Unsupported { reason: Cow<'static, str> },
     /// Possible seulement par une extension native ou un code propre à la
     /// plateforme, pas par l'API commune.
+    /// Accessible seulement par les extensions natives.
+    #[allow(missing_docs)]
     NativeOnly { note: Cow<'static, str> },
 }
 
 impl Support {
+    /// Construit [`Support::Partial`].
     pub fn partial(note: impl Into<Cow<'static, str>>) -> Self {
         Support::Partial { note: note.into() }
     }
+    /// Construit [`Support::Unsupported`].
     pub fn unsupported(reason: impl Into<Cow<'static, str>>) -> Self {
         Support::Unsupported { reason: reason.into() }
     }
+    /// Construit [`Support::NativeOnly`].
     pub fn native_only(note: impl Into<Cow<'static, str>>) -> Self {
         Support::NativeOnly { note: note.into() }
     }
@@ -217,14 +227,18 @@ pub struct Unsupported {
     pub capability: Option<Capability>,
     /// Ce qui a été demandé (« Backend::move_to_trash », « Prop::Badge sur Label »…).
     pub what: Cow<'static, str>,
+    /// Système.
     pub platform: Platform,
+    /// Raison, à montrer au développeur.
     pub reason: Cow<'static, str>,
 }
 
 impl Unsupported {
+    /// Demande `what`, qui dépend de la capacité `capability`.
     pub fn new(platform: Platform, capability: Capability, what: impl Into<Cow<'static, str>>) -> Self {
         Self { capability: Some(capability), what: what.into(), platform, reason: Cow::Borrowed("non implémenté par ce backend") }
     }
+    /// Précise la raison.
     pub fn with_reason(mut self, reason: impl Into<Cow<'static, str>>) -> Self {
         self.reason = reason.into();
         self
@@ -245,6 +259,7 @@ impl std::error::Error for Unsupported {}
 
 /// Erreur d'un service du système.
 #[derive(Clone, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub enum PlatformError {
     /// La fonctionnalité n'existe pas sur ce backend : rien n'a été fait.
     Unsupported(Unsupported),
@@ -253,6 +268,7 @@ pub enum PlatformError {
 }
 
 impl PlatformError {
+    /// La demande est-elle impossible sur ce système (plutôt qu'échouée) ?
     pub fn is_unsupported(&self) -> bool {
         matches!(self, PlatformError::Unsupported(_))
     }
@@ -293,6 +309,7 @@ impl From<std::io::Error> for PlatformError {
     }
 }
 
+/// Résultat d'un service du système.
 pub type PlatformResult<T> = Result<T, PlatformError>;
 
 /// Niveau de validation d'un backend (fiche d'évolution, § 12.1). Un

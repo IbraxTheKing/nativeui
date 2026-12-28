@@ -7,11 +7,15 @@ use std::collections::BTreeMap;
 
 use crate::{Capability, NativeMaterial, SidebarCollapse, Support, Unsupported, Validation};
 
+/// Système sur lequel tourne l'application.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[non_exhaustive]
 pub enum Platform {
+    /// Linux, avec GTK 4 et libadwaita.
     Linux,
+    /// Windows, avec WinUI 3.
     Windows,
+    /// macOS, avec AppKit.
     MacOS,
     /// `nativeui-backend-android`.
     Android,
@@ -28,22 +32,30 @@ impl Platform {
     }
 }
 
+/// Version du système.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
 pub struct OsVersion {
+    /// Numéro majeur.
     pub major: u32,
+    /// Numéro mineur.
     pub minor: u32,
+    /// Numéro de compilation (révision sous macOS).
     pub build: u32,
 }
 
 impl OsVersion {
+    /// Construit une version.
     pub const fn new(major: u32, minor: u32, build: u32) -> Self {
         Self { major, minor, build }
     }
 }
 
+/// Ce que fournit le backend en service.
 #[derive(Clone, Debug)]
 pub struct Capabilities {
+    /// Système.
     pub platform: Platform,
+    /// Version du système.
     pub os_version: OsVersion,
     /// Toolkit natif utilisé (« GTK 4.14 / libadwaita 1.5 », « WinUI 3 »…).
     pub toolkit: String,
@@ -91,6 +103,7 @@ impl Capabilities {
         self
     }
 
+    /// Niveau de prise en charge d'une capacité.
     pub fn support(&self, c: Capability) -> &Support {
         if c == Capability::NativeBlur && !self.features.contains_key(&c) {
             // Déduit des matériaux quand le backend ne le déclare pas.
@@ -119,9 +132,11 @@ impl Capabilities {
         Capability::ALL.iter().copied().filter(|c| c.tier() == crate::CapabilityTier::Core && !self.supports(*c)).collect()
     }
 
+    /// Ce matériau peut-il servir de fond de fenêtre ?
     pub fn supports_window(&self, m: NativeMaterial) -> bool {
         self.window_materials.contains(&m)
     }
+    /// Ce matériau peut-il servir de fond à un widget ?
     pub fn supports_surface(&self, m: NativeMaterial) -> bool {
         self.surface_materials.contains(&m)
     }

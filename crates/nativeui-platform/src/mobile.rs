@@ -8,6 +8,7 @@
 
 /// Bords d'une fenêtre, en pixels logiques.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[allow(missing_docs)]
 pub struct Insets {
     pub top: f32,
     pub right: f32,
@@ -16,6 +17,7 @@ pub struct Insets {
 }
 
 impl Insets {
+    /// Construit des marges.
     pub const fn new(top: f32, right: f32, bottom: f32, left: f32) -> Self {
         Self { top, right, bottom, left }
     }
@@ -24,8 +26,10 @@ impl Insets {
 /// Orientation physique de l'écran.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum ScreenOrientation {
+    /// Debout.
     #[default]
     Portrait,
+    /// Debout, tête en bas.
     PortraitUpsideDown,
     /// Haut de l'appareil à gauche.
     LandscapeLeft,
@@ -34,6 +38,7 @@ pub enum ScreenOrientation {
 }
 
 impl ScreenOrientation {
+    /// L'écran est-il couché ?
     pub fn is_landscape(self) -> bool {
         matches!(self, Self::LandscapeLeft | Self::LandscapeRight)
     }
@@ -45,7 +50,9 @@ pub enum OrientationLock {
     /// Suivre l'appareil et les réglages de l'utilisateur.
     #[default]
     Free,
+    /// Debout seulement.
     Portrait,
+    /// Couché seulement, d'un côté ou de l'autre.
     Landscape,
 }
 
@@ -57,7 +64,9 @@ pub struct ScreenMetrics {
     /// Place offerte au **contenu** de la fenêtre, en pixels logiques : sans
     /// la barre de titre native, zones sûres comprises.
     pub width: f32,
+    /// Hauteur de la fenêtre.
     pub height: f32,
+    /// Orientation.
     pub orientation: ScreenOrientation,
     /// Encoche, coins arrondis, barres du système : rien d'important ni
     /// d'interactif ne doit s'y trouver. Seulement ce qui recouvre le contenu :
@@ -78,8 +87,11 @@ impl ScreenMetrics {
 /// Phase d'un contact.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TouchPhase {
+    /// Le doigt se pose.
     Began,
+    /// Le doigt bouge.
     Moved,
+    /// Le doigt se lève.
     Ended,
     /// Repris par le système ou par un défilement natif : le geste en cours
     /// doit être abandonné, pas terminé.
@@ -92,9 +104,11 @@ pub enum TouchPhase {
 pub struct TouchEvent {
     /// Identifie le doigt de `Began` à `Ended` ou `Cancelled`.
     pub finger: u64,
+    /// Étape du contact.
     pub phase: TouchPhase,
     /// Position dans le widget, en pixels logiques.
     pub x: f32,
+    /// Ordonnée dans le widget.
     pub y: f32,
     /// Horloge monotone du système, en millisecondes. Seuls les écarts ont
     /// un sens.
@@ -106,14 +120,18 @@ pub struct TouchEvent {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 #[non_exhaustive]
 pub enum KeyboardInput {
+    /// Texte ordinaire.
     #[default]
     Text,
     /// Entier positif.
     Number,
     /// Nombre signé à virgule.
     Decimal,
+    /// Numéro de téléphone.
     Phone,
+    /// Adresse électronique.
     Email,
+    /// Adresse web.
     Url,
 }
 
@@ -121,13 +139,18 @@ pub enum KeyboardInput {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 #[non_exhaustive]
 pub enum ReturnKey {
+    /// Touche habituelle du système.
     #[default]
     Default,
+    /// « OK » : termine la saisie.
     Done,
     /// Le clavier reste ouvert : l'application donne le focus au champ suivant.
     Next,
+    /// « Aller » : ouvre l'adresse.
     Go,
+    /// « Rechercher ».
     Search,
+    /// « Envoyer ».
     Send,
 }
 
@@ -135,7 +158,9 @@ pub enum ReturnKey {
 /// ([`Prop::Keyboard`](crate::Prop::Keyboard)).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct KeyboardHint {
+    /// Type de saisie.
     pub input: KeyboardInput,
+    /// Touche de validation.
     pub return_key: ReturnKey,
 }
 
@@ -143,18 +168,26 @@ pub struct KeyboardHint {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[non_exhaustive]
 pub enum Permission {
+    /// Appareil photo.
     Camera,
+    /// Micro.
     Microphone,
+    /// Position.
     Location,
+    /// Notifications.
     Notifications,
+    /// Photos de l'utilisateur.
     Photos,
 }
 
+/// Réponse à une demande d'autorisation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum PermissionStatus {
+    /// Accordée.
     Granted,
     /// Accordée en partie (position approximative, quelques photos).
     Limited,
+    /// Refusée.
     Denied,
     /// Refusée pour de bon : le système ne posera plus la question, seuls
     /// les réglages peuvent la rétablir.

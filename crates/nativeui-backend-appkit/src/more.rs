@@ -945,6 +945,7 @@ pub(crate) fn build_menu(mtm: MainThreadMarker, entries: &[MenuEntry], target_id
                 menu.addItem(&mi);
                 targets.push(t);
             }
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
         }
     }
     menu.setAutoenablesItems(false);

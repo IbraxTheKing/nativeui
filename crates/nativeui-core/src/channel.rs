@@ -148,6 +148,7 @@ pub enum TrySendError<T> {
     Disconnected(T),
 }
 
+/// Extrémité d'envoi d'un canal ; se clone et passe d'un thread à l'autre.
 pub struct Sender<T: Send + 'static> {
     shared: Arc<Shared<T>>,
 }
@@ -232,6 +233,7 @@ impl<T: Send + 'static> Sender<T> {
     }
 }
 
+/// Extrémité de réception, à relier au thread de l'interface par [`Receiver::attach`].
 pub struct Receiver<T: Send + 'static> {
     shared: Arc<Shared<T>>,
     attached: bool,

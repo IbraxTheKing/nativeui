@@ -10,6 +10,8 @@ use crate::StandardIcon;
 
 /// Touche d'un raccourci.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[allow(missing_docs)]
+#[non_exhaustive]
 pub enum Key {
     /// Lettre, chiffre ou ponctuation (minuscule pour les lettres).
     Char(char),
@@ -36,9 +38,13 @@ pub enum Key {
 /// Ctrl sous Windows et Linux, ⌘ sous macOS.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Shortcut {
+    /// Ctrl, ou ⌘ sur macOS.
     pub primary: bool,
+    /// Maj.
     pub shift: bool,
+    /// Alt, ou ⌥ sur macOS.
     pub alt: bool,
+    /// Touche.
     pub key: Key,
 }
 
@@ -130,9 +136,13 @@ impl Shortcut {
 /// `UiEvent::ActionTriggered(fenêtre, id)`.
 #[derive(Clone, PartialEq, Debug)]
 pub struct MenuItem {
+    /// Identifiant renvoyé quand l'entrée est choisie.
     pub id: String,
+    /// Texte.
     pub title: String,
+    /// Raccourci affiché.
     pub shortcut: Option<Shortcut>,
+    /// Peut-on la choisir ?
     pub enabled: bool,
     /// Icône affichée devant le titre (menus contextuels).
     pub icon: Option<StandardIcon>,
@@ -143,21 +153,26 @@ pub struct MenuItem {
 }
 
 impl MenuItem {
+    /// Entrée active.
     pub fn new(id: &str, title: &str) -> Self {
         Self { id: id.into(), title: title.into(), shortcut: None, enabled: true, icon: None, checked: None, destructive: false }
     }
+    /// Ajoute une icône.
     pub fn with_icon(mut self, icon: StandardIcon) -> Self {
         self.icon = Some(icon);
         self
     }
+    /// Fait de l'entrée une case, cochée ou non.
     pub fn checked(mut self, on: bool) -> Self {
         self.checked = Some(on);
         self
     }
+    /// Signale une action qui détruit des données.
     pub fn destructive(mut self) -> Self {
         self.destructive = true;
         self
     }
+    /// Grise l'entrée.
     pub fn disabled(mut self) -> Self {
         self.enabled = false;
         self
@@ -165,17 +180,21 @@ impl MenuItem {
 }
 
 impl Menu {
+    /// Menu vide.
     pub fn new(title: &str) -> Self {
         Self { title: title.into(), entries: Vec::new() }
     }
+    /// Ajoute une entrée.
     pub fn item(mut self, item: MenuItem) -> Self {
         self.entries.push(MenuEntry::Item(item));
         self
     }
+    /// Ajoute un séparateur.
     pub fn separator(mut self) -> Self {
         self.entries.push(MenuEntry::Separator);
         self
     }
+    /// Ajoute un sous-menu.
     pub fn submenu(mut self, m: Menu) -> Self {
         self.entries.push(MenuEntry::Submenu(m));
         self
@@ -194,25 +213,35 @@ impl Menu {
     }
 }
 
+/// Élément d'un menu.
 #[derive(Clone, PartialEq, Debug)]
+#[non_exhaustive]
 pub enum MenuEntry {
+    /// Entrée à choisir.
     Item(MenuItem),
+    /// Séparateur.
     Separator,
+    /// Sous-menu.
     Submenu(Menu),
 }
 
 /// Menu de premier niveau (« Fichier », « Édition »…) ou sous-menu.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Menu {
+    /// Titre, affiché dans la barre de menus ou pour un sous-menu.
     pub title: String,
+    /// Entrées, dans l'ordre.
     pub entries: Vec<MenuEntry>,
 }
 
 /// Onglet d'un `TabView`.
 #[derive(Clone, PartialEq, Debug, Default)]
 pub struct TabItem {
+    /// Titre.
     pub title: String,
+    /// Infobulle.
     pub tooltip: Option<String>,
+    /// Icône.
     pub icon: Option<StandardIcon>,
     /// Affiche le bouton de fermeture.
     pub closable: bool,

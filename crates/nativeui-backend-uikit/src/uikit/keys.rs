@@ -76,6 +76,7 @@ pub fn input(key: Key) -> Option<objc2::rc::Retained<NSString>> {
                 .map(|s| objc2::Message::retain(*s))?,
             ),
             Key::Insert => None,
+            _ => None,
         }
     }
 }

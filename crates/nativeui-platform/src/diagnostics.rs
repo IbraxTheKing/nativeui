@@ -57,6 +57,19 @@ pub fn report_unsupported_prop(platform: Platform, kind: WidgetKind, prop: &Prop
     });
 }
 
+/// Variante ajoutée à un type extensible (`DrawOp`, `MenuEntry`…) que le
+/// backend ne connaît pas encore.
+pub fn report_unhandled(platform: Platform, value: &dyn std::fmt::Debug) {
+    let text = format!("{value:?}");
+    let end = text.find(|c: char| !(c.is_alphanumeric() || c == '_')).unwrap_or(text.len());
+    report_unsupported(Unsupported {
+        capability: None,
+        what: text[..end].to_string().into(),
+        platform,
+        reason: "variante inconnue de ce backend".into(),
+    });
+}
+
 /// Fonctionnalité répertoriée qu'un backend ne fournit pas.
 pub fn report_unsupported_capability(platform: Platform, capability: Capability, what: &'static str) {
     report_unsupported(Unsupported::new(platform, capability, what));

@@ -226,6 +226,7 @@ impl Canvas {
             FontFamily::Monospace => style::mono(size),
             FontFamily::Ui => UIFont::systemFontOfSize(size),
             FontFamily::Named(n) => UIFont::fontWithName_size(&ns(n), size).unwrap_or_else(|| style::mono(size)),
+            _ => style::mono(size),
         };
         self.send_metrics();
         self.setNeedsDisplay();
@@ -343,6 +344,7 @@ impl Canvas {
                             FontWeight::Regular => UIFontWeightRegular,
                             FontWeight::Semibold => UIFontWeightSemibold,
                             FontWeight::Bold => UIFontWeightBold,
+                            _ => UIFontWeightRegular,
                         }
                     };
                     let font = if *tabular { UIFont::monospacedDigitSystemFontOfSize_weight(*size, weight) } else { UIFont::systemFontOfSize_weight(*size, weight) };
@@ -370,6 +372,7 @@ impl Canvas {
                     CGContext::restore_g_state(Some(&ctx));
                 }
                 DrawOp::PopClip => {}
+                other => nativeui_platform::report_unhandled(nativeui_platform::Platform::IOS, other),
             }
         }
         for _ in 0..clips {

@@ -100,15 +100,18 @@ pub struct AnimationHandle {
 }
 
 impl AnimationHandle {
+    /// Arrête l'animation où elle en est.
     pub fn cancel(&self) {
         self.stopped.set(true);
     }
+    /// L'animation est-elle en cours ?
     pub fn is_running(&self) -> bool {
         !self.stopped.get()
     }
 }
 
 impl Animation {
+    /// Animation d'un widget ; ajouter des effets, puis [`Animation::start`].
     pub fn new(w: &impl Widget) -> Self {
         Self {
             target: w.widget_id(),
@@ -134,26 +137,32 @@ impl Animation {
         a
     }
 
+    /// Durée en millisecondes.
     pub fn duration(mut self, ms: u64) -> Self {
         self.duration = ms;
         self
     }
+    /// Attente avant le départ, en millisecondes.
     pub fn delay(mut self, ms: u64) -> Self {
         self.delay = ms;
         self
     }
+    /// Courbe d'accélération.
     pub fn easing(mut self, e: Easing) -> Self {
         self.easing = e;
         self
     }
+    /// Anime l'opacité, de 0 à 1.
     pub fn opacity(mut self, from: f64, to: f64) -> Self {
         self.tracks.push(Track::Opacity(from, to));
         self
     }
+    /// Anime le décalage, en pixels.
     pub fn translate(mut self, from: (f64, f64), to: (f64, f64)) -> Self {
         self.tracks.push(Track::Translation(from, to));
         self
     }
+    /// Anime l'échelle.
     pub fn scale(mut self, from: (f64, f64), to: (f64, f64)) -> Self {
         self.tracks.push(Track::Scale(from, to));
         self
@@ -163,11 +172,13 @@ impl Animation {
         self.tracks.push(Track::Custom(Box::new(f)));
         self
     }
+    /// Appelé à la fin.
     pub fn on_finished(mut self, f: impl FnOnce() + 'static) -> Self {
         self.done = Some(Box::new(f));
         self
     }
 
+    /// Lance l'animation.
     pub fn start(self) -> AnimationHandle {
         let c = ctx();
         let stopped = Rc::new(Cell::new(false));

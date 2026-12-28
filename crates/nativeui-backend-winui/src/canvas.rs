@@ -108,6 +108,7 @@ fn font_name(f: &FontFamily) -> String {
         FontFamily::Monospace => "Cascadia Mono, Consolas, Courier New".into(),
         FontFamily::Ui => "Segoe UI Variable Text, Segoe UI".into(),
         FontFamily::Named(n) => crate::look::family(n, "Cascadia Mono, Consolas"),
+        _ => "Cascadia Mono, Consolas, Courier New".into(),
     }
 }
 
@@ -314,6 +315,7 @@ impl WinCanvas {
             CursorShape::Default => InputSystemCursorShape::Arrow,
             CursorShape::Text => InputSystemCursorShape::IBeam,
             CursorShape::Pointer => InputSystemCursorShape::Hand,
+            _ => InputSystemCursorShape::Arrow,
         };
         if let (Ok(p), Ok(c)) = (self.control.cast::<IUIElementProtected>(), InputSystemCursor::Create(s)) {
             let _ = p.SetProtectedCursor(&c);
@@ -445,6 +447,7 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
         MouseButton::Primary => 1,
         MouseButton::Middle => 2,
         MouseButton::Secondary => 3,
+        _ => 0,
     };
     let code_button = |c: u8| match c {
         1 => MouseButton::Primary,

@@ -45,6 +45,7 @@ use crate::widget::{ctx, Widget};
 pub struct RowState {
     /// Position de l'élément dans le modèle.
     pub index: usize,
+    /// La ligne est-elle sélectionnée ?
     pub selected: bool,
 }
 
@@ -78,7 +79,7 @@ struct State<T: 'static, W> {
     selected_key: Option<u64>,
 }
 
-/// Liste virtualisée et recyclée ; voir la [documentation du module](self).
+/// Liste virtualisée et recyclée ; voir `docs/architecture/canaux-et-listes.md`.
 pub struct VirtualListView<T: Clone + 'static, W: Widget + Clone + 'static> {
     id: WidgetId,
     state: Rc<RefCell<State<T, W>>>,
@@ -165,10 +166,12 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
         s.key = Some(key);
     }
 
+    /// Modèle affiché.
     pub fn model(&self) -> ListModel<T> {
         self.state.borrow().model.clone()
     }
 
+    /// Index de l'élément sélectionné.
     pub fn selected(&self) -> Option<usize> {
         self.state.borrow().selected
     }

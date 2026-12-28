@@ -9,24 +9,34 @@
 
 /// Variante du Liquid Glass d'Apple (macOS 26+, `NSGlassEffectView.Style`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[non_exhaustive]
 pub enum GlassStyle {
+    /// Verre ordinaire.
     #[default]
     Regular,
+    /// Verre très transparent.
     Clear,
 }
 
 /// Matériaux `NSVisualEffectView` (macOS 10.14 → 15).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub enum VibrancyKind {
+    /// Barre latérale.
     Sidebar,
+    /// Fond de fenêtre.
     WindowBackground,
+    /// Panneau flottant.
     HudWindow,
+    /// Bulle.
     Popover,
+    /// Menu.
     Menu,
 }
 
 /// Matériau effectivement appliqué par un backend.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[non_exhaustive]
 pub enum NativeMaterial {
     /// Apparence standard de la plateforme.
     #[default]
@@ -44,6 +54,7 @@ pub enum NativeMaterial {
 }
 
 impl NativeMaterial {
+    /// Laisse-t-il voir ce qui est derrière ?
     pub fn is_translucent(self) -> bool {
         !matches!(self, NativeMaterial::Solid)
     }

@@ -8,24 +8,35 @@ use nativeui_core::StyleError;
 /// Élément d'une vue.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Element {
+    /// Nom de la balise.
     pub name: String,
+    /// Attributs.
     pub attrs: Vec<Attr>,
+    /// Éléments contenus.
     pub children: Vec<Element>,
     /// Texte contenu (blancs regroupés), vide s'il n'y en a pas.
     pub text: String,
+    /// Ligne, à partir de 1.
     pub line: u32,
+    /// Colonne, à partir de 1.
     pub col: u32,
 }
 
+/// Attribut d'un élément.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Attr {
+    /// Nom.
     pub name: String,
+    /// Valeur.
     pub value: String,
+    /// Ligne, à partir de 1.
     pub line: u32,
+    /// Colonne, à partir de 1.
     pub col: u32,
 }
 
 impl Element {
+    /// Valeur d'un attribut.
     pub fn attr(&self, name: &str) -> Option<&str> {
         self.attrs.iter().find(|a| a.name == name).map(|a| a.value.as_str())
     }

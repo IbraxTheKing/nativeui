@@ -101,7 +101,7 @@ fn find_bar(editor: &CodeEditorView) -> HBoxLayout {
     let (b, f) = (bar.clone(), field.clone());
     editor.find_requested().connect(move |_| {
         b.set_visible(true);
-        f.grab_focus();
+        f.set_focus();
         search();
     });
     let (b, e) = (bar.clone(), editor.clone());

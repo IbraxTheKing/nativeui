@@ -14,18 +14,22 @@ pub struct Selection {
 }
 
 impl Selection {
+    /// Curseur sans sélection.
     pub const fn caret(at: Position) -> Self {
         Self { anchor: at, head: at, goal: None }
     }
 
+    /// Sélection de `anchor` (fixe) à `head` (le curseur).
     pub const fn new(anchor: Position, head: Position) -> Self {
         Self { anchor, head, goal: None }
     }
 
+    /// Plage couverte.
     pub fn range(&self) -> Range {
         Range::new(self.anchor, self.head)
     }
 
+    /// Est-ce un simple curseur ?
     pub fn is_empty(&self) -> bool {
         self.anchor == self.head
     }
@@ -80,22 +84,27 @@ impl Selections {
         Self { list: merged, primary }
     }
 
+    /// Une seule sélection.
     pub fn single(s: Selection) -> Self {
         Self { list: vec![s], primary: 0 }
     }
 
+    /// Toutes les sélections, dans l'ordre du texte.
     pub fn all(&self) -> &[Selection] {
         &self.list
     }
 
+    /// Sélection principale.
     pub fn primary(&self) -> Selection {
         self.list[self.primary]
     }
 
+    /// Index de la sélection principale.
     pub fn primary_index(&self) -> usize {
         self.primary
     }
 
+    /// Nombre de sélections.
     pub fn len(&self) -> usize {
         self.list.len()
     }

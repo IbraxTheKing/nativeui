@@ -57,6 +57,7 @@ pub fn tone(t: Tone) -> Retained<UIColor> {
         Tone::Warning => UIColor::systemOrangeColor(),
         Tone::Error => UIColor::systemRedColor(),
         Tone::Dim => UIColor::secondaryLabelColor(),
+        _ => UIColor::labelColor(),
     }
 }
 
@@ -82,6 +83,7 @@ pub fn font(s: TextStyle) -> Retained<UIFont> {
                 };
                 return UIFontMetrics::defaultMetrics().scaledFontForFont(&base);
             }
+            _ => (UIFontTextStyleBody, false),
         };
         let base = UIFont::preferredFontForTextStyle(style);
         // Police de l'application : mêmes tailles que les styles du système.

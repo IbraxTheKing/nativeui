@@ -197,6 +197,7 @@ pub(crate) fn key_equivalent(sc: nativeui_platform::Shortcut) -> Option<(String,
         Key::PageUp => char::from_u32(0xF72C)?.to_string(),
         Key::PageDown => char::from_u32(0xF72D)?.to_string(),
         Key::Insert => char::from_u32(0xF727)?.to_string(),
+        _ => return None,
     };
     let mut m = NSEventModifierFlags::empty();
     if sc.primary {

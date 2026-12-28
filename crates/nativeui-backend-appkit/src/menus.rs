@@ -50,6 +50,7 @@ impl AppKitBackend {
                     menu.addItem(&mi);
                     targets.push(t);
                 }
+                other => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
             }
         }
         // Les entrées grisées le restent : pas de validation automatique.

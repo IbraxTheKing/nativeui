@@ -12,7 +12,10 @@ pub const ICON_FONT_FAMILY: &str = "NativeUI Icons";
 #[path = "icon_paths.rs"]
 mod icon_paths;
 
+/// Icônes communes : symbole du système (SF Symbols, Segoe Fluent, Adwaita), ou jeu embarqué selon [`IconSet`](crate::IconSet).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[allow(missing_docs)]
+#[non_exhaustive]
 pub enum StandardIcon {
     Home,
     Dashboard,
@@ -425,6 +428,7 @@ impl StandardIcon {
         char::from_u32(0xE000 + i).unwrap_or('\u{E000}')
     }
 
+    /// Nom dans la norme freedesktop.
     pub fn freedesktop_name(self) -> &'static str {
         use StandardIcon::*;
         match self {

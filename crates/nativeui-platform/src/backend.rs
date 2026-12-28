@@ -12,11 +12,13 @@ use crate::{
 /// Callback installé par la couche métier pour recevoir les événements.
 pub type EventSink = Rc<dyn Fn(UiEvent)>;
 
+/// Minuteur démarré par [`Backend::start_timer`].
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct TimerToken(pub u64);
 
 /// Poste des closures sur le thread UI depuis n'importe quel thread.
 pub trait Dispatcher: Send + Sync {
+    /// Exécute `f` sur le thread de l'interface.
     fn invoke(&self, f: Box<dyn FnOnce() + Send + 'static>);
 }
 
@@ -50,7 +52,9 @@ pub trait Backend {
     /// Applique une mutation de l'arbre natif.
     fn apply(&self, mutation: Mutation);
 
+    /// Impose un thème, ou suit celui du système.
     fn set_color_scheme(&self, scheme: ColorScheme);
+    /// Impose une couleur d'accent ; `None` : celle du système.
     fn set_accent_color(&self, color: Option<Color>);
 
     /// Boucle d'événements bloquante, jusqu'à [`Backend::quit`]. Avec
@@ -64,12 +68,15 @@ pub trait Backend {
     fn has_external_loop(&self) -> bool {
         false
     }
+    /// Ferme l'application : la boucle d'événements rend la main.
     fn quit(&self);
 
     /// `callback` renvoie `false` pour arrêter le minuteur.
     fn start_timer(&self, interval_ms: u64, callback: Box<dyn FnMut() -> bool>) -> TimerToken;
+    /// Arrête un minuteur.
     fn stop_timer(&self, token: TimerToken);
 
+    /// Moyen d'exécuter du code sur le thread de l'interface depuis un autre.
     fn dispatcher(&self) -> Arc<dyn Dispatcher>;
 
     /// Thème affiché, accent et préférences d'accessibilité du système. Les

@@ -22,6 +22,7 @@ pub enum IconSet {
 /// Choix d'apparence commune.
 #[derive(Clone, Debug, Default)]
 pub struct Look {
+    /// Origine des icônes.
     pub icon_set: IconSet,
     /// Fichiers de police (TTF/OTF) chargés pour l'application seule.
     pub font_files: Vec<PathBuf>,
@@ -82,7 +83,7 @@ pub fn font_family_name(data: &[u8]) -> Option<String> {
         }
         let raw = data.get(strings + off..strings + off + len)?;
         let text = match platform {
-            0 | 3 => String::from_utf16_lossy(&raw.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c)).collect::<Vec<_>>()),
+            0 | 3 => String::from_utf16_lossy(&raw.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()),
             1 => raw.iter().map(|&b| b as char).collect(),
             _ => continue,
         };

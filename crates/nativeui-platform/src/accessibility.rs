@@ -23,6 +23,7 @@
 
 /// Rôle sémantique d'un widget pour les technologies d'assistance.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[allow(missing_docs)]
 #[non_exhaustive]
 pub enum AccessibleRole {
     /// Conteneur sans sémantique propre.
@@ -64,8 +65,11 @@ pub enum AccessibleRole {
 /// États dynamiques d'un widget. `None` : laisser l'état du widget natif.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct AccessibleState {
+    /// Coché ou non ; `None` : sans objet.
     pub checked: Option<bool>,
+    /// Déplié ou non ; `None` : sans objet.
     pub expanded: Option<bool>,
+    /// Sélectionné ou non ; `None` : sans objet.
     pub selected: Option<bool>,
     /// Contenu en cours de chargement.
     pub busy: bool,

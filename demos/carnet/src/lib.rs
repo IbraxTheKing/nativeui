@@ -40,7 +40,7 @@ fn page(title: &str) -> (ScrollArea, VBoxLayout) {
     let scroll = ScrollArea::new();
     let body = VBoxLayout::with_spacing(16);
     body.set_padding(20);
-    body.set_max_width(640);
+    body.set_maximum_width(640);
     let heading = Label::new(title);
     heading.set_text_style(TextStyle::LargeTitle);
     body.add_widget(&heading);

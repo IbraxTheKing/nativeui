@@ -19,9 +19,13 @@ use crate::wrap::{Segment, Wraps};
 /// Gravité d'un diagnostic, de la plus à la moins importante.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Severity {
+    /// Erreur.
     Error,
+    /// Avertissement.
     Warning,
+    /// Information.
     Info,
+    /// Conseil.
     Hint,
 }
 
@@ -29,8 +33,11 @@ pub enum Severity {
 /// position suit les modifications.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Diagnostic {
+    /// Texte à souligner.
     pub range: Range,
+    /// Gravité.
     pub severity: Severity,
+    /// Explication.
     pub message: String,
 }
 
@@ -38,7 +45,9 @@ pub struct Diagnostic {
 /// déduit, auteur, valeur au débogage…). Suit sa ligne.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Annotation {
+    /// Ligne, à partir de 0.
     pub line: usize,
+    /// Texte.
     pub text: String,
 }
 
@@ -49,10 +58,15 @@ pub struct EditorOptions {
     pub tab_width: usize,
     /// Retrait avec des espaces plutôt qu'avec des tabulations.
     pub insert_spaces: bool,
+    /// Garde le retrait à la ligne suivante.
     pub auto_indent: bool,
+    /// Affiche les numéros de ligne.
     pub line_numbers: bool,
+    /// Colore la ligne du curseur.
     pub highlight_current_line: bool,
+    /// Montre la parenthèse associée.
     pub match_brackets: bool,
+    /// Interdit les modifications.
     pub read_only: bool,
     /// Repères de repli dans la marge.
     pub folding: bool,
@@ -83,6 +97,7 @@ impl Default for EditorOptions {
 /// Texte copié : un morceau par sélection, dans l'ordre du texte.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct CopiedText {
+    /// Un texte par curseur.
     pub parts: Vec<String>,
 }
 
@@ -202,6 +217,7 @@ pub struct EditorEngine {
 }
 
 impl EditorEngine {
+    /// Moteur et son document.
     pub fn new(text: &str) -> Self {
         Self {
             buffer: TextBuffer::new(text),
@@ -233,10 +249,12 @@ impl EditorEngine {
 
     // ── Texte ──────────────────────────────────────────────────
 
+    /// Document.
     pub fn buffer(&self) -> &TextBuffer {
         &self.buffer
     }
 
+    /// Texte complet.
     pub fn text(&self) -> String {
         self.buffer.to_text()
     }
@@ -297,33 +315,40 @@ impl EditorEngine {
 
     // ── Réglages ───────────────────────────────────────────────
 
+    /// Réglages.
     pub fn options(&self) -> &EditorOptions {
         &self.options
     }
 
+    /// Change les réglages.
     pub fn set_options(&mut self, options: EditorOptions) {
         self.options = options;
         self.refresh_rows();
     }
 
+    /// Couleurs.
     pub fn theme(&self) -> &EditorTheme {
         &self.theme
     }
 
+    /// Change les couleurs.
     pub fn set_theme(&mut self, theme: EditorTheme) {
         self.theme = theme;
     }
 
+    /// Change la coloration du langage.
     pub fn set_highlighter(&mut self, h: Option<Box<dyn Highlighter>>) {
         self.highlighter = h;
         self.states.reset();
         self.tokens.clear();
     }
 
+    /// Problèmes soulignés.
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.diagnostics
     }
 
+    /// Remplace les problèmes soulignés.
     pub fn set_diagnostics(&mut self, mut list: Vec<Diagnostic>) {
         for d in &mut list {
             d.range = self.buffer.clamp_range(d.range);
@@ -345,6 +370,7 @@ impl EditorEngine {
 
     // ── Sélections ─────────────────────────────────────────────
 
+    /// Sélections, une par curseur.
     pub fn selections(&self) -> &[Selection] {
         self.selections.all()
     }
@@ -639,10 +665,12 @@ impl EditorEngine {
         self.changed(&c);
     }
 
+    /// Y a-t-il une modification à annuler ?
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
 
+    /// Y a-t-il une modification à rétablir ?
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }
@@ -983,6 +1011,7 @@ impl EditorEngine {
         self.search.set(query, &self.buffer);
     }
 
+    /// Recherche en cours.
     pub fn search(&self) -> Option<&SearchQuery> {
         self.search.query.as_ref()
     }
@@ -1113,6 +1142,7 @@ impl EditorEngine {
         self.refresh_rows();
     }
 
+    /// Replie tous les blocs.
     pub fn fold_all(&mut self) {
         // Blocs ouverts : en-tête et retrait. Un seul passage.
         let mut open: Vec<(usize, usize)> = Vec::new();
@@ -1135,6 +1165,7 @@ impl EditorEngine {
         self.leave_folds();
     }
 
+    /// Déplie tous les blocs.
     pub fn unfold_all(&mut self) {
         self.folds.clear();
         self.refresh_rows();
@@ -1189,6 +1220,7 @@ impl EditorEngine {
 
     // ── Géométrie ──────────────────────────────────────────────
 
+    /// Dimensions de la police.
     pub fn set_metrics(&mut self, m: CanvasMetrics) {
         if m.char_width > 0.0 && m.line_height > 0.0 {
             // Garde la première ligne visible en place (changement de police).
@@ -1199,11 +1231,13 @@ impl EditorEngine {
         }
     }
 
+    /// Taille de la zone visible, en pixels logiques.
     pub fn set_viewport(&mut self, width: f64, height: f64) {
         self.viewport = (width, height);
         self.refresh_rows();
     }
 
+    /// L'éditeur a-t-il le focus ?
     pub fn set_focused(&mut self, focused: bool) {
         self.focused = focused;
         if !focused {

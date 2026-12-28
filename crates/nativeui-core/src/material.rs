@@ -18,13 +18,18 @@
 
 use nativeui_platform::{Capabilities, GlassStyle, NativeMaterial, VibrancyKind};
 
+/// Ce qui reçoit un matériau.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MaterialTarget {
+    /// Fond de fenêtre.
     Window,
+    /// Fond d'un widget.
     Surface,
 }
 
+/// Matériau voulu ; le système décide du matériau réel.
 #[derive(Clone, PartialEq, Debug, Default)]
+#[non_exhaustive]
 pub enum Material {
     /// Fond opaque standard.
     #[default]
@@ -82,6 +87,7 @@ impl Material {
         }
     }
 
+    /// Matériau réel sur ce système.
     pub fn resolve(&self, caps: &Capabilities, target: MaterialTarget) -> NativeMaterial {
         self.candidates(target)
             .into_iter()

@@ -116,6 +116,7 @@ impl Application {
         crate::system::show_file_dialog(Some(window as &dyn Widget), d, move |p| done(p.into_iter().next()))
     }
 
+    /// Identifiant donné à [`Application::new`].
     pub fn app_id(&self) -> &str {
         &self.app_id
     }
@@ -152,10 +153,12 @@ impl Application {
         0
     }
 
+    /// Ferme l'application : [`Application::exec`] rend la main.
     pub fn quit(&self) {
         self.ctx.quit();
     }
 
+    /// Quitter à la fermeture de la dernière fenêtre ? Oui par défaut.
     pub fn set_quit_on_last_window_closed(&self, v: bool) {
         self.ctx.set_quit_on_last_window_closed(v);
     }

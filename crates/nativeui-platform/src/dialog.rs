@@ -12,6 +12,7 @@ use std::path::PathBuf;
 
 /// Gravité d'un dialogue (icône et ton selon l'OS).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[allow(missing_docs)]
 pub enum DialogKind {
     #[default]
     Info,
@@ -27,6 +28,7 @@ pub enum DialogKind {
 pub enum ButtonRole {
     /// Action recommandée (Entrée).
     Default,
+    /// Bouton ordinaire.
     #[default]
     Normal,
     /// Action qui perd des données (« Ne pas enregistrer », « Supprimer »).
@@ -36,6 +38,7 @@ pub enum ButtonRole {
 }
 
 #[derive(Clone, PartialEq, Debug)]
+#[allow(missing_docs)]
 pub struct DialogButton {
     pub label: String,
     pub role: ButtonRole,
@@ -43,6 +46,7 @@ pub struct DialogButton {
 
 /// Champ de saisie d'un dialogue (nom d'un fichier…).
 #[derive(Clone, PartialEq, Debug, Default)]
+#[allow(missing_docs)]
 pub struct DialogInput {
     pub text: String,
     pub placeholder: String,
@@ -57,6 +61,7 @@ pub struct DialogInput {
 /// sous GNOME, à droite sous Windows, « Ne pas enregistrer » à l'écart sous
 /// macOS). Trois boutons au plus (limite de `ContentDialog`).
 #[derive(Clone, PartialEq, Debug, Default)]
+#[allow(missing_docs)]
 pub struct Dialog {
     pub kind: DialogKind,
     pub title: String,
@@ -68,12 +73,14 @@ pub struct Dialog {
 /// Réponse d'un dialogue : indice du bouton choisi dans `Dialog::buttons`
 /// (`None` : fermé sans choix, équivaut à Annuler) et texte saisi.
 #[derive(Clone, PartialEq, Debug, Default)]
+#[allow(missing_docs)]
 pub struct DialogResponse {
     pub button: Option<usize>,
     pub text: String,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[allow(missing_docs)]
 pub enum FileDialogMode {
     #[default]
     OpenFile,
@@ -84,6 +91,7 @@ pub enum FileDialogMode {
 
 /// Sélecteur de fichiers ou de dossiers du système.
 #[derive(Clone, PartialEq, Debug, Default)]
+#[allow(missing_docs)]
 pub struct FileDialog {
     pub mode: FileDialogMode,
     pub title: String,

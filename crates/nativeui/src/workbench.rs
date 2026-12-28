@@ -31,6 +31,7 @@ pub struct Splitter {
 }
 
 impl Splitter {
+    /// Deux volets, côte à côte ou l'un sur l'autre.
     pub fn new(orientation: Orientation) -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Splitter(orientation));
@@ -108,6 +109,7 @@ pub struct TabWidget {
 }
 
 impl TabWidget {
+    /// Onglets, sans page.
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::TabView);
@@ -183,6 +185,7 @@ impl TabWidget {
         }
     }
 
+    /// Nombre d'onglets.
     pub fn count(&self) -> usize {
         self.tabs.borrow().len()
     }
@@ -193,6 +196,7 @@ impl TabWidget {
         self.tabs.borrow().iter().position(|(p, _)| *p == id)
     }
 
+    /// Affiche l'onglet `i`.
     pub fn set_current_index(&self, i: usize) {
         if i >= self.count() {
             return;
@@ -204,10 +208,12 @@ impl TabWidget {
         }
     }
 
+    /// Index de l'onglet affiché.
     pub fn current_index(&self) -> Option<usize> {
         self.current.get()
     }
 
+    /// Description d'un onglet.
     pub fn tab(&self, i: usize) -> Option<TabItem> {
         self.tabs.borrow().get(i).map(|(_, t)| t.clone())
     }
@@ -226,10 +232,12 @@ impl TabWidget {
         }
     }
 
+    /// Change le titre d'un onglet.
     pub fn set_tab_title(&self, i: usize, title: &str) {
         self.update_tab(i, |t| t.title = title.into());
     }
 
+    /// Change l'icône d'un onglet.
     pub fn set_tab_icon(&self, i: usize, icon: Option<StandardIcon>) {
         self.update_tab(i, |t| t.icon = icon);
     }
@@ -288,20 +296,24 @@ pub struct Menu {
 }
 
 impl Menu {
+    /// Menu vide.
     pub fn new(title: &str) -> Self {
         Self { title: title.into(), entries: Vec::new() }
     }
 
+    /// Ajoute une action, avec son icône et son raccourci.
     pub fn action(mut self, a: &Action) -> Self {
         self.entries.push(Entry::Action(a.clone()));
         self
     }
 
+    /// Ajoute un séparateur.
     pub fn separator(mut self) -> Self {
         self.entries.push(Entry::Separator);
         self
     }
 
+    /// Ajoute un sous-menu.
     pub fn submenu(mut self, m: Menu) -> Self {
         self.entries.push(Entry::Submenu(m));
         self

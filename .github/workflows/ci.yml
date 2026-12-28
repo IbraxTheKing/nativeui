@@ -11,6 +11,8 @@
 #   (Robolectric), puis un APK de démonstration.
 # - iOS : la suite de conformité et l'application de démonstration dans le
 #   simulateur.
+# - API : documentation complète, compatibilité avec la version précédente
+#   (cargo-semver-checks), Rust minimal annoncé.
 # Toutes les suites de conformité sont bloquantes.
 name: CI
 
@@ -58,6 +60,36 @@ jobs:
           name: conformite-gtk
           path: ${{ runner.temp }}/conformite-gtk.md
           if-no-files-found: ignore
+
+  api:
+    name: API (documentation, compatibilité, Rust 1.85)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Tout l'historique : la version de référence est une étiquette ou main.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
+      - uses: dtolnay/rust-toolchain@1.85.0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tout élément public est documenté
+        run: cargo doc --no-deps -p nativeui -p nativeui-mobile -p nativeui-core -p nativeui-platform -p nativeui-editor -p nativeui-conformance
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks
+      - name: Compatibilité de l'API
+        run: tools/verifier_api.sh
+      - name: Rust minimal annoncé
+        run: cargo +1.85.0 check -p nativeui -p nativeui-mobile -p nativeui-conformance
+        env:
+          CARGO_TARGET_DIR: target/rust-1.85
 
   windows:
     name: Windows (WinUI 3)

@@ -109,6 +109,10 @@ fn menu(m: &Menu) -> Value {
             }),
             MenuEntry::Separator => Value::Null,
             MenuEntry::Submenu(m) => menu(m),
+            other => {
+                nativeui_platform::report_unhandled(nativeui_platform::Platform::Android, other);
+                Value::Null
+            }
         })
         .collect();
     json!({ "title": m.title, "entries": entries })
@@ -211,6 +215,7 @@ fn prop_value(p: &Prop) -> (Value, Option<Vec<u8>>) {
             FontFamily::Monospace => json!(["", f.size]),
             FontFamily::Ui => json!(["ui", f.size]),
             FontFamily::Named(n) => json!([n, f.size]),
+            _ => json!(["", f.size]),
         },
         Prop::Cursor(c) => debug(c),
         Prop::CapturedShortcuts(l) => l.iter().map(shortcut).collect(),
@@ -316,6 +321,7 @@ impl Writer {
                     self.i32(color(*c));
                 }
             }
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Android, other),
         }
     }
 }
@@ -366,6 +372,7 @@ pub fn draw_ops(ops: &[DrawOp]) -> Vec<u8> {
                 w.floats(&[r.x, r.y, r.width, r.height]);
             }
             DrawOp::PopClip => w.u8(6),
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Android, other),
         }
     }
     w.0

@@ -4,19 +4,31 @@ use nativeui_platform::{Key, KeyEvent, Modifiers, Shortcut};
 
 /// Déplacement du curseur.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub enum Motion {
+    /// Caractère précédent.
     Left,
+    /// Caractère suivant.
     Right,
+    /// Ligne du dessus.
     Up,
+    /// Ligne du dessous.
     Down,
+    /// Début du mot.
     WordLeft,
+    /// Fin du mot.
     WordRight,
     /// Premier caractère non blanc, puis début réel de la ligne.
     LineStart,
+    /// Fin de ligne.
     LineEnd,
+    /// Page précédente.
     PageUp,
+    /// Page suivante.
     PageDown,
+    /// Début du document.
     DocumentStart,
+    /// Fin du document.
     DocumentEnd,
 }
 
@@ -26,40 +38,66 @@ pub enum Motion {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[non_exhaustive]
 pub enum Command {
+    /// Déplace les curseurs ; `extend` étend la sélection.
+    #[allow(missing_docs)]
     Move { motion: Motion, extend: bool },
+    /// Efface avant le curseur.
     Backspace,
+    /// Efface après le curseur.
     Delete,
+    /// Efface jusqu'au début du mot.
     DeleteWordLeft,
+    /// Efface jusqu'à la fin du mot.
     DeleteWordRight,
+    /// Passe à la ligne.
     Newline,
+    /// Augmente le retrait.
     Indent,
+    /// Diminue le retrait.
     Outdent,
+    /// Sélectionne tout.
     SelectAll,
     /// Sélectionne le mot, puis ajoute l'occurrence suivante.
     SelectNextOccurrence,
+    /// Ajoute un curseur au-dessus.
     AddCaretAbove,
+    /// Ajoute un curseur au-dessous.
     AddCaretBelow,
     /// Revient à un seul curseur, puis abandonne la sélection.
     SingleCaret,
+    /// Annule.
     Undo,
+    /// Rétablit.
     Redo,
+    /// Copie.
     Copy,
+    /// Coupe.
     Cut,
+    /// Colle.
     Paste,
+    /// Duplique les lignes.
     DuplicateLines,
+    /// Supprime les lignes.
     DeleteLines,
+    /// Monte les lignes.
     MoveLinesUp,
+    /// Descend les lignes.
     MoveLinesDown,
+    /// Commente ou décommente les lignes.
     ToggleLineComment,
     /// Ouvre la recherche : traitée par la vue, l'application la dessine.
     Find,
     /// Occurrence suivante ou précédente de la recherche en cours.
     FindNext,
+    /// Occurrence précédente.
     FindPrevious,
     /// Replie le bloc du curseur, ou celui qui l'entoure.
     Fold,
+    /// Déplie.
     Unfold,
+    /// Replie tout.
     FoldAll,
+    /// Déplie tout.
     UnfoldAll,
 }
 

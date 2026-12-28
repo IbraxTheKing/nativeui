@@ -35,6 +35,7 @@ struct State<T: 'static> {
     forget: Option<Rc<dyn Fn(WidgetId)>>,
 }
 
+/// Liste dont chaque ligne est un widget, tenue à jour avec son modèle. Pour des milliers de lignes : [`VirtualListView`](crate::VirtualListView).
 pub struct ListView<T: Clone + 'static> {
     id: WidgetId,
     state: Rc<RefCell<State<T>>>,
@@ -47,6 +48,7 @@ impl<T: Clone + 'static> Clone for ListView<T> {
 }
 
 impl<T: Clone + 'static> ListView<T> {
+    /// `delegate` construit la ligne d'un élément.
     pub fn new<W: Widget + 'static>(model: &ListModel<T>, delegate: impl Fn(&T) -> W + 'static) -> Self {
         let delegate: Delegate<T> = Rc::new(move |item| delegate(item).widget_id());
         Self::build(model, delegate, None)
@@ -98,6 +100,7 @@ impl<T: Clone + 'static> ListView<T> {
         view
     }
 
+    /// Espace entre les lignes.
     pub fn set_spacing(&self, px: i32) {
         ctx().set(self.id, Prop::Spacing(px));
     }
@@ -121,6 +124,7 @@ impl<T: Clone + 'static> ListView<T> {
         }
     }
 
+    /// Modèle affiché.
     pub fn model(&self) -> ListModel<T> {
         self.state.borrow().model.clone()
     }

@@ -15,17 +15,23 @@ impl fmt::Debug for WidgetId {
 /// Couleur RGBA 8 bits.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Color {
+    /// Rouge.
     pub r: u8,
+    /// Vert.
     pub g: u8,
+    /// Bleu.
     pub b: u8,
+    /// Opacité : 0 transparent, 255 opaque.
     pub a: u8,
 }
 
 impl Color {
+    /// Couleur opaque.
     pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
         Self { r, g, b, a: 255 }
     }
 
+    /// Couleur avec opacité.
     pub const fn rgba(r: u8, g: u8, b: u8, a: u8) -> Self {
         Self { r, g, b, a }
     }
@@ -37,6 +43,7 @@ impl Color {
         Self { r: p(0), g: p(2), b: p(4), a: if s.len() >= 8 { p(6) } else { 255 } }
     }
 
+    /// Même couleur, autre opacité.
     pub fn with_alpha(self, a: u8) -> Self {
         Self { a, ..self }
     }
@@ -46,6 +53,7 @@ impl Color {
         format!("rgba({},{},{},{:.3})", self.r, self.g, self.b, self.a as f32 / 255.0)
     }
 
+    /// Écriture hexadécimale (`#RRGGBB`).
     pub fn to_hex(self) -> String {
         format!("#{:02x}{:02x}{:02x}", self.r, self.g, self.b)
     }
@@ -102,7 +110,9 @@ impl Color {
     }
 }
 
+/// Marges, en pixels logiques.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[allow(missing_docs)]
 pub struct Margins {
     pub top: i32,
     pub right: i32,
@@ -111,59 +121,82 @@ pub struct Margins {
 }
 
 impl Margins {
+    /// Même marge des quatre côtés.
     pub const fn all(v: i32) -> Self {
         Self { top: v, right: v, bottom: v, left: v }
     }
+    /// Marges égales deux à deux.
     pub const fn symmetric(vertical: i32, horizontal: i32) -> Self {
         Self { top: vertical, right: horizontal, bottom: vertical, left: horizontal }
     }
+    /// Construit des marges.
     pub const fn new(top: i32, right: i32, bottom: i32, left: i32) -> Self {
         Self { top, right, bottom, left }
     }
 }
 
+/// Taille, en pixels logiques.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[allow(missing_docs)]
 pub struct Size {
     pub width: i32,
     pub height: i32,
 }
 
+/// Sens d'une disposition.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Orientation {
+    /// De gauche à droite.
     Horizontal,
+    /// De haut en bas.
     Vertical,
 }
 
+/// Place d'un widget dans l'espace qu'on lui donne.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Align {
+    /// Occupe tout l'espace.
     #[default]
     Fill,
+    /// Au début : à gauche ou en haut.
     Start,
+    /// Au centre.
     Center,
+    /// À la fin : à droite ou en bas.
     End,
 }
 
+/// Thème clair ou sombre.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum ColorScheme {
     /// Suit le réglage du système.
     #[default]
     System,
+    /// Toujours clair.
     Light,
+    /// Toujours sombre.
     Dark,
 }
 
 /// Rôle typographique — chaque backend le traduit vers la typo du système
 /// (Adwaita `title-1`, Fluent `TitleTextBlockStyle`, AppKit `.largeTitle`…).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[non_exhaustive]
 pub enum TextStyle {
+    /// Grand titre de page.
     LargeTitle,
+    /// Titre.
     Title,
+    /// Intertitre.
     Heading,
+    /// Texte courant.
     #[default]
     Body,
+    /// Légende.
     Caption,
     /// Chiffres à chasse fixe (tableaux de bord).
     Numeric,
+    /// Chasse fixe.
     Monospace,
     /// Très grands chiffres (température d'une salle, cadran).
     Display,
@@ -171,14 +204,18 @@ pub enum TextStyle {
     Strong,
 }
 
+/// Apparence d'un bouton.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[non_exhaustive]
 pub enum ButtonStyle {
+    /// Bouton ordinaire du système.
     #[default]
     Standard,
     /// Action principale (couleur d'accent).
     Accent,
     /// Sans fond (barre latérale, barres d'outils).
     Flat,
+    /// Action qui détruit des données.
     Destructive,
     /// Bouton en verre (Liquid Glass sur macOS 26 ; bouton standard ailleurs).
     Glass,
@@ -190,12 +227,19 @@ pub enum ButtonStyle {
 
 /// Ton sémantique (badges, textes d'état).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[non_exhaustive]
 pub enum Tone {
+    /// Couleur ordinaire du texte.
     #[default]
     Neutral,
+    /// Couleur d'accent.
     Accent,
+    /// Réussite.
     Success,
+    /// Avertissement.
     Warning,
+    /// Erreur.
     Error,
+    /// Texte secondaire.
     Dim,
 }

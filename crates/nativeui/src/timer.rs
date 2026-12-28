@@ -21,16 +21,19 @@ impl Default for Timer {
 }
 
 impl Timer {
+    /// Minuteur arrêté, sans délai.
     pub fn new() -> Self {
         Self { interval_ms: Rc::new(Cell::new(1000)), token: Rc::new(Cell::new(None)), timeout: Signal::new() }
     }
 
+    /// Minuteur arrêté, qui battra toutes les `ms` millisecondes.
     pub fn with_interval(ms: u64) -> Self {
         let t = Self::new();
         t.set_interval(ms);
         t
     }
 
+    /// Change le délai, en millisecondes.
     pub fn set_interval(&self, ms: u64) {
         self.interval_ms.set(ms);
         if self.is_active() {
@@ -38,10 +41,12 @@ impl Timer {
         }
     }
 
+    /// Émis à chaque battement.
     pub fn timeout(&self) -> &Signal<()> {
         &self.timeout
     }
 
+    /// Démarre, ou repart de zéro.
     pub fn start(&self) {
         self.stop();
         let sig = self.timeout.clone();
@@ -55,12 +60,14 @@ impl Timer {
         self.token.set(Some(token));
     }
 
+    /// Arrête.
     pub fn stop(&self) {
         if let Some(t) = self.token.take() {
             ctx().stop_timer(t);
         }
     }
 
+    /// Le minuteur tourne-t-il ?
     pub fn is_active(&self) -> bool {
         let t = self.token.take();
         self.token.set(t);

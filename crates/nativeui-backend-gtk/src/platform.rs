@@ -143,7 +143,12 @@ impl Backend for GtkBackend {
     }
 
     fn locale(&self) -> String {
-        glib::language_names().first().map(|s| s.to_string()).unwrap_or_else(|| "en".into())
+        // glib donne « fr_FR.UTF-8 », ou « C » sans réglage ; le contrat veut « fr-FR ».
+        let name = glib::language_names().first().map(|s| s.to_string()).unwrap_or_default();
+        match name.split(['.', '@']).next() {
+            Some("" | "C" | "POSIX") | None => "en".into(),
+            Some(n) => n.replace('_', "-"),
+        }
     }
 
     fn apply(&self, mutation: Mutation) {

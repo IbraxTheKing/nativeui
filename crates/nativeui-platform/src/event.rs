@@ -2,7 +2,9 @@
 
 use crate::{Appearance, CanvasAppearance, CanvasMetrics, KeyEvent, PointerEvent, WidgetId};
 
+/// Événement remonté par un backend.
 #[derive(Clone, PartialEq, Debug)]
+#[allow(missing_docs)]
 pub enum UiEvent {
     Clicked(WidgetId),
     TextChanged(WidgetId, String),
@@ -115,6 +117,7 @@ pub enum LifecycleEvent {
 }
 
 impl LifecycleEvent {
+    /// Fenêtre concernée, ou l'application entière ([`APP`](crate::APP)).
     pub fn target(&self) -> WidgetId {
         match self {
             LifecycleEvent::WindowActivated(id, _) | LifecycleEvent::ViewVisible(id, _) => *id,
@@ -127,6 +130,7 @@ impl LifecycleEvent {
 pub const APP: WidgetId = WidgetId(0);
 
 impl UiEvent {
+    /// Widget concerné, ou [`APP`](crate::APP).
     pub fn target(&self) -> WidgetId {
         match self {
             UiEvent::Clicked(id)

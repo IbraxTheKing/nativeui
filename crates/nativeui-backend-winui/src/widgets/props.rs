@@ -65,6 +65,7 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 nativeui_platform::StackTransition::Crossfade => Some((0.0, 0.0)),
                 nativeui_platform::StackTransition::SlideForward => Some((60.0, 0.0)),
                 nativeui_platform::StackTransition::SlideBack => Some((-60.0, 0.0)),
+                _ => Some((0.0, 40.0)),
             };
             match offsets {
                 Some((h, v)) => {

@@ -1,6 +1,7 @@
 # Feuille de route de NativeUI
 
-Avancement des six phases de la [fiche d'évolution](fiche-evolution.md).
+Avancement des six phases de la [fiche d'évolution](fiche-evolution.md), puis de
+la version 1.0.
 ✅ fait · ◐ en partie · ☐ à faire.
 
 ## Phase 1 — Stabilisation architecturale (priorité absolue)
@@ -16,10 +17,9 @@ Avancement des six phases de la [fiche d'évolution](fiche-evolution.md).
 - ✅ Méthodes par défaut du trait `Backend` : plus aucun no-op silencieux ;
   `appearance` devient obligatoire ; seule `locale` garde un défaut neutre
   et documenté.
-- ◐ Stabiliser les contrats entre Core et Platform : contrat écrit dans la
-  documentation du trait `Backend` et testé (`crates/nativeui/tests/contrat.rs`).
-  Reste : versionner le contrat (`Backend` 1.0) une fois les phases 2 et 3
-  passées, car elles le modifieront encore (canaux, accessibilité).
+- ✅ Stabiliser les contrats entre Core et Platform : contrat écrit dans la
+  documentation du trait `Backend`, testé (`crates/nativeui/tests/contrat.rs`)
+  et versionné ([stabilite-api.md](stabilite-api.md#contrat-des-backends)).
 - ✅ Métadonnées : URL du dépôt dans `Cargo.toml`, héritée par chaque crate.
 - ✅ Garanties de cycle de vie et de thread : [cycle-de-vie-et-threads.md](cycle-de-vie-et-threads.md),
   `LifecycleEvent`, `Application::lifecycle()` ; `Platform::Android` et
@@ -71,6 +71,15 @@ Détails : [android.md](android.md), [ios.md](ios.md).
 - ◐ `nativeui-backend-uikit` : conformité 18/18 dans le simulateur d'iPhone, en CI ; Carnet y démarre. Reste `UITextInput` pour la composition dans un `Canvas`.
 - ✅ `demos/carnet` : application de démonstration, projet Gradle, lancement dans le simulateur iOS.
 - ☐ Validation sur appareils réels : téléphone et tablette Android ; iPhone et iPad ; TalkBack et VoiceOver.
+
+## Version 1.0
+
+- ✅ API figée et versionnée : règles, dépréciations, énumérations extensibles ([stabilite-api.md](stabilite-api.md)).
+- ✅ Chaque élément public documenté, vérifié en CI.
+- ✅ Compatibilité de l'API vérifiée en CI (`tools/verifier_api.sh`), ainsi que Rust 1.85.
+- ✅ Guides : [démarrer](../guides/demarrage.md), [composants](../guides/composants.md), [écrire un backend](../guides/ecrire-un-backend.md) ; [journal des changements](../../CHANGELOG.md).
+- ☐ 1.0.0-rc.1 → 1.0.0 : après les essais sur appareils réels (phase 6).
+- ☐ Publication sur crates.io.
 
 ## Changements incompatibles (phase 1)
 

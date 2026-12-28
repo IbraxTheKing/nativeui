@@ -42,6 +42,7 @@ use crate::*;
 /// l'exécutable et chemin du fichier pendant le développement.
 #[derive(Clone, Copy, Debug)]
 pub struct Source {
+    /// Contenu embarqué à la compilation.
     pub text: &'static str,
     /// Chemin absolu du fichier source (rechargement à chaud).
     pub path: &'static str,
@@ -144,8 +145,9 @@ macro_rules! any_widget {
     ($($v:ident($t:ty)),* $(,)?) => {
         /// Widget d'une vue, quel que soit son type.
         #[derive(Clone)]
+        #[non_exhaustive]
         pub enum AnyWidget {
-            $($v($t),)*
+            $(#[doc = concat!("[`", stringify!($t), "`]")] $v($t),)*
         }
 
         impl Widget for AnyWidget {
@@ -177,6 +179,7 @@ macro_rules! any_widget {
 
 /// Types récupérables par [`View::get`].
 pub trait FromView: Sized {
+    /// Convertit l'élément trouvé, `None` si le type ne convient pas.
     fn from_any(w: &AnyWidget) -> Option<Self>;
 }
 
@@ -343,6 +346,7 @@ impl View {
         }
     }
 
+    /// Comme [`View::get`], `None` si l'élément n'existe pas ou n'est pas de ce type.
     pub fn try_get<T: FromView>(&self, id: &str) -> Option<T> {
         self.inner.borrow().by_id.get(id).and_then(T::from_any)
     }

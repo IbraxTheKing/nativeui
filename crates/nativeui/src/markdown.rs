@@ -24,17 +24,27 @@ use nativeui_core::Signal;
 
 /// Bloc de Markdown.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Block {
+    /// Paragraphe.
     Paragraph(Vec<TextSpan>),
     /// Titre de niveau 1 à 6.
     Heading(u8, Vec<TextSpan>),
     /// Liste : numéro de départ pour une liste numérotée ; chaque élément
     /// contient des blocs.
+    /// Liste ; `start` est le premier numéro, `None` pour des puces.
+    #[allow(missing_docs)]
     List { start: Option<u64>, items: Vec<Vec<Block>> },
     /// Bloc de code : langage annoncé (peut être vide), texte.
+    /// Bloc de code.
+    #[allow(missing_docs)]
     Code { language: String, code: String },
+    /// Citation.
     Quote(Vec<Block>),
+    /// Trait horizontal.
     Rule,
+    /// Tableau.
+    #[allow(missing_docs)]
     Table { header: Vec<Vec<TextSpan>>, rows: Vec<Vec<Vec<TextSpan>>> },
 }
 
@@ -568,6 +578,7 @@ impl Default for Markdown {
 }
 
 impl Markdown {
+    /// Texte vide.
     pub fn new() -> Self {
         let root = VBoxLayout::with_spacing(6);
         root.add_class("markdown");
@@ -742,7 +753,7 @@ impl Markdown {
                     let row = HBoxLayout::with_spacing(6);
                     let mark = match start {
                         Some(s) => format!("{}.", s + n as u64),
-                        None if depth.is_multiple_of(2) => "•".to_string(),
+                        None if depth % 2 == 0 => "•".to_string(),
                         None => "◦".to_string(),
                     };
                     let m = Label::new(&mark);

@@ -107,6 +107,7 @@ pub struct AdaptiveTabs {
 }
 
 impl AdaptiveTabs {
+    /// Onglets sans page, qui suivent la taille de la fenêtre.
     pub fn new(info: &ScreenInfo) -> Self {
         let grid = GridLayout::new();
         let pages = StackedWidget::new();
@@ -224,14 +225,17 @@ impl AdaptiveTabs {
         self.state.changed.connect(move |_| refresh());
     }
 
+    /// Affiche un onglet.
     pub fn set_current(&self, index: usize) {
         self.state.select(index);
     }
 
+    /// Index de l'onglet affiché.
     pub fn current(&self) -> Option<usize> {
         self.state.current.get()
     }
 
+    /// Un autre onglet s'affiche.
     pub fn changed(&self) -> &Signal<usize> {
         &self.state.changed
     }
@@ -275,6 +279,7 @@ pub struct ListDetail {
 }
 
 impl ListDetail {
+    /// Liste et détail, côte à côte si la fenêtre est assez large.
     pub fn new(info: &ScreenInfo, list: &impl Widget, detail: &impl Widget) -> Self {
         let pane = |w: WidgetId| {
             let p = VBoxLayout::with_spacing(0);

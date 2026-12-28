@@ -287,6 +287,7 @@ fn virtual_key(k: Key) -> Option<VirtualKey> {
         Key::PageUp => VirtualKey::PageUp,
         Key::PageDown => VirtualKey::PageDown,
         Key::Insert => VirtualKey::Insert,
+        _ => return None,
     })
 }
 
@@ -320,6 +321,7 @@ fn shortcut_label(sc: Shortcut) -> String {
         Key::PageUp => "Pg préc".into(),
         Key::PageDown => "Pg suiv".into(),
         Key::Insert => "Inser".into(),
+        other => format!("{other:?}"),
     });
     s
 }
@@ -413,6 +415,7 @@ fn fill_flyout_with(
                 }
                 out.Append(&mi.cast::<MenuFlyoutItemBase>()?)?;
             }
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Windows, other),
         }
     }
     Ok(())

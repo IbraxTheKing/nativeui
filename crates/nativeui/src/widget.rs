@@ -5,6 +5,7 @@ use nativeui_platform::{Align, Color, Margins, Menu, NativeMaterial, Prop, Rect,
 
 /// Tout ce qui peut être placé dans une interface (équivalent `QWidget`).
 pub trait Widget {
+    /// Identifiant du widget dans l'arbre.
     fn widget_id(&self) -> WidgetId;
 }
 
@@ -16,18 +17,23 @@ impl<W: Widget + ?Sized> Widget for &W {
 
 /// Méthodes communes à tous les widgets.
 pub trait WidgetExt: Widget {
+    /// Montre ou cache le widget.
     fn set_visible(&self, v: bool) {
         ctx().set(self.widget_id(), Prop::Visible(v));
     }
+    /// Montre le widget.
     fn show(&self) {
         self.set_visible(true);
     }
+    /// Cache le widget.
     fn hide(&self) {
         self.set_visible(false);
     }
+    /// Active ou grise le widget.
     fn set_enabled(&self, v: bool) {
         ctx().set(self.widget_id(), Prop::Enabled(v));
     }
+    /// Infobulle.
     fn set_tool_tip(&self, text: &str) {
         ctx().set(self.widget_id(), Prop::Tooltip(text.into()));
     }
@@ -35,28 +41,36 @@ pub trait WidgetExt: Widget {
     fn set_contents_margins(&self, left: i32, top: i32, right: i32, bottom: i32) {
         ctx().set(self.widget_id(), Prop::Margins(Margins::new(top, right, bottom, left)));
     }
+    /// Marges extérieures.
     fn set_margins(&self, m: Margins) {
         ctx().set(self.widget_id(), Prop::Margins(m));
     }
+    /// Prend la largeur disponible.
     fn set_hexpand(&self, v: bool) {
         ctx().set(self.widget_id(), Prop::HExpand(v));
     }
+    /// Prend la hauteur disponible.
     fn set_vexpand(&self, v: bool) {
         ctx().set(self.widget_id(), Prop::VExpand(v));
     }
+    /// Place dans l'espace donné par la disposition.
     fn set_alignment(&self, horizontal: Align, vertical: Align) {
         ctx().set(self.widget_id(), Prop::HAlign(horizontal));
         ctx().set(self.widget_id(), Prop::VAlign(vertical));
     }
+    /// Place horizontale.
     fn set_halign(&self, a: Align) {
         ctx().set(self.widget_id(), Prop::HAlign(a));
     }
+    /// Place verticale.
     fn set_valign(&self, a: Align) {
         ctx().set(self.widget_id(), Prop::VAlign(a));
     }
+    /// Taille minimale ; `-1` : celle du système.
     fn set_minimum_size(&self, width: i32, height: i32) {
         ctx().set(self.widget_id(), Prop::MinSize { width, height });
     }
+    /// Largeur imposée.
     fn set_fixed_width(&self, width: i32) {
         ctx().set(self.widget_id(), Prop::MinSize { width, height: -1 });
     }
@@ -64,6 +78,7 @@ pub trait WidgetExt: Widget {
     fn set_material(&self, material: Material) -> NativeMaterial {
         ctx().set_material(self.widget_id(), &material)
     }
+    /// Teinte le fond, ou retire la teinte.
     fn set_tint(&self, color: Option<Color>) {
         ctx().set(self.widget_id(), Prop::Tint(color));
     }
@@ -78,6 +93,7 @@ pub trait WidgetExt: Widget {
     fn add_class(&self, class: &str) {
         ctx().set_style_class(self.widget_id(), class, true);
     }
+    /// Retire une classe de style.
     fn remove_class(&self, class: &str) {
         ctx().set_style_class(self.widget_id(), class, false);
     }
@@ -85,6 +101,7 @@ pub trait WidgetExt: Widget {
     fn set_class(&self, class: &str, on: bool) {
         ctx().set_style_class(self.widget_id(), class, on);
     }
+    /// Le widget a-t-il cette classe de style ?
     fn has_class(&self, class: &str) -> bool {
         ctx().style_classes(self.widget_id()).iter().any(|c| c == class)
     }
@@ -99,6 +116,7 @@ pub trait WidgetExt: Widget {
     fn style_color(&self, name: &str) -> Option<Color> {
         ctx().style_var(self.widget_id(), name)?.first()?.as_color()
     }
+    /// Nombre défini par la feuille de style pour ce widget.
     fn style_number(&self, name: &str) -> Option<f64> {
         ctx().style_var(self.widget_id(), name)?.first()?.as_number()
     }
@@ -106,13 +124,21 @@ pub trait WidgetExt: Widget {
     fn own(&self, connection: nativeui_core::Connection) {
         ctx().own(self.widget_id(), connection);
     }
-    /// Classe de style propre au backend (échappatoire).
-    fn add_style_class(&self, class: &str) {
+    /// Classe de style du toolkit (classe CSS de GTK), sans effet ailleurs.
+    /// Pour les feuilles `.nuis`, voir [`WidgetExt::add_class`].
+    fn add_native_class(&self, class: &str) {
         ctx().set(self.widget_id(), Prop::StyleClass(class.into()));
     }
+    #[doc(hidden)]
+    #[deprecated(since = "1.0.0", note = "remplacé par `add_native_class`")]
+    fn add_style_class(&self, class: &str) {
+        self.add_native_class(class);
+    }
+    /// La visibilité suit une propriété.
     fn bind_visible(&self, p: &Property<bool>) {
         bind(self.widget_id(), p, |v| Prop::Visible(*v));
     }
+    /// L'état actif suit une propriété.
     fn bind_enabled(&self, p: &Property<bool>) {
         bind(self.widget_id(), p, |v| Prop::Enabled(*v));
     }
@@ -157,15 +183,23 @@ pub trait WidgetExt: Widget {
     // ── Ajouts ──
 
     /// Largeur maximale (colonne de lecture) ; `-1` pour l'enlever.
-    fn set_max_width(&self, width: i32) {
+    fn set_maximum_width(&self, width: i32) {
         ctx().set(self.widget_id(), Prop::MaxWidth(width));
     }
+    #[doc(hidden)]
+    #[deprecated(since = "1.0.0", note = "remplacé par `set_maximum_width`")]
+    fn set_max_width(&self, width: i32) {
+        self.set_maximum_width(width);
+    }
+    /// Opacité, de 0 à 1.
     fn set_opacity(&self, v: f64) {
         ctx().set(self.widget_id(), Prop::Opacity(v));
     }
+    /// Décale le widget à l'écran sans changer la mise en page.
     fn set_translation(&self, x: f64, y: f64) {
         ctx().set(self.widget_id(), Prop::Translation { x, y });
     }
+    /// Agrandit ou réduit à l'écran sans changer la mise en page.
     fn set_scale(&self, x: f64, y: f64) {
         ctx().set(self.widget_id(), Prop::Scale { x, y });
     }
@@ -177,17 +211,26 @@ pub trait WidgetExt: Widget {
     fn set_foreground(&self, c: Option<Color>) {
         ctx().set(self.widget_id(), Prop::Foreground(c));
     }
+    /// Bordure : couleur et épaisseur.
     fn set_border(&self, b: Option<(Color, i32)>) {
         ctx().set(self.widget_id(), Prop::Border(b));
     }
+    /// Rayon des coins.
     fn set_corner_radius(&self, px: i32) {
         ctx().set(self.widget_id(), Prop::CornerRadius(px));
     }
+    /// Marge intérieure, égale des quatre côtés.
     fn set_padding_all(&self, px: i32) {
         ctx().set(self.widget_id(), Prop::Padding(Margins::all(px)));
     }
-    fn grab_focus(&self) {
+    /// Donne le focus clavier au widget.
+    fn set_focus(&self) {
         ctx().set(self.widget_id(), Prop::Focus);
+    }
+    #[doc(hidden)]
+    #[deprecated(since = "1.0.0", note = "remplacé par `set_focus`")]
+    fn grab_focus(&self) {
+        self.set_focus();
     }
     /// Rectangle du widget dans sa fenêtre, s'il est affiché.
     /// `Ok(None)` : widget non affiché ; `Err` : le backend ne sait pas

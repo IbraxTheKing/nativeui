@@ -30,6 +30,7 @@ pub struct Screen {
 }
 
 impl Screen {
+    /// Écran et son titre.
     pub fn new(title: impl Into<String>, content: &impl Widget) -> Self {
         Self { title: title.into(), content: content.widget_id(), on_appear: None, on_disappear: None, on_back: None }
     }
@@ -167,6 +168,7 @@ pub struct Navigator {
 }
 
 impl Navigator {
+    /// Pile vide.
     pub fn new() -> Self {
         let c = Context::current();
         let state = Rc::new(NavState {
@@ -280,6 +282,7 @@ impl Navigator {
         self.state.entries.borrow().len()
     }
 
+    /// Y a-t-il un écran derrière celui-ci ?
     pub fn can_go_back(&self) -> bool {
         self.depth() > 1
     }

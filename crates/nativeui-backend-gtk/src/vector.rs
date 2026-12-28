@@ -59,6 +59,7 @@ pub(crate) fn render(widget: &gtk::Widget, cr: &cairo::Context, ops: &[DrawOp]) 
                     FontWeight::Regular => pango::Weight::Normal,
                     FontWeight::Semibold => pango::Weight::Semibold,
                     FontWeight::Bold => pango::Weight::Bold,
+                    _ => pango::Weight::Normal,
                 });
                 layout.set_font_description(Some(&font));
                 if *tabular {
@@ -91,6 +92,7 @@ pub(crate) fn render(widget: &gtk::Widget, cr: &cairo::Context, ops: &[DrawOp]) 
             }
             // Opérations de base : rendues par le canvas (snapshot GSK).
             DrawOp::Rect { .. } | DrawOp::Text { .. } => {}
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Linux, other),
         }
     }
 }
@@ -110,6 +112,7 @@ fn set_paint(cr: &cairo::Context, p: &Paint) {
             }
             let _ = cr.set_source(&g);
         }
+        other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Linux, other),
     }
 }
 

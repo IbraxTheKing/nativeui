@@ -1,6 +1,6 @@
 //! Feuilles de style NativeUI (`.nuis`).
 //!
-//! Un style ne dessine rien : il **règle des propriétés natives** ([`Prop`])
+//! Un style ne dessine rien : il **règle des propriétés natives** ([`Prop`](nativeui_platform::Prop))
 //! que chaque backend applique à ses propres contrôles (marges, espacement,
 //! typographie du système, ton sémantique, couleurs, matériau…). Une
 //! propriété sans équivalent sur un OS y est ignorée, comme toute `Prop`.
@@ -27,9 +27,13 @@ pub(crate) use props::{compute_props, neutral, Eval};
 /// Erreur de lecture d'une feuille de style ou d'une vue.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StyleError {
+    /// Fichier fautif.
     pub file: Option<PathBuf>,
+    /// Ligne, à partir de 1.
     pub line: u32,
+    /// Colonne, à partir de 1.
     pub col: u32,
+    /// Explication.
     pub message: String,
 }
 
@@ -59,28 +63,36 @@ pub(crate) enum Token {
 /// Valeur résolue d'une propriété (lue par l'application pour les
 /// propriétés personnalisées `--nom`, voir [`crate::Context::style_var`]).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum StyleValue {
+    /// Nombre.
     Number(f64),
+    /// Couleur.
     Color(Color),
+    /// Mot-clé.
     Ident(String),
+    /// Texte entre guillemets.
     Str(String),
     /// Séparateur `,` d'une liste.
     Comma,
 }
 
 impl StyleValue {
+    /// La couleur, si c'en est une.
     pub fn as_color(&self) -> Option<Color> {
         match self {
             StyleValue::Color(c) => Some(*c),
             _ => None,
         }
     }
+    /// Le nombre, si c'en est un.
     pub fn as_number(&self) -> Option<f64> {
         match self {
             StyleValue::Number(n) => Some(*n),
             _ => None,
         }
     }
+    /// Le texte ou le mot-clé.
     pub fn as_str(&self) -> Option<&str> {
         match self {
             StyleValue::Ident(s) | StyleValue::Str(s) => Some(s),
@@ -119,9 +131,12 @@ pub(crate) struct Selector {
 /// Déclaration `nom: valeur`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decl {
+    /// Nom de la propriété.
     pub name: String,
     pub(crate) value: Vec<Token>,
+    /// Ligne.
     pub line: u32,
+    /// Colonne.
     pub col: u32,
 }
 
@@ -187,10 +202,12 @@ impl StyleSheet {
         Ok(s)
     }
 
+    /// Fichier d'origine.
     pub fn file(&self) -> Option<&std::path::Path> {
         self.file.as_deref()
     }
 
+    /// Nombre de règles.
     pub fn rule_count(&self) -> usize {
         self.rules.len()
     }
@@ -217,6 +234,7 @@ pub struct InlineStyle {
 }
 
 impl InlineStyle {
+    /// Lit des déclarations (`margin: 8; tone: dim`).
     pub fn parse(src: &str) -> Result<InlineStyle, StyleError> {
         let decls = parse::parse_inline(src)?;
         check_decls(&decls)?;

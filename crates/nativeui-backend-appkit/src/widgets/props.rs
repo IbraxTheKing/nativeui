@@ -389,6 +389,7 @@ impl AppKitBackend {
                                 b.setBezelStyle(NSBezelStyle::Glass);
                             }
                         }
+                        _ => {}
                     }
                 }
             }
