@@ -11,7 +11,7 @@ design de son système**.
 | macOS   | AppKit (26 et ≤ 15)    | 🧪 compile et s'ouvre sur Mac — mise en page en cours de validation |
 | Windows | WinUI 3 (App SDK 2.7)  | 🧪 compile (vérifié depuis Linux) — à lancer sur Windows      |
 | Android | composants du framework (11+) | 🧪 testé dans un émulateur — à lancer sur un téléphone |
-| iOS     | UIKit (17+)            | 🧪 compile (vérifié depuis Linux) — jamais exécuté |
+| iOS     | UIKit (17+)            | 🧪 testé dans le simulateur (CI) — à lancer sur un iPhone |
 
 ![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)
 ![GNOME — barre latérale masquée](docs/screenshots/gnome-02-sidebar-masquee.png)

@@ -546,8 +546,9 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         }
         Prop::ReportViewport(_) => {}
         Prop::ScrollOffset(y) if e.scroll.is_some() => {
+            e.scroll_target = Some(y);
             if let Some(s) = &e.scroll {
-                crate::dnd::scroll_to(id, s, y, 60)?;
+                crate::dnd::scroll_to(id, s, y)?;
             }
         }
         Prop::FollowEnd(true) if !e.follows => {

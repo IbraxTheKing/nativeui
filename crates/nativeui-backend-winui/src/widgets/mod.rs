@@ -97,6 +97,8 @@ pub(crate) struct Entry {
     follows: bool,
     /// `Prop::ReportViewport` installé.
     reports_viewport: bool,
+    /// Dernier `Prop::ScrollOffset` demandé.
+    pub(crate) scroll_target: Option<f64>,
     pub(crate) _revokers: Vec<EventRevoker>,
     /// Identifiant du widget (renseigné à la création).
     pub(crate) self_id: WidgetId,
@@ -144,6 +146,7 @@ impl Entry {
             drops: false,
             follows: false,
             reports_viewport: false,
+            scroll_target: None,
             _revokers: Vec::new(),
             self_id: WidgetId(0),
             extra: None,

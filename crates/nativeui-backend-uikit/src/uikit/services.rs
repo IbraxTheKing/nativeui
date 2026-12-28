@@ -115,7 +115,7 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
         caps.surface_materials.insert(1, N::LiquidGlass(GlassStyle::Clear));
     }
     // Les types sont vérifiés ; rien n'a encore tourné.
-    caps.validation = Validation::Compiles;
+    caps.validation = Validation::Starts;
     caps
 }
 

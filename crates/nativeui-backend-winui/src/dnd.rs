@@ -185,18 +185,38 @@ pub(crate) fn follow_end(s: &ScrollViewer) -> Result<Vec<EventRevoker>> {
 }
 
 /// Fait défiler jusqu'à `y`. Tant que le contenu n'est pas assez haut (pas
-/// encore mis en page), la demande est reprise aux tours de boucle
-/// suivants (`tries` fois au plus) : un `ScrollOffset` envoyé juste après
-/// la création n'est pas perdu.
-pub(crate) fn scroll_to(id: WidgetId, s: &ScrollViewer, y: f64, tries: u32) -> Result<()> {
+/// encore mis en page), la demande est reprise toutes les 16 ms pendant 2 s :
+/// un `ScrollOffset` envoyé juste après la création n'est pas perdu.
+///
+/// Un minuteur, et non des tours de boucle : la file du dispatcher peut se
+/// vider des dizaines de fois avant la première mise en page. Une demande plus
+/// récente (`Entry::scroll_target`) remplace celle-ci.
+pub(crate) fn scroll_to(id: WidgetId, s: &ScrollViewer, y: f64) -> Result<()> {
     let sv = s.cast::<IScrollViewer>()?;
     sv.ScrollToVerticalOffset(y.max(0.0))?;
-    if tries > 0 && sv.ScrollableHeight()? + 0.5 < y {
-        crate::backend::post(Box::new(move || {
-            if let Some(Some(s)) = crate::backend::with_entry(id, |e| e.scroll.clone()) {
-                let _ = scroll_to(id, &s, y, tries - 1);
-            }
-        }));
+    if sv.ScrollableHeight()? + 0.5 >= y {
+        return Ok(());
     }
+    use nativeui_platform::Backend as _;
+    let Some(b) = crate::backend::current() else { return Ok(()) };
+    let mut tries = 125;
+    b.start_timer(
+        16,
+        Box::new(move || {
+            tries -= 1;
+            // `None` : arbre en cours de modification, on repasse.
+            let sv = match crate::backend::with_entry(id, |e| (e.scroll_target == Some(y)).then(|| e.scroll.clone()).flatten()) {
+                Some(Some(s)) => s.cast::<IScrollViewer>(),
+                Some(None) => return false,
+                None => return tries > 0,
+            };
+            let Ok(sv) = sv else { return false };
+            if tries > 0 && sv.ScrollableHeight().unwrap_or(0.0) + 0.5 < y {
+                return true;
+            }
+            let _ = sv.ScrollToVerticalOffset(y);
+            false
+        }),
+    );
     Ok(())
 }

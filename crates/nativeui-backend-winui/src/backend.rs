@@ -29,7 +29,7 @@ thread_local! {
     static APPLICATION: RefCell<Option<Application>> = const { RefCell::new(None) };
 }
 
-fn current() -> Option<Rc<WinUiBackend>> {
+pub(crate) fn current() -> Option<Rc<WinUiBackend>> {
     CURRENT.with(|c| c.borrow().upgrade())
 }
 

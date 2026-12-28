@@ -13,7 +13,13 @@ tests=("$@")
 [ ${#tests[@]} -gt 0 ] || tests=(ConformiteTest CarnetTest)
 
 if ! ls "$libs"/android-all-15-*.jar >/dev/null 2>&1; then
-    mvn -q -B -f "$here/pom.xml" dependency:copy-dependencies -DoutputDirectory="$libs"
+    # Maven Central limite parfois le débit (HTTP 429) : nouvel essai après une pause.
+    for wait in 30 90 180 0; do
+        if mvn -q -B -f "$here/pom.xml" dependency:copy-dependencies -DoutputDirectory="$libs"; then break; fi
+        [ "$wait" -gt 0 ] || exit 1
+        echo "téléchargement refusé, nouvel essai dans $wait s" >&2
+        sleep "$wait"
+    done
 fi
 android=$(ls "$libs"/android-all-15-*.jar)
 # Compilation contre le framework d'origine, exécution avec sa version instrumentée.

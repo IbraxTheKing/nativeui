@@ -4,9 +4,9 @@
 crates `objc2`. Aucun fichier Swift ni Objective-C. Contrat commun :
 [mobile.md](mobile.md).
 
-**État : `Compiles`.** Les types sont vérifiés pour l'iPhone et pour le
-simulateur, et le calcul de mise en page est testé sur desktop. Le backend n'a
-**jamais été exécuté** : il faut un Mac avec Xcode. Premier essai à faire :
+**État : `Starts`.** Dans le simulateur d'iPhone, en CI : suite de conformité
+18/18, et `demos/carnet` démarre et s'affiche. Personne ne l'a encore parcourue
+à la main, et aucun iPhone ni iPad réel n'a servi. Sur un Mac avec Xcode :
 
 ```sh
 rustup target add aarch64-apple-ios-sim

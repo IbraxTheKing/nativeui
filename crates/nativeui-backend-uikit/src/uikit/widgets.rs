@@ -6,7 +6,7 @@ use std::rc::Rc;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2::{MainThreadMarker, MainThreadOnly};
+use objc2::{sel, MainThreadMarker, MainThreadOnly};
 use objc2_core_foundation::{CGAffineTransform, CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSArray, NSCalendar, NSCalendarUnit, NSString};
 use objc2_ui_kit::*;
@@ -360,15 +360,15 @@ pub fn framed(e: &Entry, on: bool) -> bool {
 }
 
 pub fn keyboard(f: &UITextField, kind: WidgetKind, hint: KeyboardHint) {
-    f.setKeyboardType(match hint.input {
+    let input = match hint.input {
         KeyboardInput::Number => UIKeyboardType::NumberPad,
         KeyboardInput::Decimal => UIKeyboardType::NumbersAndPunctuation,
         KeyboardInput::Phone => UIKeyboardType::PhonePad,
         KeyboardInput::Email => UIKeyboardType::EmailAddress,
         KeyboardInput::Url => UIKeyboardType::URL,
         _ => UIKeyboardType::Default,
-    });
-    f.setReturnKeyType(match hint.return_key {
+    };
+    let return_key = match hint.return_key {
         ReturnKey::Done => UIReturnKeyType::Done,
         ReturnKey::Next => UIReturnKeyType::Next,
         ReturnKey::Go => UIReturnKeyType::Go,
@@ -376,10 +376,14 @@ pub fn keyboard(f: &UITextField, kind: WidgetKind, hint: KeyboardHint) {
         ReturnKey::Send => UIReturnKeyType::Send,
         _ if kind == WidgetKind::SearchField => UIReturnKeyType::Search,
         _ => UIReturnKeyType::Default,
-    });
+    };
     let plain = !matches!(hint.input, KeyboardInput::Email | KeyboardInput::Url);
-    f.setAutocapitalizationType(if plain { UITextAutocapitalizationType::Sentences } else { UITextAutocapitalizationType::None });
-    f.setAutocorrectionType(if plain { UITextAutocorrectionType::Default } else { UITextAutocorrectionType::No });
+    let capitals = if plain { UITextAutocapitalizationType::Sentences } else { UITextAutocapitalizationType::None };
+    let correction = if plain { UITextAutocorrectionType::Default } else { UITextAutocorrectionType::No };
+    style::input_trait(f, sel!(setKeyboardType:), input.0);
+    style::input_trait(f, sel!(setReturnKeyType:), return_key.0);
+    style::input_trait(f, sel!(setAutocapitalizationType:), capitals.0);
+    style::input_trait(f, sel!(setAutocorrectionType:), correction.0);
 }
 
 /// Vue qui prend le focus.
@@ -406,6 +410,10 @@ pub fn raw_touch(e: &mut Entry, id: WidgetId, on: bool) {
 }
 
 // ── Taille naturelle ────────────────────────────────────────────────────
+
+fn icon_side(l: &Look) -> f64 {
+    l.icon_size.unwrap_or(20) as f64
+}
 
 pub fn measure(e: &Entry, room: Size) -> Size {
     let v = &e.view;
@@ -435,11 +443,17 @@ pub fn measure(e: &Entry, room: Size) -> Size {
             Parts::Rows { rows, .. } => Size::new(200.0, rows.height()),
             _ => Size::default(),
         },
-        WidgetKind::Icon | WidgetKind::Image => {
+        // Un carré fixe, image centrée : les textes voisins restent alignés
+        // quel que soit le symbole.
+        WidgetKind::Icon => {
+            let side = if e.look.icon.is_some() { icon_side(&e.look) } else { 0.0 };
+            Size::new(side, side)
+        }
+        WidgetKind::Image => {
             let Some(image) = v.downcast_ref::<UIImageView>().and_then(|i| i.image()) else { return Size::default() };
             // SAFETY : simple lecture.
             let s = unsafe { image.size() };
-            let k = if s.width > room.w && e.kind == WidgetKind::Image { room.w / s.width } else { 1.0 };
+            let k = if s.width > room.w { room.w / s.width } else { 1.0 };
             Size::new(s.width * k, s.height * k)
         }
         WidgetKind::InfoBar => {
@@ -514,7 +528,7 @@ pub fn refresh(e: &Entry, id: WidgetId) {
         }
         WidgetKind::Icon => {
             let Some(i) = e.view.downcast_ref::<UIImageView>() else { return };
-            i.setImage(l.icon.and_then(|k| icon(k, l.icon_size.unwrap_or(20) as f64)).as_deref());
+            i.setImage(l.icon.and_then(|k| style::boxed_icon(k, icon_side(l))).as_deref());
             style::tint(i, &toned(Tone::Neutral));
         }
         WidgetKind::ProgressBar => style::tint(&e.view, &toned(Tone::Accent)),
@@ -733,8 +747,8 @@ impl Number {
         let field = UITextField::new(mtm);
         field.setFont(Some(&style::font(TextStyle::Body)));
         field.setTextAlignment(NSTextAlignment::Center);
-        field.setKeyboardType(UIKeyboardType::NumbersAndPunctuation);
-        field.setReturnKeyType(UIReturnKeyType::Done);
+        style::input_trait(&field, sel!(setKeyboardType:), UIKeyboardType::NumbersAndPunctuation.0);
+        style::input_trait(&field, sel!(setReturnKeyType:), UIReturnKeyType::Done.0);
         frame_field(&field, true);
         let stepper = UIStepper::new(mtm);
         let stack = UIStackView::new(mtm);
