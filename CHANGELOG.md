@@ -3,7 +3,7 @@
 Les règles de version sont dans
 [docs/architecture/stabilite-api.md](docs/architecture/stabilite-api.md).
 
-## 1.0.0-rc.1 — non publiée
+## 1.0.0-rc.1
 
 Première version candidate. Avant elle, NativeUI était en 0.1.0 et se prenait
 directement depuis le dépôt.
@@ -21,6 +21,7 @@ directement depuis le dépôt.
 - Documentation de tous les éléments publics.
 - Licence MIT, au choix avec Apache 2.0 (déjà annoncée dans `Cargo.toml`, le
   texte manquait).
+- Paquets joints automatiquement à chaque release GitHub.
 - Version minimale de Rust déclarée : 1.85.
 
 ### Corrigé

@@ -1,0 +1,82 @@
+# Publier une release sur GitHub suffit : les paquets sont fabriqués avec la
+# version de l'étiquette (« 1.0-rc.1 » donne 1.0.0-rc.1) et joints à la release.
+#
+# Pour une release déjà publiée : Actions → Release → Run workflow, avec son
+# étiquette. Une pull request qui touche à ces fichiers fait un essai à blanc.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      etiquette:
+        description: Étiquette d'une release existante
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - tools/versionner.py
+      - tools/empaqueter.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.etiquette || github.ref }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # L'essai d'une pull request n'a pas d'étiquette.
+  ETIQUETTE: ${{ github.event.release.tag_name || inputs.etiquette || 'v0.0-essai.1' }}
+
+jobs:
+  paquets:
+    name: Paquets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      # Les outils viennent du workflow lancé, les sources de l'étiquette : une
+      # release antérieure aux outils peut aussi être empaquetée.
+      - uses: actions/checkout@v4
+        with:
+          path: outils
+          sparse-checkout: tools
+      - uses: actions/checkout@v4
+        with:
+          path: sources
+          ref: ${{ github.event_name != 'pull_request' && format('refs/tags/{0}', github.event.release.tag_name || inputs.etiquette) || '' }}
+      # Une étiquette invalide échoue ici, en quelques secondes.
+      - name: Version
+        run: python3 outils/tools/versionner.py --lire "$ETIQUETTE"
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fabriquer les paquets
+        working-directory: sources
+        run: ../outils/tools/empaqueter.sh "$ETIQUETTE" "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+
+  joindre:
+    name: Joindre à la release
+    if: github.event_name != 'pull_request'
+    needs: paquets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      # `--clobber` : relancer le workflow remplace les fichiers.
+      - run: gh release upload "$ETIQUETTE" release/* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

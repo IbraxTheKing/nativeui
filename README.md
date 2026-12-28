@@ -22,6 +22,9 @@ Changements : [CHANGELOG.md](CHANGELOG.md).
 cargo add nativeui --git https://github.com/IbraxTheKing/nativeui
 ```
 
+Ajouter `--tag <étiquette>` pour rester sur une
+[version publiée](https://github.com/IbraxTheKing/nativeui/releases).
+
 ```rust
 use nativeui::prelude::*;
 
@@ -325,6 +328,15 @@ cargo test --workspace --exclude nativeui-backend-winui --exclude nativeui-backe
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p nativeui -p nativeui-mobile  # tout élément public est documenté
 tools/verifier_api.sh   # aucune rupture de l'API (cargo install cargo-semver-checks)
 ```
+
+### Publier une version
+
+Créer une release sur GitHub, depuis `main`, avec la version comme étiquette :
+`1.1.0`, `v1.1.0` ou `1.1-rc.1` (trois nombres au plus, un zéro remplace ceux qui
+manquent). Le workflow [Release](.github/workflows/release.yml) y joint les
+sources à cette version, les crates, la documentation de l'API et les sommes de
+contrôle. Reporter ensuite la version dans `Cargo.toml` si elle a changé : c'est
+elle que voit une dépendance `git`.
 
 ## Licence
 
