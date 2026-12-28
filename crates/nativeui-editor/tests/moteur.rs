@@ -521,3 +521,152 @@ fn folds_survive_random_edits() {
         }
     }
 }
+
+/// Vue de 20 colonnes utiles : marge de 6, ascenseur d'un peu plus d'une.
+fn wrapped(text: &str) -> EditorEngine {
+    let mut e = engine(text);
+    e.set_options(EditorOptions { soft_wrap: true, ..Default::default() });
+    e.set_viewport(272.0, 200.0);
+    e
+}
+
+#[test]
+fn soft_wrap_breaks_long_lines_without_touching_the_text() {
+    let text = "    un deux trois quatre cinq\nfin";
+    let mut e = wrapped(text);
+    let left = e.gutter_width() as f32;
+    assert_eq!(left, 60.0);
+    let drawn = texts(&mut e);
+    let has = |x: f32, y: f32, t: &str| assert!(drawn.contains(&(x, y, t.to_string())), "{t} : {drawn:?}");
+    has(left + 40.0, 0.0, "un deux trois");
+    // Suite au même retrait ; un seul numéro par ligne.
+    has(left + 40.0, 20.0, "quatre cinq");
+    has(left, 40.0, "fin");
+    assert_eq!(drawn.iter().filter(|t| t.0 < left).count(), 2);
+    assert_eq!(e.text(), text);
+    // Pas de défilement horizontal.
+    e.scroll_by(500.0, 0.0);
+    assert_eq!(e.scroll(), (0.0, 0.0));
+}
+
+#[test]
+fn soft_wrap_moves_by_displayed_row() {
+    let mut e = wrapped("aaaa bbbb cccc dddd eeee ffff\nfin");
+    carets(&mut e, &[(0, 2)]);
+    go(&mut e, Motion::Down);
+    assert_eq!(heads(&e), [(0, 22)]);
+    go(&mut e, Motion::LineStart);
+    assert_eq!(heads(&e), [(0, 20)]);
+    go(&mut e, Motion::LineStart);
+    assert_eq!(heads(&e), [(0, 0)]);
+    // Fin de rangée, avant l'espace ; puis fin de ligne.
+    go(&mut e, Motion::LineEnd);
+    assert_eq!(heads(&e), [(0, 19)]);
+    go(&mut e, Motion::LineEnd);
+    assert_eq!(heads(&e), [(0, 29)]);
+    go(&mut e, Motion::Down);
+    assert_eq!(heads(&e), [(1, 3)]);
+    go(&mut e, Motion::Up);
+    go(&mut e, Motion::Up);
+    assert_eq!(heads(&e), [(0, 9)]);
+    e.execute(Command::AddCaretBelow);
+    assert_eq!(heads(&e), [(0, 9), (0, 29)]);
+}
+
+#[test]
+fn soft_wrap_follows_edits_folds_and_width() {
+    let mut e = wrapped("aaaa bbbb cccc dddd\nfn f() {\n    x\n}");
+    assert_eq!(e.point_at(p(1, 0)).1, 20.0);
+    carets(&mut e, &[(0, 19)]);
+    e.insert_text(" eeee");
+    assert_eq!(e.point_at(p(1, 0)).1, 40.0);
+    e.fold(1);
+    assert_eq!(e.point_at(p(3, 0)).1, 60.0);
+    e.execute(Command::Undo);
+    assert_eq!(e.point_at(p(3, 0)).1, 40.0);
+    e.set_viewport(172.0, 200.0);
+    assert_eq!(e.point_at(p(1, 0)).1, 40.0);
+    e.set_options(EditorOptions::default());
+    assert_eq!(e.point_at(p(1, 0)).1, 20.0);
+}
+
+#[test]
+fn soft_wrap_draws_a_range_on_each_row_it_covers() {
+    let mut e = wrapped("aaaa bbbb cccc dddd eeee ffff");
+    e.set_selections(vec![Selection::new(p(0, 15), p(0, 24))]);
+    let accent = e.theme().selection;
+    let boxes = |e: &mut EditorEngine| -> Vec<(f32, f32, f32)> {
+        let pick = |o| if let DrawOp::Rect { x, y, width, color, .. } = o { (color == accent).then_some((x, y, width)) } else { None };
+        e.render().ops.into_iter().filter_map(pick).collect()
+    };
+    assert_eq!(boxes(&mut e), [(210.0, 0.0, 50.0), (60.0, 20.0, 40.0)]);
+    // Finir à la coupure n'entame pas la rangée suivante.
+    e.set_selections(vec![Selection::new(p(0, 15), p(0, 20))]);
+    assert_eq!(boxes(&mut e), [(210.0, 0.0, 50.0)]);
+}
+
+#[test]
+fn soft_wrap_keeps_the_first_visible_line_when_resized() {
+    let text: String = (0..500).map(|i| format!("ligne {i} assez longue pour être coupée\n")).collect();
+    let mut e = wrapped(&text);
+    e.scroll_by(0.0, 6000.0);
+    let line = e.visible_lines().start;
+    for width in [172.0, 900.0, 272.0] {
+        e.set_viewport(width, 200.0);
+        assert_eq!(e.visible_lines().start, line, "largeur {width}");
+    }
+}
+
+/// Modifications au hasard : les rangées restent celles d'un éditeur neuf,
+/// et chaque position se retrouve à partir de son point.
+#[test]
+fn soft_wrap_stays_consistent_under_random_edits() {
+    let mut seed = 7u64;
+    let mut random = move |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n as u64) as usize
+    };
+    let pieces = ["mot ", "\n", "un_identifiant_vraiment_trop_long", "日本語", "\t", "    ", "a, b; ", "{\n    x\n}\n", "👩‍👩‍👧"];
+    let mut e = wrapped("");
+    e.set_viewport(272.0, 4000.0);
+    for step in 0..400 {
+        let line = random(e.buffer().line_count());
+        let column = random(e.buffer().line(line).len() + 1);
+        let start = e.buffer().clamp(p(line, column));
+        let end = if random(3) == 0 { e.buffer().clamp(p(line + random(3), random(20))) } else { start };
+        match random(12) {
+            0 => {
+                e.execute(Command::Undo);
+            }
+            1 => e.fold(line),
+            2 => e.unfold_all(),
+            _ => e.replace(Range::new(start, end), pieces[random(pieces.len())]),
+        }
+        let mut fresh = wrapped(&e.text());
+        fresh.set_viewport(272.0, 4000.0);
+        for l in e.folded_lines() {
+            fresh.fold(l);
+        }
+        if e.folded_lines() != fresh.folded_lines() {
+            continue;
+        }
+        let mut column = 0;
+        for l in 0..e.buffer().line_count() {
+            let text = e.buffer().line(l).to_string();
+            while column <= text.len() {
+                let at = e.point_at(p(l, column));
+                assert_eq!(at, fresh.point_at(p(l, column)), "étape {step}, ({l}, {column})");
+                let back = e.position_at(at.0, at.1 + 1.0);
+                assert_eq!(e.point_at(back), at, "étape {step}, ({l}, {column})");
+                if column == text.len() {
+                    break;
+                }
+                column = layout::next(&text, column);
+            }
+            column = 0;
+        }
+        e.render();
+    }
+}

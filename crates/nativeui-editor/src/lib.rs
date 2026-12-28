@@ -15,6 +15,7 @@
 //! | [`theme`] | couleurs de l'éditeur et des jetons |
 //! | [`search`] | recherche : casse, mots entiers, occurrences tenues à jour |
 //! | `fold` | blocs repliés, correspondance lignes et rangées |
+//! | `wrap` | retour à la ligne automatique |
 //! | [`layout`] | colonnes visuelles : tabulations, graphèmes, caractères larges |
 //! | [`engine`] | état complet : édition, annulation, souris, défilement |
 //! | `render` | dessin des seules lignes visibles |
@@ -31,6 +32,7 @@ pub mod search;
 pub mod selection;
 pub mod syntax;
 pub mod theme;
+mod wrap;
 
 pub use buffer::{Change, Position, Range, TextBuffer};
 pub use command::{Command, KeyProfile, Motion};
