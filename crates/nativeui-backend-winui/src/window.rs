@@ -365,6 +365,11 @@ impl WinWindow {
         Ok(())
     }
 
+    /// Grille qui porte le contenu de la fenêtre.
+    pub fn page_host(&self) -> &Grid {
+        &self.content_host
+    }
+
     /// Élément passager par-dessus la page (geste de navigation).
     pub fn add_page_overlay(&self, el: &UIElement) -> Result<()> {
         Grid::SetRow(&el.cast::<FrameworkElement>()?, 1)?;

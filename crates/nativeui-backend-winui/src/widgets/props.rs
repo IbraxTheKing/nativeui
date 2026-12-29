@@ -107,7 +107,7 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             u.SetScale(windows_numerics::Vector3 { x: x as f32, y: y as f32, z: 1.0 })?;
         }
         Prop::StackTransition(t) if e.kind == WidgetKind::Stack => set_transition(&el, t)?,
-        Prop::SwipePages(p) if e.kind == WidgetKind::Stack => crate::swipe::set_pages(id, &el, p)?,
+        Prop::SwipePages(p) if e.kind == WidgetKind::Stack => crate::swipe::set_pages(id, p),
         Prop::ContextMenu(m) => {
             e.context = m;
             if !e.context_hooked && e.kind != WidgetKind::Canvas && e.kind != WidgetKind::ItemList {

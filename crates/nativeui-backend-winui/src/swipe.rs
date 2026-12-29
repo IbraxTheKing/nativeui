@@ -41,6 +41,7 @@ struct Chip {
 #[derive(Default)]
 struct Gesture {
     pages: SwipePages,
+    hooked: bool,
     /// Somme des déplacements : négative vers la page précédente.
     sum: f32,
     active: Option<SwipeDirection>,
@@ -64,12 +65,36 @@ fn with<R>(id: WidgetId, f: impl FnOnce(&mut Gesture) -> R) -> Option<R> {
 }
 
 /// Pages atteintes ; écoute le pavé tactile à la première utilisation.
-pub(crate) fn set_pages(id: WidgetId, el: &UIElement, pages: SwipePages) -> Result<()> {
-    if with(id, |g| g.pages = pages).is_some() || pages == SwipePages::default() {
-        return Ok(());
+pub(crate) fn set_pages(id: WidgetId, pages: SwipePages) {
+    let hooked = GESTURES.with(|g| {
+        let mut g = g.borrow_mut();
+        let g = g.entry(id).or_default();
+        g.pages = pages;
+        g.hooked
+    });
+    if !hooked && pages != SwipePages::default() {
+        // L'arbre des widgets est en cours de modification.
+        backend::post(Box::new(move || {
+            if with(id, |g| g.hooked) != Some(false) {
+                return;
+            }
+            // Pas encore dans une fenêtre : au prochain appel.
+            let Some(w) = backend::window_of(id) else { return };
+            match listen(id, w.page_host()) {
+                Ok(()) => {
+                    with(id, |g| g.hooked = true);
+                }
+                Err(e) => eprintln!("NativeUI (WinUI) : geste de navigation : {e}"),
+            }
+        }));
     }
-    GESTURES.with(|g| g.borrow_mut().insert(id, Gesture { pages, ..Default::default() }));
-    let ui = el.cast::<IUIElement>()?;
+}
+
+/// Écoute toute la surface de la page : un élément sans fond ne reçoit rien
+/// là où il est vide, d'où le fond transparent.
+fn listen(id: WidgetId, host: &Grid) -> Result<()> {
+    host.cast::<IPanel>()?.SetBackground(&xaml::transparent()?)?;
+    let ui = host.cast::<IUIElement>()?;
     // Même traité par une zone défilante, qui n'a que faire de l'horizontal.
     let wheel = PointerEventHandler::new(move |sender, args| {
         let (Ok(s), Ok(a)) = (sender.ok(), args.ok()) else { return };
