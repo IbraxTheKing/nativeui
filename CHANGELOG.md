@@ -22,6 +22,8 @@ Les règles de version sont dans
 
 ### Ajouté
 
+- `WidgetExt::set_background` : la couleur du fond d'un widget, comme
+  `set_foreground` pour le texte.
 - Android : les mouvements de Material 3. Une carte ou une ligne touchée
   s'agrandit jusqu'à devenir la page qu'elle ouvre, et y rentre au retour ;
   sinon axe partagé, et fondu entre onglets. Rien ne bouge si l'utilisateur a
