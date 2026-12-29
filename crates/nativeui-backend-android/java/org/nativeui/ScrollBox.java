@@ -54,6 +54,10 @@ final class ScrollBox extends ScrollView {
     @Override
     protected void onScrollChanged(int l, int t, int oldl, int oldt) {
         super.onScrollChanged(l, t, oldl, oldt);
+        WindowView w = WindowView.of(this);
+        if (w != null) {
+            w.headline();
+        }
         changed();
     }
 

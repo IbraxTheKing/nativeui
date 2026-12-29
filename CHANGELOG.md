@@ -22,6 +22,16 @@ Les règles de version sont dans
 
 ### Ajouté
 
+- Android : les mouvements de Material 3. Une carte ou une ligne touchée
+  s'agrandit jusqu'à devenir la page qu'elle ouvre, et y rentre au retour ;
+  sinon axe partagé, et fondu entre onglets. Rien ne bouge si l'utilisateur a
+  coupé les animations.
+- Android : **Material 3 Expressive**, avec
+  `window.add_native_class("expressive")` : coins qui se resserrent sous le
+  doigt, titres gras, groupes de boutons liés, listes groupées, barre de
+  navigation flottante. Classes `medium` (bouton de 56 dp), `headline` (grand
+  titre qui défile, repris par la barre du haut), `shape-tl|tr|bl|br` et
+  `group-first|middle|last` (coins d'une boîte).
 - Android : la classe native `fab` fait d'un `PushButton` un bouton flottant.
 
 ## 1.0.0-rc.1

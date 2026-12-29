@@ -38,6 +38,9 @@ abstract class Rows extends ListView {
             bind(i, r);
             // Liste de Material : 56 dp sur une ligne, 72 sur deux.
             r.setMinimumHeight(theme.px(compact ? 36 : r.subtitle.getVisibility() == VISIBLE ? 72 : 56));
+            if (Theme.expressive && !compact) {
+                r.grouped(i == 0, i == count() - 1);
+            }
             return r;
         }
     };
@@ -47,6 +50,10 @@ abstract class Rows extends ListView {
         this.node = node;
         this.theme = theme;
         setDivider(null);
+        if (Theme.expressive) {
+            // Lignes groupées : un vide entre elles, pas un trait.
+            setDividerHeight(theme.px(3));
+        }
         setSelector(new android.graphics.drawable.ColorDrawable(0));
         setCacheColorHint(0);
         setAdapter(adapter);
@@ -129,6 +136,13 @@ abstract class Rows extends ListView {
         void selected(boolean on) {
             setBackground(theme.ripple(theme.shape(on ? theme.secondaryContainer : 0, 0), 0));
             setActivated(on);
+        }
+
+        void grouped(boolean first, boolean last) {
+            boolean on = isActivated();
+            float[] radii = on ? theme.radii(24) : theme.grouped(first, last);
+            int fill = on ? theme.secondaryContainer : theme.container;
+            setBackground(theme.ripple(new Shape(theme, fill, radii, theme.px(12)), radii, theme.px(12), theme.text));
         }
 
         void indent(int level) {

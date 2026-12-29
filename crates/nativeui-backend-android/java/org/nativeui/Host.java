@@ -47,8 +47,14 @@ public final class Host {
     private String look = "";
     private boolean running;
 
+    /** Dernier élément touché : la page qu'il ouvre en sort. */
+    private Motion.Origin origin;
+    /** Grands titres posés dans les pages : la barre du haut ne les répète pas. */
+    final java.util.Set<Node> headlines = new java.util.HashSet<>();
+
     Host(Activity activity) {
         this.activity = activity;
+        Theme.expressive = false;
         theme = new Theme(activity, scheme, null);
         look = look();
         services = new Services(this);
@@ -155,6 +161,7 @@ public final class Host {
                 if (n != null) {
                     close(n);
                     n.destroy();
+                    headlines.remove(n);
                     nodes.remove(id);
                 }
                 break;
@@ -247,7 +254,7 @@ public final class Host {
     /** Ce qui oblige à reconstruire les vues. */
     private String look() {
         Configuration c = activity.getResources().getConfiguration();
-        return theme.dark + " " + theme.accent + " " + c.densityDpi + " " + c.fontScale + " " + c.getLocales() + " " + c.getLayoutDirection();
+        return Theme.expressive + " " + theme.dark + " " + theme.accent + " " + c.densityDpi + " " + c.fontScale + " " + c.getLocales() + " " + c.getLayoutDirection();
     }
 
     void configurationChanged() {
@@ -264,6 +271,32 @@ public final class Host {
             JSONArray a = appearance();
             emit("Appearance", 0, a.opt(0), a.opt(1), a.opt(2), a.opt(3));
         }
+    }
+
+    void setExpressive() {
+        if (!Theme.expressive) {
+            Theme.expressive = true;
+            restyle();
+        }
+    }
+
+    void touched(Motion.Origin o) {
+        origin = o;
+    }
+
+    /** L'élément touché à l'instant, s'il est dans la page donnée. */
+    Motion.Origin origin(Node page) {
+        Motion.Origin o = origin;
+        origin = null;
+        if (o == null || android.os.SystemClock.uptimeMillis() - o.time > 1000) {
+            return null;
+        }
+        for (Node n = o.node; n != null; n = n.parent) {
+            if (n == page) {
+                return o;
+            }
+        }
+        return null;
     }
 
     void setScheme(String scheme) {
