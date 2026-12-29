@@ -583,7 +583,7 @@ pub fn refresh(e: &Entry, id: WidgetId) {
             layer.setCornerRadius(l.radius.map_or(16.0, f64::from));
             continuous(&layer);
             if let Some(p) = l.group {
-                use CACornerMask as M;
+                use objc2_quartz_core::CACornerMask as M;
                 let (top, bottom) = (M::LayerMinXMinYCorner | M::LayerMaxXMinYCorner, M::LayerMinXMaxYCorner | M::LayerMaxXMaxYCorner);
                 layer.setMaskedCorners(match p {
                     Place::First => top,

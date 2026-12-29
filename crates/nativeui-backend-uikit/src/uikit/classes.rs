@@ -128,15 +128,7 @@ define_class!(
         /// Avant iOS 18 ; ensuite, `shouldSelectTab` a déjà répondu.
         #[unsafe(method(tabBarController:shouldSelectViewController:))]
         fn should_select_controller(&self, c: &UITabBarController, v: &UIViewController) -> bool {
-            if objc2::available!(ios = 18.0) {
-                return true;
-            }
-            let at = c.viewControllers().and_then(|l| l.iter().position(|x| std::ptr::eq(&*x, v)));
-            let w = with(|b| b.window_parts(*self.ivars())).flatten();
-            match (at, w) {
-                (Some(i), Some(w)) => w.tab_at(i),
-                _ => true,
-            }
+            objc2::available!(ios = 18.0) || self.old_tab(c, v)
         }
     }
 
@@ -153,6 +145,15 @@ impl Delegate {
     pub fn new(mtm: MainThreadMarker, id: WidgetId) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(id);
         unsafe { msg_send![super(this), init] }
+    }
+
+    fn old_tab(&self, c: &UITabBarController, v: &UIViewController) -> bool {
+        let at = c.viewControllers().and_then(|l| l.iter().position(|x| std::ptr::eq(&*x, v)));
+        let w = with(|b| b.window_parts(*self.ivars())).flatten();
+        match (at, w) {
+            (Some(i), Some(w)) => w.tab_at(i),
+            _ => true,
+        }
     }
 
     /// Menu contextuel natif : appui long, ou clic droit d'une souris.
