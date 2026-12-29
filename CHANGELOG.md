@@ -17,6 +17,8 @@ Les règles de version sont dans
 ### Corrigé
 
 - Android : `on_click` d'un `Canvas` n'était jamais appelé au toucher.
+- `AdaptiveTabs` reste en bas sur un téléphone en paysage : la colonne y cachait
+  les dernières destinations.
 
 ### Ajouté
 
