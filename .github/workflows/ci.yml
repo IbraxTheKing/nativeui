@@ -142,6 +142,7 @@ jobs:
       - name: Tests
         run: cargo test --workspace --exclude nativeui-backend-gtk --exclude nativeui-backend-winui
       - name: Conformité (backend AppKit réel)
+        if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: cargo test -p nativeui-backend-appkit --test conformite -- --nocapture
         env:
