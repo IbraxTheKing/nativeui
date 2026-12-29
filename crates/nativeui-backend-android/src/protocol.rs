@@ -231,6 +231,8 @@ fn prop_value(p: &Prop) -> (Value, Option<Vec<u8>>) {
         Prop::PopupMenu { menu: m, x, y } => json!([menu(m), x, y]),
         Prop::WindowShortcuts(l) => l.iter().map(|(id, s)| json!([id, shortcut(s)])).collect(),
         Prop::StackTransition(t) => debug(t),
+        // Le geste Retour est celui du système (`BackRequested`).
+        Prop::SwipePages(p) => json!([p.back, p.forward]),
         Prop::Toast { text, tone } => json!([text, format!("{tone:?}")]),
         Prop::TreeItems(i) => i.iter().map(tree_item).collect(),
         Prop::SelectedItem(i) => json!(i),

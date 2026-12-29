@@ -19,6 +19,11 @@ use nativeui_platform::{ActionRole, Color, Menu, MenuEntry, NavItem, Shortcut, T
 
 type Emit = Rc<dyn Fn(UiEvent)>;
 
+/// Libellé des boutons de la fenêtre, dans la langue du système.
+fn label(french: &'static str, english: &'static str) -> &'static str {
+    if glib::language_names().first().is_some_and(|l| l.starts_with("fr")) { french } else { english }
+}
+
 struct Split {
     toggle: gtk::ToggleButton,
     empty: Cell<bool>,
@@ -74,7 +79,7 @@ impl GtkWindow {
         let window = adw::Window::new();
         window.set_content(Some(&toasts));
         let back = gtk::Button::from_icon_name("go-previous-symbolic");
-        back.set_tooltip_text(Some("Retour"));
+        back.set_tooltip_text(Some(label("Retour", "Back")));
         back.set_visible(false);
         let e = emit.clone();
         back.connect_clicked(move |_| e(UiEvent::BackRequested(id)));
@@ -271,9 +276,12 @@ impl GtkWindow {
         // Bouton de bascule (convention GNOME : début de la header bar du contenu).
         let toggle = gtk::ToggleButton::new();
         toggle.set_icon_name("sidebar-show-symbolic");
-        toggle.set_tooltip_text(Some("Afficher la barre latérale"));
+        toggle.set_tooltip_text(Some(label("Afficher la barre latérale", "Show Sidebar")));
         view.bind_property("show-sidebar", &toggle, "active").bidirectional().sync_create().build();
+        // Avant le bouton Retour : il ne bouge pas quand celui-ci paraît.
+        self.header.remove(&self.back);
         self.header.pack_start(&toggle);
+        self.header.pack_start(&self.back);
 
         // Le contenu existant passe à droite du séparateur.
         self.toasts.set_child(gtk::Widget::NONE);
@@ -491,7 +499,7 @@ impl GtkWindow {
         self.window.add_controller(ctl.clone());
         let button = gtk::MenuButton::new();
         button.set_icon_name("open-menu-symbolic");
-        button.set_tooltip_text(Some("Menu principal"));
+        button.set_tooltip_text(Some(label("Menu principal", "Main Menu")));
         button.set_primary(true);
         button.set_menu_model(Some(&root));
         self.header.pack_end(&button);
@@ -559,7 +567,7 @@ impl GtkWindow {
             bar.set_key_capture_widget(Some(&self.window));
             let toggle = gtk::ToggleButton::new();
             toggle.set_icon_name("system-search-symbolic");
-            toggle.set_tooltip_text(Some("Rechercher"));
+            toggle.set_tooltip_text(Some(label("Rechercher", "Search")));
             toggle.bind_property("active", &bar, "search-mode-enabled").bidirectional().sync_create().build();
             // La loupe reste au plus près des boutons de fenêtre.
             self.header.pack_end(&toggle);

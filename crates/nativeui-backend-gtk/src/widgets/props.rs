@@ -1,5 +1,6 @@
 //! Application des propriétés (`Prop`) aux widgets GTK, règles CSS dynamiques.
 
+use crate::pages::Pages;
 use crate::*;
 
 impl GtkBackend {
@@ -308,18 +309,14 @@ impl GtkBackend {
                 true
             }
             Prop::StackTransition(t) => {
-                if let Some(st) = w.downcast_ref::<gtk::Stack>() {
-                    st.set_transition_type(match t {
-                        StackTransition::Platform | StackTransition::Crossfade => gtk::StackTransitionType::Crossfade,
-                        StackTransition::None => gtk::StackTransitionType::None,
-                        StackTransition::SlideForward => gtk::StackTransitionType::SlideLeft,
-                        StackTransition::SlideBack => gtk::StackTransitionType::SlideRight,
-                        _ => gtk::StackTransitionType::Crossfade,
-                    });
-                    st.set_transition_duration(match t {
-                        StackTransition::SlideForward | StackTransition::SlideBack => 250,
-                        _ => 200,
-                    });
+                if let Some(st) = w.downcast_ref::<Pages>() {
+                    st.set_transition(*t);
+                }
+                true
+            }
+            Prop::SwipePages(p) => {
+                if let Some(st) = w.downcast_ref::<Pages>() {
+                    st.set_swipe(*p);
                 }
                 true
             }
@@ -521,8 +518,9 @@ impl GtkBackend {
                 }
             }
             Prop::CurrentPage(i) => {
-                if let (Some(s), Some(p)) = (w.downcast_ref::<gtk::Stack>(), e.pages.get(i)) {
-                    s.set_visible_child(p);
+                if let Some(s) = w.downcast_ref::<Pages>().cloned() {
+                    drop(entries);
+                    s.show(i);
                 }
             }
             Prop::Placeholder(t) => {

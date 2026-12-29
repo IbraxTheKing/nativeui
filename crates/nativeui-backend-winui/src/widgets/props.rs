@@ -2,6 +2,55 @@
 
 use super::*;
 
+/// Transition du prochain contenu d'une pile : `ContentThemeTransition`, dont
+/// Windows tient compte des réglages d'animation.
+pub(crate) fn set_transition(el: &UIElement, t: nativeui_platform::StackTransition) -> Result<()> {
+    use nativeui_platform::StackTransition as T;
+    let cc = el.cast::<IContentControl>()?;
+    let (h, v) = match t {
+        T::None => return cc.SetContentTransitions(None::<&TransitionCollection>),
+        T::Crossfade => (0.0, 0.0),
+        // Le glissement latéral de `SlideNavigationTransitionInfo`.
+        T::SlideForward => (120.0, 0.0),
+        T::SlideBack => (-120.0, 0.0),
+        _ => (0.0, 40.0),
+    };
+    let tr = ContentThemeTransition::new()?;
+    let ti = tr.cast::<IContentThemeTransition>()?;
+    ti.SetHorizontalOffset(h)?;
+    ti.SetVerticalOffset(v)?;
+    cc.SetContentTransitions(&xaml::transitions(&[tr.cast()?])?)
+}
+
+/// Une carte sur laquelle on peut cliquer réagit comme les autres contrôles
+/// Fluent : fond plus clair au survol, plus discret pendant l'appui, avec leur
+/// fondu de 83 ms. Une carte qui a sa propre couleur la garde.
+fn hook_card(id: WidgetId, el: &UIElement) -> Result<Vec<EventRevoker>> {
+    let transition = crate::extra::load_as::<BrushTransition>("BrushTransition", "Duration=\"0:0:0.083\"")?;
+    el.cast::<IBorder>()?.SetBackgroundTransition(&transition)?;
+    let paint = move |key: Option<&'static str>| {
+        crate::backend::with_entry(id, |e| {
+            if e.painted {
+                return;
+            }
+            let _ = match key.and_then(xaml::brush) {
+                Some(b) => e.element.cast::<IBorder>().and_then(|c| c.SetBackground(&b)),
+                None => Border::BackgroundProperty().and_then(|p| e.element.cast::<IDependencyObject>()?.ClearValue(&p)),
+            };
+        });
+    };
+    const HOVER: &str = "ControlFillColorSecondaryBrush";
+    const PRESSED: &str = "ControlFillColorTertiaryBrush";
+    let ui = xaml::ui(el)?;
+    Ok(vec![
+        ui.PointerEntered(move |_, _| paint(Some(HOVER)))?,
+        ui.PointerPressed(move |_, _| paint(Some(PRESSED)))?,
+        ui.PointerReleased(move |_, _| paint(Some(HOVER)))?,
+        ui.PointerExited(move |_, _| paint(None))?,
+        ui.PointerCanceled(move |_, _| paint(None))?,
+    ])
+}
+
 // ── Propriétés ──────────────────────────────────────────────────────────
 
 pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
@@ -57,27 +106,8 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             u.SetCenterPoint(windows_numerics::Vector3 { x: (w * e.origin.0) as f32, y: (h * e.origin.1) as f32, z: 0.0 })?;
             u.SetScale(windows_numerics::Vector3 { x: x as f32, y: y as f32, z: 1.0 })?;
         }
-        Prop::StackTransition(t) if e.kind == WidgetKind::Stack => {
-            let cc = el.cast::<IContentControl>()?;
-            let offsets = match t {
-                nativeui_platform::StackTransition::None => None,
-                nativeui_platform::StackTransition::Platform => Some((0.0, 40.0)),
-                nativeui_platform::StackTransition::Crossfade => Some((0.0, 0.0)),
-                nativeui_platform::StackTransition::SlideForward => Some((60.0, 0.0)),
-                nativeui_platform::StackTransition::SlideBack => Some((-60.0, 0.0)),
-                _ => Some((0.0, 40.0)),
-            };
-            match offsets {
-                Some((h, v)) => {
-                    let tr = ContentThemeTransition::new()?;
-                    let ti = tr.cast::<IContentThemeTransition>()?;
-                    ti.SetHorizontalOffset(h)?;
-                    ti.SetVerticalOffset(v)?;
-                    cc.SetContentTransitions(&xaml::transitions(&[tr.cast()?])?)?;
-                }
-                None => cc.SetContentTransitions(None::<&TransitionCollection>)?,
-            }
-        }
+        Prop::StackTransition(t) if e.kind == WidgetKind::Stack => set_transition(&el, t)?,
+        Prop::SwipePages(p) if e.kind == WidgetKind::Stack => crate::swipe::set_pages(id, p),
         Prop::ContextMenu(m) => {
             e.context = m;
             if !e.context_hooked && e.kind != WidgetKind::Canvas && e.kind != WidgetKind::ItemList {
@@ -104,6 +134,9 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 e.clickable = true;
                 let r = xaml::ui(&el)?.Tapped(move |_, _| emit(UiEvent::Clicked(id)))?;
                 e._revokers.push(r);
+                if e.kind == WidgetKind::Card {
+                    e._revokers.extend(hook_card(id, &el)?);
+                }
                 if let Ok(p) = el.cast::<IPanel>() {
                     if p.Background().is_err() {
                         p.SetBackground(&xaml::transparent()?)?;
@@ -131,6 +164,7 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             }
         }
         Prop::Background(c) => {
+            e.painted = c.is_some();
             let brush = c.map(xaml::solid).transpose()?;
             if let Ok(b) = el.cast::<IBorder>() {
                 match &brush {

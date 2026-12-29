@@ -56,6 +56,8 @@ mod extra;
 mod native;
 #[cfg(windows)]
 mod services;
+#[cfg(windows)]
+mod swipe;
 mod vector;
 #[cfg(windows)]
 mod system;

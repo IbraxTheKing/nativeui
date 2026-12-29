@@ -16,6 +16,10 @@ Les règles de version sont dans
 
 ### Corrigé
 
+- macOS : la molette et le pavé tactile au-dessus d'un `Canvas` vectoriel
+  (graphique, cadran) font défiler la page, comme sur les autres systèmes.
+- GNOME : les bulles d'aide des boutons de la fenêtre suivent la langue du
+  système.
 - Android : `on_click` d'un `Canvas` n'était jamais appelé au toucher.
 - Android : un `Canvas` prenait toute la place restante d'un dialogue ou d'une
   zone défilante courte, au lieu de sa taille minimale.
@@ -32,6 +36,17 @@ Les règles de version sont dans
 - iOS : classe native `cover` d'une image (remplit sa place sans s'étirer),
   `group-first|middle|last` d'une carte, coins à courbure continue, et teinte
   d'une carte en verre.
+- **Balayage à deux doigts sur le pavé tactile** pour revenir ou avancer d'une
+  page : `MainWindow::set_swipe_pages` et `swiped` (aussi sur
+  `StackedWidget`), capacité `SwipeNavigation`. La page suit les doigts sous
+  GNOME (`AdwSwipeTracker`) et macOS (`trackSwipeEvent`), une flèche sort du
+  bord sous Windows, comme dans Edge ; le geste s'annule en revenant sur ses
+  pas. Les boutons « précédent » et « suivant » d'une souris font de même
+  (GNOME, Windows).
+- Transitions entre pages propres à chaque système : la page de détail recouvre
+  la précédente (GNOME, macOS), glissement Fluent (Windows) ; repli animé de la
+  barre latérale sur macOS ; fond des cartes cliquables au survol et à l'appui
+  (Windows). Rien ne bouge si l'utilisateur a réduit les animations.
 - `WidgetExt::set_background` : la couleur du fond d'un widget, comme
   `set_foreground` pour le texte.
 - Android : les mouvements de Material 3. Une carte ou une ligne touchée

@@ -85,7 +85,8 @@ propriété qu'il ne sait pas appliquer à un type de widget, il appelle
 | `WidgetBounds` | ✅ | ✅ | ✅ |
 | `WindowCapture` | ✅ | ✅ | ✅ |
 | `CanvasIme` | ✅ | ◐ texte final seulement | ✅ |
-| `NativeAnimations` | ✅ | ✅ | ◐ changement de page instantané |
+| `NativeAnimations` | ✅ | ✅ | ✅ |
+| `SwipeNavigation` (pavé tactile) | ✅ | ✅ | ✅ |
 | `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText` | ✅ | ✅ | ✅ |
 | `ViewportEvents`, `IncrementalLists` | ✅ | ✅ | ✅ |
 | `Accessibility` | ✅ | ◐ rôle par `LocalizedControlType`, états des contrôles natifs seulement | ◐ `AccessibleHidden` sur la vue seule ; occupé/invalide non exposés |

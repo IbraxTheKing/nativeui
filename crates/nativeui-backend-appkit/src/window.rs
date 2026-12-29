@@ -16,7 +16,7 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSBackingStoreType, NSColor, NSLayoutConstraint, NSTableColumnResizingOptions,
+    NSAnimatablePropertyContainer, NSBackingStoreType, NSColor, NSLayoutConstraint, NSTableColumnResizingOptions,
     NSTableViewColumnAutoresizingStyle, NSScrollView, NSSplitViewController, NSSplitViewItem,
     NSTableColumn, NSTableView, NSTableViewStyle, NSToolbar, NSToolbarDisplayMode, NSView,
     NSViewController, NSWindow, NSWindowStyleMask, NSWindowToolbarStyle,
@@ -393,8 +393,13 @@ impl MacWindow {
 
     pub fn set_sidebar_visible(&self, v: bool) {
         if let Some(s) = &*self.split.borrow() {
-            s.sidebar_item.setCollapsed(!v);
             let _ = &s.vc;
+            // Repli animé d'AppKit, une fois la fenêtre à l'écran.
+            if self.window.isVisible() {
+                s.sidebar_item.animator().setCollapsed(!v);
+            } else {
+                s.sidebar_item.setCollapsed(!v);
+            }
         }
     }
 
@@ -419,7 +424,7 @@ impl MacWindow {
         if self.back.get() {
             entries.push(ToolbarEntry::Action(ToolbarAction {
                 id: BACK.into(),
-                title: "Retour".into(),
+                title: if crate::more::locale().starts_with("fr") { "Retour" } else { "Back" }.into(),
                 icon: Some(StandardIcon::Back),
                 role: ActionRole::Secondary,
                 enabled: true,

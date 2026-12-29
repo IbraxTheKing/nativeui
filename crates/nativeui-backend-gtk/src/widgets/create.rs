@@ -52,10 +52,9 @@ impl GtkBackend {
                 entry
             }
             WidgetKind::Stack => {
-                let s = gtk::Stack::new();
-                s.set_transition_type(gtk::StackTransitionType::Crossfade);
-                s.set_hhomogeneous(false);
-                s.set_vhomogeneous(false);
+                let s = crate::pages::Pages::new();
+                let emit = emit.clone();
+                s.connect_swiped(move |d| emit(UiEvent::PageSwiped(id, d)));
                 Entry::new(kind, s.upcast())
             }
             WidgetKind::Box(o) => {

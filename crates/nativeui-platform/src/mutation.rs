@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use crate::{CanvasFont, ContentButton, CursorShape, DrawOp, Shortcut, StackTransition, TreeItem};
+use crate::{CanvasFont, ContentButton, CursorShape, DrawOp, Shortcut, StackTransition, SwipePages, TreeItem};
 
 use crate::{
     Menu, TabItem, Align, ButtonStyle, Color, Margins, NativeMaterial, NavItem, Orientation, StandardIcon, TextStyle,
@@ -291,6 +291,10 @@ pub enum Prop {
     WindowShortcuts(Vec<(String, Shortcut)>),
     /// Transition du prochain changement de page.
     StackTransition(StackTransition),
+    /// Pages atteintes par le geste de navigation du pavé tactile sur un
+    /// [`WidgetKind::Stack`] (`UiEvent::PageSwiped`,
+    /// [`Capability::SwipeNavigation`](crate::Capability::SwipeNavigation)).
+    SwipePages(SwipePages),
     /// Message éphémère de la fenêtre (toast, bandeau).
     Toast { text: String, tone: Tone },
     TreeItems(Vec<TreeItem>),

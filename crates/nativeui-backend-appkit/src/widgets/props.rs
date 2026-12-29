@@ -1,5 +1,6 @@
 //! Application des propriétés (`Prop`) aux vues AppKit.
 
+use crate::pages::NuiPages;
 use crate::*;
 
 impl AppKitBackend {
@@ -70,8 +71,7 @@ impl AppKitBackend {
                     w.toast(&text, tone);
                 }
             }
-            Prop::StackTransition(_)
-            | Prop::Clickable(_)
+            Prop::Clickable(_)
             | Prop::Opacity(_)
             | Prop::Translation { .. }
             | Prop::Scale { .. }
@@ -195,13 +195,19 @@ impl AppKitBackend {
             }
             Prop::CurrentPage(i) => {
                 e.current_page = i;
-                let pages = e.children.clone();
-                drop(entries);
-                let entries = self.entries.borrow();
-                for (n, p) in pages.iter().enumerate() {
-                    if let Some(pe) = entries.get(p) {
-                        pe.view.setHidden(n != i);
-                    }
+                if let Some(p) = v.downcast_ref::<NuiPages>() {
+                    drop(entries);
+                    p.show(i);
+                }
+            }
+            Prop::StackTransition(t) => {
+                if let Some(p) = v.downcast_ref::<NuiPages>() {
+                    p.set_transition(t);
+                }
+            }
+            Prop::SwipePages(s) => {
+                if let Some(p) = v.downcast_ref::<NuiPages>() {
+                    p.set_swipe(s);
                 }
             }
             Prop::Placeholder(t) => {

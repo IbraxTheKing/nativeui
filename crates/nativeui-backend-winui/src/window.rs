@@ -365,6 +365,26 @@ impl WinWindow {
         Ok(())
     }
 
+    /// Grille qui porte le contenu de la fenêtre.
+    pub fn page_host(&self) -> &Grid {
+        &self.content_host
+    }
+
+    /// Élément passager par-dessus la page (geste de navigation).
+    pub fn add_page_overlay(&self, el: &UIElement) -> Result<()> {
+        Grid::SetRow(&el.cast::<FrameworkElement>()?, 1)?;
+        xaml::append(&self.page, el)
+    }
+
+    pub fn remove_page_overlay(&self, el: &UIElement) -> Result<()> {
+        let children = self.page.cast::<IPanel>()?.Children()?.cast::<windows_collections::IVector<UIElement>>()?;
+        let mut i = 0;
+        if children.IndexOf(el, &mut i)? {
+            children.RemoveAt(i)?;
+        }
+        Ok(())
+    }
+
     pub fn set_margins(&self, m: Margins) -> Result<()> {
         xaml::fe(&self.content_host)?.SetMargin(xaml::thickness(m))
     }

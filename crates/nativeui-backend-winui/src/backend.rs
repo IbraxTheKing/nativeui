@@ -67,6 +67,29 @@ pub(crate) fn with_entry<R>(id: WidgetId, f: impl FnOnce(&mut Entry) -> R) -> Op
     entries.get_mut(&id).map(f)
 }
 
+/// Fenêtre qui contient le widget.
+pub(crate) fn window_of(id: WidgetId) -> Option<Rc<WinWindow>> {
+    let b = current()?;
+    let entries = b.entries.try_borrow().ok()?;
+    let mut e = entries.get(&id)?;
+    while e.window.is_none() {
+        e = entries.get(&e.parent?)?;
+    }
+    e.window.clone()
+}
+
+/// Affiche la page `page` d'une pile, sans passer par la couche métier (geste
+/// de navigation).
+pub(crate) fn show_page(id: WidgetId, page: usize, t: nativeui_platform::StackTransition) -> windows_core::Result<()> {
+    let Some(b) = current() else { return Ok(()) };
+    if let Some(e) = b.entries.borrow_mut().get_mut(&id) {
+        widgets::set_transition(&e.element, t)?;
+        e.current_page = page;
+    }
+    let entries = b.entries.borrow();
+    widgets::relayout_from(&entries, Some(id))
+}
+
 /// Thème demandé par l'application.
 pub(crate) fn scheme() -> ColorScheme {
     current().map(|b| b.scheme.get()).unwrap_or(ColorScheme::System)
@@ -181,6 +204,7 @@ impl WinUiBackend {
             C::WindowCapture,
             C::WidgetBounds,
             C::NativeAnimations,
+            C::SwipeNavigation,
             C::AdaptiveSidebar,
             C::ContextMenus,
             C::FileDrop,
@@ -318,6 +342,7 @@ impl WinUiBackend {
                         crate::extra::hide(e)?;
                     }
                 }
+                crate::swipe::forget(id);
                 let removed = self.entries.borrow_mut().remove(&id);
                 if let Some(Entry {
                     window: Some(w), ..
