@@ -32,6 +32,8 @@ Les règles de version sont dans
   navigation flottante. Classes `medium` (bouton de 56 dp), `headline` (grand
   titre qui défile, repris par la barre du haut), `shape-tl|tr|bl|br` et
   `group-first|middle|last` (coins d'une boîte).
+- `MainWindow::set_actions` et `disable_search` : barre d'outils propre à
+  chaque écran.
 - Android : la classe native `fab` fait d'un `PushButton` un bouton flottant.
 
 ## 1.0.0-rc.1

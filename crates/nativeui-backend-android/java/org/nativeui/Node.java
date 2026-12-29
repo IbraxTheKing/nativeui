@@ -825,7 +825,7 @@ final class Node {
                 return ((Number) c).intValue() | 0xFF000000;
             }
             if (n.kind.equals("Card")) {
-                return theme.surface;
+                return Theme.expressive ? theme.container : theme.surface;
             }
         }
         return theme.background;
@@ -850,7 +850,7 @@ final class Node {
         }
         Object tint = props.get("Tint"), color = props.get("Background"), border = props.get("Border");
         Number fill = (Number) (color != null ? color : tint);
-        GradientDrawable d = new Shape(theme, fill != null ? fill.intValue() : kind.equals("Card") ? theme.surface : Color.TRANSPARENT, radii(), held());
+        GradientDrawable d = new Shape(theme, fill != null ? fill.intValue() : kind.equals("Card") ? Theme.expressive ? theme.container : theme.surface : Color.TRANSPARENT, radii(), held());
         // Carte « surélevée » : fond à peine teinté et ombre de niveau 1.
         view.setElevation(kind.equals("Card") && fill == null && border == null && !Theme.expressive ? theme.px(1) : 0);
         if (border instanceof JSONArray) {
