@@ -84,10 +84,6 @@ pub enum Capability {
     CanvasIme,
     /// Transitions et animations natives entre pages et éléments.
     NativeAnimations,
-    /// `Prop::SwipePages` : balayage à deux doigts sur le pavé tactile pour
-    /// revenir ou avancer d'une page. Sur mobile, le geste Retour est celui
-    /// du système (`UiEvent::BackRequested`).
-    SwipeNavigation,
     /// Barre latérale qui se replie d'elle-même selon la largeur.
     AdaptiveSidebar,
     /// Menus contextuels natifs.
@@ -127,6 +123,12 @@ pub enum Capability {
     /// Accès aux objets natifs (AppWindow, NSWindow, GtkWindow…) par une
     /// extension de plateforme.
     NativeHandles,
+
+    // ── Platform, ajoutées depuis (l'ordre des précédentes est figé) ──
+    /// `Prop::SwipePages` : balayage à deux doigts sur le pavé tactile pour
+    /// revenir ou avancer d'une page. Sur mobile, le geste Retour est celui
+    /// du système (`UiEvent::BackRequested`).
+    SwipeNavigation,
 }
 
 impl Capability {
@@ -150,7 +152,6 @@ impl Capability {
         Capability::WindowCapture,
         Capability::CanvasIme,
         Capability::NativeAnimations,
-        Capability::SwipeNavigation,
         Capability::AdaptiveSidebar,
         Capability::ContextMenus,
         Capability::FileDrop,
@@ -167,6 +168,7 @@ impl Capability {
         Capability::OrientationLock,
         Capability::Permissions,
         Capability::NativeHandles,
+        Capability::SwipeNavigation,
     ];
 
     /// Catégorie de la capacité.

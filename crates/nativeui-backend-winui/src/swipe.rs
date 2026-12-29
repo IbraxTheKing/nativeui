@@ -75,6 +75,9 @@ pub(crate) fn set_pages(id: WidgetId, el: &UIElement, pages: SwipePages) -> Resu
         let (Ok(s), Ok(a)) = (sender.ok(), args.ok()) else { return };
         let _ = s.cast::<UIElement>().and_then(|el| on_wheel(id, &el, a));
     });
+    std::mem::forget(ui.PointerWheelChanged(move |_, _| eprintln!("DBG plain wheel"))?);
+    std::mem::forget(ui.PointerMoved(move |_, _| eprintln!("DBG moved"))?);
+    eprintln!("DBG hook");
     ui.AddHandler(&UIElement::PointerWheelChangedEvent()?, &boxed(wheel)?, true)?;
     // Boutons « précédent » et « suivant » d'une souris.
     let released = PointerEventHandler::new(move |sender, args| {
@@ -123,6 +126,7 @@ fn on_wheel(id: WidgetId, el: &UIElement, a: &PointerRoutedEventArgs) -> Result<
     let p = properties(el, a)?;
     let delta = p.MouseWheelDelta()?;
     let horizontal = p.IsHorizontalMouseWheel()?;
+    eprintln!("DBG wheel {delta} h={horizontal}");
     let rtl = el.cast::<IFrameworkElement>()?.FlowDirection()? == FlowDirection::RightToLeft;
     enum Do {
         Nothing,
