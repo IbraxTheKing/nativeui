@@ -3,6 +3,21 @@
 Les règles de version sont dans
 [docs/architecture/stabilite-api.md](docs/architecture/stabilite-api.md).
 
+## Non publié
+
+### Modifié
+
+- **Android : Material 3.** Couleurs de l'utilisateur (Android 12 et plus
+  récent) réparties en rôles, sinon palette calculée depuis l'accent ; échelle
+  de texte ; boutons pleins, tonals, à contour et de texte de 40 dp ; champs à
+  contour ; interrupteurs, curseurs, listes, cartes et dialogues aux mesures de
+  Material ; messages brefs en « snackbar ». `AdaptiveTabs` devient une barre
+  de navigation de 80 dp. Toujours sans dépendance.
+
+### Ajouté
+
+- Android : la classe native `fab` fait d'un `PushButton` un bouton flottant.
+
 ## 1.0.0-rc.1
 
 Première version candidate. Avant elle, NativeUI était en 0.1.0 et se prenait

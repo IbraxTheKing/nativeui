@@ -14,12 +14,25 @@ import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.widget.TextView;
 
-/** Couleurs, tailles et fonds, dérivés du thème de l'appareil. */
+/**
+ * Rôles de couleur, échelle de texte et formes de Material 3.
+ *
+ * Android 12 et plus récent : couleurs de l'utilisateur (fond d'écran). Avant,
+ * ou si l'application a son accent : palette calculée depuis cette couleur.
+ */
 final class Theme {
     /** Contexte des vues : clair ou sombre selon le choix de l'application. */
     final Context context;
     final boolean dark;
-    final int accent, onAccent, background, surface, field, text, dim, outline, error, success, warning;
+    /** « primary », et le texte posé dessus. */
+    final int accent, onAccent;
+    final int primaryContainer, onPrimaryContainer, secondaryContainer, onSecondaryContainer;
+    /** « surface » ; cartes, barre du bas, dialogues, champs : de plus en plus marqués. */
+    final int background, surface, container, high, field;
+    /** « onSurface », « onSurfaceVariant » ; bords de contrôle, séparateurs. */
+    final int text, dim, outline, divider;
+    final int error, onError, errorContainer, onErrorContainer, success, warning;
+    final int inverse, onInverse, inversePrimary;
     final float density;
     final boolean reducedMotion, highContrast;
 
@@ -34,30 +47,52 @@ final class Theme {
         reducedMotion = android.provider.Settings.Global.getFloat(activity.getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1) == 0;
         highContrast = android.provider.Settings.Secure.getInt(activity.getContentResolver(), "high_text_contrast_enabled", 0) == 1;
         density = context.getResources().getDisplayMetrics().density;
-        accent = appAccent != null ? appAccent : systemAccent(context, dark);
-        onAccent = luminance(accent) > 0.45 ? 0xFF1B1B1F : Color.WHITE;
-        background = dark ? 0xFF121316 : 0xFFFBFBFD;
-        surface = dark ? 0xFF1F2024 : 0xFFF1F2F6;
-        field = dark ? 0xFF2A2B30 : 0xFFE7E8EE;
-        text = dark ? 0xFFE4E4E9 : 0xFF1B1B1F;
-        dim = dark ? 0xFFB4B5BD : 0xFF5C5E66;
-        outline = dark ? 0xFF3D3F46 : 0xFFD3D5DC;
+        Palette p, second, neutral, variant;
+        if (appAccent == null && Build.VERSION.SDK_INT >= 31) {
+            p = Palette.system(context, android.R.color.system_accent1_0);
+            second = Palette.system(context, android.R.color.system_accent2_0);
+            neutral = Palette.system(context, android.R.color.system_neutral1_0);
+            variant = Palette.system(context, android.R.color.system_neutral2_0);
+        } else {
+            int seed = appAccent != null ? appAccent : systemAccent(context);
+            // Une couleur grise reste grise ; les autres prennent l'intensité de Material.
+            double c0 = Palette.chroma(seed);
+            p = Palette.of(seed, Math.min(c0, 48), 0);
+            second = Palette.of(seed, Math.min(c0, 16), 0);
+            neutral = Palette.of(seed, Math.min(c0, 5), 0);
+            variant = Palette.of(seed, Math.min(c0, 8), 0);
+        }
+        accent = p.tone(dark ? 80 : 40);
+        onAccent = p.tone(dark ? 20 : 100);
+        primaryContainer = p.tone(dark ? 30 : 90);
+        onPrimaryContainer = p.tone(dark ? 90 : 10);
+        secondaryContainer = second.tone(dark ? 30 : 90);
+        onSecondaryContainer = second.tone(dark ? 90 : 10);
+        background = neutral.tone(dark ? 6 : 98);
+        surface = neutral.tone(dark ? 10 : 96);
+        container = neutral.tone(dark ? 12 : 94);
+        high = neutral.tone(dark ? 17 : 92);
+        field = neutral.tone(dark ? 22 : 90);
+        text = neutral.tone(dark ? 90 : 10);
+        dim = highContrast ? text : variant.tone(dark ? 80 : 30);
+        outline = highContrast ? text : variant.tone(dark ? 60 : 50);
+        divider = highContrast ? outline : variant.tone(dark ? 30 : 80);
+        inverse = neutral.tone(dark ? 90 : 20);
+        onInverse = neutral.tone(dark ? 20 : 95);
+        inversePrimary = p.tone(dark ? 40 : 80);
         error = dark ? 0xFFFFB4AB : 0xFFBA1A1A;
+        onError = dark ? 0xFF690005 : Color.WHITE;
+        errorContainer = dark ? 0xFF93000A : 0xFFFFDAD6;
+        onErrorContainer = dark ? 0xFFFFDAD6 : 0xFF410002;
         success = dark ? 0xFF7DDC8F : 0xFF146C2E;
         warning = dark ? 0xFFF5C26B : 0xFF8A5100;
     }
 
-    static int systemAccent(Context c, boolean dark) {
-        if (Build.VERSION.SDK_INT >= 31) {
-            return c.getColor(dark ? android.R.color.system_accent1_200 : android.R.color.system_accent1_600);
-        }
+    /** Avant Android 12 : l'accent du constructeur. */
+    private static int systemAccent(Context c) {
         TypedValue v = new TypedValue();
         c.getTheme().resolveAttribute(android.R.attr.colorAccent, v, true);
         return v.resourceId != 0 ? c.getColor(v.resourceId) : v.data;
-    }
-
-    static double luminance(int c) {
-        return (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255;
     }
 
     static int alpha(int c, int a) {
@@ -90,9 +125,20 @@ final class Theme {
         return d;
     }
 
+    /** Barre d'avancement : reste et partie faite, aux bouts arrondis. */
+    Drawable bar(double height) {
+        android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new Drawable[] {
+            shape(secondaryContainer, height / 2),
+            new android.graphics.drawable.ClipDrawable(shape(accent, height / 2), android.view.Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL),
+        });
+        l.setId(0, android.R.id.background);
+        l.setId(1, android.R.id.progress);
+        return l;
+    }
+
     /** Onde au toucher, limitée à la forme donnée. */
     Drawable ripple(Drawable shape, double radius) {
-        return new RippleDrawable(ColorStateList.valueOf(alpha(text, 40)), shape, shape(Color.WHITE, radius));
+        return new RippleDrawable(ColorStateList.valueOf(alpha(text, 26)), shape, shape(Color.WHITE, radius));
     }
 
     ColorStateList enabled(int color) {
@@ -105,24 +151,43 @@ final class Theme {
                 new int[][] {{-android.R.attr.state_enabled}, {android.R.attr.state_checked}, {}}, new int[] {alpha(off, 97), on, off});
     }
 
+    GradientDrawable outlined(int color, double radius, int stroke, double width) {
+        GradientDrawable d = shape(color, radius);
+        d.setStroke(px(width), stroke);
+        return d;
+    }
+
+    /** Fond d'un contrôle : 12 % du texte quand il est désactivé. */
+    ColorStateList filled(int color) {
+        return new ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {Color.alpha(color) == 0 ? color : alpha(text, 31), color});
+    }
+
+    /** Texte posé sur un contrôle : 38 % du texte quand il est désactivé. */
+    ColorStateList label(int color) {
+        return new ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {alpha(text, 97), color});
+    }
+
+    /** Échelle de texte de Material 3 : taille, interligne, approche. */
     static void style(TextView v, String style) {
-        float size;
+        float size, line, spacing = 0;
         Typeface face = Typeface.DEFAULT;
         Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
         String features = null;
         switch (style) {
-            case "LargeTitle": size = 32; break;
-            case "Title": size = 22; break;
-            case "Heading": size = 16; face = medium; break;
-            case "Strong": size = 14; face = medium; break;
-            case "Caption": size = 12; break;
-            case "Numeric": size = 24; features = "tnum"; break;
-            case "Monospace": size = 14; face = Typeface.MONOSPACE; break;
-            case "Display": size = 57; features = "tnum"; break;
-            default: size = 14; break;
+            case "Display": size = 57; line = 64; features = "tnum"; break;
+            case "LargeTitle": size = 32; line = 40; break;
+            case "Numeric": size = 24; line = 32; features = "tnum"; break;
+            case "Title": size = 22; line = 28; break;
+            case "Heading": size = 16; line = 24; spacing = 0.15f; face = medium; break;
+            case "Strong": size = 14; line = 20; spacing = 0.1f; face = medium; break;
+            case "Caption": size = 12; line = 16; spacing = 0.4f; break;
+            case "Monospace": size = 14; line = 20; face = Typeface.MONOSPACE; break;
+            default: size = 14; line = 20; spacing = 0.25f; break;
         }
         v.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         v.setTypeface(face);
+        v.setLetterSpacing(spacing / size);
+        v.setLineHeight(Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, line, v.getResources().getDisplayMetrics())));
         v.setFontFeatureSettings(features);
     }
 }

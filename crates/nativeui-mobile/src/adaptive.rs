@@ -29,7 +29,7 @@ struct TabButton {
 
 impl TabButton {
     fn new(title: &str, icon: StandardIcon) -> Self {
-        let root = VBoxLayout::with_spacing(2);
+        let root = VBoxLayout::with_spacing(4);
         root.set_padding(8);
         root.set_minimum_size(64, 48);
         root.set_accessible_role(AccessibleRole::Tab);
@@ -119,7 +119,10 @@ impl AdaptiveTabs {
         bar.set_homogeneous(true);
         bar.set_accessible_role(AccessibleRole::TabList);
         let bottom = VBoxLayout::with_spacing(0);
-        bottom.add_widget(&Separator::new());
+        // Material 3 détache la barre par sa couleur, pas par un trait.
+        if Context::current().capabilities().platform != Platform::Android {
+            bottom.add_widget(&Separator::new());
+        }
         bottom.add_widget(&bar);
 
         let rail = VBoxLayout::with_spacing(4);

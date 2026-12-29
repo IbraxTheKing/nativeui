@@ -23,7 +23,7 @@ final class NumberPane extends BoxPane implements Node.NodeView {
     NumberPane(Context c, Theme theme, Changed changed) {
         super(c, true);
         this.changed = changed;
-        setBackground(theme.shape(theme.field, 12));
+        setBackground(theme.outlined(android.graphics.Color.TRANSPARENT, 4, theme.outline, 1));
         field = new EditText(c, null, 0, 0);
         field.setFocusable(true);
         field.setFocusableInTouchMode(true);
@@ -59,7 +59,7 @@ final class NumberPane extends BoxPane implements Node.NodeView {
         b.setTextColor(theme.enabled(theme.accent));
         b.setGravity(Gravity.CENTER);
         b.setMinWidth(theme.px(48));
-        b.setMinHeight(theme.px(48));
+        b.setMinHeight(theme.px(56));
         b.setBackground(theme.ripple(null, 12));
         b.setOnClickListener(v -> to(value + direction * step));
         return b;

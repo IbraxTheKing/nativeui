@@ -18,10 +18,10 @@ final class DateButton extends Button implements Node.NodeView {
         Theme.style(this, "Body");
         setTextSize(16);
         setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        setMinHeight(theme.px(48));
-        setPadding(theme.px(14), 0, theme.px(14), 0);
-        setBackground(theme.ripple(theme.shape(theme.field, 12), 12));
-        setCompoundDrawablesRelative(IconDrawable.of(theme, "calendar", 20, theme.dim), null, null, null);
+        setMinHeight(theme.px(56));
+        setPadding(theme.px(16), 0, theme.px(16), 0);
+        setBackground(theme.ripple(theme.outlined(android.graphics.Color.TRANSPARENT, 4, theme.outline, 1), 4));
+        setCompoundDrawablesRelative(IconDrawable.of(theme, "calendar", 24, theme.dim), null, null, null);
         setCompoundDrawablePadding(theme.px(10));
         setText("—");
         setOnClickListener(v -> {

@@ -29,7 +29,7 @@ final class ListBox extends Rows implements Node.NodeView {
         r.title.setText(it.optString(0));
         Row.show(r.subtitle, it.isNull(1) ? null : it.optString(1));
         Row.show(r.badge, null);
-        r.icon(it.isNull(2) ? null : it.optString(2), it.isNull(4) ? theme.dim : it.optInt(4), compact ? 18 : 22);
+        r.icon(it.isNull(2) ? null : it.optString(2), it.isNull(4) ? theme.dim : it.optInt(4), compact ? 18 : 24);
         r.indent(it.optInt(3));
         r.selected(i == selected);
     }

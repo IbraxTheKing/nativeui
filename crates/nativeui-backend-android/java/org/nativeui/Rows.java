@@ -34,9 +34,10 @@ abstract class Rows extends ListView {
         @Override
         public View getView(int i, View old, ViewGroup parent) {
             Row r = old instanceof Row ? (Row) old : new Row(getContext(), theme);
-            r.setMinimumHeight(theme.px(compact ? 36 : 56));
-            r.setPadding(theme.px(16), theme.px(compact ? 2 : 6), theme.px(16), theme.px(compact ? 2 : 6));
+            r.setPadding(theme.px(16), theme.px(compact ? 2 : 8), theme.px(24), theme.px(compact ? 2 : 8));
             bind(i, r);
+            // Liste de Material : 56 dp sur une ligne, 72 sur deux.
+            r.setMinimumHeight(theme.px(compact ? 36 : r.subtitle.getVisibility() == VISIBLE ? 72 : 56));
             return r;
         }
     };
@@ -88,7 +89,7 @@ abstract class Rows extends ListView {
         Row(Context c, Theme theme) {
             super(c, true);
             this.theme = theme;
-            spacing = theme.px(12);
+            spacing = theme.px(16);
             chevron = new ImageView(c);
             chevron.setVisibility(GONE);
             icon = new ImageView(c);
@@ -126,7 +127,7 @@ abstract class Rows extends ListView {
         }
 
         void selected(boolean on) {
-            setBackground(theme.ripple(theme.shape(on ? Theme.alpha(theme.accent, 45) : 0, 0), 0));
+            setBackground(theme.ripple(theme.shape(on ? theme.secondaryContainer : 0, 0), 0));
             setActivated(on);
         }
 

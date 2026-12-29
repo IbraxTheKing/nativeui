@@ -25,7 +25,8 @@ application Rust ── nativeui ── nativeui-core
 La partie Java existe parce qu'Android l'impose : une vue personnalisée, une
 activité ou une connexion au clavier (`InputConnection`) sont des
 **sous-classes**, que JNI ne sait pas créer. Elle n'utilise ni AndroidX ni
-Material Components : aucune dépendance.
+Material Components : aucune dépendance. Les règles de **Material 3** (rôles de
+couleur, texte, formes, mesures) sont dans `Theme.java` et `Palette.java`.
 
 ## Boucle et cycle de vie
 
