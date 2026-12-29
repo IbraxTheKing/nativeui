@@ -33,6 +33,11 @@ mod essai {
         fn GetWindowRect(hwnd: isize, rect: *mut [i32; 4]) -> i32;
         fn FindWindowW(class: *const u16, title: *const u16) -> isize;
         fn SetForegroundWindow(hwnd: isize) -> i32;
+        fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+        fn WindowFromPoint(point: [i32; 2]) -> isize;
+        fn GetAncestor(hwnd: isize, flags: u32) -> isize;
+        fn GetClassNameW(hwnd: isize, text: *mut u16, max: i32) -> i32;
+        fn GetCursorPos(point: *mut [i32; 2]) -> i32;
     }
 
     const HWHEEL: u32 = 0x1000;
@@ -103,11 +108,28 @@ mod essai {
                 if w == 0 {
                     w = GetForegroundWindow();
                 }
+                // Au-dessus de tout (HWND_TOPMOST, sans changer de place).
+                SetWindowPos(w, -1, 0, 0, 0, 0, 0x0001 | 0x0002);
                 SetForegroundWindow(w);
                 assert_ne!(GetWindowRect(w, &mut r), 0, "fenêtre introuvable");
                 SetCursorPos((r[0] + r[2]) / 2, (r[1] + r[3]) / 2);
             }
             println!("fenêtre : {r:?}");
+            // SAFETY : tampons à nous.
+            unsafe {
+                let mut at = [0i32; 2];
+                GetCursorPos(&mut at);
+                let under = WindowFromPoint(at);
+                for h in [under, GetAncestor(under, 2), GetForegroundWindow()] {
+                    let mut c = [0u16; 64];
+                    let n = GetClassNameW(h, c.as_mut_ptr(), 64);
+                    println!("curseur {at:?}, fenêtre {h:#x} {}", String::from_utf16_lossy(&c[..n.max(0) as usize]));
+                }
+            }
+            // Un vrai déplacement, relatif : le pointeur entre dans la page.
+            let i = Input { kind: 0, _pad: 0, dx: 7, dy: 7, data: 0, flags: 1, time: 0, _pad2: 0, extra: 0 };
+            // SAFETY : voir `send`.
+            println!("déplacement : {}", unsafe { SendInput(1, &i, std::mem::size_of::<Input>() as i32) });
             assert_eq!(shown(b), [false, true, false]);
         })));
         // Trop court : rien.
