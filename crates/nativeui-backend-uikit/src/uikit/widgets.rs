@@ -44,6 +44,9 @@ pub struct Look {
     pub range: Option<(f64, f64, f64)>,
     /// Classe `edge-to-edge` : défile sous les barres de la fenêtre.
     pub edge: bool,
+    /// Classe `bleed-top`, avec `edge-to-edge` : le contenu commence tout en
+    /// haut de l'écran (photo d'en-tête).
+    pub bleed: bool,
     /// Classe `cover` : l'image remplit sa place et déborde, sans étirer.
     pub cover: bool,
     /// Classes `group-*` : place d'une carte dans une liste groupée.
@@ -62,6 +65,7 @@ impl Look {
     pub fn class(&mut self, c: &str) {
         match c {
             "edge-to-edge" => self.edge = true,
+            "bleed-top" => self.bleed = true,
             "cover" => self.cover = true,
             "group-first" => self.group = Some(Place::First),
             "group-middle" => self.group = Some(Place::Middle),

@@ -61,7 +61,8 @@ iOS 18, `UITabBarItem` avant). La page est **une** vue : elle passe d'un onglet 
 l'autre, et `StackedWidget` garde l'état de chaque destination. La fenêtre a
 alors la classe native `tabs` : le contenu occupe tout l'écran, les cartes sont
 blanches sur fond groupé, et une `ScrollArea` de classe `edge-to-edge` reçoit
-comme marge ce que la barre du haut et les onglets recouvrent d'elle.
+comme marge ce que la barre du haut et les onglets recouvrent d'elle (`bleed-top` en plus :
+le contenu commence tout en haut de l'écran, pour une photo d'en-tête).
 
 Le verre demande iOS 26 **et** un programme lié avec le SDK d'iOS 26 (Xcode 26) ;
 sinon, le flou du système.

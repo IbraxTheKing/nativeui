@@ -275,7 +275,11 @@ impl UiKitBackend {
                     put(e, &p);
                     if let (Some(w), true) = (window, e.look.edge) {
                         if let Some(s) = e.view.downcast_ref::<UIScrollView>() {
-                            under_bars(s, &w.root(), w.insets());
+                            let mut safe = w.insets();
+                            if e.look.bleed {
+                                safe.top = 0.0;
+                            }
+                            under_bars(s, &w.root(), safe);
                             followed.get_or_insert_with(|| s.retain());
                         }
                     }
