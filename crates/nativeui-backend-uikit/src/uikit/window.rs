@@ -224,13 +224,14 @@ impl Window {
                     t.setBadgeValue(item.badge.as_deref().map(ns).as_deref());
                     tabs.push(t);
                 }
-                if let Some(s) = &search {
+                if search.is_some() {
                     let host = blank();
                     let give = RcBlock::new(move |_: NonNull<UITab>| given(&host));
+                    // Titre et loupe du système : seule la loupe s'affiche, à
+                    // part des destinations.
                     // SAFETY : idem.
-                    let t = unsafe {
-                        UISearchTab::initWithTitle_image_identifier_viewControllerProvider(UISearchTab::alloc(mtm), &ns(&s.title), symbol("magnifyingglass").as_deref(), &ns(&s.id), Some(&give))
-                    };
+                    let t = unsafe { UISearchTab::initWithViewControllerProvider(UISearchTab::alloc(mtm), Some(&give)) };
+                    t.setPreferredPlacement(UITabPlacement::Pinned);
                     tabs.push(Retained::into_super(t));
                 }
                 controller.setTabs(&NSArray::from_retained_slice(&tabs));
@@ -250,6 +251,8 @@ impl Window {
             controller.setDelegate(Some(ProtocolObject::from_ref(&*self.delegate)));
             let old = self.tab_bar.replace(Some(TabBar { controller: controller.clone(), hosts, tabs, built: wanted }));
             self.window.setRootViewController(Some(&controller));
+            // Un iPad ne surligne le bon onglet qu'une fois sa barre construite.
+            self.window.layoutIfNeeded();
             drop(old);
         }
         self.select_tab(&selected);
@@ -295,6 +298,13 @@ impl Window {
         }
         emit(UiEvent::NavigationSelected(self.id, id.into()));
         found.is_some()
+    }
+
+    pub fn search_tapped(&self) {
+        let id = self.data.borrow().search_tab.as_ref().map(|s| s.id.clone());
+        if let Some(id) = id {
+            emit(UiEvent::NavigationSelected(self.id, id));
+        }
     }
 
     /// Comme [`tab_tapped`](Self::tab_tapped), par le rang (avant iOS 18).

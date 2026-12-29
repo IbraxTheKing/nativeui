@@ -122,7 +122,13 @@ define_class!(
         #[unsafe(method(tabBarController:shouldSelectTab:))]
         fn should_select_tab(&self, _c: &UITabBarController, tab: &UITab) -> bool {
             let w = with(|b| b.window_parts(*self.ivars())).flatten();
-            w.is_none_or(|w| w.tab_tapped(&tab.identifier().to_string()))
+            w.is_none_or(|w| {
+                if tab.downcast_ref::<UISearchTab>().is_some() {
+                    w.search_tapped();
+                    return false;
+                }
+                w.tab_tapped(&tab.identifier().to_string())
+            })
         }
 
         /// Avant iOS 18 ; ensuite, `shouldSelectTab` a déjà répondu.
