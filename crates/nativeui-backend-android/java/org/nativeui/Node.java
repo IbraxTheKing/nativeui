@@ -1335,6 +1335,9 @@ final class Node {
             if (n.kind.equals("Icon")) {
                 String name = n.str("Icon", null);
                 ((ImageView) n.view).setImageDrawable(name == null ? null : IconDrawable.of(theme, name, 24, color));
+                // La pastille d'une destination ordinaire, posée avant que le parent soit connu.
+                n.view.setBackground(null);
+                n.view.setPadding(0, 0, 0, 0);
             } else if (n.view instanceof TextView) {
                 TextView t = (TextView) n.view;
                 Theme.style(t, "Strong");
