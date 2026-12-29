@@ -52,7 +52,7 @@ pub use dialog::{ButtonRole, Dialog, DialogButton, DialogInput, DialogKind, Dial
 pub use event::{LifecycleEvent, UiEvent, APP};
 pub use icon::{StandardIcon, ICON_FONT, ICON_FONT_FAMILY};
 pub use look::{app_fonts, font_family_name, icon_set, look, set_look, IconSet, Look};
-pub use interaction::{Appearance, ContentButton, Easing, FileFilter, StackTransition, TreeItem};
+pub use interaction::{Appearance, ContentButton, Easing, FileFilter, StackTransition, SwipeDirection, SwipePages, TreeItem};
 pub use material::{GlassStyle, NativeMaterial, VibrancyKind};
 pub use menu::{Key, Menu, MenuEntry, MenuItem, Shortcut, TabItem};
 pub use mutation::{ImageData, ListItem, Mutation, Prop, SplitPane, TextSpan, WidgetKind};

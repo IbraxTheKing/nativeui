@@ -24,6 +24,7 @@ mod layouts;
 mod menus;
 mod more;
 mod native;
+mod pages;
 mod platform;
 mod rich;
 mod util;

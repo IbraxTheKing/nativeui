@@ -153,6 +153,12 @@ define_class!(
 
         #[unsafe(method(scrollWheel:))]
         fn scroll_wheel(&self, event: &NSEvent) {
+            // Un dessin vectoriel (graphique, cadran) ne défile pas : c'est la
+            // page qui le contient, ou le geste de navigation.
+            if self.ivars().ops.borrow().iter().any(|op| matches!(op, DrawOp::Path { .. } | DrawOp::TextAt { .. } | DrawOp::PushClip(_) | DrawOp::PopClip)) {
+                let _: () = unsafe { msg_send![super(self), scrollWheel: event] };
+                return;
+            }
             let (mut dx, mut dy) = (event.scrollingDeltaX(), event.scrollingDeltaY());
             if !event.hasPreciseScrollingDeltas() {
                 // Molette à crans : 3 lignes par cran.

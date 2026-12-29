@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use nativeui_core::{Material, Property, Signal};
 use nativeui_platform::{
-    ActionRole, Margins, NavItem, Prop, Shortcut, StackTransition, StandardIcon, Tone, ToolbarAction, UiEvent, WidgetId,
+    ActionRole, Margins, NavItem, Prop, Shortcut, StackTransition, StandardIcon, SwipeDirection, SwipePages, Tone, ToolbarAction, UiEvent, WidgetId,
     WidgetKind,
 };
 
@@ -135,6 +135,7 @@ pub struct MainWindow {
     search_changed: Signal<String>,
     files_dropped: Signal<Vec<std::path::PathBuf>>,
     back_requested: Signal<()>,
+    swiped: Signal<SwipeDirection>,
     action_triggered: Signal<String>,
 }
 
@@ -156,6 +157,7 @@ impl MainWindow {
             search_changed: Signal::new(),
             files_dropped: Signal::new(),
             back_requested: Signal::new(),
+            swiped: Signal::new(),
             action_triggered: Signal::new(),
         };
         // Le gestionnaire ne garde qu'une copie « faible » de l'état utile.
@@ -309,9 +311,7 @@ impl MainWindow {
         let first = {
             let mut s = self.state.borrow_mut();
             if s.stack.is_none() {
-                let stack = StackedWidget::new();
-                ctx().append(self.id, stack.widget_id());
-                s.stack = Some(stack);
+                s.stack = Some(self.new_stack());
             }
             s.stack.as_ref().unwrap().add_widget(page);
             s.pages.push(item.id.clone());
@@ -381,9 +381,7 @@ impl MainWindow {
     pub fn add_hidden_page(&self, id: &str, title: &str, page: &impl Widget) {
         let mut s = self.state.borrow_mut();
         if s.stack.is_none() {
-            let stack = StackedWidget::new();
-            ctx().append(self.id, stack.widget_id());
-            s.stack = Some(stack);
+            s.stack = Some(self.new_stack());
         }
         s.stack.as_ref().unwrap().add_widget(page);
         s.pages.push(id.to_string());
@@ -416,6 +414,35 @@ impl MainWindow {
         if let Some(stack) = self.state.borrow().stack.clone() {
             ctx().set(stack.widget_id(), Prop::StackTransition(t));
         }
+    }
+
+    /// La pile des pages, posée dans la fenêtre.
+    fn new_stack(&self) -> StackedWidget {
+        let stack = StackedWidget::new();
+        ctx().append(self.id, stack.widget_id());
+        let swiped = self.swiped.clone();
+        stack.swiped().connect(move |d| swiped.emit(d));
+        stack
+    }
+
+    /// Pages atteintes par un balayage à deux doigts sur le pavé tactile, à
+    /// la manière du système : la page suit les doigts (GNOME, macOS), une
+    /// flèche apparaît au bord (Windows). `None` : rien de ce côté. À
+    /// redonner à chaque changement de l'historique ; [`MainWindow::swiped`]
+    /// signale un geste mené à son terme.
+    pub fn set_swipe_pages(&self, back: Option<&str>, forward: Option<&str>) {
+        let s = self.state.borrow();
+        let index = |p: Option<&str>| p.and_then(|p| s.pages.iter().position(|x| x == p));
+        if let Some(stack) = &s.stack {
+            stack.set_swipe_pages(SwipePages { back: index(back), forward: index(forward) });
+        }
+    }
+
+    /// Un geste a mené à la page précédente ou suivante, déjà affichée :
+    /// l'application met à jour son historique et appelle
+    /// [`MainWindow::set_current_page`], sans transition.
+    pub fn swiped(&self) -> &Signal<SwipeDirection> {
+        &self.swiped
     }
 
     /// Bouton « Retour » natif de la fenêtre.
@@ -630,12 +657,28 @@ impl Default for MainWindow {
 pub struct StackedWidget {
     id: WidgetId,
     current: Rc<Cell<usize>>,
+    swipe: Rc<Cell<SwipePages>>,
+    swiped: Signal<SwipeDirection>,
 }
 
 impl StackedWidget {
     /// Pile vide.
     pub fn new() -> Self {
-        Self { id: ctx().create(WidgetKind::Stack), current: Rc::new(Cell::new(0)) }
+        let c = ctx();
+        let w = Self { id: c.create(WidgetKind::Stack), current: Rc::default(), swipe: Rc::default(), swiped: Signal::new() };
+        let (current, swipe, swiped) = (w.current.clone(), w.swipe.clone(), w.swiped.clone());
+        c.on_event(
+            w.id,
+            Rc::new(move |e| {
+                if let UiEvent::PageSwiped(_, d) = e {
+                    if let Some(i) = swipe.get().target(*d) {
+                        current.set(i);
+                        swiped.emit(d);
+                    }
+                }
+            }),
+        );
+        w
     }
 
     /// Ajoute une page ; renvoie son index.
@@ -654,6 +697,18 @@ impl StackedWidget {
     /// Index de la page affichée.
     pub fn current_index(&self) -> usize {
         self.current.get()
+    }
+
+    /// Pages atteintes par un balayage à deux doigts sur le pavé tactile
+    /// (voir [`MainWindow::set_swipe_pages`]).
+    pub fn set_swipe_pages(&self, pages: SwipePages) {
+        self.swipe.set(pages);
+        ctx().set(self.id, Prop::SwipePages(pages));
+    }
+
+    /// Un geste a mené à la page précédente ou suivante, déjà affichée.
+    pub fn swiped(&self) -> &Signal<SwipeDirection> {
+        &self.swiped
     }
 
     /// Transition du prochain changement de page.

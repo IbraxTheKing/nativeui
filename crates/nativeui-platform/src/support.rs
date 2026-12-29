@@ -123,6 +123,12 @@ pub enum Capability {
     /// Accès aux objets natifs (AppWindow, NSWindow, GtkWindow…) par une
     /// extension de plateforme.
     NativeHandles,
+
+    // ── Platform, ajoutées depuis (l'ordre des précédentes est figé) ──
+    /// `Prop::SwipePages` : balayage à deux doigts sur le pavé tactile pour
+    /// revenir ou avancer d'une page. Sur mobile, le geste Retour est celui
+    /// du système (`UiEvent::BackRequested`).
+    SwipeNavigation,
 }
 
 impl Capability {
@@ -162,6 +168,7 @@ impl Capability {
         Capability::OrientationLock,
         Capability::Permissions,
         Capability::NativeHandles,
+        Capability::SwipeNavigation,
     ];
 
     /// Catégorie de la capacité.

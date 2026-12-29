@@ -59,6 +59,11 @@ fn with_quiet<R>(f: impl FnOnce() -> R) -> R {
 
 /// Charge un élément XAML (`<Tag attributs/>`), espace de noms ajouté.
 pub(crate) fn load(tag: &str, attrs: &str) -> Result<UIElement> {
+    load_as(tag, attrs)
+}
+
+/// Objet XAML qui n'est pas un élément (transition…).
+pub(crate) fn load_as<T: Interface>(tag: &str, attrs: &str) -> Result<T> {
     XamlReader::Load(&format!("<{tag} {NS} {attrs}/>"))?.cast()
 }
 

@@ -84,7 +84,7 @@ pub use nativeui_platform::{
 // Ajouts : dessin vectoriel, interactions, apparence.
 pub use nativeui_platform::{
     Appearance, ButtonRole, ContentButton, Drawing, Easing, FileFilter, FontWeight, ImageData, LineCap, LineJoin,
-    Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect, StackTransition, Stroke, TextAlign, TextBaseline,
+    Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect, StackTransition, Stroke, SwipeDirection, SwipePages, TextAlign, TextBaseline,
     TextSpan, TreeItem, WidgetId, APP,
 };
 #[doc(hidden)]

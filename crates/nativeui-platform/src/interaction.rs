@@ -86,19 +86,51 @@ pub struct Appearance {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[non_exhaustive]
 pub enum StackTransition {
-    /// Convention de la plateforme : Frame WinUI (la page monte et apparaît),
-    /// fondu GNOME, fondu AppKit.
+    /// Changement de section, selon la plateforme : Frame WinUI (la page
+    /// monte et apparaît), fondu GNOME, page immédiate sur macOS.
     #[default]
     Platform,
     /// Changement immédiat.
     None,
     /// Fondu enchaîné.
     Crossfade,
-    /// Glissement horizontal (navigation en profondeur : vers la droite pour
-    /// avancer, vers la gauche pour revenir).
+    /// Navigation en profondeur, selon la plateforme : la page entre par le
+    /// bord et recouvre la précédente (GNOME, macOS), court glissement
+    /// (WinUI).
     SlideForward,
     /// Glissement de retour.
     SlideBack,
+}
+
+/// Sens d'un geste de navigation (`UiEvent::PageSwiped`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SwipeDirection {
+    /// Vers la page précédente.
+    Back,
+    /// Vers la page dont on vient de revenir.
+    Forward,
+}
+
+/// Pages qu'un balayage à deux doigts sur le pavé tactile atteint
+/// ([`Prop::SwipePages`](crate::Prop)) : index dans la pile, `None` quand il
+/// n'y a rien de ce côté. L'index de la page affichée est permis (une page de
+/// détail qui en remplace une autre) : rien n'est alors montré dessous.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct SwipePages {
+    /// Page précédente.
+    pub back: Option<usize>,
+    /// Page suivante.
+    pub forward: Option<usize>,
+}
+
+impl SwipePages {
+    /// Page atteinte dans ce sens.
+    pub fn target(self, d: SwipeDirection) -> Option<usize> {
+        match d {
+            SwipeDirection::Back => self.back,
+            SwipeDirection::Forward => self.forward,
+        }
+    }
 }
 
 /// Courbe d'une animation.
