@@ -20,6 +20,7 @@ mod extra;
 mod layouts;
 mod menus;
 mod native;
+mod pages;
 mod platform;
 mod rich;
 mod more;
@@ -42,7 +43,7 @@ use gtk::{gdk, glib, graphene};
 
 use nativeui_platform::{
     Align, Appearance, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink,
-    FileDialog, Margins, Menu, Mutation, Orientation, OsVersion, Platform, Prop, Rect, SidebarCollapse, StackTransition, TextStyle,
+    FileDialog, Margins, Menu, Mutation, Orientation, OsVersion, Platform, Prop, Rect, SidebarCollapse, TextStyle,
     TimerToken, Tone, UiEvent, WidgetId, WidgetKind,
 };
 use nativeui_platform::{Capability as C, PlatformResult, Support, Validation};
@@ -64,8 +65,6 @@ struct Entry {
     kind: WidgetKind,
     widget: gtk::Widget,
     window: Option<Rc<GtkWindow>>,
-    /// Pages d'un `Stack`, dans l'ordre.
-    pages: Vec<gtk::Widget>,
     button: Option<ButtonParts>,
     /// Classe CSS courante par « catégorie » (style de texte, ton…).
     classes: HashMap<&'static str, Vec<&'static str>>,
@@ -123,7 +122,6 @@ impl Entry {
             kind,
             widget,
             window: None,
-            pages: Vec::new(),
             button: None,
             classes: HashMap::new(),
             grid_cell: (0, 0, 1, 1),

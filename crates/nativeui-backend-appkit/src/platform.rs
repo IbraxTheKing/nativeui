@@ -88,6 +88,8 @@ impl Backend for AppKitBackend {
             C::AdaptiveSidebar,
             C::ContextMenus,
             C::FileDrop,
+            C::NativeAnimations,
+            C::SwipeNavigation,
             C::RichText,
             C::ViewportEvents,
             C::IncrementalLists,
@@ -95,7 +97,6 @@ impl Backend for AppKitBackend {
             C::NativeHandles,
         ])
         .with(C::Accessibility, Support::partial("AccessibleHidden ne retire que la vue (pas son sous-arbre) ; états occupé et invalide non exposés"))
-        .with(C::NativeAnimations, Support::partial("changement de page instantané (choix volontaire)"))
     }
 
     fn set_event_sink(&self, sink: EventSink) {

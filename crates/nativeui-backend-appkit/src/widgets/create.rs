@@ -74,8 +74,7 @@ impl AppKitBackend {
                 e
             }
             WidgetKind::Stack => {
-                let v = NSView::new(mtm);
-                v.setTranslatesAutoresizingMaskIntoConstraints(false);
+                let v = Retained::into_super(crate::pages::NuiPages::new(mtm, id, emit.clone()));
                 let mut e = Entry::new(kind, v.clone());
                 e.host = Some(v);
                 e

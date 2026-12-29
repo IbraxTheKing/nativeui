@@ -44,6 +44,7 @@ impl Backend for GtkBackend {
             C::WindowCapture,
             C::CanvasIme,
             C::NativeAnimations,
+            C::SwipeNavigation,
             C::AdaptiveSidebar,
             C::ContextMenus,
             C::FileDrop,

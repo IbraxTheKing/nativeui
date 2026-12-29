@@ -1,6 +1,6 @@
 //! Événements remontés par un backend vers la couche métier.
 
-use crate::{Appearance, CanvasAppearance, CanvasMetrics, KeyEvent, PointerEvent, WidgetId};
+use crate::{Appearance, CanvasAppearance, CanvasMetrics, KeyEvent, PointerEvent, SwipeDirection, WidgetId};
 
 /// Événement remonté par un backend.
 #[derive(Clone, PartialEq, Debug)]
@@ -66,6 +66,10 @@ pub enum UiEvent {
     /// Taille d'un widget quelconque (fenêtre : `Resized`).
     SizeChanged { id: WidgetId, width: f64, height: f64 },
     BackRequested(WidgetId),
+    /// Geste de navigation mené à son terme sur une pile (`Prop::SwipePages`) :
+    /// la page visée est déjà affichée, transition comprise. La couche métier
+    /// met sa navigation à jour.
+    PageSwiped(WidgetId, SwipeDirection),
     /// Bouton d'un dialogue à contenu (`ContentButton::id`).
     DialogResponse(WidgetId, String),
     TreeSelected(WidgetId, Option<u64>),
@@ -158,6 +162,7 @@ impl UiEvent {
             | UiEvent::ValueChanged(id, _)
             | UiEvent::DateChanged(id, _)
             | UiEvent::BackRequested(id)
+            | UiEvent::PageSwiped(id, _)
             | UiEvent::DialogResponse(id, _)
             | UiEvent::TreeSelected(id, _)
             | UiEvent::TreeActivated(id, _) => *id,

@@ -49,6 +49,8 @@ jobs:
         run: cargo test --workspace --all-targets
       - name: Clippy (erreurs seulement)
         run: cargo clippy --workspace --all-targets -- -A warnings -D clippy::correctness
+      - name: Gestes et transitions (backend GTK réel)
+        run: xvfb-run -a dbus-run-session -- cargo test -p nativeui-backend-gtk --lib
       - name: Conformité (backend GTK réel)
         run: xvfb-run -a dbus-run-session -- cargo test -p nativeui-backend-gtk --test conformite -- --nocapture
         env:
@@ -115,6 +117,11 @@ jobs:
         env:
           NATIVEUI_CONFORMANCE: "1"
           NATIVEUI_CONFORMANCE_REPORT: ${{ runner.temp }}/conformite-winui.md
+      - name: Gestes (backend WinUI réel)
+        timeout-minutes: 5
+        run: cargo test -p nativeui-backend-winui --test gestes -- --nocapture
+        env:
+          NATIVEUI_CONFORMANCE: "1"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

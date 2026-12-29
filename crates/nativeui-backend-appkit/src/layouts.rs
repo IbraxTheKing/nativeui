@@ -1,6 +1,7 @@
 //! Arbre des vues et mise en page Auto Layout : insertion, retrait,
 //! destruction, remplissage.
 
+use super::pages::NuiPages;
 use super::*;
 
 impl AppKitBackend {
@@ -118,13 +119,8 @@ impl AppKitBackend {
                 }
             }
             WidgetKind::Stack => {
-                host.addSubview(&cview);
-                let c = pin_edges(&cview, &host);
-                let current = self.entries.borrow().get(&parent).map(|p| p.current_page).unwrap_or(0);
-                let n = self.entries.borrow().get(&parent).map(|p| p.children.iter().position(|x| *x == child).unwrap_or(0)).unwrap_or(0);
-                cview.setHidden(n != current);
-                if let Some(e) = self.entries.borrow_mut().get_mut(&child) {
-                    e.parent_constraints = c;
+                if let Some(p) = host.downcast_ref::<NuiPages>() {
+                    p.insert(index, &cview);
                 }
             }
             WidgetKind::ScrollArea => {
@@ -196,6 +192,8 @@ impl AppKitBackend {
             w.set_content(None);
         } else if let Some(tv) = ptabs {
             workbench::remove_tab(self.mtm, &tv, &v);
+        } else if let Some(p) = unsafe { v.superview() }.and_then(|s| s.downcast::<NuiPages>().ok()) {
+            p.remove(&v);
         } else if let Some(g) = unsafe { v.superview() }.and_then(|s| s.downcast::<NSGridView>().ok()) {
             if let Some(cell) = g.cellForView(&v) {
                 cell.setContentView(None);

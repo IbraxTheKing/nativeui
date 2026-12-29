@@ -47,3 +47,7 @@ harness = false
 [[test]]
 name = "saisie"
 harness = false
+
+[[test]]
+name = "pages"
+harness = false

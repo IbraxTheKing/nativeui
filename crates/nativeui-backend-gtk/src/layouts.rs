@@ -1,6 +1,7 @@
 //! Arbre des widgets : insertion, retrait et destruction (boîtes, grilles,
 //! piles, volets, onglets…).
 
+use super::pages::Pages;
 use super::*;
 
 impl GtkBackend {
@@ -80,13 +81,9 @@ impl GtkBackend {
             workbench::insert_split(&p.widget, &cw, index);
         } else if p.kind == WidgetKind::TabView {
             workbench::insert_tab(p.inner.as_ref(), &cw, index, &p.suppress);
-        } else if let Some(s) = p.widget.downcast_ref::<gtk::Stack>() {
-            s.add_child(&cw);
+        } else if let Some(s) = p.widget.downcast_ref::<Pages>().cloned() {
             drop(entries);
-            if let Some(p) = self.entries.borrow_mut().get_mut(&parent) {
-                let i = index.min(p.pages.len());
-                p.pages.insert(i, cw);
-            }
+            s.insert(index, &cw);
         } else if let Some(s) = p.widget.downcast_ref::<gtk::ScrolledWindow>() {
             s.set_child(Some(&cw));
         } else if let Some(g) = p.widget.downcast_ref::<gtk::Grid>() {
@@ -163,12 +160,9 @@ impl GtkBackend {
             workbench::remove_split(&p.widget, &c.widget);
         } else if p.kind == WidgetKind::TabView {
             workbench::remove_tab(p.inner.as_ref(), &c.widget, &p.suppress);
-        } else if let Some(s) = p.widget.downcast_ref::<gtk::Stack>() {
-            s.remove(&cw);
+        } else if let Some(s) = p.widget.downcast_ref::<Pages>().cloned() {
             drop(entries);
-            if let Some(p) = self.entries.borrow_mut().get_mut(&parent) {
-                p.pages.retain(|x| *x != cw);
-            }
+            s.remove(&cw);
         } else if let Some(s) = p.widget.downcast_ref::<gtk::ScrolledWindow>() {
             s.set_child(gtk::Widget::NONE);
         } else if let Some(g) = p.widget.downcast_ref::<gtk::Grid>() {

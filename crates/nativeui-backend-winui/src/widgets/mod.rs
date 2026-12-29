@@ -109,6 +109,8 @@ pub(crate) struct Entry {
     context_hooked: bool,
     pub(crate) button_menu: Option<nativeui_platform::Menu>,
     clickable: bool,
+    /// Fond choisi par l'application (`Prop::Background`).
+    painted: bool,
     /// Origine des mises à l'échelle (fraction de la taille).
     origin: (f64, f64),
     /// Texte riche : retour à la ligne et sélection (le `TextBlock` est
@@ -154,6 +156,7 @@ impl Entry {
             context_hooked: false,
             button_menu: None,
             clickable: false,
+            painted: false,
             origin: (0.5, 0.5),
             rich_wrap: true,
             rich_selectable: true,
