@@ -168,7 +168,8 @@ impl Capability {
     pub const fn tier(self) -> CapabilityTier {
         use Capability::*;
         match self {
-            Widgets | Windows | MessageDialogs | FileDialogs | ClipboardWrite | ClipboardRead | OpenUri | SystemAppearance | Timers | Canvas => CapabilityTier::Core,
+            Widgets | Windows | MessageDialogs | FileDialogs | ClipboardWrite | ClipboardRead
+            | OpenUri | SystemAppearance | Timers | Canvas => CapabilityTier::Core,
             NativeHandles => CapabilityTier::Native,
             _ => CapabilityTier::Platform,
         }
@@ -208,7 +209,9 @@ impl Support {
     }
     /// Construit [`Support::Unsupported`].
     pub fn unsupported(reason: impl Into<Cow<'static, str>>) -> Self {
-        Support::Unsupported { reason: reason.into() }
+        Support::Unsupported {
+            reason: reason.into(),
+        }
     }
     /// Construit [`Support::NativeOnly`].
     pub fn native_only(note: impl Into<Cow<'static, str>>) -> Self {
@@ -235,8 +238,17 @@ pub struct Unsupported {
 
 impl Unsupported {
     /// Demande `what`, qui dépend de la capacité `capability`.
-    pub fn new(platform: Platform, capability: Capability, what: impl Into<Cow<'static, str>>) -> Self {
-        Self { capability: Some(capability), what: what.into(), platform, reason: Cow::Borrowed("non implémenté par ce backend") }
+    pub fn new(
+        platform: Platform,
+        capability: Capability,
+        what: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            capability: Some(capability),
+            what: what.into(),
+            platform,
+            reason: Cow::Borrowed("non implémenté par ce backend"),
+        }
     }
     /// Précise la raison.
     pub fn with_reason(mut self, reason: impl Into<Cow<'static, str>>) -> Self {

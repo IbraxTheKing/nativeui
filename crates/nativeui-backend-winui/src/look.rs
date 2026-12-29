@@ -20,7 +20,9 @@ pub(crate) fn glyph(icon: StandardIcon) -> char {
 /// sous le dossier de l'exécutable (cas des applications livrées avec leurs
 /// polices), chemin absolu sinon.
 fn source(file: &Path, family: &str) -> String {
-    let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf));
     let uri = match exe_dir.as_deref().and_then(|d| file.strip_prefix(d).ok()) {
         Some(rel) => format!("ms-appx:///{}", rel.to_string_lossy().replace('\\', "/")),
         None => format!("file:///{}", file.to_string_lossy().replace('\\', "/")),
@@ -33,8 +35,12 @@ fn source(file: &Path, family: &str) -> String {
 fn icon_font_file() -> Option<PathBuf> {
     static FILE: OnceLock<Option<PathBuf>> = OnceLock::new();
     FILE.get_or_init(|| {
-        let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf));
-        let candidates = exe_dir.into_iter().chain([std::env::temp_dir().join("nativeui")]);
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(Path::to_path_buf));
+        let candidates = exe_dir
+            .into_iter()
+            .chain([std::env::temp_dir().join("nativeui")]);
         for dir in candidates {
             let path = dir.join("nativeui-icons.ttf");
             if std::fs::read(&path).ok().as_deref() == Some(ICON_FONT) {
@@ -52,20 +58,30 @@ fn icon_font_file() -> Option<PathBuf> {
 /// Familles de l'application, chacune avec sa source XAML.
 fn app_fonts() -> &'static [(String, String)] {
     static FONTS: OnceLock<Vec<(String, String)>> = OnceLock::new();
-    FONTS.get_or_init(|| nativeui_platform::app_fonts().into_iter().map(|(f, p)| (f.clone(), source(&p, &f))).collect())
+    FONTS.get_or_init(|| {
+        nativeui_platform::app_fonts()
+            .into_iter()
+            .map(|(f, p)| (f.clone(), source(&p, &f)))
+            .collect()
+    })
 }
 
 /// Liste `FontFamily` pour une famille nommée : le fichier de l'application
 /// s'il en fournit une, puis `fallback`.
 pub(crate) fn family(name: &str, fallback: &str) -> String {
-    match app_fonts().iter().find(|(f, _)| f.eq_ignore_ascii_case(name)) {
+    match app_fonts()
+        .iter()
+        .find(|(f, _)| f.eq_ignore_ascii_case(name))
+    {
         Some((_, src)) => format!("{src}, {name}, {fallback}"),
         None => format!("{name}, {fallback}"),
     }
 }
 
 fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;")
+    s.replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
 }
 
 /// Dictionnaire de ressources qui remplace les polices des thèmes WinUI
@@ -76,16 +92,27 @@ pub(crate) fn dictionary() -> Option<String> {
     let mut entries = String::new();
     if look.icon_set == IconSet::Bundled {
         if let Some(file) = icon_font_file() {
-            let fam = format!("{}, Segoe Fluent Icons, Segoe MDL2 Assets", source(&file, ICON_FONT_FAMILY));
-            entries.push_str(&format!(r#"<FontFamily x:Key="SymbolThemeFontFamily">{}</FontFamily>"#, escape(&fam)));
+            let fam = format!(
+                "{}, Segoe Fluent Icons, Segoe MDL2 Assets",
+                source(&file, ICON_FONT_FAMILY)
+            );
+            entries.push_str(&format!(
+                r#"<FontFamily x:Key="SymbolThemeFontFamily">{}</FontFamily>"#,
+                escape(&fam)
+            ));
         }
     }
     if let Some((name, size)) = &look.ui_font {
         let fam = family(name, "Segoe UI Variable Text, Segoe UI");
-        entries.push_str(&format!(r#"<FontFamily x:Key="ContentControlThemeFontFamily">{}</FontFamily>"#, escape(&fam)));
+        entries.push_str(&format!(
+            r#"<FontFamily x:Key="ContentControlThemeFontFamily">{}</FontFamily>"#,
+            escape(&fam)
+        ));
         // Points -> pixels effectifs (96 ppp).
         let px = (*size as f64 * 96.0 / 72.0).round();
-        entries.push_str(&format!(r#"<x:Double x:Key="ControlContentThemeFontSize">{px}</x:Double>"#));
+        entries.push_str(&format!(
+            r#"<x:Double x:Key="ControlContentThemeFontSize">{px}</x:Double>"#
+        ));
     }
     if entries.is_empty() {
         return None;

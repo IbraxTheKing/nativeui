@@ -13,7 +13,11 @@ pub enum UiEvent {
     Toggled(WidgetId, bool),
     /// L'utilisateur demande la fermeture d'une fenêtre.
     CloseRequested(WidgetId),
-    Resized { window: WidgetId, width: i32, height: i32 },
+    Resized {
+        window: WidgetId,
+        width: i32,
+        height: i32,
+    },
     /// Sélection d'une entrée de la barre latérale (id de l'entrée).
     NavigationSelected(WidgetId, String),
     /// Barre latérale affichée (`true`) ou repliée (`false`) par l'utilisateur.
@@ -33,14 +37,27 @@ pub enum UiEvent {
     /// Clic droit (ou touche Menu, Maj+F10) sur une `ItemList` ou un
     /// `Canvas` : ligne visée (listes) et point en pixels logiques du widget.
     /// La couche métier répond par `Prop::PopupMenu`.
-    ContextMenuRequested { id: WidgetId, row: Option<usize>, x: f32, y: f32 },
+    ContextMenuRequested {
+        id: WidgetId,
+        row: Option<usize>,
+        x: f32,
+        y: f32,
+    },
     /// Fichiers ou dossiers du système déposés (glisser-déposer depuis
     /// l'Explorateur, le Finder, Fichiers) sur un widget qui accepte les
     /// dépôts (`Prop::AcceptDrops`) : ligne visée pour une `ItemList`.
-    FilesDropped { id: WidgetId, row: Option<usize>, paths: Vec<std::path::PathBuf> },
+    FilesDropped {
+        id: WidgetId,
+        row: Option<usize>,
+        paths: Vec<std::path::PathBuf>,
+    },
     /// Ligne `from` d'une `ItemList` glissée sur la ligne `to` (`None` : le
     /// vide sous les lignes). La couche métier décide (déplacer un fichier…).
-    RowDropped { id: WidgetId, from: usize, to: Option<usize> },
+    RowDropped {
+        id: WidgetId,
+        from: usize,
+        to: Option<usize>,
+    },
 
     // ── Canvas ──────────────────────────────────────────────
     /// Nouvelle taille du canvas, en pixels logiques.
@@ -64,22 +81,38 @@ pub enum UiEvent {
     ValueChanged(WidgetId, f64),
     DateChanged(WidgetId, Option<(i32, u32, u32)>),
     /// Taille d'un widget quelconque (fenêtre : `Resized`).
-    SizeChanged { id: WidgetId, width: f64, height: f64 },
+    SizeChanged {
+        id: WidgetId,
+        width: f64,
+        height: f64,
+    },
     BackRequested(WidgetId),
     /// Bouton d'un dialogue à contenu (`ContentButton::id`).
     DialogResponse(WidgetId, String),
     TreeSelected(WidgetId, Option<u64>),
     TreeActivated(WidgetId, u64),
     /// Élément glissé sous un autre (`None` : au premier niveau).
-    TreeMoved { id: WidgetId, item: u64, parent: Option<u64> },
-    TreeExpanded { id: WidgetId, item: u64, expanded: bool },
+    TreeMoved {
+        id: WidgetId,
+        item: u64,
+        parent: Option<u64>,
+    },
+    TreeExpanded {
+        id: WidgetId,
+        item: u64,
+        expanded: bool,
+    },
     /// Apparence du système (cible : [`crate::APP`]).
     Appearance(Appearance),
     /// Partie visible d'une `ScrollArea` (`Prop::ReportViewport`) : décalage
     /// depuis le haut du contenu et hauteur visible, en pixels logiques.
     /// Émis au défilement et au redimensionnement, seulement si l'une des
     /// deux valeurs change.
-    ViewportChanged { id: WidgetId, offset: f64, height: f64 },
+    ViewportChanged {
+        id: WidgetId,
+        offset: f64,
+        height: f64,
+    },
     /// Étape du cycle de vie de l'application ou d'une fenêtre (voir
     /// [`LifecycleEvent`] pour la cible et les garanties).
     Lifecycle(LifecycleEvent),
@@ -88,7 +121,10 @@ pub enum UiEvent {
     /// Taille, orientation, zones sûres ou clavier virtuel d'une fenêtre :
     /// à la première présentation, puis à chaque changement
     /// ([`Capability::ScreenMetrics`](crate::Capability::ScreenMetrics)).
-    ScreenChanged { window: WidgetId, metrics: crate::ScreenMetrics },
+    ScreenChanged {
+        window: WidgetId,
+        metrics: crate::ScreenMetrics,
+    },
     /// Contact sur un widget qui a demandé `Prop::ReportTouch`.
     Touch(WidgetId, crate::TouchEvent),
 }
@@ -161,11 +197,16 @@ impl UiEvent {
             | UiEvent::DialogResponse(id, _)
             | UiEvent::TreeSelected(id, _)
             | UiEvent::TreeActivated(id, _) => *id,
-            UiEvent::SizeChanged { id, .. } | UiEvent::ViewportChanged { id, .. } | UiEvent::TreeMoved { id, .. } | UiEvent::TreeExpanded { id, .. } => *id,
+            UiEvent::SizeChanged { id, .. }
+            | UiEvent::ViewportChanged { id, .. }
+            | UiEvent::TreeMoved { id, .. }
+            | UiEvent::TreeExpanded { id, .. } => *id,
             UiEvent::Appearance(_) => APP,
             UiEvent::Lifecycle(l) => l.target(),
             UiEvent::Resized { window, .. } | UiEvent::ScreenChanged { window, .. } => *window,
-            UiEvent::ContextMenuRequested { id, .. } | UiEvent::FilesDropped { id, .. } | UiEvent::RowDropped { id, .. } => *id,
+            UiEvent::ContextMenuRequested { id, .. }
+            | UiEvent::FilesDropped { id, .. }
+            | UiEvent::RowDropped { id, .. } => *id,
         }
     }
 }

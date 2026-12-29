@@ -106,12 +106,18 @@ impl GtkBackend {
                 button.connect_clicked(move |b| {
                     let menu = m.borrow().clone();
                     match menu {
-                        Some(menu) => system::popup_menu(b.upcast_ref(), id, e.clone(), &menu, -1.0, -1.0),
+                        Some(menu) => {
+                            system::popup_menu(b.upcast_ref(), id, e.clone(), &menu, -1.0, -1.0)
+                        }
                         None => e(UiEvent::Clicked(id)),
                     }
                 });
                 let mut entry = Entry::new(kind, button.upcast());
-                entry.button = Some(ButtonParts { image, label, content });
+                entry.button = Some(ButtonParts {
+                    image,
+                    label,
+                    content,
+                });
                 entry.menu = menu;
                 entry
             }
@@ -174,7 +180,7 @@ impl GtkBackend {
             }
             WidgetKind::ProgressBar => {
                 let p = gtk::ProgressBar::new();
-                
+
                 p.set_valign(gtk::Align::Center);
                 Entry::new(kind, p.upcast())
             }
@@ -183,14 +189,17 @@ impl GtkBackend {
                 i.set_pixel_size(16);
                 Entry::new(kind, i.upcast())
             }
-            WidgetKind::Separator => {
-                Entry::new(kind, gtk::Separator::new(gtk::Orientation::Horizontal).upcast())
-            }
-            WidgetKind::Spacer => Entry::new(kind, gtk::Box::new(gtk::Orientation::Horizontal, 0).upcast()),
+            WidgetKind::Separator => Entry::new(
+                kind,
+                gtk::Separator::new(gtk::Orientation::Horizontal).upcast(),
+            ),
+            WidgetKind::Spacer => Entry::new(
+                kind,
+                gtk::Box::new(gtk::Orientation::Horizontal, 0).upcast(),
+            ),
             _ => unreachable!("géré par extra::create"),
         };
         entry.widget.add_css_class(&format!("nui-w{}", id.0));
         self.entries.borrow_mut().insert(id, entry);
     }
-
 }

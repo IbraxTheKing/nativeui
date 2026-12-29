@@ -15,7 +15,9 @@ use std::rc::Rc;
 
 use nativeui_platform::Platform;
 
-use super::{Combinator, Compound, Condition, Decl, Rule, Selector, StyleError, StyleSheet, Token, VarDecl};
+use super::{
+    Combinator, Compound, Condition, Decl, Rule, Selector, StyleError, StyleSheet, Token, VarDecl,
+};
 
 // ── Analyse lexicale ─────────────────────────────────────────────────────
 
@@ -52,7 +54,12 @@ pub(crate) struct Lexeme {
 }
 
 fn err(line: u32, col: u32, message: impl Into<String>) -> StyleError {
-    StyleError { file: None, line, col, message: message.into() }
+    StyleError {
+        file: None,
+        line,
+        col,
+        message: message.into(),
+    }
 }
 
 fn is_ident_char(c: char) -> bool {
@@ -161,14 +168,21 @@ pub(crate) fn lex(src: &str) -> Result<Vec<Lexeme>, StyleError> {
                 '$' => Tok::Var(name),
                 _ => Tok::At(name),
             }
-        } else if c.is_ascii_digit() || (c == '.' || c == '-' || c == '+') && chars.get(i + 1).is_some_and(|d| d.is_ascii_digit() || *d == '.') {
+        } else if c.is_ascii_digit()
+            || (c == '.' || c == '-' || c == '+')
+                && chars
+                    .get(i + 1)
+                    .is_some_and(|d| d.is_ascii_digit() || *d == '.')
+        {
             let start = i;
             bump!();
             while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
                 bump!();
             }
             let num: String = chars[start..i].iter().collect();
-            let v: f64 = num.parse().map_err(|_| err(l0, c0, format!("nombre invalide « {num} »")))?;
+            let v: f64 = num
+                .parse()
+                .map_err(|_| err(l0, c0, format!("nombre invalide « {num} »")))?;
             let ustart = i;
             while i < chars.len() && (chars[i].is_alphabetic() || chars[i] == '%') {
                 bump!();
@@ -183,7 +197,12 @@ pub(crate) fn lex(src: &str) -> Result<Vec<Lexeme>, StyleError> {
         } else {
             return Err(err(l0, c0, format!("caractère inattendu « {c} »")));
         };
-        out.push(Lexeme { tok, line: l0, col: c0, space_before: space });
+        out.push(Lexeme {
+            tok,
+            line: l0,
+            col: c0,
+            space_before: space,
+        });
         space = false;
     }
     Ok(out)
@@ -200,7 +219,12 @@ struct Parser {
 
 pub(crate) fn parse(src: &str) -> Result<StyleSheet, StyleError> {
     let toks = lex(src)?;
-    let mut p = Parser { toks, pos: 0, order: 0, sheet: StyleSheet::default() };
+    let mut p = Parser {
+        toks,
+        pos: 0,
+        order: 0,
+        sheet: StyleSheet::default(),
+    };
     p.items(Rc::new(Vec::new()), false)?;
     Ok(p.sheet)
 }
@@ -208,7 +232,12 @@ pub(crate) fn parse(src: &str) -> Result<StyleSheet, StyleError> {
 /// Déclarations seules (attribut `style` d'une vue : `margin: 4; tone: dim`).
 pub(crate) fn parse_inline(src: &str) -> Result<Vec<Decl>, StyleError> {
     let toks = lex(src)?;
-    let mut p = Parser { toks, pos: 0, order: 0, sheet: StyleSheet::default() };
+    let mut p = Parser {
+        toks,
+        pos: 0,
+        order: 0,
+        sheet: StyleSheet::default(),
+    };
     let mut decls = Vec::new();
     while p.peek().is_some() {
         if p.eat(&Tok::Semi) {
@@ -229,7 +258,10 @@ impl Parser {
     }
 
     fn here(&self) -> (u32, u32) {
-        self.peek().or(self.toks.last()).map(|l| (l.line, l.col)).unwrap_or((1, 1))
+        self.peek()
+            .or(self.toks.last())
+            .map(|l| (l.line, l.col))
+            .unwrap_or((1, 1))
     }
 
     fn error(&self, message: impl Into<String>) -> StyleError {
@@ -268,15 +300,24 @@ impl Parser {
                 Some(Tok::Semi) => self.pos += 1,
                 Some(Tok::Var(_)) => {
                     let line = self.peek().unwrap().line;
-                    let Some(Tok::Var(name)) = self.peek_tok().cloned() else { unreachable!() };
+                    let Some(Tok::Var(name)) = self.peek_tok().cloned() else {
+                        unreachable!()
+                    };
                     self.pos += 1;
                     self.expect(&Tok::Colon, ":")?;
                     let value = self.value()?;
                     self.end_decl()?;
-                    self.sheet.vars.push(VarDecl { name, value, conds: conds.clone(), line });
+                    self.sheet.vars.push(VarDecl {
+                        name,
+                        value,
+                        conds: conds.clone(),
+                        line,
+                    });
                 }
                 Some(Tok::At(_)) => {
-                    let Some(Tok::At(name)) = self.peek_tok().cloned() else { unreachable!() };
+                    let Some(Tok::At(name)) = self.peek_tok().cloned() else {
+                        unreachable!()
+                    };
                     self.pos += 1;
                     let cond = self.condition(&name)?;
                     self.expect(&Tok::LBrace, "{")?;
@@ -307,7 +348,11 @@ impl Parser {
                         "macos" => Platform::MacOS,
                         "linux" | "gnome" => Platform::Linux,
                         "headless" => Platform::Headless,
-                        o => return Err(self.error(format!("plateforme inconnue « {o} » (windows, macos, linux)"))),
+                        o => {
+                            return Err(self.error(format!(
+                                "plateforme inconnue « {o} » (windows, macos, linux)"
+                            )))
+                        }
                     });
                 }
                 if list.is_empty() {
@@ -320,9 +365,15 @@ impl Parser {
                 [w] if w == "light" => Ok(Condition::Dark(false)),
                 _ => Err(self.error("@scheme attend dark ou light")),
             },
-            "high-contrast" => Ok(Condition::HighContrast(words.first().map(|w| w != "off").unwrap_or(true))),
-            "reduced-motion" => Ok(Condition::ReducedMotion(words.first().map(|w| w != "off").unwrap_or(true))),
-            o => Err(self.error(format!("bloc @{o} inconnu (@platform, @scheme, @high-contrast, @reduced-motion)"))),
+            "high-contrast" => Ok(Condition::HighContrast(
+                words.first().map(|w| w != "off").unwrap_or(true),
+            )),
+            "reduced-motion" => Ok(Condition::ReducedMotion(
+                words.first().map(|w| w != "off").unwrap_or(true),
+            )),
+            o => Err(self.error(format!(
+                "bloc @{o} inconnu (@platform, @scheme, @high-contrast, @reduced-motion)"
+            ))),
         }
     }
 
@@ -346,7 +397,13 @@ impl Parser {
             }
         }
         self.order += 1;
-        self.sheet.rules.push(Rule { selectors, decls, conds, order: self.order, line });
+        self.sheet.rules.push(Rule {
+            selectors,
+            decls,
+            conds,
+            order: self.order,
+            line,
+        });
         Ok(())
     }
 
@@ -384,11 +441,15 @@ impl Parser {
                 Tok::Dot => {
                     self.pos += 1;
                     match self.peek_tok().cloned() {
-                        Some(Tok::Ident(n)) if !self.peek().unwrap().space_before => c.classes.push(n),
+                        Some(Tok::Ident(n)) if !self.peek().unwrap().space_before => {
+                            c.classes.push(n)
+                        }
                         _ => return Err(self.error("nom de classe attendu après « . »")),
                     }
                 }
-                _ if first => return Err(self.error("sélecteur attendu (Type, #nom, .classe ou *)")),
+                _ if first => {
+                    return Err(self.error("sélecteur attendu (Type, #nom, .classe ou *)"))
+                }
                 _ => break,
             }
             self.pos += 1;
@@ -410,7 +471,12 @@ impl Parser {
             return Err(err(line, col, format!("valeur manquante pour « {name} »")));
         }
         self.end_decl()?;
-        Ok(Decl { name, value, line, col })
+        Ok(Decl {
+            name,
+            value,
+            line,
+            col,
+        })
     }
 
     fn end_decl(&mut self) -> Result<(), StyleError> {
@@ -437,10 +503,15 @@ impl Parser {
     }
 
     fn term(&mut self) -> Result<Token, StyleError> {
-        let l = self.peek().cloned().ok_or_else(|| self.error("valeur attendue"))?;
+        let l = self
+            .peek()
+            .cloned()
+            .ok_or_else(|| self.error("valeur attendue"))?;
         self.pos += 1;
         Ok(match l.tok {
-            Tok::Ident(n) if self.peek_tok() == Some(&Tok::LParen) && !self.peek().unwrap().space_before => {
+            Tok::Ident(n)
+                if self.peek_tok() == Some(&Tok::LParen) && !self.peek().unwrap().space_before =>
+            {
                 self.pos += 1;
                 let mut args = vec![Vec::new()];
                 loop {

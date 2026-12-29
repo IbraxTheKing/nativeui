@@ -51,7 +51,23 @@ pub struct RecordingBackend {
 impl RecordingBackend {
     /// Backend qui annonce ces capacités.
     pub fn new(caps: Capabilities) -> Rc<Self> {
-        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), soft_keyboard: Cell::new(None), orientation_lock: Cell::new(None), permissions: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
+        Rc::new(Self {
+            caps,
+            log: RefCell::new(Vec::new()),
+            sink: RefCell::new(None),
+            next_timer: Cell::new(1),
+            clipboard: RefCell::new(None),
+            dialogs: RefCell::new(Vec::new()),
+            file_dialogs: RefCell::new(Vec::new()),
+            trashed: RefCell::new(Vec::new()),
+            announcements: RefCell::new(Vec::new()),
+            opened_uris: RefCell::new(Vec::new()),
+            soft_keyboard: Cell::new(None),
+            orientation_lock: Cell::new(None),
+            permissions: RefCell::new(Vec::new()),
+            posted: Arc::new(QueueDispatcher::default()),
+            timers: RefCell::new(Vec::new()),
+        })
     }
 
     /// Simule une action utilisateur.
@@ -69,10 +85,16 @@ impl RecordingBackend {
 
     /// Répond au plus ancien dialogue ouvert. Renvoie `false` s'il n'y en a pas.
     pub fn answer_dialog(&self, button: Option<usize>, text: &str) -> bool {
-        let first = { let mut d = self.dialogs.borrow_mut(); (!d.is_empty()).then(|| d.remove(0)) };
+        let first = {
+            let mut d = self.dialogs.borrow_mut();
+            (!d.is_empty()).then(|| d.remove(0))
+        };
         match first {
             Some((_, done)) => {
-                done(DialogResponse { button, text: text.into() });
+                done(DialogResponse {
+                    button,
+                    text: text.into(),
+                });
                 true
             }
             None => false,
@@ -81,7 +103,10 @@ impl RecordingBackend {
 
     /// Répond au plus ancien sélecteur de fichiers.
     pub fn answer_file_dialog(&self, paths: Vec<PathBuf>) -> bool {
-        let first = { let mut d = self.file_dialogs.borrow_mut(); (!d.is_empty()).then(|| d.remove(0)) };
+        let first = {
+            let mut d = self.file_dialogs.borrow_mut();
+            (!d.is_empty()).then(|| d.remove(0))
+        };
         match first {
             Some((_, done)) => {
                 done(paths);
@@ -101,7 +126,8 @@ impl RecordingBackend {
     pub fn run_pending(&self) -> usize {
         let mut n = 0;
         loop {
-            let batch = std::mem::take(&mut *self.posted.0.lock().unwrap_or_else(|e| e.into_inner()));
+            let batch =
+                std::mem::take(&mut *self.posted.0.lock().unwrap_or_else(|e| e.into_inner()));
             if batch.is_empty() {
                 return n;
             }
@@ -125,7 +151,11 @@ impl RecordingBackend {
 
     /// Closures postées et pas encore exécutées.
     pub fn pending_posts(&self) -> usize {
-        self.posted.0.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.posted
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Fait tourner une fois chaque minuteur actif (ceux qui renvoient
@@ -185,29 +215,55 @@ impl Backend for RecordingBackend {
         *self.clipboard.borrow_mut() = Some(text.into());
         Ok(())
     }
-    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
+    fn request_clipboard_text(
+        &self,
+        callback: Box<dyn FnOnce(Option<String>)>,
+    ) -> PlatformResult<()> {
         let text = self.clipboard.borrow().clone();
         callback(text);
         Ok(())
     }
-    fn show_dialog(&self, _parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
+    fn show_dialog(
+        &self,
+        _parent: Option<WidgetId>,
+        dialog: Dialog,
+        done: Box<dyn FnOnce(DialogResponse)>,
+    ) -> PlatformResult<()> {
         self.dialogs.borrow_mut().push((dialog, done));
         Ok(())
     }
-    fn show_file_dialog(&self, _parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
+    fn show_file_dialog(
+        &self,
+        _parent: Option<WidgetId>,
+        dialog: FileDialog,
+        done: Box<dyn FnOnce(Vec<PathBuf>)>,
+    ) -> PlatformResult<()> {
         self.file_dialogs.borrow_mut().push((dialog, done));
         Ok(())
     }
-    fn announce(&self, source: Option<WidgetId>, text: &str, politeness: Politeness) -> PlatformResult<()> {
+    fn announce(
+        &self,
+        source: Option<WidgetId>,
+        text: &str,
+        politeness: Politeness,
+    ) -> PlatformResult<()> {
         if !self.caps.supports(Capability::AccessibilityAnnouncements) {
-            return Err(self.unsupported(Capability::AccessibilityAnnouncements, "Backend::announce"));
+            return Err(
+                self.unsupported(Capability::AccessibilityAnnouncements, "Backend::announce")
+            );
         }
-        self.announcements.borrow_mut().push((source, text.to_string(), politeness));
+        self.announcements
+            .borrow_mut()
+            .push((source, text.to_string(), politeness));
         Ok(())
     }
 
     fn move_to_trash(&self, path: &Path) -> PlatformResult<()> {
-        let r = if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
+        let r = if path.is_dir() {
+            std::fs::remove_dir_all(path)
+        } else {
+            std::fs::remove_file(path)
+        };
         r?;
         self.trashed.borrow_mut().push(path.to_path_buf());
         Ok(())
@@ -216,17 +272,24 @@ impl Backend for RecordingBackend {
         Ok(())
     }
     fn set_soft_keyboard(&self, window: WidgetId, visible: bool) -> PlatformResult<()> {
-        self.caps.require(Capability::SoftKeyboard, "Backend::set_soft_keyboard")?;
+        self.caps
+            .require(Capability::SoftKeyboard, "Backend::set_soft_keyboard")?;
         self.soft_keyboard.set(Some((window, visible)));
         Ok(())
     }
     fn set_orientation_lock(&self, window: WidgetId, lock: OrientationLock) -> PlatformResult<()> {
-        self.caps.require(Capability::OrientationLock, "Backend::set_orientation_lock")?;
+        self.caps
+            .require(Capability::OrientationLock, "Backend::set_orientation_lock")?;
         self.orientation_lock.set(Some((window, lock)));
         Ok(())
     }
-    fn request_permission(&self, permission: Permission, done: Box<dyn FnOnce(PermissionStatus)>) -> PlatformResult<()> {
-        self.caps.require(Capability::Permissions, "Backend::request_permission")?;
+    fn request_permission(
+        &self,
+        permission: Permission,
+        done: Box<dyn FnOnce(PermissionStatus)>,
+    ) -> PlatformResult<()> {
+        self.caps
+            .require(Capability::Permissions, "Backend::request_permission")?;
         self.permissions.borrow_mut().push((permission, done));
         Ok(())
     }
@@ -236,20 +299,45 @@ impl Backend for RecordingBackend {
 /// règle de résolution des matériaux).
 pub mod presets {
     use nativeui_platform::{
-        Capabilities, Capability as C, GlassStyle, NativeMaterial as N, OsVersion, Platform, SidebarCollapse, Support, Validation, VibrancyKind as V,
+        Capabilities, Capability as C, GlassStyle, NativeMaterial as N, OsVersion, Platform,
+        SidebarCollapse, Support, Validation, VibrancyKind as V,
     };
     use std::collections::BTreeMap;
 
     /// Fonctionnalités que [`RecordingBackend`](super::RecordingBackend) simule.
     pub fn headless_features() -> BTreeMap<C, Support> {
-        [C::Widgets, C::Windows, C::OpenUri, C::SystemAppearance, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents, C::IncrementalLists, C::Accessibility, C::AccessibilityAnnouncements]
-            .into_iter()
-            .map(|c| (c, Support::Supported))
-            .collect()
+        [
+            C::Widgets,
+            C::Windows,
+            C::OpenUri,
+            C::SystemAppearance,
+            C::MessageDialogs,
+            C::FileDialogs,
+            C::ClipboardWrite,
+            C::ClipboardRead,
+            C::Timers,
+            C::Canvas,
+            C::Trash,
+            C::RevealInFileManager,
+            C::ViewportEvents,
+            C::IncrementalLists,
+            C::Accessibility,
+            C::AccessibilityAnnouncements,
+        ]
+        .into_iter()
+        .map(|c| (c, Support::Supported))
+        .collect()
     }
 
     fn mobile(platform: Platform, os_version: OsVersion, toolkit: &str) -> Capabilities {
-        let mobile = [C::AppSuspendResume, C::ScreenMetrics, C::Touch, C::SoftKeyboard, C::OrientationLock, C::Permissions];
+        let mobile = [
+            C::AppSuspendResume,
+            C::ScreenMetrics,
+            C::Touch,
+            C::SoftKeyboard,
+            C::OrientationLock,
+            C::Permissions,
+        ];
         let mut caps = Capabilities::new(platform, os_version, toolkit).with_supported(&mobile);
         caps.features.extend(headless_features());
         caps

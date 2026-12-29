@@ -91,10 +91,13 @@ impl AppKitBackend {
                 scroll.setDocumentView(Some(&doc));
                 let clip = scroll.contentView();
                 activate(vec![
-                    doc.leadingAnchor().constraintEqualToAnchor(&clip.leadingAnchor()),
+                    doc.leadingAnchor()
+                        .constraintEqualToAnchor(&clip.leadingAnchor()),
                     doc.topAnchor().constraintEqualToAnchor(&clip.topAnchor()),
-                    doc.widthAnchor().constraintEqualToAnchor(&clip.widthAnchor()),
-                    doc.heightAnchor().constraintGreaterThanOrEqualToAnchor(&clip.heightAnchor()),
+                    doc.widthAnchor()
+                        .constraintEqualToAnchor(&clip.widthAnchor()),
+                    doc.heightAnchor()
+                        .constraintGreaterThanOrEqualToAnchor(&clip.heightAnchor()),
                 ]);
                 let mut e = Entry::new(kind, Retained::into_super(scroll));
                 e.host = Some(Retained::into_super(doc));
@@ -105,7 +108,10 @@ impl AppKitBackend {
                 l.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
                 Entry::new(kind, Retained::into_super(Retained::into_super(l)))
             }
-            WidgetKind::RichText => Entry::new(kind, Retained::into_super(Retained::into_super(rich::field(mtm)))),
+            WidgetKind::RichText => Entry::new(
+                kind,
+                Retained::into_super(Retained::into_super(rich::field(mtm))),
+            ),
             WidgetKind::Badge => {
                 let b = NSBox::new(mtm);
                 b.setBoxType(NSBoxType::Custom);
@@ -127,7 +133,14 @@ impl AppKitBackend {
             WidgetKind::Button => {
                 let em = emit.clone();
                 let t = self.target(move |_| em(UiEvent::Clicked(id)));
-                let b = unsafe { NSButton::buttonWithTitle_target_action(&ns(""), Some(&t), Some(sel!(fire:)), mtm) };
+                let b = unsafe {
+                    NSButton::buttonWithTitle_target_action(
+                        &ns(""),
+                        Some(&t),
+                        Some(sel!(fire:)),
+                        mtm,
+                    )
+                };
                 let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(b)));
                 e.retain.push(Retained::into_super(t));
                 e.hints.halign = Align::Start;
@@ -160,7 +173,10 @@ impl AppKitBackend {
                     f.setTarget(Some(&t));
                     f.setAction(Some(sel!(fire:)));
                 }
-                let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(Retained::into_super(f))));
+                let mut e = Entry::new(
+                    kind,
+                    Retained::into_super(Retained::into_super(Retained::into_super(f))),
+                );
                 e.retain.push(Retained::into_super(d));
                 e.retain.push(Retained::into_super(t));
                 e
@@ -178,7 +194,10 @@ impl AppKitBackend {
                     f.setTarget(Some(&t));
                     f.setAction(Some(sel!(fire:)));
                 }
-                let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(Retained::into_super(f))));
+                let mut e = Entry::new(
+                    kind,
+                    Retained::into_super(Retained::into_super(Retained::into_super(f))),
+                );
                 e.retain.push(Retained::into_super(t));
                 e
             }
@@ -241,7 +260,9 @@ impl AppKitBackend {
                 e
             }
         };
-        entry.view.setTranslatesAutoresizingMaskIntoConstraints(false);
+        entry
+            .view
+            .setTranslatesAutoresizingMaskIntoConstraints(false);
         look::apply_ui_font(&entry.view);
         self.entries.borrow_mut().insert(id, entry);
     }
@@ -330,7 +351,11 @@ impl AppKitBackend {
         match e.kind {
             WidgetKind::Badge => {
                 if let Some(b) = e.view.downcast_ref::<NSBox>() {
-                    let fill = if t == Tone::Neutral { NSColor::quaternaryLabelColor() } else { c.colorWithAlphaComponent(0.2) };
+                    let fill = if t == Tone::Neutral {
+                        NSColor::quaternaryLabelColor()
+                    } else {
+                        c.colorWithAlphaComponent(0.2)
+                    };
                     b.setFillColor(&fill);
                 }
                 if let Some(l) = &e.label {
@@ -351,5 +376,4 @@ impl AppKitBackend {
             _ => {}
         }
     }
-
 }

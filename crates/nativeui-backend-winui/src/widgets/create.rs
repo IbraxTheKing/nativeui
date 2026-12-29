@@ -302,7 +302,12 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
         WidgetKind::Spacer => Entry::new(kind, Border::new()?)?,
         WidgetKind::Splitter(o) => {
             let (g, info, rv) = workbench::splitter(o, id)?;
-            workbench::apply_tracks(&g, o == Orientation::Horizontal, info.keep(), info.size.load(std::sync::atomic::Ordering::Relaxed))?;
+            workbench::apply_tracks(
+                &g,
+                o == Orientation::Horizontal,
+                info.keep(),
+                info.size.load(std::sync::atomic::Ordering::Relaxed),
+            )?;
             let mut e = Entry::new(kind, g.clone())?;
             e.host = Some(g);
             e.split = Some(info);
@@ -379,7 +384,8 @@ pub(crate) fn apply_text_style(e: &Entry) -> Result<()> {
         let Some(t) = &e.label else { return Ok(()) };
         xaml::set_style(t, Some(&style::text_key(e.text_style, e.tone)))?;
         if e.text_style == TextStyle::Monospace {
-            t.cast::<ITextBlock>()?.SetFontFamily(&xaml::font_family(&mono_family())?)?;
+            t.cast::<ITextBlock>()?
+                .SetFontFamily(&xaml::font_family(&mono_family())?)?;
         }
         return Ok(());
     }

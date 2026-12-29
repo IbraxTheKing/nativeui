@@ -17,7 +17,10 @@ const ROW_PREFIX: &str = "nativeui-row:";
 /// `GtkListBox`, ligne visée, et lignes glissables d'une ligne à l'autre.
 pub(crate) fn install(w: &gtk::Widget, id: WidgetId, emit: Emit) {
     let list = w.downcast_ref::<gtk::ListBox>().cloned();
-    let target = gtk::DropTarget::new(glib::Type::INVALID, gdk::DragAction::COPY | gdk::DragAction::MOVE);
+    let target = gtk::DropTarget::new(
+        glib::Type::INVALID,
+        gdk::DragAction::COPY | gdk::DragAction::MOVE,
+    );
     let mut types = vec![gdk::FileList::static_type()];
     if list.is_some() {
         types.push(glib::Type::STRING);
@@ -48,7 +51,10 @@ pub(crate) fn install(w: &gtk::Widget, id: WidgetId, emit: Emit) {
         if let Some(l) = &list {
             l.drag_unhighlight_row();
         }
-        let row = list.as_ref().and_then(|l| l.row_at_y(y as i32)).map(|r| r.index() as usize);
+        let row = list
+            .as_ref()
+            .and_then(|l| l.row_at_y(y as i32))
+            .map(|r| r.index() as usize);
         if let Ok(files) = value.get::<gdk::FileList>() {
             let paths: Vec<_> = files.files().iter().filter_map(|f| f.path()).collect();
             if paths.is_empty() {
@@ -78,7 +84,9 @@ pub(crate) fn install(w: &gtk::Widget, id: WidgetId, emit: Emit) {
             let row = l.row_at_y(y as i32)?;
             let paintable = gtk::WidgetPaintable::new(Some(&row));
             src.set_icon(Some(&paintable), 12, 12);
-            Some(gdk::ContentProvider::for_value(&format!("{ROW_PREFIX}{}:{}", id.0, row.index()).to_value()))
+            Some(gdk::ContentProvider::for_value(
+                &format!("{ROW_PREFIX}{}:{}", id.0, row.index()).to_value(),
+            ))
         });
         l.add_controller(source);
     }
@@ -88,7 +96,9 @@ pub(crate) fn install(w: &gtk::Widget, id: WidgetId, emit: Emit) {
 fn parse_row(text: &str, id: WidgetId) -> Option<usize> {
     let rest = text.strip_prefix(ROW_PREFIX)?;
     let (list, row) = rest.split_once(':')?;
-    (list.parse::<u64>().ok()? == id.0).then(|| row.parse().ok()).flatten()
+    (list.parse::<u64>().ok()? == id.0)
+        .then(|| row.parse().ok())
+        .flatten()
 }
 
 /// La zone défilante reste en bas quand son contenu grandit, sauf si
@@ -116,7 +126,11 @@ pub(crate) fn report_viewport(s: &gtk::ScrolledWindow, id: WidgetId, emit: Rc<dy
         let now = (a.value(), a.page_size());
         if now != last.get() && now.1 > 0.0 {
             last.set(now);
-            emit(UiEvent::ViewportChanged { id, offset: now.0, height: now.1 });
+            emit(UiEvent::ViewportChanged {
+                id,
+                offset: now.0,
+                height: now.1,
+            });
         }
     };
     let s2 = send.clone();

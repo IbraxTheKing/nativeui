@@ -41,7 +41,12 @@ pub struct Rect {
 impl Rect {
     /// Construit un rectangle.
     pub const fn new(x: f64, y: f64, width: f64, height: f64) -> Self {
-        Self { x, y, width, height }
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
     /// Le point est-il dans le rectangle ?
     pub fn contains(&self, p: Point) -> bool {
@@ -152,7 +157,13 @@ impl Path {
         p.line_to(r.x + r.width - rad, r.y);
         p.arc(r.x + r.width - rad, r.y + rad, rad, -FRAC_PI_2, FRAC_PI_2);
         p.line_to(r.x + r.width, r.y + r.height - rad);
-        p.arc(r.x + r.width - rad, r.y + r.height - rad, rad, 0.0, FRAC_PI_2);
+        p.arc(
+            r.x + r.width - rad,
+            r.y + r.height - rad,
+            rad,
+            0.0,
+            FRAC_PI_2,
+        );
         p.line_to(r.x + rad, r.y + r.height);
         p.arc(r.x + rad, r.y + r.height - rad, rad, FRAC_PI_2, FRAC_PI_2);
         p.line_to(r.x, r.y + rad);
@@ -208,13 +219,21 @@ impl Path {
         let mut d = vec![0.0; n - 1];
         for i in 0..n - 1 {
             let dx = points[i + 1].x - points[i].x;
-            d[i] = if dx.abs() < 1e-9 { 0.0 } else { (points[i + 1].y - points[i].y) / dx };
+            d[i] = if dx.abs() < 1e-9 {
+                0.0
+            } else {
+                (points[i + 1].y - points[i].y) / dx
+            };
         }
         let mut m = vec![0.0; n];
         m[0] = d[0];
         m[n - 1] = d[n - 2];
         for i in 1..n - 1 {
-            m[i] = if d[i - 1] * d[i] <= 0.0 { 0.0 } else { (d[i - 1] + d[i]) / 2.0 };
+            m[i] = if d[i - 1] * d[i] <= 0.0 {
+                0.0
+            } else {
+                (d[i - 1] + d[i]) / 2.0
+            };
         }
         for i in 0..n - 1 {
             if d[i] == 0.0 {
@@ -234,7 +253,11 @@ impl Path {
         for i in 0..n - 1 {
             let (a, b) = (points[i], points[i + 1]);
             let h = (b.x - a.x) / 3.0;
-            p.cubic_to(Point::new(a.x + h, a.y + m[i] * h), Point::new(b.x - h, b.y - m[i + 1] * h), b);
+            p.cubic_to(
+                Point::new(a.x + h, a.y + m[i] * h),
+                Point::new(b.x - h, b.y - m[i + 1] * h),
+                b,
+            );
         }
         p
     }
@@ -249,7 +272,11 @@ pub enum Paint {
     /// Dégradé linéaire de `from` à `to`, arrêts en 0…1.
     /// Dégradé de `from` à `to` ; chaque étape a une position de 0 à 1.
     #[allow(missing_docs)]
-    Linear { from: Point, to: Point, stops: Vec<(f32, Color)> },
+    Linear {
+        from: Point,
+        to: Point,
+        stops: Vec<(f32, Color)>,
+    },
 }
 
 /// Extrémité d'un trait.
@@ -294,7 +321,13 @@ pub struct Stroke {
 impl Stroke {
     /// Trait uni aux extrémités et aux angles arrondis.
     pub fn new(width: f64, color: Color) -> Self {
-        Self { width, paint: Paint::Solid(color), cap: LineCap::Round, join: LineJoin::Round, dash: Vec::new() }
+        Self {
+            width,
+            paint: Paint::Solid(color),
+            cap: LineCap::Round,
+            join: LineJoin::Round,
+            dash: Vec::new(),
+        }
     }
     /// Tirets : longueurs alternées de trait et de vide.
     pub fn dashed(mut self, dash: &[f64]) -> Self {
@@ -359,22 +392,38 @@ impl Drawing {
     }
     /// Remplit un tracé d'une couleur.
     pub fn fill(&mut self, path: Path, color: Color) -> &mut Self {
-        self.ops.push(DrawOp::Path { path, fill: Some(Paint::Solid(color)), stroke: None });
+        self.ops.push(DrawOp::Path {
+            path,
+            fill: Some(Paint::Solid(color)),
+            stroke: None,
+        });
         self
     }
     /// Remplit un tracé d'une couleur ou d'un dégradé.
     pub fn fill_paint(&mut self, path: Path, paint: Paint) -> &mut Self {
-        self.ops.push(DrawOp::Path { path, fill: Some(paint), stroke: None });
+        self.ops.push(DrawOp::Path {
+            path,
+            fill: Some(paint),
+            stroke: None,
+        });
         self
     }
     /// Entoure un tracé.
     pub fn stroke(&mut self, path: Path, stroke: Stroke) -> &mut Self {
-        self.ops.push(DrawOp::Path { path, fill: None, stroke: Some(stroke) });
+        self.ops.push(DrawOp::Path {
+            path,
+            fill: None,
+            stroke: Some(stroke),
+        });
         self
     }
     /// Remplit, puis entoure un tracé.
     pub fn fill_and_stroke(&mut self, path: Path, fill: Color, stroke: Stroke) -> &mut Self {
-        self.ops.push(DrawOp::Path { path, fill: Some(Paint::Solid(fill)), stroke: Some(stroke) });
+        self.ops.push(DrawOp::Path {
+            path,
+            fill: Some(Paint::Solid(fill)),
+            stroke: Some(stroke),
+        });
         self
     }
     /// Écrit un texte ancré au point donné.
@@ -440,7 +489,13 @@ impl Drawing {
     }
     /// Rectangle plein (opération de base du canvas).
     pub fn rect(&mut self, r: Rect, color: Color) -> &mut Self {
-        self.ops.push(DrawOp::Rect { x: r.x as f32, y: r.y as f32, width: r.width as f32, height: r.height as f32, color });
+        self.ops.push(DrawOp::Rect {
+            x: r.x as f32,
+            y: r.y as f32,
+            width: r.width as f32,
+            height: r.height as f32,
+            color,
+        });
         self
     }
     /// Donne les opérations.
@@ -458,13 +513,20 @@ mod tests {
     fn arc_ends_where_expected() {
         let mut p = Path::new();
         p.arc(0.0, 0.0, 10.0, 0.0, std::f64::consts::PI);
-        let PathSeg::CubicTo(_, _, end) = *p.segs.last().unwrap() else { panic!() };
+        let PathSeg::CubicTo(_, _, end) = *p.segs.last().unwrap() else {
+            panic!()
+        };
         assert!((end.x + 10.0).abs() < 1e-9 && end.y.abs() < 1e-9);
     }
 
     #[test]
     fn smooth_keeps_extremes() {
-        let pts = [Point::new(0.0, 0.0), Point::new(1.0, 10.0), Point::new(2.0, 10.0), Point::new(3.0, 0.0)];
+        let pts = [
+            Point::new(0.0, 0.0),
+            Point::new(1.0, 10.0),
+            Point::new(2.0, 10.0),
+            Point::new(3.0, 0.0),
+        ];
         let p = Path::smooth(&pts);
         for s in &p.segs {
             if let PathSeg::CubicTo(a, b, _) = s {

@@ -85,7 +85,10 @@ pub struct VirtualTreeView<T: Clone + 'static, W: Widget + Clone + 'static> {
 
 impl<T: Clone + 'static, W: Widget + Clone + 'static> Clone for VirtualTreeView<T, W> {
     fn clone(&self) -> Self {
-        Self { list: self.list.clone(), inner: self.inner.clone() }
+        Self {
+            list: self.list.clone(),
+            inner: self.inner.clone(),
+        }
     }
 }
 
@@ -105,9 +108,24 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualTreeView<T, W> {
     ) -> Self {
         let key: Key<T> = Rc::new(key);
         let rows = ListModel::new();
-        let list = VirtualListView::new(&rows, row_height, create, move |w: &W, row: &TreeRow<T>, st: RowState| {
-            bind(w, &row.item, TreeRowState { index: st.index, depth: row.depth, expanded: row.expanded, has_children: row.has_children, selected: st.selected })
-        });
+        let list = VirtualListView::new(
+            &rows,
+            row_height,
+            create,
+            move |w: &W, row: &TreeRow<T>, st: RowState| {
+                bind(
+                    w,
+                    &row.item,
+                    TreeRowState {
+                        index: st.index,
+                        depth: row.depth,
+                        expanded: row.expanded,
+                        has_children: row.has_children,
+                        selected: st.selected,
+                    },
+                )
+            },
+        );
         let k = key.clone();
         list.set_key(move |row| k(&row.item));
         let inner = Rc::new(Inner {
@@ -156,11 +174,16 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualTreeView<T, W> {
     /// Déplie la ligne `index` : ses enfants sont chargés et insérés juste
     /// après elle, avec les descendants déjà dépliés.
     pub fn expand(&self, index: usize) {
-        let Some(row) = self.inner.rows.get(index) else { return };
+        let Some(row) = self.inner.rows.get(index) else {
+            return;
+        };
         if row.expanded || !row.has_children {
             return;
         }
-        self.inner.expanded.borrow_mut().insert((self.inner.key)(&row.item));
+        self.inner
+            .expanded
+            .borrow_mut()
+            .insert((self.inner.key)(&row.item));
         let kids = (self.inner.children)(Some(&row.item));
         let mut out = Vec::new();
         self.flatten(kids, row.depth + 1, &mut out);
@@ -172,11 +195,16 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualTreeView<T, W> {
     /// Replie la ligne `index` : ses descendants visibles sont retirés en
     /// un seul changement. L'état déplié des descendants est retenu.
     pub fn collapse(&self, index: usize) {
-        let Some(row) = self.inner.rows.get(index) else { return };
+        let Some(row) = self.inner.rows.get(index) else {
+            return;
+        };
         if !row.expanded {
             return;
         }
-        self.inner.expanded.borrow_mut().remove(&(self.inner.key)(&row.item));
+        self.inner
+            .expanded
+            .borrow_mut()
+            .remove(&(self.inner.key)(&row.item));
         let end = self.subtree_end(index, row.depth);
         self.inner.rows.remove_range(index + 1..end);
         self.inner.rows.update(index, |r| r.expanded = false);
@@ -195,7 +223,9 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualTreeView<T, W> {
     /// Recharge les enfants de la ligne `index` (dossier modifié sur le
     /// disque…), sans toucher au reste de l'arbre.
     pub fn refresh_children(&self, index: usize) {
-        let Some(row) = self.inner.rows.get(index) else { return };
+        let Some(row) = self.inner.rows.get(index) else {
+            return;
+        };
         let has = (self.inner.has_children)(&row.item);
         if row.expanded {
             let end = self.subtree_end(index, row.depth);
@@ -227,7 +257,10 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualTreeView<T, W> {
 
     /// Élément sélectionné.
     pub fn selected_item(&self) -> Option<T> {
-        self.list.selected().and_then(|i| self.inner.rows.get(i)).map(|r| r.item)
+        self.list
+            .selected()
+            .and_then(|i| self.inner.rows.get(i))
+            .map(|r| r.item)
     }
 
     /// Sélectionne une ligne, ou aucune.
@@ -269,9 +302,19 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualTreeView<T, W> {
     fn flatten(&self, items: Vec<T>, depth: usize, out: &mut Vec<TreeRow<T>>) {
         for item in items {
             let has_children = (self.inner.has_children)(&item);
-            let expanded = has_children && self.inner.expanded.borrow().contains(&(self.inner.key)(&item));
+            let expanded = has_children
+                && self
+                    .inner
+                    .expanded
+                    .borrow()
+                    .contains(&(self.inner.key)(&item));
             let kids = expanded.then(|| (self.inner.children)(Some(&item)));
-            out.push(TreeRow { item, depth, expanded, has_children });
+            out.push(TreeRow {
+                item,
+                depth,
+                expanded,
+                has_children,
+            });
             if let Some(kids) = kids {
                 self.flatten(kids, depth + 1, out);
             }

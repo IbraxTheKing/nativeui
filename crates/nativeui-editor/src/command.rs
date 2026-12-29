@@ -117,11 +117,24 @@ impl Command {
     pub fn from_key(event: KeyEvent, profile: KeyProfile) -> Option<Command> {
         use Command::*;
         use Motion::*;
-        let Modifiers { primary, shift, alt } = event.modifiers;
+        let Modifiers {
+            primary,
+            shift,
+            alt,
+        } = event.modifiers;
         let mac = profile == KeyProfile::Mac;
         // Modificateur « mot » et modificateur « ligne ou document ».
-        let word = if mac { alt && !primary } else { primary && !alt };
-        let go = |motion| Some(Move { motion, extend: shift });
+        let word = if mac {
+            alt && !primary
+        } else {
+            primary && !alt
+        };
+        let go = |motion| {
+            Some(Move {
+                motion,
+                extend: shift,
+            })
+        };
         match (event.key, primary, alt) {
             (Key::Up, true, true) => Some(AddCaretAbove),
             (Key::Down, true, true) => Some(AddCaretBelow),
@@ -179,18 +192,48 @@ impl Command {
     /// le focus (`Prop::CapturedShortcuts`) : ceux de [`Command::from_key`].
     pub fn captured_shortcuts(profile: KeyProfile) -> Vec<Shortcut> {
         let keys = [
-            Key::Left, Key::Right, Key::Up, Key::Down, Key::Home, Key::End, Key::Backspace, Key::Delete,
-            Key::Char('a'), Key::Char('c'), Key::Char('x'), Key::Char('v'), Key::Char('z'), Key::Char('y'),
-            Key::Char('d'), Key::Char('k'), Key::Char('/'),
-            Key::Char('f'), Key::Char('g'), Key::Char('-'), Key::Char('='), Key::Char('+'),
+            Key::Left,
+            Key::Right,
+            Key::Up,
+            Key::Down,
+            Key::Home,
+            Key::End,
+            Key::Backspace,
+            Key::Delete,
+            Key::Char('a'),
+            Key::Char('c'),
+            Key::Char('x'),
+            Key::Char('v'),
+            Key::Char('z'),
+            Key::Char('y'),
+            Key::Char('d'),
+            Key::Char('k'),
+            Key::Char('/'),
+            Key::Char('f'),
+            Key::Char('g'),
+            Key::Char('-'),
+            Key::Char('='),
+            Key::Char('+'),
         ];
         let mut out = Vec::new();
         for key in keys {
             for bits in 0..8u8 {
                 let (primary, shift, alt) = (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0);
-                let event = KeyEvent { key, modifiers: Modifiers { primary, shift, alt } };
+                let event = KeyEvent {
+                    key,
+                    modifiers: Modifiers {
+                        primary,
+                        shift,
+                        alt,
+                    },
+                };
                 if (primary || alt) && Command::from_key(event, profile).is_some() {
-                    out.push(Shortcut { primary, shift, alt, key });
+                    out.push(Shortcut {
+                        primary,
+                        shift,
+                        alt,
+                        key,
+                    });
                 }
             }
         }

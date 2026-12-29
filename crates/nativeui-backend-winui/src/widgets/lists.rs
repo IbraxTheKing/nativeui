@@ -44,7 +44,12 @@ pub(crate) fn set_list_items(el: &UIElement, items: &[ListItem]) -> Result<()> {
 /// `Prop::ListItemsSplice` : seules les lignes retirées ou insérées sont
 /// recréées ; les suivantes sont seulement renommées (« nuirow-N » porte
 /// l'indice). L'index sélectionné est conservé.
-pub(crate) fn splice_list_items(el: &UIElement, index: usize, remove: usize, insert: &[ListItem]) -> Result<()> {
+pub(crate) fn splice_list_items(
+    el: &UIElement,
+    index: usize,
+    remove: usize,
+    insert: &[ListItem],
+) -> Result<()> {
     let Ok(sel) = el.cast::<ISelector>() else {
         return Ok(());
     };
@@ -69,7 +74,11 @@ pub(crate) fn splice_list_items(el: &UIElement, index: usize, remove: usize, ins
         }
     }
     let len = v.Size()? as i32;
-    let want = if selected >= 0 && selected < len { selected } else { -1 };
+    let want = if selected >= 0 && selected < len {
+        selected
+    } else {
+        -1
+    };
     if sel.SelectedIndex()? != want {
         sel.SetSelectedIndex(want)?;
     }
@@ -93,7 +102,8 @@ pub(crate) fn list_row(n: usize, it: &ListItem) -> Result<StackPanel> {
         let i = xaml::icon(crate::look::glyph(icon), 16.0)?;
         xaml::fe(&i)?.SetVerticalAlignment(VerticalAlignment::Center)?;
         if let Some(c) = it.tint {
-            i.cast::<crate::bindings::IIconElement>()?.SetForeground(&xaml::solid(c)?)?;
+            i.cast::<crate::bindings::IIconElement>()?
+                .SetForeground(&xaml::solid(c)?)?;
         }
         xaml::append(&row, &i)?;
     }

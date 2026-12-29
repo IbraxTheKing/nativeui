@@ -68,7 +68,11 @@ impl Folds {
                 Some(h) if header <= h.last => h.last = h.last.max(last),
                 previous => {
                     let before = previous.map_or(0, |h| h.through());
-                    self.hidden.push(Hidden { first: header + 1, last, before });
+                    self.hidden.push(Hidden {
+                        first: header + 1,
+                        last,
+                        before,
+                    });
                 }
             }
         }
@@ -112,12 +116,16 @@ impl Folds {
 
     /// Ligne visible qui représente `line` : elle-même, ou l'en-tête du bloc.
     pub fn shown(&self, line: usize) -> usize {
-        self.block(line).filter(|h| line <= h.last).map_or(line, |h| h.first - 1)
+        self.block(line)
+            .filter(|h| line <= h.last)
+            .map_or(line, |h| h.first - 1)
     }
 
     /// Première ligne visible après `line` (peut dépasser la fin du texte).
     pub fn next_shown(&self, line: usize) -> usize {
-        self.block(line + 1).filter(|h| line < h.last).map_or(line + 1, |h| h.last + 1)
+        self.block(line + 1)
+            .filter(|h| line < h.last)
+            .map_or(line + 1, |h| h.last + 1)
     }
 
     /// Rangée de `line` ; celle de l'en-tête si elle est cachée.
@@ -148,7 +156,10 @@ mod tests {
             assert_eq!(f.row(line), row);
             assert!(!f.is_hidden(line));
         }
-        assert_eq!((f.shown(7), f.row(7), f.next_shown(3), f.next_shown(9)), (3, 3, 9, 10));
+        assert_eq!(
+            (f.shown(7), f.row(7), f.next_shown(3), f.next_shown(9)),
+            (3, 3, 9, 10)
+        );
         assert_eq!(f.hidden_count(), 6);
         // Déplier le bloc du dehors garde celui du dedans.
         f.remove(3);

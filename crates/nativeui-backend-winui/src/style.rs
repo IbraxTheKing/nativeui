@@ -133,7 +133,10 @@ fn badge_colors(t: Tone) -> (&'static str, &'static str) {
             "SystemFillColorNeutralBackgroundBrush",
             "TextFillColorSecondaryBrush",
         ),
-        _ => ("SystemFillColorNeutralBackgroundBrush", "TextFillColorPrimaryBrush"),
+        _ => (
+            "SystemFillColorNeutralBackgroundBrush",
+            "TextFillColorPrimaryBrush",
+        ),
     }
 }
 

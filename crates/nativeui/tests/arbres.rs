@@ -45,23 +45,45 @@ fn fixture() -> Fixture {
             l.set(l.get() + 1);
             match parent {
                 None => (0..10_000).map(|i| vec![i]).collect(),
-                Some(p) => (0..f.get()).map(|i| p.iter().copied().chain([i]).collect()).collect(),
+                Some(p) => (0..f.get())
+                    .map(|i| p.iter().copied().chain([i]).collect())
+                    .collect(),
             }
         },
         || Label::new(""),
         move |w: &Label, p: &Path, st| {
             n.set(n.get() + 1);
-            let chevron = if !st.has_children { " " } else if st.expanded { "v" } else { ">" };
+            let chevron = if !st.has_children {
+                " "
+            } else if st.expanded {
+                "v"
+            } else {
+                ">"
+            };
             w.set_text(format!("{}{chevron} {p:?}", "  ".repeat(st.depth)));
         },
     );
     tree.set_overscan(2);
-    b.fire(UiEvent::ViewportChanged { id: tree.widget_id(), offset: 0.0, height: 200.0 });
-    Fixture { b, _app: app, tree, loads, binds, fanout }
+    b.fire(UiEvent::ViewportChanged {
+        id: tree.widget_id(),
+        offset: 0.0,
+        height: 200.0,
+    });
+    Fixture {
+        b,
+        _app: app,
+        tree,
+        loads,
+        binds,
+        fanout,
+    }
 }
 
 fn paths(t: &VirtualTreeView<Path, Label>, range: std::ops::Range<usize>) -> Vec<(Path, usize)> {
-    range.filter_map(|i| t.row(i)).map(|r| (r.item, r.depth)).collect()
+    range
+        .filter_map(|i| t.row(i))
+        .map(|r| (r.item, r.depth))
+        .collect()
 }
 
 #[test]
@@ -78,19 +100,29 @@ fn expand_loads_children_lazily_and_inserts_after_parent() {
     let f = fixture();
     let changes = Rc::new(RefCell::new(Vec::new()));
     let c = changes.clone();
-    f.tree.rows().changed().connect(move |ch| c.borrow_mut().push(format!("{ch:?}")));
+    f.tree
+        .rows()
+        .changed()
+        .connect(move |ch| c.borrow_mut().push(format!("{ch:?}")));
     f.binds.set(0);
     f.tree.expand(1);
     assert_eq!(f.loads.get(), 2);
     assert_eq!(f.tree.rows().len(), 10_005);
-    assert_eq!(paths(&f.tree, 1..4), vec![(vec![1], 0), (vec![1, 0], 1), (vec![1, 1], 1)]);
+    assert_eq!(
+        paths(&f.tree, 1..4),
+        vec![(vec![1], 0), (vec![1, 0], 1), (vec![1, 1], 1)]
+    );
     assert_eq!(f.tree.row(6).unwrap().item, vec![1, 4]);
     assert_eq!(f.tree.row(7).unwrap().item, vec![2]);
     assert!(f.tree.row(1).unwrap().expanded);
     // Une mise à jour de la ligne parente + une seule insertion.
     assert_eq!(changes.borrow().len(), 2, "{:?}", changes.borrow());
     // Ligne parente mise à jour (1) + lignes visibles décalées (15), rien de plus.
-    assert!(f.binds.get() <= 16, "seules les lignes visibles sont reliées : {}", f.binds.get());
+    assert!(
+        f.binds.get() <= 16,
+        "seules les lignes visibles sont reliées : {}",
+        f.binds.get()
+    );
 }
 
 #[test]
@@ -116,8 +148,15 @@ fn expanded_state_survives_parent_collapse_and_reload() {
     f.tree.collapse(0);
     assert!(f.tree.is_expanded(key(&vec![0, 1])));
     f.tree.expand(0);
-    assert_eq!(f.tree.rows().len(), 10_010, "[0,1] redéplié avec son parent");
-    assert_eq!(paths(&f.tree, 2..4), vec![(vec![0, 1], 1), (vec![0, 1, 0], 2)]);
+    assert_eq!(
+        f.tree.rows().len(),
+        10_010,
+        "[0,1] redéplié avec son parent"
+    );
+    assert_eq!(
+        paths(&f.tree, 2..4),
+        vec![(vec![0, 1], 1), (vec![0, 1, 0], 2)]
+    );
     f.tree.reload();
     assert_eq!(f.tree.rows().len(), 10_010, "reload garde l'état déplié");
     assert!(f.tree.row(0).unwrap().expanded);
@@ -145,7 +184,11 @@ fn selection_follows_item_across_expand_and_collapse() {
     f.tree.collapse(0);
     assert_eq!(f.tree.selected_item(), Some(vec![3]));
     f.tree.reload();
-    assert_eq!(f.tree.selected_item(), Some(vec![3]), "sélection retrouvée par clé");
+    assert_eq!(
+        f.tree.selected_item(),
+        Some(vec![3]),
+        "sélection retrouvée par clé"
+    );
 }
 
 #[test]
@@ -158,7 +201,10 @@ fn refresh_children_reloads_only_that_subtree() {
     let pos = f.tree.position(key(&vec![1])).unwrap();
     f.tree.refresh_children(pos);
     assert_eq!(f.tree.rows().len(), 10_007, "seul [1] a été rechargé");
-    assert_eq!(paths(&f.tree, pos..pos + 4), vec![(vec![1], 0), (vec![1, 0], 1), (vec![1, 1], 1), (vec![2], 0)]);
+    assert_eq!(
+        paths(&f.tree, pos..pos + 4),
+        vec![(vec![1], 0), (vec![1, 0], 1), (vec![1, 1], 1), (vec![2], 0)]
+    );
 }
 
 #[test]
@@ -166,7 +212,9 @@ fn expanded_changed_signal() {
     let f = fixture();
     let seen = Rc::new(RefCell::new(Vec::new()));
     let s = seen.clone();
-    f.tree.expanded_changed().connect(move |&(i, open)| s.borrow_mut().push((i, open)));
+    f.tree
+        .expanded_changed()
+        .connect(move |&(i, open)| s.borrow_mut().push((i, open)));
     f.tree.toggle(4);
     f.tree.toggle(4);
     assert_eq!(*seen.borrow(), vec![(4, true), (4, false)]);

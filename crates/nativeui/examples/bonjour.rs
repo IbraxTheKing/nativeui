@@ -25,7 +25,9 @@ fn main() {
     let button = PushButton::new("Cliquer");
     button.set_style(ButtonStyle::Accent);
     button.set_halign(Align::Center);
-    button.clicked().connect(move |_| clicks.update(|n| *n += 1));
+    button
+        .clicked()
+        .connect(move |_| clicks.update(|n| *n += 1));
 
     let page = VBoxLayout::with_spacing(16);
     page.set_padding(24);

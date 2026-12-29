@@ -35,7 +35,12 @@ impl T {
     }
 
     fn at(&self, root: u64, w: f64, h: f64, id: u64) -> (f64, f64, f64, f64) {
-        let p = *self.0.layout(root, Size::new(w, h), &measure).iter().find(|p| p.id == id).expect("vue posée");
+        let p = *self
+            .0
+            .layout(root, Size::new(w, h), &measure)
+            .iter()
+            .find(|p| p.id == id)
+            .expect("vue posée");
         (p.x, p.y, p.w, p.h)
     }
 }
@@ -45,7 +50,12 @@ fn boite_verticale() {
     let mut t = T::new();
     t.add(1, V, &[100, 101, 102], |n| {
         n.spacing = 10.0;
-        n.padding = Edges { top: 5.0, right: 6.0, bottom: 7.0, left: 8.0 };
+        n.padding = Edges {
+            top: 5.0,
+            right: 6.0,
+            bottom: 7.0,
+            left: 8.0,
+        };
     });
     t.leaf(100);
     t.add(101, Arrange::Leaf, &[], |n| n.vexpand = Some(true));
@@ -141,10 +151,15 @@ fn grille_fluide() {
 #[test]
 fn volets() {
     let mut t = T::new();
-    t.add(1, Arrange::Split { horizontal: true }, &[100, 101], |n| n.split = Some(80.0));
+    t.add(1, Arrange::Split { horizontal: true }, &[100, 101], |n| {
+        n.split = Some(80.0)
+    });
     t.leaf(100);
     t.leaf(101);
-    assert_eq!(t.at(1, 300.0, 50.0, 101), (80.0 + HANDLE, 0.0, 220.0 - HANDLE, 50.0));
+    assert_eq!(
+        t.at(1, 300.0, 50.0, 101),
+        (80.0 + HANDLE, 0.0, 220.0 - HANDLE, 50.0)
+    );
     t.0.nodes.get_mut(&1).unwrap().keep_end = true;
     assert_eq!(t.at(1, 300.0, 50.0, 101), (220.0, 0.0, 80.0, 50.0));
     // Un seul volet visible : toute la place, sans poignée.
@@ -159,7 +174,12 @@ fn largeur_maximale_et_marges() {
     t.add(1, Arrange::Layer, &[100], |_| {});
     t.add(100, Arrange::Leaf, &[], |n| {
         n.max_width = Some(120.0);
-        n.margins = Edges { top: 2.0, right: 10.0, bottom: 2.0, left: 30.0 };
+        n.margins = Edges {
+            top: 2.0,
+            right: 10.0,
+            bottom: 2.0,
+            left: 30.0,
+        };
     });
     assert_eq!(t.at(1, 240.0, 60.0, 100), (70.0, 2.0, 120.0, 56.0));
 }
@@ -177,7 +197,13 @@ fn page_masquee() {
 fn droite_a_gauche() {
     let mut t = T::new();
     t.0.rtl = true;
-    t.add(1, H, &[100, 101], |n| n.padding = Edges { left: 10.0, right: 20.0, ..Default::default() });
+    t.add(1, H, &[100, 101], |n| {
+        n.padding = Edges {
+            left: 10.0,
+            right: 20.0,
+            ..Default::default()
+        }
+    });
     t.leaf(100);
     t.leaf(101);
     assert_eq!(t.at(1, 230.0, 20.0, 100).0, 160.0);

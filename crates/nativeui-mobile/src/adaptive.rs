@@ -5,8 +5,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use nativeui::{
-    Align, GridLayout, HBoxLayout, Icon, Label, MainWindow, Separator, Signal, StackTransition, StackedWidget, StandardIcon, TextStyle, Tone,
-    VBoxLayout, Widget, WidgetExt, WidgetId,
+    Align, GridLayout, HBoxLayout, Icon, Label, MainWindow, Margins, Separator, Signal,
+    StackTransition, StackedWidget, StandardIcon, TextStyle, Tone, VBoxLayout, Widget, WidgetExt,
+    WidgetId,
 };
 use nativeui_core::Context;
 use nativeui_platform::{AccessibleRole, AccessibleState, Platform};
@@ -17,7 +18,12 @@ use crate::{Navigator, ScreenInfo, SizeClass};
 /// la poignée.
 fn keep<T: 'static>(id: WidgetId, state: &Rc<T>) {
     let s = state.clone();
-    Context::current().add_handler(id, Rc::new(move |_| { let _ = &s; }));
+    Context::current().add_handler(
+        id,
+        Rc::new(move |_| {
+            let _ = &s;
+        }),
+    );
 }
 
 /// Bouton d'onglet : une icône au-dessus d'un titre.
@@ -30,7 +36,13 @@ struct TabButton {
 impl TabButton {
     fn new(title: &str, icon: StandardIcon) -> Self {
         let root = VBoxLayout::with_spacing(4);
-        root.set_padding(8);
+        // Toute la largeur au titre : « Measurements » tient sur cinq onglets.
+        root.set_margins(Margins {
+            left: 0,
+            top: 8,
+            right: 0,
+            bottom: 8,
+        });
         root.set_minimum_size(64, 48);
         root.set_accessible_role(AccessibleRole::Tab);
         root.set_accessible_name(title);
@@ -51,7 +63,10 @@ impl TabButton {
         let tone = if selected { Tone::Accent } else { Tone::Dim };
         self.icon.set_tone(tone);
         self.label.set_tone(tone);
-        self.root.set_accessible_state(AccessibleState { selected: Some(selected), ..Default::default() });
+        self.root.set_accessible_state(AccessibleState {
+            selected: Some(selected),
+            ..Default::default()
+        });
     }
 }
 
@@ -204,7 +219,9 @@ impl AdaptiveTabs {
         window.back_requested().connect(move |_| {
             let Some(s) = weak.upgrade() else { return };
             let c = Context::current();
-            if s.navigator().is_some_and(|n| n.back()) || c.capabilities().platform != Platform::Android {
+            if s.navigator().is_some_and(|n| n.back())
+                || c.capabilities().platform != Platform::Android
+            {
                 return;
             }
             if s.current.get() == Some(0) {
@@ -269,7 +286,8 @@ impl DetailState {
         self.detail.set_visible(both || detail);
         self.separator.set_visible(both);
         self.list.set_hexpand(!both);
-        self.list.set_minimum_size(if both { LIST_WIDTH } else { 0 }, 0);
+        self.list
+            .set_minimum_size(if both { LIST_WIDTH } else { 0 }, 0);
     }
 }
 

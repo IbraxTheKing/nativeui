@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use nativeui_core::{Material, Property, Signal};
 use nativeui_platform::{
-    ActionRole, Margins, NavItem, Prop, Shortcut, StackTransition, StandardIcon, Tone, ToolbarAction, UiEvent, WidgetId,
-    WidgetKind,
+    ActionRole, Margins, NavItem, Prop, Shortcut, StackTransition, StandardIcon, Tone,
+    ToolbarAction, UiEvent, WidgetId, WidgetKind,
 };
 
 use crate::workbench::Menu;
@@ -61,7 +61,8 @@ impl Action {
     /// # Panics
     /// Si le raccourci est mal formé (erreur de programmation).
     pub fn with_shortcut(self, shortcut: &str) -> Self {
-        let sc = Shortcut::parse(shortcut).unwrap_or_else(|| panic!("raccourci invalide : {shortcut:?}"));
+        let sc = Shortcut::parse(shortcut)
+            .unwrap_or_else(|| panic!("raccourci invalide : {shortcut:?}"));
         self.shortcut.set(Some(sc));
         self
     }
@@ -176,7 +177,11 @@ impl MainWindow {
                 UiEvent::ActionTriggered(_, aid) => {
                     let action = {
                         let s = me.state.borrow();
-                        s.actions.iter().chain(s.menu_actions.iter()).find(|a| a.id() == *aid).cloned()
+                        s.actions
+                            .iter()
+                            .chain(s.menu_actions.iter())
+                            .find(|a| a.id() == *aid)
+                            .cloned()
                     };
                     match action {
                         Some(a) => a.trigger(),
@@ -231,7 +236,11 @@ impl MainWindow {
     /// window.add_breakpoint(720, move |narrow| stats.set_cell(&card, ...));
     /// ```
     pub fn add_breakpoint(&self, max_width: i32, apply: impl Fn(bool) + 'static) {
-        let bp = Rc::new(Breakpoint { max_width, active: Cell::new(false), apply: Box::new(apply) });
+        let bp = Rc::new(Breakpoint {
+            max_width,
+            active: Cell::new(false),
+            apply: Box::new(apply),
+        });
         self.breakpoints.borrow_mut().push(bp.clone());
         Self::evaluate(&bp, self.width.get());
     }
@@ -341,10 +350,22 @@ impl MainWindow {
     pub fn set_current_page(&self, page: &str) {
         let (index, title, in_nav, changed) = {
             let mut s = self.state.borrow_mut();
-            let Some(index) = s.pages.iter().position(|p| p == page) else { return };
-            let nav = s.nav.iter().chain(s.footer.iter()).find(|i| i.id == page).map(|i| i.title.clone());
+            let Some(index) = s.pages.iter().position(|p| p == page) else {
+                return;
+            };
+            let nav = s
+                .nav
+                .iter()
+                .chain(s.footer.iter())
+                .find(|i| i.id == page)
+                .map(|i| i.title.clone());
             let in_nav = nav.is_some();
-            let title = nav.or_else(|| s.titles.iter().find(|(i, _)| i == page).map(|(_, t)| t.clone()));
+            let title = nav.or_else(|| {
+                s.titles
+                    .iter()
+                    .find(|(i, _)| i == page)
+                    .map(|(_, t)| t.clone())
+            });
             let changed = s.current.as_deref() != Some(page);
             s.current = Some(page.to_string());
             (index, title.unwrap_or_default(), in_nav, changed)
@@ -355,7 +376,10 @@ impl MainWindow {
         let c = ctx();
         // Une page cachée (détail) ne laisse aucune entrée sélectionnée : un
         // clic sur n'importe quelle entrée y ramène.
-        c.set(self.id, Prop::SelectedNavigation(if in_nav { page.into() } else { String::new() }));
+        c.set(
+            self.id,
+            Prop::SelectedNavigation(if in_nav { page.into() } else { String::new() }),
+        );
         c.set(self.id, Prop::PageTitle(title));
         if changed {
             self.current_page_changed.emit(&page.to_string());
@@ -401,8 +425,17 @@ impl MainWindow {
         }
         self.push_navigation();
         if let Some(cur) = self.current_page() {
-            let in_nav = self.state.borrow().nav.iter().chain(self.state.borrow().footer.iter()).any(|i| i.id == cur);
-            ctx().set(self.id, Prop::SelectedNavigation(if in_nav { cur } else { String::new() }));
+            let in_nav = self
+                .state
+                .borrow()
+                .nav
+                .iter()
+                .chain(self.state.borrow().footer.iter())
+                .any(|i| i.id == cur);
+            ctx().set(
+                self.id,
+                Prop::SelectedNavigation(if in_nav { cur } else { String::new() }),
+            );
         }
     }
 
@@ -442,7 +475,13 @@ impl MainWindow {
 
     /// Message éphémère en bas de la fenêtre.
     pub fn toast(&self, text: &str, tone: Tone) {
-        ctx().set(self.id, Prop::Toast { text: text.into(), tone });
+        ctx().set(
+            self.id,
+            Prop::Toast {
+                text: text.into(),
+                tone,
+            },
+        );
     }
 
     /// Identifiant de la page affichée.
@@ -510,7 +549,12 @@ impl MainWindow {
         let (mut toolbar, mut menu) = (false, false);
         {
             let s = self.state.borrow();
-            for (a, in_menu) in s.actions.iter().map(|a| (a, false)).chain(s.menu_actions.iter().map(|a| (a, true))) {
+            for (a, in_menu) in s
+                .actions
+                .iter()
+                .map(|a| (a, false))
+                .chain(s.menu_actions.iter().map(|a| (a, true)))
+            {
                 if a.id() == id && a.def.borrow().enabled != enabled {
                     a.def.borrow_mut().enabled = enabled;
                     if in_menu {
@@ -551,12 +595,24 @@ impl MainWindow {
     }
 
     fn push_menus(&self) {
-        let menus = self.state.borrow().menus.iter().map(Menu::to_platform).collect();
+        let menus = self
+            .state
+            .borrow()
+            .menus
+            .iter()
+            .map(Menu::to_platform)
+            .collect();
         ctx().set(self.id, Prop::MenuBar(menus));
     }
 
     fn push_actions(&self) {
-        let defs = self.state.borrow().actions.iter().map(|a| a.def.borrow().clone()).collect();
+        let defs = self
+            .state
+            .borrow()
+            .actions
+            .iter()
+            .map(|a| a.def.borrow().clone())
+            .collect();
         ctx().set(self.id, Prop::ToolbarActions(defs));
     }
 
@@ -624,7 +680,10 @@ pub struct StackedWidget {
 impl StackedWidget {
     /// Pile vide.
     pub fn new() -> Self {
-        Self { id: ctx().create(WidgetKind::Stack), current: Rc::new(Cell::new(0)) }
+        Self {
+            id: ctx().create(WidgetKind::Stack),
+            current: Rc::new(Cell::new(0)),
+        }
     }
 
     /// Ajoute une page ; renvoie son index.
@@ -729,7 +788,9 @@ pub struct ScrollArea {
 impl ScrollArea {
     /// Zone vide.
     pub fn new() -> Self {
-        Self { id: ctx().create(WidgetKind::ScrollArea) }
+        Self {
+            id: ctx().create(WidgetKind::ScrollArea),
+        }
     }
 
     /// Contenu à faire défiler.

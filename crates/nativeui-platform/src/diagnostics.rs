@@ -29,7 +29,12 @@ fn seen() -> &'static Mutex<BTreeSet<String>> {
 /// `true` si `NATIVEUI_STRICT` vaut `1` ou `true`.
 pub fn strict_mode() -> bool {
     static STRICT: OnceLock<bool> = OnceLock::new();
-    *STRICT.get_or_init(|| matches!(std::env::var("NATIVEUI_STRICT").as_deref(), Ok("1") | Ok("true")))
+    *STRICT.get_or_init(|| {
+        matches!(
+            std::env::var("NATIVEUI_STRICT").as_deref(),
+            Ok("1") | Ok("true")
+        )
+    })
 }
 
 /// Signale une demande non prise en charge (une seule fois par demande).
@@ -61,7 +66,9 @@ pub fn report_unsupported_prop(platform: Platform, kind: WidgetKind, prop: &Prop
 /// backend ne connaît pas encore.
 pub fn report_unhandled(platform: Platform, value: &dyn std::fmt::Debug) {
     let text = format!("{value:?}");
-    let end = text.find(|c: char| !(c.is_alphanumeric() || c == '_')).unwrap_or(text.len());
+    let end = text
+        .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .unwrap_or(text.len());
     report_unsupported(Unsupported {
         capability: None,
         what: text[..end].to_string().into(),
@@ -71,7 +78,11 @@ pub fn report_unhandled(platform: Platform, value: &dyn std::fmt::Debug) {
 }
 
 /// Fonctionnalité répertoriée qu'un backend ne fournit pas.
-pub fn report_unsupported_capability(platform: Platform, capability: Capability, what: &'static str) {
+pub fn report_unsupported_capability(
+    platform: Platform,
+    capability: Capability,
+    what: &'static str,
+) {
     report_unsupported(Unsupported::new(platform, capability, what));
 }
 
@@ -83,7 +94,9 @@ pub fn unsupported_reports() -> Vec<Unsupported> {
 /// Nom de la variante d'une propriété (« Text », « Badge »…).
 pub fn prop_name(prop: &Prop) -> String {
     let dbg = format!("{prop:?}");
-    let end = dbg.find(|c: char| !(c.is_alphanumeric() || c == '_')).unwrap_or(dbg.len());
+    let end = dbg
+        .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .unwrap_or(dbg.len());
     dbg[..end].to_string()
 }
 

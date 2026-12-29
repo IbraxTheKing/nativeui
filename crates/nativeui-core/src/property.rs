@@ -21,7 +21,9 @@ pub struct Property<T: 'static> {
 
 impl<T: 'static> Clone for Property<T> {
     fn clone(&self) -> Self {
-        Self { inner: self.inner.clone() }
+        Self {
+            inner: self.inner.clone(),
+        }
     }
 }
 
@@ -33,14 +35,21 @@ impl<T: Clone + PartialEq + Default + 'static> Default for Property<T> {
 
 impl<T: Clone + PartialEq + fmt::Debug + 'static> fmt::Debug for Property<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Property").field(&*self.inner.value.borrow()).finish()
+        f.debug_tuple("Property")
+            .field(&*self.inner.value.borrow())
+            .finish()
     }
 }
 
 impl<T: Clone + PartialEq + 'static> Property<T> {
     /// Propriété et sa valeur de départ.
     pub fn new(value: T) -> Self {
-        Self { inner: Rc::new(Inner { value: RefCell::new(value), changed: Signal::new() }) }
+        Self {
+            inner: Rc::new(Inner {
+                value: RefCell::new(value),
+                changed: Signal::new(),
+            }),
+        }
     }
 
     /// Copie de la valeur.
@@ -85,7 +94,10 @@ impl<T: Clone + PartialEq + 'static> Property<T> {
     }
 
     /// Propriété dérivée en lecture seule, recalculée à chaque changement.
-    pub fn map<U: Clone + PartialEq + 'static>(&self, f: impl Fn(&T) -> U + 'static) -> Property<U> {
+    pub fn map<U: Clone + PartialEq + 'static>(
+        &self,
+        f: impl Fn(&T) -> U + 'static,
+    ) -> Property<U> {
         let out = Property::new(self.with(&f));
         let o = out.clone();
         self.inner.changed.connect(move |v| o.set(f(v)));

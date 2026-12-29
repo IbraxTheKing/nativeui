@@ -78,9 +78,17 @@ pub(crate) fn create(id: WidgetId, emit: Emit) -> Rc<TreeState> {
     let st = Rc::downgrade(&state);
     drop.connect_drop(move |_, v, _, _| {
         let Some(s) = st.upgrade() else { return false };
-        let Ok(t) = v.get::<String>() else { return false };
-        let Ok(item) = t.parse::<u64>() else { return false };
-        (s.emit)(UiEvent::TreeMoved { id: s.id, item, parent: None });
+        let Ok(t) = v.get::<String>() else {
+            return false;
+        };
+        let Ok(item) = t.parse::<u64>() else {
+            return false;
+        };
+        (s.emit)(UiEvent::TreeMoved {
+            id: s.id,
+            item,
+            parent: None,
+        });
         true
     });
     list.add_controller(drop);
@@ -107,7 +115,9 @@ impl TreeState {
         self.selected.set(item);
         self.suppress.set(true);
         match item.and_then(|i| self.rows.borrow().iter().position(|r| *r == i)) {
-            Some(i) => self.list.select_row(self.list.row_at_index(i as i32).as_ref()),
+            Some(i) => self
+                .list
+                .select_row(self.list.row_at_index(i as i32).as_ref()),
             None => self.list.unselect_all(),
         }
         self.suppress.set(false);
@@ -126,7 +136,9 @@ impl TreeState {
         }
         let mut sigs = Vec::new();
         self.add_level(&children, None, 0, &mut sigs);
-        let Some(d) = nativeui_platform::Splice::between(&self.shown.borrow(), &sigs) else { return };
+        let Some(d) = nativeui_platform::Splice::between(&self.shown.borrow(), &sigs) else {
+            return;
+        };
         self.suppress.set(true);
         for _ in 0..d.remove {
             match self.list.row_at_index(d.index as i32) {
@@ -135,7 +147,10 @@ impl TreeState {
             }
         }
         for (k, sig) in sigs[d.insert.clone()].iter().enumerate() {
-            self.list.insert(&self.row(&sig.item, sig.depth, sig.has_children, sig.open), (d.index + k) as i32);
+            self.list.insert(
+                &self.row(&sig.item, sig.depth, sig.has_children, sig.open),
+                (d.index + k) as i32,
+            );
         }
         *self.rows.borrow_mut() = sigs.iter().map(|s| s.item.id).collect();
         *self.shown.borrow_mut() = sigs;
@@ -144,26 +159,49 @@ impl TreeState {
         self.select(sel);
     }
 
-    fn add_level(&self, children: &HashMap<Option<u64>, Vec<&TreeItem>>, parent: Option<u64>, depth: i32, rows: &mut Vec<RowSig>) {
-        let Some(list) = children.get(&parent) else { return };
+    fn add_level(
+        &self,
+        children: &HashMap<Option<u64>, Vec<&TreeItem>>,
+        parent: Option<u64>,
+        depth: i32,
+        rows: &mut Vec<RowSig>,
+    ) {
+        let Some(list) = children.get(&parent) else {
+            return;
+        };
         for item in list {
             let has_children = children.get(&Some(item.id)).is_some_and(|c| !c.is_empty());
             let open = self.expanded.borrow().contains(&item.id);
-            rows.push(RowSig { item: (*item).clone(), depth, has_children, open });
+            rows.push(RowSig {
+                item: (*item).clone(),
+                depth,
+                has_children,
+                open,
+            });
             if has_children && open {
                 self.add_level(children, Some(item.id), depth + 1, rows);
             }
         }
     }
 
-    fn row(self: &Rc<Self>, item: &TreeItem, depth: i32, has_children: bool, open: bool) -> gtk::ListBoxRow {
+    fn row(
+        self: &Rc<Self>,
+        item: &TreeItem,
+        depth: i32,
+        has_children: bool,
+        open: bool,
+    ) -> gtk::ListBoxRow {
         let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         b.set_margin_start(6 + depth * 20);
         b.set_margin_end(10);
         b.set_margin_top(6);
         b.set_margin_bottom(6);
         if has_children {
-            let t = gtk::Button::from_icon_name(if open { "pan-down-symbolic" } else { "pan-end-symbolic" });
+            let t = gtk::Button::from_icon_name(if open {
+                "pan-down-symbolic"
+            } else {
+                "pan-end-symbolic"
+            });
             t.add_css_class("flat");
             t.add_css_class("circular");
             t.set_valign(gtk::Align::Center);
@@ -179,7 +217,11 @@ impl TreeState {
                         false
                     }
                 };
-                (s.emit)(UiEvent::TreeExpanded { id: s.id, item: iid, expanded: now });
+                (s.emit)(UiEvent::TreeExpanded {
+                    id: s.id,
+                    item: iid,
+                    expanded: now,
+                });
                 let s2 = s.clone();
                 glib::idle_add_local_once(move || s2.rebuild());
             });
@@ -231,7 +273,9 @@ impl TreeState {
             let src = gtk::DragSource::new();
             src.set_actions(gdk::DragAction::MOVE);
             let id = item.id;
-            src.connect_prepare(move |_, _, _| Some(gdk::ContentProvider::for_value(&id.to_string().to_value())));
+            src.connect_prepare(move |_, _, _| {
+                Some(gdk::ContentProvider::for_value(&id.to_string().to_value()))
+            });
             let title = item.title.clone();
             src.connect_drag_begin(move |s, _| {
                 let l = gtk::Label::new(Some(&title));
@@ -253,12 +297,20 @@ impl TreeState {
             drop.connect_drop(move |_, v, _, _| {
                 r2.remove_css_class("nui-drop");
                 let Some(s) = st.upgrade() else { return false };
-                let Ok(t) = v.get::<String>() else { return false };
-                let Ok(item) = t.parse::<u64>() else { return false };
+                let Ok(t) = v.get::<String>() else {
+                    return false;
+                };
+                let Ok(item) = t.parse::<u64>() else {
+                    return false;
+                };
                 if item == target {
                     return false;
                 }
-                (s.emit)(UiEvent::TreeMoved { id: s.id, item, parent: Some(target) });
+                (s.emit)(UiEvent::TreeMoved {
+                    id: s.id,
+                    item,
+                    parent: Some(target),
+                });
                 true
             });
             row.add_controller(drop);

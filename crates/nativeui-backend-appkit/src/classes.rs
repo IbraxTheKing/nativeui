@@ -4,22 +4,23 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use objc2::rc::Retained;
+use objc2::runtime::ProtocolObject;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSControlTextEditingDelegate, NSMenu, NSMenuDelegate, NSImageView, NSLayoutConstraint, NSSearchToolbarItem,
-    NSStackView, NSTableCellView, NSTableColumn, NSTableView, NSTableViewDataSource,
-    NSTableViewDelegate, NSTextDelegate, NSTextField, NSTextFieldDelegate, NSTextViewDelegate, NSToolbar, NSToolbarDelegate,
-    NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarSidebarTrackingSeparatorItemIdentifier,
+    NSControlTextEditingDelegate, NSImageView, NSLayoutConstraint, NSMenu, NSMenuDelegate,
+    NSSearchToolbarItem, NSStackView, NSTableCellView, NSTableColumn, NSTableView,
+    NSTableViewDataSource, NSTableViewDelegate, NSTextDelegate, NSTextField, NSTextFieldDelegate,
+    NSTextViewDelegate, NSToolbar, NSToolbarDelegate, NSToolbarFlexibleSpaceItemIdentifier,
+    NSToolbarItem, NSToolbarSidebarTrackingSeparatorItemIdentifier,
     NSToolbarToggleSidebarItemIdentifier, NSUserInterfaceLayoutOrientation, NSView, NSWindow,
     NSWindowDelegate,
 };
-use objc2_foundation::{NSArray, NSCopying, NSInteger, NSNotification, NSString, NSURL};
-use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{
-    NSDragOperation, NSDraggingInfo, NSPasteboardItem, NSPasteboardTypeFileURL, NSPasteboardTypeString, NSPasteboardWriting,
-    NSTableViewDropOperation,
+    NSDragOperation, NSDraggingInfo, NSPasteboardItem, NSPasteboardTypeFileURL,
+    NSPasteboardTypeString, NSPasteboardWriting, NSTableViewDropOperation,
 };
+use objc2_foundation::{NSArray, NSCopying, NSInteger, NSNotification, NSString, NSURL};
 
 use nativeui_platform::{NavItem, ToolbarAction};
 
@@ -89,7 +90,9 @@ define_class!(
 
 impl TextDelegate {
     pub fn new(mtm: MainThreadMarker, on_change: impl Fn(String) + 'static) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(TextIvars { on_change: Box::new(on_change) });
+        let this = Self::alloc(mtm).set_ivars(TextIvars {
+            on_change: Box::new(on_change),
+        });
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -159,8 +162,11 @@ impl WindowDelegate {
         on_close: impl Fn() + 'static,
         on_resize: impl Fn(f64, f64) + 'static,
     ) -> Retained<Self> {
-        let this = Self::alloc(mtm)
-            .set_ivars(WindowIvars { on_close: Box::new(on_close), on_resize: Box::new(on_resize), on_files: RefCell::new(None) });
+        let this = Self::alloc(mtm).set_ivars(WindowIvars {
+            on_close: Box::new(on_close),
+            on_resize: Box::new(on_resize),
+            on_files: RefCell::new(None),
+        });
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -177,8 +183,14 @@ pub struct SidebarIvars {
 
 /// Ce qui a été déposé sur une ligne (`None` : le vide).
 pub enum Dropped {
-    Row { from: usize, to: Option<usize> },
-    Files { row: Option<usize>, paths: Vec<std::path::PathBuf> },
+    Row {
+        from: usize,
+        to: Option<usize>,
+    },
+    Files {
+        row: Option<usize>,
+        paths: Vec<std::path::PathBuf>,
+    },
 }
 
 const ROW_PREFIX: &str = "nativeui-row:";
@@ -189,7 +201,9 @@ pub fn dropped_paths(info: &ProtocolObject<dyn NSDraggingInfo>) -> Vec<std::path
     let mut out = Vec::new();
     if let Some(items) = pb.pasteboardItems() {
         for it in items.iter() {
-            let Some(s) = it.stringForType(unsafe { NSPasteboardTypeFileURL }) else { continue };
+            let Some(s) = it.stringForType(unsafe { NSPasteboardTypeFileURL }) else {
+                continue;
+            };
             if let Some(path) = NSURL::URLWithString(&s).and_then(|u| u.path()) {
                 out.push(std::path::PathBuf::from(path.to_string()));
             }
@@ -201,7 +215,9 @@ pub fn dropped_paths(info: &ProtocolObject<dyn NSDraggingInfo>) -> Vec<std::path
 /// Ligne glissée depuis une liste NativeUI.
 fn dragged_row(info: &ProtocolObject<dyn NSDraggingInfo>) -> Option<usize> {
     let pb = info.draggingPasteboard();
-    let s = pb.stringForType(unsafe { NSPasteboardTypeString })?.to_string();
+    let s = pb
+        .stringForType(unsafe { NSPasteboardTypeString })?
+        .to_string();
     s.strip_prefix(ROW_PREFIX)?.parse().ok()
 }
 
@@ -222,7 +238,11 @@ define_class!(
         }
 
         #[unsafe(method_id(tableView:pasteboardWriterForRow:))]
-        fn pasteboard_writer(&self, _table: &NSTableView, row: NSInteger) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
+        fn pasteboard_writer(
+            &self,
+            _table: &NSTableView,
+            row: NSInteger,
+        ) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
             self.row_writer(row)
         }
 
@@ -251,7 +271,13 @@ define_class!(
         }
 
         #[unsafe(method(tableView:acceptDrop:row:dropOperation:))]
-        fn accept_drop(&self, _table: &NSTableView, info: &ProtocolObject<dyn NSDraggingInfo>, row: NSInteger, _op: NSTableViewDropOperation) -> objc2::runtime::Bool {
+        fn accept_drop(
+            &self,
+            _table: &NSTableView,
+            info: &ProtocolObject<dyn NSDraggingInfo>,
+            row: NSInteger,
+            _op: NSTableViewDropOperation,
+        ) -> objc2::runtime::Bool {
             objc2::runtime::Bool::new(self.accept_drop_inner(info, row))
         }
     }
@@ -273,14 +299,22 @@ define_class!(
             if self.ivars().suppress.get() {
                 return;
             }
-            let Some(table) = notification.object().and_then(|o| o.downcast::<NSTableView>().ok()) else {
+            let Some(table) = notification
+                .object()
+                .and_then(|o| o.downcast::<NSTableView>().ok())
+            else {
                 return;
             };
             let row = table.selectedRow();
             if row < 0 {
                 return;
             }
-            let id = self.ivars().items.borrow().get(row as usize).map(|i| i.id.clone());
+            let id = self
+                .ivars()
+                .items
+                .borrow()
+                .get(row as usize)
+                .map(|i| i.id.clone());
             if let Some(id) = id {
                 (self.ivars().on_select)(id);
             }
@@ -289,33 +323,38 @@ define_class!(
 );
 
 impl SidebarSource {
-    fn row_writer(&self, row: NSInteger) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
+    fn row_writer(
+        &self,
+        row: NSInteger,
+    ) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
         self.ivars().on_drop.borrow().as_ref()?;
         let item = NSPasteboardItem::new();
-        item.setString_forType(&ns(&format!("{ROW_PREFIX}{row}")), unsafe { NSPasteboardTypeString });
+        item.setString_forType(&ns(&format!("{ROW_PREFIX}{row}")), unsafe {
+            NSPasteboardTypeString
+        });
         Some(ProtocolObject::from_retained(item))
     }
 
     fn accept_drop_inner(&self, info: &ProtocolObject<dyn NSDraggingInfo>, row: NSInteger) -> bool {
-            let to = (row >= 0).then_some(row as usize);
-            let what = match dragged_row(info) {
-                Some(from) => Dropped::Row { from, to },
-                None => {
-                    let paths = dropped_paths(info);
-                    if paths.is_empty() {
-                        return false;
-                    }
-                    Dropped::Files { row: to, paths }
+        let to = (row >= 0).then_some(row as usize);
+        let what = match dragged_row(info) {
+            Some(from) => Dropped::Row { from, to },
+            None => {
+                let paths = dropped_paths(info);
+                if paths.is_empty() {
+                    return false;
                 }
-            };
-            match self.ivars().on_drop.borrow().as_ref() {
-                Some(f) => {
-                    f(what);
-                    true
-                }
-                None => false,
+                Dropped::Files { row: to, paths }
             }
+        };
+        match self.ivars().on_drop.borrow().as_ref() {
+            Some(f) => {
+                f(what);
+                true
             }
+            None => false,
+        }
+    }
 
     pub fn new(mtm: MainThreadMarker, on_select: impl Fn(String) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SidebarIvars {
@@ -334,7 +373,12 @@ impl SidebarSource {
     /// Remplace `remove` éléments à partir de `index` par `insert` ; les
     /// identifiants numériques (« indice ») des suivants sont renumérotés.
     /// Renvoie l'index effectif et le nombre d'éléments retirés.
-    pub fn splice_items(&self, index: usize, remove: usize, insert: Vec<NavItem>) -> (usize, usize) {
+    pub fn splice_items(
+        &self,
+        index: usize,
+        remove: usize,
+        insert: Vec<NavItem>,
+    ) -> (usize, usize) {
         let mut items = self.ivars().items.borrow_mut();
         let index = index.min(items.len());
         let end = (index + remove).min(items.len());
@@ -385,7 +429,10 @@ fn sidebar_cell(mtm: MainThreadMarker, item: &NavItem) -> Retained<NSView> {
     unsafe { cell.setTextField(Some(&tf)) };
     if let Some(b) = &item.badge {
         let spacer = NSView::new(mtm);
-        spacer.setContentHuggingPriority_forOrientation(1.0, objc2_app_kit::NSLayoutConstraintOrientation::Horizontal);
+        spacer.setContentHuggingPriority_forOrientation(
+            1.0,
+            objc2_app_kit::NSLayoutConstraintOrientation::Horizontal,
+        );
         row.addArrangedSubview(&spacer);
         let bl = NSTextField::labelWithString(&ns(b), mtm);
         bl.setTextColor(Some(&objc2_app_kit::NSColor::secondaryLabelColor()));
@@ -393,9 +440,12 @@ fn sidebar_cell(mtm: MainThreadMarker, item: &NavItem) -> Retained<NSView> {
     }
     cell.addSubview(&row);
     NSLayoutConstraint::activateConstraints(&NSArray::from_retained_slice(&[
-        row.leadingAnchor().constraintEqualToAnchor_constant(&cell.leadingAnchor(), 2.0),
-        row.trailingAnchor().constraintEqualToAnchor_constant(&cell.trailingAnchor(), -6.0),
-        row.centerYAnchor().constraintEqualToAnchor(&cell.centerYAnchor()),
+        row.leadingAnchor()
+            .constraintEqualToAnchor_constant(&cell.leadingAnchor(), 2.0),
+        row.trailingAnchor()
+            .constraintEqualToAnchor_constant(&cell.trailingAnchor(), -6.0),
+        row.centerYAnchor()
+            .constraintEqualToAnchor(&cell.centerYAnchor()),
     ]));
     Retained::into_super(cell)
 }
@@ -416,7 +466,9 @@ impl ToolbarEntry {
         unsafe {
             match self {
                 ToolbarEntry::ToggleSidebar => NSToolbarToggleSidebarItemIdentifier.copy(),
-                ToolbarEntry::TrackingSeparator => NSToolbarSidebarTrackingSeparatorItemIdentifier.copy(),
+                ToolbarEntry::TrackingSeparator => {
+                    NSToolbarSidebarTrackingSeparatorItemIdentifier.copy()
+                }
                 ToolbarEntry::FlexibleSpace => NSToolbarFlexibleSpaceItemIdentifier.copy(),
                 ToolbarEntry::Action(a) => ns(&format!("nui.action.{}", a.id)),
                 ToolbarEntry::Search(_) => ns("nui.search"),
@@ -484,12 +536,19 @@ impl ToolbarDelegate {
     }
 
     fn make_item(&self, identifier: &NSString) -> Option<Retained<NSToolbarItem>> {
-        let entry = self.ivars().entries.borrow().iter().find(|e| &*e.identifier() == identifier).cloned();
+        let entry = self
+            .ivars()
+            .entries
+            .borrow()
+            .iter()
+            .find(|e| &*e.identifier() == identifier)
+            .cloned();
         let entry = entry?;
         let mtm = self.mtm();
         match entry {
             ToolbarEntry::Action(a) => {
-                let item = NSToolbarItem::initWithItemIdentifier(NSToolbarItem::alloc(mtm), identifier);
+                let item =
+                    NSToolbarItem::initWithItemIdentifier(NSToolbarItem::alloc(mtm), identifier);
                 item.setLabel(&ns(&a.title));
                 item.setToolTip(Some(&ns(&a.title)));
                 if let Some(img) = a.icon.and_then(|i| crate::look::icon_image(i)) {
@@ -508,7 +567,10 @@ impl ToolbarDelegate {
                 Some(item)
             }
             ToolbarEntry::Search(placeholder) => {
-                let item = NSSearchToolbarItem::initWithItemIdentifier(NSSearchToolbarItem::alloc(mtm), identifier);
+                let item = NSSearchToolbarItem::initWithItemIdentifier(
+                    NSSearchToolbarItem::alloc(mtm),
+                    identifier,
+                );
                 let field = item.searchField();
                 field.setPlaceholderString(Some(&ns(&placeholder)));
                 field.setSendsSearchStringImmediately(true);
@@ -531,7 +593,13 @@ impl ToolbarDelegate {
     }
 
     fn identifiers(&self) -> Retained<NSArray<NSString>> {
-        let ids: Vec<Retained<NSString>> = self.ivars().entries.borrow().iter().map(|e| e.identifier()).collect();
+        let ids: Vec<Retained<NSString>> = self
+            .ivars()
+            .entries
+            .borrow()
+            .iter()
+            .map(|e| e.identifier())
+            .collect();
         NSArray::from_retained_slice(&ids)
     }
 }
@@ -575,7 +643,10 @@ define_class!(
     unsafe impl NSTextDelegate for TextViewDelegate {
         #[unsafe(method(textDidChange:))]
         fn text_did_change(&self, notification: &NSNotification) {
-            if let Some(tv) = notification.object().and_then(|o| o.downcast::<objc2_app_kit::NSTextView>().ok()) {
+            if let Some(tv) = notification
+                .object()
+                .and_then(|o| o.downcast::<objc2_app_kit::NSTextView>().ok())
+            {
                 (self.ivars().on_change)(tv.string().to_string());
             }
         }
@@ -586,7 +657,9 @@ define_class!(
 
 impl TextViewDelegate {
     pub fn new(mtm: MainThreadMarker, on_change: impl Fn(String) + 'static) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(TextViewIvars { on_change: Box::new(on_change) });
+        let this = Self::alloc(mtm).set_ivars(TextViewIvars {
+            on_change: Box::new(on_change),
+        });
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -617,7 +690,9 @@ define_class!(
 
 impl MenuDelegate {
     pub fn new(mtm: MainThreadMarker, on_open: impl Fn(&NSMenu) + 'static) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(MenuDelegateIvars { on_open: Box::new(on_open) });
+        let this = Self::alloc(mtm).set_ivars(MenuDelegateIvars {
+            on_open: Box::new(on_open),
+        });
         unsafe { msg_send![super(this), init] }
     }
 }

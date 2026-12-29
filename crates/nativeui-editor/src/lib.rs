@@ -38,8 +38,8 @@ mod wrap;
 
 pub use buffer::{Change, Position, Range, TextBuffer};
 pub use command::{Command, KeyProfile, Motion};
-pub use render::Frame;
 pub use engine::{Annotation, CopiedText, Diagnostic, EditorEngine, EditorOptions, Severity};
+pub use render::Frame;
 pub use search::SearchQuery;
 pub use selection::Selection;
 pub use syntax::{Highlighter, LineState, SimpleHighlighter, Token, TokenKind};

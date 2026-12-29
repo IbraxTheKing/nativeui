@@ -50,7 +50,11 @@ pub(crate) fn set_keep(s: &NSSplitView, keep: SplitPane) {
 /// Place la poignée ; renvoie `false` tant que la vue n'a pas de taille.
 pub(crate) fn place(s: &NSSplitView, keep: SplitPane, size: i32) -> bool {
     let b = s.bounds();
-    let total = if s.isVertical() { b.size.width } else { b.size.height };
+    let total = if s.isVertical() {
+        b.size.width
+    } else {
+        b.size.height
+    };
     let pos = match keep {
         SplitPane::Start => size as f64,
         SplitPane::End if total > 0.0 => total - size as f64 - s.dividerThickness(),
@@ -78,7 +82,12 @@ pub(crate) fn tab_view(mtm: MainThreadMarker) -> Tabs {
     strip.setTranslatesAutoresizingMaskIntoConstraints(false);
     strip.setOrientation(NSUserInterfaceLayoutOrientation::Horizontal);
     strip.setSpacing(2.0);
-    strip.setEdgeInsets(objc2_foundation::NSEdgeInsets { top: 4.0, left: 6.0, bottom: 4.0, right: 6.0 });
+    strip.setEdgeInsets(objc2_foundation::NSEdgeInsets {
+        top: 4.0,
+        left: 6.0,
+        bottom: 4.0,
+        right: 6.0,
+    });
     let view = NSTabView::new(mtm);
     view.setTranslatesAutoresizingMaskIntoConstraints(false);
     view.setTabViewType(NSTabViewType::NoTabsNoBorder);
@@ -87,8 +96,12 @@ pub(crate) fn tab_view(mtm: MainThreadMarker) -> Tabs {
     sep.setBoxType(NSBoxType::Separator);
     outer.addArrangedSubview(&sep);
     outer.addArrangedSubview(&view);
-    sep.widthAnchor().constraintEqualToAnchor(&outer.widthAnchor()).setActive(true);
-    view.widthAnchor().constraintEqualToAnchor(&outer.widthAnchor()).setActive(true);
+    sep.widthAnchor()
+        .constraintEqualToAnchor(&outer.widthAnchor())
+        .setActive(true);
+    view.widthAnchor()
+        .constraintEqualToAnchor(&outer.widthAnchor())
+        .setActive(true);
     view.setContentHuggingPriority_forOrientation(1.0, NSLayoutConstraintOrientation::Vertical);
     Tabs { outer, strip, view }
 }
@@ -131,11 +144,26 @@ pub(crate) fn fill_strip(
         let e = emit.clone();
         let select = Target::new(mtm, move |_| e(UiEvent::SelectionChanged(id, Some(i))));
         // Document modifié : point devant le titre, comme Xcode.
-        let title: Retained<NSString> = ns(&if t.modified { format!("● {}", t.title) } else { t.title.clone() });
-        let b = unsafe { NSButton::buttonWithTitle_target_action(&title, Some(&select), Some(Target::action()), mtm) };
+        let title: Retained<NSString> = ns(&if t.modified {
+            format!("● {}", t.title)
+        } else {
+            t.title.clone()
+        });
+        let b = unsafe {
+            NSButton::buttonWithTitle_target_action(
+                &title,
+                Some(&select),
+                Some(Target::action()),
+                mtm,
+            )
+        };
         b.setBezelStyle(NSBezelStyle::AccessoryBarAction);
         b.setButtonType(NSButtonType::PushOnPushOff);
-        b.setState(if i == current { NSControlStateValueOn } else { NSControlStateValueOff });
+        b.setState(if i == current {
+            NSControlStateValueOn
+        } else {
+            NSControlStateValueOff
+        });
         if let Some(img) = t.icon.and_then(|icon| crate::look::icon_image(icon)) {
             b.setImage(Some(&img));
             b.setImagePosition(NSCellImagePosition::ImageLeading);
@@ -149,7 +177,14 @@ pub(crate) fn fill_strip(
             let e = emit.clone();
             let close = Target::new(mtm, move |_| e(UiEvent::TabCloseRequested(id, i)));
             if let Some(img) = symbol("xmark") {
-                let c = unsafe { NSButton::buttonWithImage_target_action(&img, Some(&close), Some(Target::action()), mtm) };
+                let c = unsafe {
+                    NSButton::buttonWithImage_target_action(
+                        &img,
+                        Some(&close),
+                        Some(Target::action()),
+                        mtm,
+                    )
+                };
                 c.setBordered(false);
                 c.setToolTip(Some(&ns("Fermer")));
                 group.addArrangedSubview(&c);
@@ -166,8 +201,17 @@ pub(crate) fn select(t: &NSTabView, strip: &NSStackView, index: usize) {
         t.selectTabViewItemAtIndex(index as isize);
     }
     for (i, g) in strip.arrangedSubviews().iter().enumerate() {
-        if let Some(b) = g.subviews().iter().next().and_then(|v| v.downcast::<NSButton>().ok()) {
-            b.setState(if i == index { NSControlStateValueOn } else { NSControlStateValueOff });
+        if let Some(b) = g
+            .subviews()
+            .iter()
+            .next()
+            .and_then(|v| v.downcast::<NSButton>().ok())
+        {
+            b.setState(if i == index {
+                NSControlStateValueOn
+            } else {
+                NSControlStateValueOff
+            });
         }
     }
 }
@@ -176,7 +220,9 @@ pub(crate) fn select(t: &NSTabView, strip: &NSStackView, index: usize) {
 
 /// `keyEquivalent` et masque de modificateurs d'un raccourci (⌘ pour
 /// `primary`).
-pub(crate) fn key_equivalent(sc: nativeui_platform::Shortcut) -> Option<(String, NSEventModifierFlags)> {
+pub(crate) fn key_equivalent(
+    sc: nativeui_platform::Shortcut,
+) -> Option<(String, NSEventModifierFlags)> {
     use nativeui_platform::Key;
     let key = match sc.key {
         Key::Char(c) => c.to_lowercase().to_string(),
@@ -220,23 +266,36 @@ pub(crate) fn follow_end(s: &objc2_app_kit::NSScrollView) {
     let Some(doc) = s.documentView() else { return };
     doc.setPostsFrameChangedNotifications(true);
     let scroll = objc2::Message::retain(s);
-    let block = block2::RcBlock::new(move |_n: std::ptr::NonNull<objc2_foundation::NSNotification>| {
-        let clip = scroll.contentView();
-        let Some(doc) = scroll.documentView() else { return };
-        let visible = clip.documentVisibleRect();
-        let height = doc.frame().size.height;
-        // « En bas » si le bas visible était à moins d'une ligne de la fin
-        // avant l'agrandissement.
-        let previous_end = visible.origin.y + visible.size.height;
-        if height - previous_end < 80.0 || visible.origin.y <= 0.0 {
-            let y = if doc.isFlipped() { (height - visible.size.height).max(0.0) } else { 0.0 };
-            clip.scrollToPoint(objc2_foundation::NSPoint::new(0.0, y));
-            scroll.reflectScrolledClipView(&clip);
-        }
-    });
+    let block = block2::RcBlock::new(
+        move |_n: std::ptr::NonNull<objc2_foundation::NSNotification>| {
+            let clip = scroll.contentView();
+            let Some(doc) = scroll.documentView() else {
+                return;
+            };
+            let visible = clip.documentVisibleRect();
+            let height = doc.frame().size.height;
+            // « En bas » si le bas visible était à moins d'une ligne de la fin
+            // avant l'agrandissement.
+            let previous_end = visible.origin.y + visible.size.height;
+            if height - previous_end < 80.0 || visible.origin.y <= 0.0 {
+                let y = if doc.isFlipped() {
+                    (height - visible.size.height).max(0.0)
+                } else {
+                    0.0
+                };
+                clip.scrollToPoint(objc2_foundation::NSPoint::new(0.0, y));
+                scroll.reflectScrolledClipView(&clip);
+            }
+        },
+    );
     let center = NSNotificationCenter::defaultCenter();
     let token = unsafe {
-        center.addObserverForName_object_queue_usingBlock(Some(objc2_app_kit::NSViewFrameDidChangeNotification), Some(&doc), None, &block)
+        center.addObserverForName_object_queue_usingBlock(
+            Some(objc2_app_kit::NSViewFrameDidChangeNotification),
+            Some(&doc),
+            None,
+            &block,
+        )
     };
     // L'observateur vit aussi longtemps que l'application.
     std::mem::forget(token);
@@ -245,24 +304,39 @@ pub(crate) fn follow_end(s: &objc2_app_kit::NSScrollView) {
 /// Signale la partie visible (`UiEvent::ViewportChanged`) au défilement et au
 /// redimensionnement, seulement si elle change. La vue de document des
 /// `ScrollArea` est retournée (`FlippedView`) : le décalage se lit tel quel.
-pub(crate) fn report_viewport(s: &objc2_app_kit::NSScrollView, id: WidgetId, emit: std::rc::Rc<dyn Fn(UiEvent)>) {
+pub(crate) fn report_viewport(
+    s: &objc2_app_kit::NSScrollView,
+    id: WidgetId,
+    emit: std::rc::Rc<dyn Fn(UiEvent)>,
+) {
     use objc2_foundation::NSNotificationCenter;
     let clip = s.contentView();
     clip.setPostsBoundsChangedNotifications(true);
     clip.setPostsFrameChangedNotifications(true);
     let last = std::cell::Cell::new((f64::NAN, f64::NAN));
     let watched = clip.clone();
-    let block = block2::RcBlock::new(move |_n: std::ptr::NonNull<objc2_foundation::NSNotification>| {
-        let r = watched.documentVisibleRect();
-        let now = (r.origin.y.max(0.0), r.size.height);
-        if now != last.get() && now.1 > 0.0 {
-            last.set(now);
-            emit(UiEvent::ViewportChanged { id, offset: now.0, height: now.1 });
-        }
-    });
+    let block = block2::RcBlock::new(
+        move |_n: std::ptr::NonNull<objc2_foundation::NSNotification>| {
+            let r = watched.documentVisibleRect();
+            let now = (r.origin.y.max(0.0), r.size.height);
+            if now != last.get() && now.1 > 0.0 {
+                last.set(now);
+                emit(UiEvent::ViewportChanged {
+                    id,
+                    offset: now.0,
+                    height: now.1,
+                });
+            }
+        },
+    );
     let center = NSNotificationCenter::defaultCenter();
-    for name in [unsafe { objc2_app_kit::NSViewBoundsDidChangeNotification }, unsafe { objc2_app_kit::NSViewFrameDidChangeNotification }] {
-        let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(name), Some(&clip), None, &block) };
+    for name in [
+        unsafe { objc2_app_kit::NSViewBoundsDidChangeNotification },
+        unsafe { objc2_app_kit::NSViewFrameDidChangeNotification },
+    ] {
+        let token = unsafe {
+            center.addObserverForName_object_queue_usingBlock(Some(name), Some(&clip), None, &block)
+        };
         // L'observateur vit aussi longtemps que l'application.
         std::mem::forget(token);
     }
@@ -278,7 +352,10 @@ pub(crate) fn scroll_to(s: &objc2_app_kit::NSScrollView, y: f64) {
 /// un `ScrollOffset` envoyé juste après la création n'est pas perdu.
 fn scroll_to_retry(s: objc2::rc::Retained<objc2_app_kit::NSScrollView>, y: f64, tries: u32) {
     let clip = s.contentView();
-    let max = s.documentView().map(|d| (d.frame().size.height - clip.bounds().size.height).max(0.0)).unwrap_or(0.0);
+    let max = s
+        .documentView()
+        .map(|d| (d.frame().size.height - clip.bounds().size.height).max(0.0))
+        .unwrap_or(0.0);
     clip.scrollToPoint(objc2_foundation::NSPoint::new(0.0, y.clamp(0.0, max)));
     s.reflectScrolledClipView(&clip);
     if tries > 0 && max + 0.5 < y {

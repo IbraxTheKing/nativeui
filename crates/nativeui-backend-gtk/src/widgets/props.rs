@@ -9,7 +9,9 @@ impl GtkBackend {
     /// `true` si elle a été traitée.
     pub(crate) fn set_prop_more(&self, id: WidgetId, prop: &Prop) -> bool {
         let mut entries = self.entries.borrow_mut();
-        let Some(e) = entries.get_mut(&id) else { return true };
+        let Some(e) = entries.get_mut(&id) else {
+            return true;
+        };
         let w = e.widget.clone();
         let sup = e.suppress.clone();
         // Variantes propres aux nouveaux types.
@@ -67,7 +69,14 @@ impl GtkBackend {
             }
             (Extra::InfoBar(p), Prop::Tone(t)) => {
                 p.icon.set_icon_name(Some(more::tone_icon(*t)));
-                for c in ["nui-tone-neutral", "nui-tone-accent", "nui-tone-success", "nui-tone-warning", "nui-tone-error", "nui-tone-dim"] {
+                for c in [
+                    "nui-tone-neutral",
+                    "nui-tone-accent",
+                    "nui-tone-success",
+                    "nui-tone-warning",
+                    "nui-tone-error",
+                    "nui-tone-dim",
+                ] {
                     w.remove_css_class(c);
                 }
                 w.add_css_class(more::tone_class(*t));
@@ -92,9 +101,13 @@ impl GtkBackend {
                 sup.set(true);
                 match d {
                     Some((y, m, day)) => {
-                        if let Ok(dt) = glib::DateTime::from_local(*y, *m as i32, *day as i32, 0, 0, 0.0) {
+                        if let Ok(dt) =
+                            glib::DateTime::from_local(*y, *m as i32, *day as i32, 0, 0, 0.0)
+                        {
                             calendar.select_day(&dt);
-                            button.set_label(&dt.format("%x").map(|s| s.to_string()).unwrap_or_default());
+                            button.set_label(
+                                &dt.format("%x").map(|s| s.to_string()).unwrap_or_default(),
+                            );
                         }
                     }
                     None => button.set_label("—"),
@@ -247,7 +260,12 @@ impl GtkBackend {
             Prop::ButtonMenu(menu) => {
                 *e.menu.borrow_mut() = menu.clone();
                 if let Some(b) = &e.button {
-                    if b.content.last_child().and_then(|c| c.downcast::<gtk::Image>().ok()).map(|i| i.widget_name() != "nui-arrow").unwrap_or(true) {
+                    if b.content
+                        .last_child()
+                        .and_then(|c| c.downcast::<gtk::Image>().ok())
+                        .map(|i| i.widget_name() != "nui-arrow")
+                        .unwrap_or(true)
+                    {
                         let arrow = gtk::Image::from_icon_name("pan-down-symbolic");
                         arrow.set_widget_name("nui-arrow");
                         b.content.append(&arrow);
@@ -268,7 +286,11 @@ impl GtkBackend {
                 let b = *b;
                 drop(entries);
                 match b {
-                    Some((c, wd)) => self.set_rule(id, "border", format!("border: {wd}px solid {};", c.to_css())),
+                    Some((c, wd)) => self.set_rule(
+                        id,
+                        "border",
+                        format!("border: {wd}px solid {};", c.to_css()),
+                    ),
                     None => self.clear_rule(id, "border"),
                 }
                 true
@@ -298,7 +320,9 @@ impl GtkBackend {
                     g.set_button(gtk::gdk::BUTTON_PRIMARY);
                     let emit = self.emitter();
                     g.connect_released(move |g, n, x, y| {
-                        let inside = g.widget().is_some_and(|w| x >= 0.0 && y >= 0.0 && x <= w.width() as f64 && y <= w.height() as f64);
+                        let inside = g.widget().is_some_and(|w| {
+                            x >= 0.0 && y >= 0.0 && x <= w.width() as f64 && y <= w.height() as f64
+                        });
                         if n == 1 && inside {
                             emit(UiEvent::Clicked(id))
                         }
@@ -310,7 +334,9 @@ impl GtkBackend {
             Prop::StackTransition(t) => {
                 if let Some(st) = w.downcast_ref::<gtk::Stack>() {
                     st.set_transition_type(match t {
-                        StackTransition::Platform | StackTransition::Crossfade => gtk::StackTransitionType::Crossfade,
+                        StackTransition::Platform | StackTransition::Crossfade => {
+                            gtk::StackTransitionType::Crossfade
+                        }
                         StackTransition::None => gtk::StackTransitionType::None,
                         StackTransition::SlideForward => gtk::StackTransitionType::SlideLeft,
                         StackTransition::SlideBack => gtk::StackTransitionType::SlideRight,
@@ -372,7 +398,9 @@ impl GtkBackend {
             None => {
                 let p = gtk::CssProvider::new();
                 #[allow(deprecated)]
-                e.widget.style_context().add_provider(&p, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
+                e.widget
+                    .style_context()
+                    .add_provider(&p, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
                 p
             }
         };
@@ -406,7 +434,9 @@ impl GtkBackend {
             return;
         }
         let mut entries = self.entries.borrow_mut();
-        let Some(e) = entries.get_mut(&id) else { return };
+        let Some(e) = entries.get_mut(&id) else {
+            return;
+        };
         let w = e.widget.clone();
 
         match prop {
@@ -606,7 +636,10 @@ impl GtkBackend {
                 self.set_rule(
                     id,
                     "padding",
-                    format!("padding: {}px {}px {}px {}px;", m.top, m.right, m.bottom, m.left),
+                    format!(
+                        "padding: {}px {}px {}px {}px;",
+                        m.top, m.right, m.bottom, m.left
+                    ),
                 );
             }
             Prop::HExpand(v) => w.set_hexpand(v),
@@ -628,7 +661,12 @@ impl GtkBackend {
                     win.window.set_default_size(width, height);
                 }
             }
-            Prop::GridCell { row, column, row_span, column_span } => {
+            Prop::GridCell {
+                row,
+                column,
+                row_span,
+                column_span,
+            } => {
                 e.grid_cell = (column, row, column_span.max(1), row_span.max(1));
                 let w = e.root();
                 if let Some(g) = w.parent().and_then(|p| p.downcast::<gtk::Grid>().ok()) {
@@ -638,7 +676,11 @@ impl GtkBackend {
                 }
             }
             Prop::TextStyle(TextStyle::Monospace) if e.kind == WidgetKind::TextEdit => {
-                if let Some(tv) = e.inner.as_ref().and_then(|i| i.downcast_ref::<gtk::TextView>()) {
+                if let Some(tv) = e
+                    .inner
+                    .as_ref()
+                    .and_then(|i| i.downcast_ref::<gtk::TextView>())
+                {
                     tv.set_monospace(true);
                 }
             }
@@ -673,7 +715,14 @@ impl GtkBackend {
                     Tone::Dim => "nui-tone-dim",
                     _ => "nui-tone-neutral",
                 };
-                e.set_classes("tone", if class.is_empty() { vec![] } else { vec![class] });
+                e.set_classes(
+                    "tone",
+                    if class.is_empty() {
+                        vec![]
+                    } else {
+                        vec![class]
+                    },
+                );
             }
             Prop::ButtonStyle(s) => {
                 let classes = match s {
@@ -688,7 +737,11 @@ impl GtkBackend {
                     _ => vec![],
                 };
                 if let Some(b) = &e.button {
-                    b.content.set_halign(if s == ButtonStyle::Flat { gtk::Align::Start } else { gtk::Align::Center });
+                    b.content.set_halign(if s == ButtonStyle::Flat {
+                        gtk::Align::Start
+                    } else {
+                        gtk::Align::Center
+                    });
                 }
                 e.set_classes("button-style", classes);
             }
@@ -697,11 +750,9 @@ impl GtkBackend {
             Prop::Tint(c) => {
                 drop(entries);
                 match c {
-                    Some(c) => self.set_rule(
-                        id,
-                        "tint",
-                        format!("background-color: {};", c.to_css()),
-                    ),
+                    Some(c) => {
+                        self.set_rule(id, "tint", format!("background-color: {};", c.to_css()))
+                    }
                     None => self.clear_rule(id, "tint"),
                 }
             }
@@ -710,8 +761,16 @@ impl GtkBackend {
                 self.set_rule(id, "radius", format!("border-radius: {r}px;"));
             }
             Prop::Wrap(v) if e.kind == WidgetKind::TextEdit => {
-                if let Some(tv) = e.inner.as_ref().and_then(|i| i.downcast_ref::<gtk::TextView>()) {
-                    tv.set_wrap_mode(if v { gtk::WrapMode::WordChar } else { gtk::WrapMode::None });
+                if let Some(tv) = e
+                    .inner
+                    .as_ref()
+                    .and_then(|i| i.downcast_ref::<gtk::TextView>())
+                {
+                    tv.set_wrap_mode(if v {
+                        gtk::WrapMode::WordChar
+                    } else {
+                        gtk::WrapMode::None
+                    });
                 }
             }
             Prop::Wrap(v) => {
@@ -726,7 +785,11 @@ impl GtkBackend {
                 extra::set_items(e.kind, &w, &items, id, emit, e.suppress.clone());
             }
             Prop::ListItems(items) => extra::set_list_items(&w, &items, &e.suppress),
-            Prop::ListItemsSplice { index, remove, insert } => extra::splice_list_items(&w, index, remove, &insert, &e.suppress),
+            Prop::ListItemsSplice {
+                index,
+                remove,
+                insert,
+            } => extra::splice_list_items(&w, index, remove, &insert, &e.suppress),
             Prop::SelectedIndex(i) => extra::set_selected(e.kind, &w, i, &e.suppress),
             Prop::ImageData(img) => extra::set_image(&w, img.as_ref()),
             Prop::DrawOps(ops) => {
@@ -754,7 +817,9 @@ impl GtkBackend {
                     canvas::set_caret(c, x, y, cw, ch);
                 }
             }
-            Prop::PopupMenu { menu, x, y } => system::popup_menu(&w, id, self.emitter(), &menu, x, y),
+            Prop::PopupMenu { menu, x, y } => {
+                system::popup_menu(&w, id, self.emitter(), &menu, x, y)
+            }
             Prop::AcceptDrops(on) => {
                 if on && !e.drops {
                     e.drops = true;
@@ -765,13 +830,19 @@ impl GtkBackend {
                 }
             }
             Prop::FollowEnd(on) => {
-                if let (true, false, Some(s)) = (on, e.follows, w.downcast_ref::<gtk::ScrolledWindow>()) {
+                if let (true, false, Some(s)) =
+                    (on, e.follows, w.downcast_ref::<gtk::ScrolledWindow>())
+                {
                     e.follows = true;
                     dnd::follow_end(s);
                 }
             }
             Prop::ReportViewport(on) => {
-                if let (true, false, Some(s)) = (on, e.reports_viewport, w.downcast_ref::<gtk::ScrolledWindow>()) {
+                if let (true, false, Some(s)) = (
+                    on,
+                    e.reports_viewport,
+                    w.downcast_ref::<gtk::ScrolledWindow>(),
+                ) {
                     e.reports_viewport = true;
                     dnd::report_viewport(s, id, self.emitter());
                 }
@@ -799,7 +870,11 @@ impl GtkBackend {
     }
 
     pub(crate) fn set_rule(&self, id: WidgetId, key: &'static str, decl: String) {
-        self.dynamic_rules.borrow_mut().entry(id).or_default().insert(key, decl);
+        self.dynamic_rules
+            .borrow_mut()
+            .entry(id)
+            .or_default()
+            .insert(key, decl);
         self.rebuild_dynamic_css();
     }
 
@@ -825,5 +900,4 @@ impl GtkBackend {
         }
         self.dynamic_provider.load_from_string(&css);
     }
-
 }

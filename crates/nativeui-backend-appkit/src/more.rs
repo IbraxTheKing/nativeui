@@ -28,10 +28,13 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{sel, MainThreadMarker, MainThreadOnly, Message};
 use objc2_app_kit::*;
-use objc2_foundation::{NSDate, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSRectEdge, NSSize, NSTimeZone};
+use objc2_foundation::{
+    NSDate, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSRectEdge, NSSize, NSTimeZone,
+};
 
 use nativeui_platform::{
-    Align, ButtonRole, ContentButton, Menu, MenuEntry, Orientation, Prop, Tone, TreeItem, UiEvent, WidgetId, WidgetKind,
+    Align, ButtonRole, ContentButton, Menu, MenuEntry, Orientation, Prop, Tone, TreeItem, UiEvent,
+    WidgetId, WidgetKind,
 };
 
 use crate::classes::Target;
@@ -111,12 +114,18 @@ pub(crate) struct FlowState {
 }
 
 pub(crate) enum More {
-    Slider { step: Rc<Cell<f64>> },
+    Slider {
+        step: Rc<Cell<f64>>,
+    },
     Number(NumberParts),
     Check,
     Date,
     Expander(ExpanderParts),
-    Tree(Rc<RefCell<TreeState>>, Retained<NSTableView>, Retained<crate::classes::SidebarSource>),
+    Tree(
+        Rc<RefCell<TreeState>>,
+        Retained<NSTableView>,
+        Retained<crate::classes::SidebarSource>,
+    ),
     Flow(Rc<FlowState>),
     Overlay,
     Info(InfoParts),
@@ -157,7 +166,9 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             row.setSpacing(4.0);
             let field = NSTextField::textFieldWithString(&ns(""), mtm);
             field.setAlignment(NSTextAlignment::Right);
-            activate(vec![field.widthAnchor().constraintGreaterThanOrEqualToConstant(72.0)]);
+            activate(vec![field
+                .widthAnchor()
+                .constraintGreaterThanOrEqualToConstant(72.0)]);
             let stepper = NSStepper::new(mtm);
             stepper.setValueWraps(false);
             let digits = Rc::new(Cell::new(0u32));
@@ -191,7 +202,16 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             row.addArrangedSubview(&stepper);
             retain.push(Retained::into_super(ts));
             retain.push(Retained::into_super(tf));
-            (Retained::into_super(row), None, More::Number(NumberParts { field, stepper, digits }), Align::Start)
+            (
+                Retained::into_super(row),
+                None,
+                More::Number(NumberParts {
+                    field,
+                    stepper,
+                    digits,
+                }),
+                Align::Start,
+            )
         }
         WidgetKind::CheckBox => {
             let t = target(mtm, move |sender| {
@@ -199,7 +219,9 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     emit(UiEvent::Toggled(id, b.state() == NSControlStateValueOn));
                 }
             });
-            let b = unsafe { NSButton::checkboxWithTitle_target_action(&ns(""), Some(&t), Some(sel!(fire:)), mtm) };
+            let b = unsafe {
+                NSButton::checkboxWithTitle_target_action(&ns(""), Some(&t), Some(sel!(fire:)), mtm)
+            };
             retain.push(Retained::into_super(t));
             (as_view(b), None, More::Check, Align::Start)
         }
@@ -236,15 +258,21 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     emit(UiEvent::Toggled(id, open));
                 }
             });
-            let button = unsafe { NSButton::buttonWithTitle_target_action(&ns(""), Some(&t), Some(sel!(fire:)), mtm) };
+            let button = unsafe {
+                NSButton::buttonWithTitle_target_action(&ns(""), Some(&t), Some(sel!(fire:)), mtm)
+            };
             button.setBezelStyle(NSBezelStyle::Disclosure);
             button.setButtonType(NSButtonType::PushOnPushOff);
             button.setState(NSControlStateValueOn);
             let title = NSTextField::labelWithString(&ns(""), mtm);
-            title.setFont(Some(&NSFont::boldSystemFontOfSize(NSFont::systemFontSize())));
+            title.setFont(Some(
+                &NSFont::boldSystemFontOfSize(NSFont::systemFontSize()),
+            ));
             let subtitle = NSTextField::labelWithString(&ns(""), mtm);
             subtitle.setTextColor(Some(&NSColor::secondaryLabelColor()));
-            subtitle.setFont(Some(&NSFont::systemFontOfSize(NSFont::smallSystemFontSize())));
+            subtitle.setFont(Some(&NSFont::systemFontOfSize(
+                NSFont::smallSystemFontSize(),
+            )));
             subtitle.setHidden(true);
             let titles = new_stack(mtm, Orientation::Vertical);
             titles.setAlignment(NSLayoutAttribute::Leading);
@@ -255,13 +283,20 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             header.addArrangedSubview(&titles);
             outer.addArrangedSubview(&header);
             outer.addArrangedSubview(&content);
-            activate(vec![content.widthAnchor().constraintEqualToAnchor(&outer.widthAnchor())]);
+            activate(vec![content
+                .widthAnchor()
+                .constraintEqualToAnchor(&outer.widthAnchor())]);
             retain.push(Retained::into_super(t));
             let host: Retained<NSView> = Retained::into_super(content.clone());
             (
                 Retained::into_super(outer),
                 Some(host),
-                More::Expander(ExpanderParts { button, title, subtitle, content }),
+                More::Expander(ExpanderParts {
+                    button,
+                    title,
+                    subtitle,
+                    content,
+                }),
                 Align::Fill,
             )
         }
@@ -277,7 +312,11 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                 other => e2(other),
             });
             let built = crate::extra::item_list(mtm, id, translate);
-            let table = built.inner.clone().and_then(|v| v.downcast::<NSTableView>().ok()).expect("table");
+            let table = built
+                .inner
+                .clone()
+                .and_then(|v| v.downcast::<NSTableView>().ok())
+                .expect("table");
             let src = built.source.clone().expect("source");
             // Double-clic : ouvre/ferme un nœud, sinon active l'élément.
             let (st2, tb, sr, e3) = (state.clone(), table.clone(), src.clone(), emit.clone());
@@ -301,7 +340,11 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                         open
                     };
                     render_tree(&tb, &sr, &st2);
-                    e3(UiEvent::TreeExpanded { id, item, expanded: open });
+                    e3(UiEvent::TreeExpanded {
+                        id,
+                        item,
+                        expanded: open,
+                    });
                 } else {
                     e3(UiEvent::TreeActivated(id, item));
                 }
@@ -315,12 +358,18 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             *objc2::DefinedClass::ivars(&*src).on_drop.borrow_mut() = Some(Box::new(move |d| {
                 if let crate::classes::Dropped::Row { from, to } = d {
                     let s = st3.borrow();
-                    let Some(item) = s.rows.get(from).copied() else { return };
+                    let Some(item) = s.rows.get(from).copied() else {
+                        return;
+                    };
                     if !s.items.iter().any(|i| i.id == item && i.draggable) {
                         return;
                     }
                     let parent = match to.and_then(|t| s.rows.get(t).copied()) {
-                        Some(p) if p != item && s.items.iter().any(|i| i.id == p && i.drop_target) => Some(p),
+                        Some(p)
+                            if p != item && s.items.iter().any(|i| i.id == p && i.drop_target) =>
+                        {
+                            Some(p)
+                        }
                         Some(_) => return,
                         None => None,
                     };
@@ -365,7 +414,12 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                 )
             };
             retain.push(unsafe { Retained::cast_unchecked(observer) });
-            (Retained::into_super(outer), None, More::Flow(state), Align::Fill)
+            (
+                Retained::into_super(outer),
+                None,
+                More::Flow(state),
+                Align::Fill,
+            )
         }
         WidgetKind::Overlay => {
             let v = NSView::new(mtm);
@@ -385,7 +439,9 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             texts.setAlignment(NSLayoutAttribute::Leading);
             texts.setSpacing(2.0);
             let title = NSTextField::labelWithString(&ns(""), mtm);
-            title.setFont(Some(&NSFont::boldSystemFontOfSize(NSFont::systemFontSize())));
+            title.setFont(Some(
+                &NSFont::boldSystemFontOfSize(NSFont::systemFontSize()),
+            ));
             let text = NSTextField::wrappingLabelWithString(&ns(""), mtm);
             texts.addArrangedSubview(&title);
             texts.addArrangedSubview(&text);
@@ -396,12 +452,23 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     e2(UiEvent::DialogResponse(id, a));
                 }
             });
-            let action = unsafe { NSButton::buttonWithTitle_target_action(&ns(""), Some(&ta), Some(sel!(fire:)), mtm) };
+            let action = unsafe {
+                NSButton::buttonWithTitle_target_action(&ns(""), Some(&ta), Some(sel!(fire:)), mtm)
+            };
             action.setHidden(true);
             let tc = target(mtm, move |_| emit(UiEvent::CloseRequested(id)));
             let close = match symbol("xmark") {
-                Some(img) => unsafe { NSButton::buttonWithImage_target_action(&img, Some(&tc), Some(sel!(fire:)), mtm) },
-                None => unsafe { NSButton::buttonWithTitle_target_action(&ns("✕"), Some(&tc), Some(sel!(fire:)), mtm) },
+                Some(img) => unsafe {
+                    NSButton::buttonWithImage_target_action(&img, Some(&tc), Some(sel!(fire:)), mtm)
+                },
+                None => unsafe {
+                    NSButton::buttonWithTitle_target_action(
+                        &ns("✕"),
+                        Some(&tc),
+                        Some(sel!(fire:)),
+                        mtm,
+                    )
+                },
             };
             close.setBordered(false);
             close.setHidden(true);
@@ -409,13 +476,29 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             row.addArrangedSubview(&texts);
             row.addArrangedSubview(&action);
             row.addArrangedSubview(&close);
-            texts.setContentHuggingPriority_forOrientation(1.0, NSLayoutConstraintOrientation::Horizontal);
+            texts.setContentHuggingPriority_forOrientation(
+                1.0,
+                NSLayoutConstraintOrientation::Horizontal,
+            );
             b.setContentView(Some(&row));
             retain.push(Retained::into_super(ta));
             retain.push(Retained::into_super(tc));
-            let parts = InfoParts { boxv: b.clone(), icon, title, text, action, action_id, close };
+            let parts = InfoParts {
+                boxv: b.clone(),
+                icon,
+                title,
+                text,
+                action,
+                action_id,
+                close,
+            };
             apply_info_tone(&parts, Tone::Neutral);
-            (Retained::into_super(b), None, More::Info(parts), Align::Fill)
+            (
+                Retained::into_super(b),
+                None,
+                More::Info(parts),
+                Align::Fill,
+            )
         }
         WidgetKind::Spinner => {
             let p = NSProgressIndicator::new(mtm);
@@ -439,7 +522,12 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             let outer = new_stack(mtm, Orientation::Vertical);
             outer.setAlignment(NSLayoutAttribute::Leading);
             outer.setSpacing(14.0);
-            outer.setEdgeInsets(objc2_foundation::NSEdgeInsets { top: 20.0, left: 20.0, bottom: 20.0, right: 20.0 });
+            outer.setEdgeInsets(objc2_foundation::NSEdgeInsets {
+                top: 20.0,
+                left: 20.0,
+                bottom: 20.0,
+                right: 20.0,
+            });
             let title = NSTextField::labelWithString(&ns(""), mtm);
             title.setFont(Some(&NSFont::boldSystemFontOfSize(15.0)));
             let content = new_stack(mtm, Orientation::Vertical);
@@ -448,11 +536,17 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             outer.addArrangedSubview(&title);
             outer.addArrangedSubview(&content);
             outer.addArrangedSubview(&buttons);
-            let width = outer.widthAnchor().constraintGreaterThanOrEqualToConstant(420.0);
+            let width = outer
+                .widthAnchor()
+                .constraintGreaterThanOrEqualToConstant(420.0);
             activate(vec![
                 width.clone(),
-                content.widthAnchor().constraintEqualToAnchor_constant(&outer.widthAnchor(), -40.0),
-                buttons.trailingAnchor().constraintEqualToAnchor_constant(&outer.trailingAnchor(), -20.0),
+                content
+                    .widthAnchor()
+                    .constraintEqualToAnchor_constant(&outer.widthAnchor(), -40.0),
+                buttons
+                    .trailingAnchor()
+                    .constraintEqualToAnchor_constant(&outer.trailingAnchor(), -20.0),
             ]);
             sheet.setContentView(Some(&outer));
             let host: Retained<NSView> = Retained::into_super(content);
@@ -476,7 +570,12 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             let popover = NSPopover::new(mtm);
             popover.setBehavior(NSPopoverBehavior::Transient);
             let content = new_stack(mtm, Orientation::Vertical);
-            content.setEdgeInsets(objc2_foundation::NSEdgeInsets { top: 12.0, left: 12.0, bottom: 12.0, right: 12.0 });
+            content.setEdgeInsets(objc2_foundation::NSEdgeInsets {
+                top: 12.0,
+                left: 12.0,
+                bottom: 12.0,
+                right: 12.0,
+            });
             let vc = NSViewController::new(mtm);
             vc.setView(&content);
             popover.setContentViewController(Some(&vc));
@@ -498,7 +597,16 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             retain.push(unsafe { Retained::cast_unchecked(observer) });
             let host: Retained<NSView> = Retained::into_super(content);
             let holder = NSView::new(mtm);
-            (holder, Some(host), More::Popover(PopoverParts { popover, owner: Cell::new(None), hiding }), Align::Fill)
+            (
+                holder,
+                Some(host),
+                More::Popover(PopoverParts {
+                    popover,
+                    owner: Cell::new(None),
+                    hiding,
+                }),
+                Align::Fill,
+            )
         }
         _ => unreachable!("widget de base"),
     };
@@ -559,9 +667,17 @@ fn date_value(y: i32, m: u32, d: u32) -> Retained<NSDate> {
 // ── Propriétés ──────────────────────────────────────────────────────────
 
 /// `Err(prop)` : propriété non traitée ici.
-pub(crate) fn set_prop(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, prop: Prop, emit: &Emit) -> Result<(), Prop> {
+pub(crate) fn set_prop(
+    mtm: MainThreadMarker,
+    e: &mut Entry,
+    id: WidgetId,
+    prop: Prop,
+    emit: &Emit,
+) -> Result<(), Prop> {
     let v = e.view.clone();
-    let Some(more) = e.more.as_ref() else { return Err(prop) };
+    let Some(more) = e.more.as_ref() else {
+        return Err(prop);
+    };
     match (more, prop) {
         (More::Slider { step }, Prop::Range { min, max, step: k }) => {
             if let Some(s) = v.downcast_ref::<NSSlider>() {
@@ -581,7 +697,13 @@ pub(crate) fn set_prop(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, prop:
             n.stepper.setIncrement(step);
             if n.digits.get() == 0 && step.fract() != 0.0 {
                 let s = format!("{step}");
-                n.digits.set(s.split('.').nth(1).map(|d| d.len() as u32).unwrap_or(0).min(6));
+                n.digits.set(
+                    s.split('.')
+                        .nth(1)
+                        .map(|d| d.len() as u32)
+                        .unwrap_or(0)
+                        .min(6),
+                );
             }
         }
         (More::Number(n), Prop::Value(x)) => {
@@ -590,7 +712,8 @@ pub(crate) fn set_prop(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, prop:
         }
         (More::Number(n), Prop::Digits(d)) => {
             n.digits.set(d);
-            n.field.setStringValue(&ns(&format_num(n.stepper.doubleValue(), d)));
+            n.field
+                .setStringValue(&ns(&format_num(n.stepper.doubleValue(), d)));
         }
         (More::Number(n), Prop::Placeholder(t)) => n.field.setPlaceholderString(Some(&ns(&t))),
         (More::Check, Prop::Text(t)) => {
@@ -600,7 +723,11 @@ pub(crate) fn set_prop(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, prop:
         }
         (More::Check, Prop::Checked(c)) => {
             if let Some(b) = v.downcast_ref::<NSButton>() {
-                b.setState(if c { NSControlStateValueOn } else { NSControlStateValueOff });
+                b.setState(if c {
+                    NSControlStateValueOn
+                } else {
+                    NSControlStateValueOff
+                });
             }
         }
         (More::Date, Prop::Date(d)) => {
@@ -616,7 +743,11 @@ pub(crate) fn set_prop(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, prop:
             x.subtitle.setHidden(t.is_empty());
         }
         (More::Expander(x), Prop::Expanded(open)) => {
-            x.button.setState(if open { NSControlStateValueOn } else { NSControlStateValueOff });
+            x.button.setState(if open {
+                NSControlStateValueOn
+            } else {
+                NSControlStateValueOff
+            });
             x.content.setHidden(!open);
         }
         (More::Tree(state, table, src), Prop::TreeItems(items)) => {
@@ -660,7 +791,11 @@ pub(crate) fn set_prop(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, prop:
         (More::Info(p), Prop::Visible(vis)) => p.boxv.setHidden(!vis),
         (More::Spinner, Prop::MinSize { width, .. }) => {
             if let Some(p) = v.downcast_ref::<NSProgressIndicator>() {
-                p.setControlSize(if width >= 28 { NSControlSize::Regular } else { NSControlSize::Small });
+                p.setControlSize(if width >= 28 {
+                    NSControlSize::Regular
+                } else {
+                    NSControlSize::Small
+                });
             }
         }
         (More::Spinner, Prop::Checked(on)) => {
@@ -681,7 +816,9 @@ pub(crate) fn set_prop(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, prop:
                 d.width.setConstant(width as f64);
             }
         }
-        (More::Dialog(d), Prop::ContentButtons(buttons)) => set_dialog_buttons(mtm, d, id, &buttons, emit),
+        (More::Dialog(d), Prop::ContentButtons(buttons)) => {
+            set_dialog_buttons(mtm, d, id, &buttons, emit)
+        }
         (More::Popover(p), Prop::Owner(o)) => p.owner.set(Some(o)),
         (_, prop) => return Err(prop),
     }
@@ -691,7 +828,10 @@ pub(crate) fn set_prop(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, prop:
 fn apply_info_tone(p: &InfoParts, t: Tone) {
     let (name, c) = match t {
         Tone::Success => ("checkmark.circle.fill", NSColor::systemGreenColor()),
-        Tone::Warning => ("exclamationmark.triangle.fill", NSColor::systemOrangeColor()),
+        Tone::Warning => (
+            "exclamationmark.triangle.fill",
+            NSColor::systemOrangeColor(),
+        ),
         Tone::Error => ("xmark.octagon.fill", NSColor::systemRedColor()),
         _ => ("info.circle.fill", NSColor::controlAccentColor()),
     };
@@ -700,19 +840,34 @@ fn apply_info_tone(p: &InfoParts, t: Tone) {
     p.boxv.setFillColor(&c.colorWithAlphaComponent(0.14));
 }
 
-fn set_dialog_buttons(mtm: MainThreadMarker, d: &DialogParts, id: WidgetId, buttons: &[ContentButton], emit: &Emit) {
+fn set_dialog_buttons(
+    mtm: MainThreadMarker,
+    d: &DialogParts,
+    id: WidgetId,
+    buttons: &[ContentButton],
+    emit: &Emit,
+) {
     for v in d.buttons.arrangedSubviews().iter() {
         v.removeFromSuperview();
     }
     let mut targets = Vec::new();
     // Ordre macOS : Annuler à gauche de l'action par défaut (à droite).
-    let mut ordered: Vec<&ContentButton> = buttons.iter().filter(|b| b.role == ButtonRole::Cancel).collect();
-    ordered.extend(buttons.iter().filter(|b| b.role != ButtonRole::Cancel && b.role != ButtonRole::Default));
+    let mut ordered: Vec<&ContentButton> = buttons
+        .iter()
+        .filter(|b| b.role == ButtonRole::Cancel)
+        .collect();
+    ordered.extend(
+        buttons
+            .iter()
+            .filter(|b| b.role != ButtonRole::Cancel && b.role != ButtonRole::Default),
+    );
     ordered.extend(buttons.iter().filter(|b| b.role == ButtonRole::Default));
     for b in ordered {
         let (bid, e) = (b.id.clone(), emit.clone());
         let t = target(mtm, move |_| e(UiEvent::DialogResponse(id, bid.clone())));
-        let btn = unsafe { NSButton::buttonWithTitle_target_action(&ns(&b.label), Some(&t), Some(sel!(fire:)), mtm) };
+        let btn = unsafe {
+            NSButton::buttonWithTitle_target_action(&ns(&b.label), Some(&t), Some(sel!(fire:)), mtm)
+        };
         btn.setEnabled(b.enabled);
         match b.role {
             ButtonRole::Default => btn.setKeyEquivalent(&ns("\r")),
@@ -736,7 +891,11 @@ pub(crate) fn owner(e: &Entry) -> Option<WidgetId> {
     }
 }
 
-pub(crate) fn present(e: &Entry, owner_window: Option<Retained<NSWindow>>, anchor: Option<Retained<NSView>>) {
+pub(crate) fn present(
+    e: &Entry,
+    owner_window: Option<Retained<NSWindow>>,
+    anchor: Option<Retained<NSView>>,
+) {
     match e.more.as_ref() {
         Some(More::Dialog(d)) => {
             if d.open.replace(true) {
@@ -752,7 +911,8 @@ pub(crate) fn present(e: &Entry, owner_window: Option<Retained<NSWindow>>, ancho
         }
         Some(More::Popover(p)) => {
             if let Some(a) = anchor {
-                p.popover.showRelativeToRect_ofView_preferredEdge(a.bounds(), &a, NSRectEdge::MaxY);
+                p.popover
+                    .showRelativeToRect_ofView_preferredEdge(a.bounds(), &a, NSRectEdge::MaxY);
             }
         }
         _ => {}
@@ -782,10 +942,20 @@ pub(crate) fn hide(e: &Entry) {
 
 // ── Arborescence ────────────────────────────────────────────────────────
 
-fn render_tree(table: &NSTableView, src: &crate::classes::SidebarSource, state: &Rc<RefCell<TreeState>>) {
+fn render_tree(
+    table: &NSTableView,
+    src: &crate::classes::SidebarSource,
+    state: &Rc<RefCell<TreeState>>,
+) {
     let mut s = state.borrow_mut();
     let mut rows: Vec<(usize, usize, bool)> = Vec::new();
-    fn walk(items: &[TreeItem], expanded: &HashSet<u64>, parent: Option<u64>, depth: usize, out: &mut Vec<(usize, usize, bool)>) {
+    fn walk(
+        items: &[TreeItem],
+        expanded: &HashSet<u64>,
+        parent: Option<u64>,
+        depth: usize,
+        out: &mut Vec<(usize, usize, bool)>,
+    ) {
         for (i, it) in items.iter().enumerate() {
             if it.parent != parent {
                 continue;
@@ -853,7 +1023,9 @@ pub(crate) fn flow_insert(mtm: MainThreadMarker, e: &Entry, child: &NSView, inde
 
 pub(crate) fn flow_remove(mtm: MainThreadMarker, e: &Entry, child: &NSView) {
     if let Some(More::Flow(f)) = &e.more {
-        f.children.borrow_mut().retain(|c| !std::ptr::eq(&**c, child));
+        f.children
+            .borrow_mut()
+            .retain(|c| !std::ptr::eq(&**c, child));
         child.removeFromSuperview();
         arrange_flow(mtm, f, true);
     }
@@ -865,7 +1037,11 @@ fn arrange_flow(mtm: MainThreadMarker, f: &FlowState, force: bool) {
     let sp = f.spacing.get();
     let iw = f.item_width.get();
     let children = f.children.borrow().clone();
-    let cols = if iw > 0.0 { (((width + sp) / (iw + sp)).floor() as usize).max(1) } else { 0 };
+    let cols = if iw > 0.0 {
+        (((width + sp) / (iw + sp)).floor() as usize).max(1)
+    } else {
+        0
+    };
     if !force && cols == f.columns.get() && iw > 0.0 {
         return;
     }
@@ -896,7 +1072,9 @@ fn arrange_flow(mtm: MainThreadMarker, f: &FlowState, force: bool) {
             }
             f.outer.addArrangedSubview(&r);
             if cols > 0 {
-                activate(vec![r.widthAnchor().constraintEqualToAnchor(&f.outer.widthAnchor())]);
+                activate(vec![r
+                    .widthAnchor()
+                    .constraintEqualToAnchor(&f.outer.widthAnchor())]);
             }
             row = Some(r);
             used = 0.0;
@@ -919,7 +1097,13 @@ fn arrange_flow(mtm: MainThreadMarker, f: &FlowState, force: bool) {
 // ── Menus natifs ────────────────────────────────────────────────────────
 
 /// Construit un `NSMenu` ; les entrées remontent en `ActionTriggered(target_id, …)`.
-pub(crate) fn build_menu(mtm: MainThreadMarker, entries: &[MenuEntry], target_id: WidgetId, emit: &Emit, targets: &mut Vec<Retained<Target>>) -> Retained<NSMenu> {
+pub(crate) fn build_menu(
+    mtm: MainThreadMarker,
+    entries: &[MenuEntry],
+    target_id: WidgetId,
+    emit: &Emit,
+    targets: &mut Vec<Retained<Target>>,
+) -> Retained<NSMenu> {
     let menu = NSMenu::new(mtm);
     for e in entries {
         match e {
@@ -927,18 +1111,38 @@ pub(crate) fn build_menu(mtm: MainThreadMarker, entries: &[MenuEntry], target_id
             MenuEntry::Submenu(m) => {
                 let sub = build_menu(mtm, &m.entries, target_id, emit, targets);
                 sub.setTitle(&ns(&m.title));
-                let holder = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&m.title), None, &ns("")) };
+                let holder = unsafe {
+                    NSMenuItem::initWithTitle_action_keyEquivalent(
+                        NSMenuItem::alloc(mtm),
+                        &ns(&m.title),
+                        None,
+                        &ns(""),
+                    )
+                };
                 holder.setSubmenu(Some(&sub));
                 menu.addItem(&holder);
             }
             MenuEntry::Item(it) => {
                 let (e, aid) = (emit.clone(), it.id.clone());
-                let t = target(mtm, move |_| e(UiEvent::ActionTriggered(target_id, aid.clone())));
-                let mi = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&it.title), Some(Target::action()), &ns("")) };
+                let t = target(mtm, move |_| {
+                    e(UiEvent::ActionTriggered(target_id, aid.clone()))
+                });
+                let mi = unsafe {
+                    NSMenuItem::initWithTitle_action_keyEquivalent(
+                        NSMenuItem::alloc(mtm),
+                        &ns(&it.title),
+                        Some(Target::action()),
+                        &ns(""),
+                    )
+                };
                 unsafe { mi.setTarget(Some(&t)) };
                 mi.setEnabled(it.enabled);
                 if let Some(c) = it.checked {
-                    mi.setState(if c { NSControlStateValueOn } else { NSControlStateValueOff });
+                    mi.setState(if c {
+                        NSControlStateValueOn
+                    } else {
+                        NSControlStateValueOff
+                    });
                 } else if let Some(icon) = it.icon {
                     mi.setImage(crate::look::icon_image(icon).as_deref());
                 }
@@ -960,11 +1164,19 @@ pub(crate) fn popup_below(view: &NSView, menu: Retained<NSMenu>) {
         let y = if view.isFlipped() { h + 4.0 } else { -4.0 };
         menu.popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(0.0, y), Some(&view));
     });
-    unsafe { objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
+    unsafe {
+        objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block)
+    };
 }
 
 /// Menu contextuel attaché à une vue (clic droit, Contrôle-clic).
-pub(crate) fn set_context_menu(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, menu: Option<Menu>, emit: &Emit) {
+pub(crate) fn set_context_menu(
+    mtm: MainThreadMarker,
+    e: &mut Entry,
+    id: WidgetId,
+    menu: Option<Menu>,
+    emit: &Emit,
+) {
     let mut targets = Vec::new();
     let m = menu.map(|m| build_menu(mtm, &m.entries, id, emit, &mut targets));
     let view = e.inner.clone().unwrap_or_else(|| e.view.clone());
@@ -973,8 +1185,16 @@ pub(crate) fn set_context_menu(mtm: MainThreadMarker, e: &mut Entry, id: WidgetI
 }
 
 /// Bouton à menu : le clic ouvre le menu sous le bouton.
-pub(crate) fn set_button_menu(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, menu: Option<Menu>, emit: &Emit) {
-    let Some(b) = e.view.downcast_ref::<NSButton>().map(|b| b.retain()) else { return };
+pub(crate) fn set_button_menu(
+    mtm: MainThreadMarker,
+    e: &mut Entry,
+    id: WidgetId,
+    menu: Option<Menu>,
+    emit: &Emit,
+) {
+    let Some(b) = e.view.downcast_ref::<NSButton>().map(|b| b.retain()) else {
+        return;
+    };
     let Some(menu) = menu else { return };
     let mut targets = Vec::new();
     let m = build_menu(mtm, &menu.entries, id, emit, &mut targets);
@@ -995,7 +1215,13 @@ pub(crate) fn set_button_menu(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId
 pub(crate) fn set_clickable(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, emit: &Emit) {
     let e2 = emit.clone();
     let t = target(mtm, move |_| e2(UiEvent::Clicked(id)));
-    let g = unsafe { NSClickGestureRecognizer::initWithTarget_action(NSClickGestureRecognizer::alloc(mtm), Some(&t), Some(sel!(fire:))) };
+    let g = unsafe {
+        NSClickGestureRecognizer::initWithTarget_action(
+            NSClickGestureRecognizer::alloc(mtm),
+            Some(&t),
+            Some(sel!(fire:)),
+        )
+    };
     e.view.addGestureRecognizer(&g);
     e.retain.push(Retained::into_super(t));
     e.retain.push(unsafe { Retained::cast_unchecked(g) });
@@ -1060,7 +1286,10 @@ fn apply_transform(e: &Entry) {
     let size = v.bounds().size;
     // Vue non retournée : y vers le haut.
     let ty = if v.isFlipped() { ty } else { -ty };
-    let (cx, cy) = (size.width * ox, size.height * if v.isFlipped() { oy } else { 1.0 - oy });
+    let (cx, cy) = (
+        size.width * ox,
+        size.height * if v.isFlipped() { oy } else { 1.0 - oy },
+    );
     let t = objc2_quartz_core::CATransform3D {
         m11: sx,
         m12: 0.0,
@@ -1121,10 +1350,21 @@ pub(crate) fn open_uri(uri: &str) -> Result<(), String> {
 /// `.app`, contrairement à `UNUserNotificationCenter`).
 pub(crate) fn notify(title: &str, body: &str) -> std::io::Result<()> {
     let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-    let script = format!("display notification \"{}\" with title \"{}\"", q(body), q(title));
-    std::process::Command::new("osascript").arg("-e").arg(script).spawn().map(drop)
+    let script = format!(
+        "display notification \"{}\" with title \"{}\"",
+        q(body),
+        q(title)
+    );
+    std::process::Command::new("osascript")
+        .arg("-e")
+        .arg(script)
+        .spawn()
+        .map(drop)
 }
 
 pub(crate) fn locale() -> String {
-    objc2_foundation::NSLocale::currentLocale().localeIdentifier().to_string().replace('_', "-")
+    objc2_foundation::NSLocale::currentLocale()
+        .localeIdentifier()
+        .to_string()
+        .replace('_', "-")
 }

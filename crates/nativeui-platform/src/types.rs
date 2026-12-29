@@ -40,7 +40,12 @@ impl Color {
     pub fn hex(s: &str) -> Self {
         let s = s.trim_start_matches('#');
         let p = |i: usize| u8::from_str_radix(s.get(i..i + 2).unwrap_or("ff"), 16).unwrap_or(255);
-        Self { r: p(0), g: p(2), b: p(4), a: if s.len() >= 8 { p(6) } else { 255 } }
+        Self {
+            r: p(0),
+            g: p(2),
+            b: p(4),
+            a: if s.len() >= 8 { p(6) } else { 255 },
+        }
     }
 
     /// Même couleur, autre opacité.
@@ -50,7 +55,13 @@ impl Color {
 
     /// Notation CSS `rgba(r,g,b,a)` — utile aux backends basés sur CSS.
     pub fn to_css(self) -> String {
-        format!("rgba({},{},{},{:.3})", self.r, self.g, self.b, self.a as f32 / 255.0)
+        format!(
+            "rgba({},{},{},{:.3})",
+            self.r,
+            self.g,
+            self.b,
+            self.a as f32 / 255.0
+        )
     }
 
     /// Écriture hexadécimale (`#RRGGBB`).
@@ -61,8 +72,17 @@ impl Color {
     /// Mélange linéaire (sRGB) : `t = 0` → `self`, `t = 1` → `other`.
     pub fn mix(self, other: Color, t: f64) -> Color {
         let t = t.clamp(0.0, 1.0);
-        let m = |a: u8, b: u8| (a as f64 + (b as f64 - a as f64) * t).round().clamp(0.0, 255.0) as u8;
-        Color { r: m(self.r, other.r), g: m(self.g, other.g), b: m(self.b, other.b), a: m(self.a, other.a) }
+        let m = |a: u8, b: u8| {
+            (a as f64 + (b as f64 - a as f64) * t)
+                .round()
+                .clamp(0.0, 255.0) as u8
+        };
+        Color {
+            r: m(self.r, other.r),
+            g: m(self.g, other.g),
+            b: m(self.b, other.b),
+            a: m(self.a, other.a),
+        }
     }
 
     /// Luminance relative (WCAG), 0…1.
@@ -80,13 +100,22 @@ impl Color {
 
     /// Composantes 0…1.
     pub fn to_f32(self) -> [f32; 4] {
-        [self.r as f32 / 255.0, self.g as f32 / 255.0, self.b as f32 / 255.0, self.a as f32 / 255.0]
+        [
+            self.r as f32 / 255.0,
+            self.g as f32 / 255.0,
+            self.b as f32 / 255.0,
+            self.a as f32 / 255.0,
+        ]
     }
 
     /// Depuis HSL (h en degrés, s et l en 0…1).
     pub fn hsl(h: f64, s: f64, l: f64) -> Color {
         let h = h.rem_euclid(360.0) / 360.0;
-        let q = if l < 0.5 { l * (1.0 + s) } else { l + s - l * s };
+        let q = if l < 0.5 {
+            l * (1.0 + s)
+        } else {
+            l + s - l * s
+        };
         let p = 2.0 * l - q;
         let f = |mut t: f64| {
             if t < 0.0 {
@@ -123,15 +152,30 @@ pub struct Margins {
 impl Margins {
     /// Même marge des quatre côtés.
     pub const fn all(v: i32) -> Self {
-        Self { top: v, right: v, bottom: v, left: v }
+        Self {
+            top: v,
+            right: v,
+            bottom: v,
+            left: v,
+        }
     }
     /// Marges égales deux à deux.
     pub const fn symmetric(vertical: i32, horizontal: i32) -> Self {
-        Self { top: vertical, right: horizontal, bottom: vertical, left: horizontal }
+        Self {
+            top: vertical,
+            right: horizontal,
+            bottom: vertical,
+            left: horizontal,
+        }
     }
     /// Construit des marges.
     pub const fn new(top: i32, right: i32, bottom: i32, left: i32) -> Self {
-        Self { top, right, bottom, left }
+        Self {
+            top,
+            right,
+            bottom,
+            left,
+        }
     }
 }
 

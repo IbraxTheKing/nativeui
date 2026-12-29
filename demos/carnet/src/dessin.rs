@@ -14,7 +14,11 @@ struct View {
     scale: f64,
 }
 
-const HOME: View = View { x: 0.0, y: 0.0, scale: 1.0 };
+const HOME: View = View {
+    x: 0.0,
+    y: 0.0,
+    scale: 1.0,
+};
 
 pub fn page() -> VBoxLayout {
     let body = VBoxLayout::with_spacing(12);
@@ -34,33 +38,62 @@ pub fn page() -> VBoxLayout {
     canvas.on_draw(move |w, h| {
         let (view, look) = (v.get(), c.appearance());
         let mut d = Drawing::new();
-        d.fill(Path::rounded_rect(Rect::new(0.0, 0.0, w, h), 20.0), look.accent.with_alpha(28));
+        d.fill(
+            Path::rounded_rect(Rect::new(0.0, 0.0, w, h), 20.0),
+            look.accent.with_alpha(28),
+        );
         d.push_clip(Rect::new(0.0, 0.0, w, h));
         let (cx, cy) = (w / 2.0 + view.x, h / 2.0 + view.y);
         for i in 0..5 {
             let r = (150.0 - 28.0 * i as f64) * view.scale;
-            d.fill(Path::circle(cx, cy, r), look.accent.with_alpha(40 + 40 * i as u8));
+            d.fill(
+                Path::circle(cx, cy, r),
+                look.accent.with_alpha(40 + 40 * i as u8),
+            );
         }
         d.pop_clip();
         d
     });
 
     let (before, c) = (Rc::new(Cell::new(HOME)), canvas.clone());
-    GestureDetector::attach(&canvas).recognized().connect(move |g| {
-        let start = before.get();
-        match *g {
-            Gesture::Tap { count: 2, .. } => view.set(HOME),
-            Gesture::Pan { dx, dy, .. } => view.set(View { x: start.x + dx as f64, y: start.y + dy as f64, ..start }),
-            Gesture::Pinch { scale, .. } => view.set(View { scale: (start.scale * scale as f64).clamp(0.3, 4.0), ..start }),
-            _ => {}
-        }
-        if let Gesture::Pan { phase: GesturePhase::Ended, .. } | Gesture::Pinch { phase: GesturePhase::Ended, .. } | Gesture::Tap { .. } = g {
-            before.set(view.get());
-        }
-        let v = view.get();
-        status.set_text(format!("Position {:.0}, {:.0} · taille {:.0} %", v.x, v.y, v.scale * 100.0));
-        c.update();
-    });
+    GestureDetector::attach(&canvas)
+        .recognized()
+        .connect(move |g| {
+            let start = before.get();
+            match *g {
+                Gesture::Tap { count: 2, .. } => view.set(HOME),
+                Gesture::Pan { dx, dy, .. } => view.set(View {
+                    x: start.x + dx as f64,
+                    y: start.y + dy as f64,
+                    ..start
+                }),
+                Gesture::Pinch { scale, .. } => view.set(View {
+                    scale: (start.scale * scale as f64).clamp(0.3, 4.0),
+                    ..start
+                }),
+                _ => {}
+            }
+            if let Gesture::Pan {
+                phase: GesturePhase::Ended,
+                ..
+            }
+            | Gesture::Pinch {
+                phase: GesturePhase::Ended,
+                ..
+            }
+            | Gesture::Tap { .. } = g
+            {
+                before.set(view.get());
+            }
+            let v = view.get();
+            status.set_text(format!(
+                "Position {:.0}, {:.0} · taille {:.0} %",
+                v.x,
+                v.y,
+                v.scale * 100.0
+            ));
+            c.update();
+        });
     body.add_widget(&canvas);
     body
 }

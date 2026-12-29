@@ -29,7 +29,10 @@ pub struct Range {
 impl Range {
     /// Plage entre deux positions, dans n'importe quel ordre.
     pub fn new(a: Position, b: Position) -> Self {
-        Self { start: a.min(b), end: a.max(b) }
+        Self {
+            start: a.min(b),
+            end: a.max(b),
+        }
     }
 
     /// Plage vide.
@@ -73,7 +76,11 @@ impl Change {
 
     /// Le remplacement qui annule celui-ci.
     pub fn inverse(&self) -> Change {
-        Change { start: self.start, removed: self.inserted.clone(), inserted: self.removed.clone() }
+        Change {
+            start: self.start,
+            removed: self.inserted.clone(),
+            inserted: self.removed.clone(),
+        }
     }
 
     /// Où se retrouve `p` après le remplacement. Une position dans le texte
@@ -91,13 +98,20 @@ impl Change {
 pub fn advance(from: Position, text: &str) -> Position {
     match text.rfind('\n') {
         None => Position::new(from.line, from.column + text.len()),
-        Some(last) => Position::new(from.line + text.matches('\n').count(), text.len() - last - 1),
+        Some(last) => Position::new(
+            from.line + text.matches('\n').count(),
+            text.len() - last - 1,
+        ),
     }
 }
 
 /// Déplace `p`, située après `old`, quand `old` devient `new`.
 pub(crate) fn shift(p: Position, old: Position, new: Position) -> Position {
-    let column = if p.line == old.line { new.column + (p.column - old.column) } else { p.column };
+    let column = if p.line == old.line {
+        new.column + (p.column - old.column)
+    } else {
+        p.column
+    };
     Position::new(new.line + (p.line - old.line), column)
 }
 
@@ -111,15 +125,23 @@ pub struct TextBuffer {
 
 impl Default for TextBuffer {
     fn default() -> Self {
-        Self { lines: vec![String::new()], crlf: false }
+        Self {
+            lines: vec![String::new()],
+            crlf: false,
+        }
     }
 }
 
 impl TextBuffer {
     /// Document rempli.
     pub fn new(text: &str) -> Self {
-        let crlf = text.find('\n').is_some_and(|i| i > 0 && text.as_bytes()[i - 1] == b'\r');
-        let lines = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l).to_string()).collect();
+        let crlf = text
+            .find('\n')
+            .is_some_and(|i| i > 0 && text.as_bytes()[i - 1] == b'\r');
+        let lines = text
+            .split('\n')
+            .map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
+            .collect();
         Self { lines, crlf }
     }
 
@@ -187,7 +209,11 @@ impl TextBuffer {
     /// Remplace `range` par `text` et renvoie le changement effectué.
     pub fn replace(&mut self, range: Range, text: &str) -> Change {
         let range = self.clamp_range(range);
-        let inserted = if text.contains('\r') { text.replace("\r\n", "\n").replace('\r', "\n") } else { text.to_string() };
+        let inserted = if text.contains('\r') {
+            text.replace("\r\n", "\n").replace('\r', "\n")
+        } else {
+            text.to_string()
+        };
         let removed = self.slice(range);
         let Range { start, end } = range;
         if start.line == end.line && !inserted.contains('\n') {
@@ -196,8 +222,13 @@ impl TextBuffer {
             let mut block = self.lines[start.line][..start.column].to_string();
             block.push_str(&inserted);
             block.push_str(&self.lines[end.line][end.column..]);
-            self.lines.splice(start.line..=end.line, block.split('\n').map(str::to_string));
+            self.lines
+                .splice(start.line..=end.line, block.split('\n').map(str::to_string));
         }
-        Change { start, removed, inserted }
+        Change {
+            start,
+            removed,
+            inserted,
+        }
     }
 }

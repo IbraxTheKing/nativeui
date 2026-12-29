@@ -5,7 +5,10 @@ use std::rc::Rc;
 
 use nativeui::{MainWindow, PlatformResult, Signal, VBoxLayout, Widget, WidgetExt, WidgetId};
 use nativeui_core::Context;
-use nativeui_platform::{Capability, Margins, OrientationLock, Permission, PermissionStatus, Prop, ScreenMetrics, ScreenOrientation, UiEvent};
+use nativeui_platform::{
+    Capability, Margins, OrientationLock, Permission, PermissionStatus, Prop, ScreenMetrics,
+    ScreenOrientation, UiEvent,
+};
 
 /// Classe de largeur, pour adapter la navigation et les colonnes. Elle dépend
 /// de la **fenêtre**, pas de l'appareil : une tablette en écran partagé peut
@@ -77,9 +80,17 @@ impl ScreenInfo {
                 UiEvent::ScreenChanged { metrics, .. } => s.set(*metrics),
                 UiEvent::Resized { width, height, .. } if !native => {
                     let (width, height) = (*width as f32, *height as f32);
-                    let orientation =
-                        if width > height { ScreenOrientation::LandscapeLeft } else { ScreenOrientation::Portrait };
-                    s.set(ScreenMetrics { width, height, orientation, ..Default::default() });
+                    let orientation = if width > height {
+                        ScreenOrientation::LandscapeLeft
+                    } else {
+                        ScreenOrientation::Portrait
+                    };
+                    s.set(ScreenMetrics {
+                        width,
+                        height,
+                        orientation,
+                        ..Default::default()
+                    });
                 }
                 _ => {}
             }),
@@ -116,12 +127,16 @@ impl ScreenInfo {
     /// Montre ou cache le clavier virtuel. Un champ de texte natif le montre
     /// seul en prenant le focus.
     pub fn set_keyboard_visible(&self, visible: bool) -> PlatformResult<()> {
-        Context::current().backend().set_soft_keyboard(self.state.window, visible)
+        Context::current()
+            .backend()
+            .set_soft_keyboard(self.state.window, visible)
     }
 
     /// Bloque l'orientation, ou la libère.
     pub fn set_orientation_lock(&self, lock: OrientationLock) -> PlatformResult<()> {
-        Context::current().backend().set_orientation_lock(self.state.window, lock)
+        Context::current()
+            .backend()
+            .set_orientation_lock(self.state.window, lock)
     }
 }
 
@@ -144,8 +159,17 @@ impl SafeArea {
         let apply = move |m: &ScreenMetrics| {
             let i = m.insets();
             // Arrondi vers l'extérieur : jamais un pixel sous l'encoche.
-            let [top, right, bottom, left] = [i.top, i.right, i.bottom, i.left].map(|v| v.max(0.0).ceil() as i32);
-            Context::current().set(id, Prop::Margins(Margins { top, right, bottom, left }));
+            let [top, right, bottom, left] =
+                [i.top, i.right, i.bottom, i.left].map(|v| v.max(0.0).ceil() as i32);
+            Context::current().set(
+                id,
+                Prop::Margins(Margins {
+                    top,
+                    right,
+                    bottom,
+                    left,
+                }),
+            );
         };
         apply(&info.metrics());
         c.own(id, info.changed().connect(apply));
@@ -161,6 +185,11 @@ impl Widget for SafeArea {
 
 /// Demande une autorisation ; `done` reçoit la réponse sur le thread UI, et
 /// n'est jamais appelé si la fonction renvoie `Err`.
-pub fn request_permission(p: Permission, done: impl FnOnce(PermissionStatus) + 'static) -> PlatformResult<()> {
-    Context::current().backend().request_permission(p, Box::new(done))
+pub fn request_permission(
+    p: Permission,
+    done: impl FnOnce(PermissionStatus) + 'static,
+) -> PlatformResult<()> {
+    Context::current()
+        .backend()
+        .request_permission(p, Box::new(done))
 }

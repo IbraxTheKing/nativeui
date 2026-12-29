@@ -71,8 +71,18 @@ impl Wraps {
     }
 
     fn measure(&self, buffer: &TextBuffer, lines: std::ops::Range<usize>) -> Vec<Wrapped> {
-        let Some((columns, tab)) = self.limits else { return Vec::new() };
-        lines.filter_map(|line| wrap(buffer.line(line), columns, tab).map(|(hang, breaks)| Wrapped { line, hang, breaks })).collect()
+        let Some((columns, tab)) = self.limits else {
+            return Vec::new();
+        };
+        lines
+            .filter_map(|line| {
+                wrap(buffer.line(line), columns, tab).map(|(hang, breaks)| Wrapped {
+                    line,
+                    hang,
+                    breaks,
+                })
+            })
+            .collect()
     }
 
     /// Suit une modification déjà appliquée à `buffer`. Appeler ensuite
@@ -100,7 +110,11 @@ impl Wraps {
         for w in self.lines.iter().filter(|w| !folds.is_hidden(w.line)) {
             let top = folds.row(w.line) + through;
             through += w.breaks.len();
-            self.shown.push(Shown { line: w.line, top, through });
+            self.shown.push(Shown {
+                line: w.line,
+                top,
+                through,
+            });
         }
     }
 
@@ -118,7 +132,9 @@ impl Wraps {
     /// Ligne affichée à `row`, et rang de cette rangée dans la ligne.
     pub fn at(&self, folds: &Folds, row: usize) -> (usize, usize) {
         let i = self.shown.partition_point(|s| s.top <= row);
-        let Some(s) = self.shown[..i].last() else { return (folds.line(row), 0) };
+        let Some(s) = self.shown[..i].last() else {
+            return (folds.line(row), 0);
+        };
         let rows = s.through - i.checked_sub(2).map_or(0, |p| self.shown[p].through);
         if row - s.top <= rows {
             (s.line, row - s.top)
@@ -128,27 +144,52 @@ impl Wraps {
     }
 
     fn wrapped(&self, line: usize) -> Option<&Wrapped> {
-        self.lines.binary_search_by_key(&line, |w| w.line).ok().map(|i| &self.lines[i])
+        self.lines
+            .binary_search_by_key(&line, |w| w.line)
+            .ok()
+            .map(|i| &self.lines[i])
     }
 
     /// Partie de `line` affichée à sa rangée de rang `index` ; la dernière
     /// si l'indice dépasse.
     pub fn segment(&self, line: usize, len: usize, index: usize) -> Segment {
         let Some(w) = self.wrapped(line) else {
-            return Segment { start: 0, end: len, column: 0, hang: 0, first: true, last: true };
+            return Segment {
+                start: 0,
+                end: len,
+                column: 0,
+                hang: 0,
+                first: true,
+                last: true,
+            };
         };
         let index = index.min(w.breaks.len());
         let end = w.breaks.get(index).map_or(len, |b| b.byte);
         let last = index == w.breaks.len();
         match index.checked_sub(1).map(|i| w.breaks[i]) {
-            Some(b) => Segment { start: b.byte, end, column: b.column, hang: w.hang, first: false, last },
-            None => Segment { start: 0, end, column: 0, hang: 0, first: true, last },
+            Some(b) => Segment {
+                start: b.byte,
+                end,
+                column: b.column,
+                hang: w.hang,
+                first: false,
+                last,
+            },
+            None => Segment {
+                start: 0,
+                end,
+                column: 0,
+                hang: 0,
+                first: true,
+                last,
+            },
         }
     }
 
     /// Rang de la rangée qui contient `byte`. À une coupure : la suivante.
     pub fn index_of(&self, line: usize, byte: usize) -> usize {
-        self.wrapped(line).map_or(0, |w| w.breaks.partition_point(|b| b.byte <= byte))
+        self.wrapped(line)
+            .map_or(0, |w| w.breaks.partition_point(|b| b.byte <= byte))
     }
 }
 
@@ -182,7 +223,11 @@ fn wrap(text: &str, columns: usize, tab: usize) -> Option<(usize, Vec<Break>)> {
             if column + width - start.column + shift <= room || here == start {
                 break;
             }
-            start = if candidate.byte > start.byte { candidate } else { here };
+            start = if candidate.byte > start.byte {
+                candidate
+            } else {
+                here
+            };
             breaks.push(start);
         }
     }
@@ -219,13 +264,31 @@ mod tests {
         let mut w = Wraps::default();
         w.set_limits(Some((3, 4)), &buffer);
         w.refresh(&folds);
-        let all: Vec<_> = (0..buffer.line_count() + w.extra()).map(|r| w.at(&folds, r)).collect();
-        assert_eq!(all, [(0, 0), (0, 1), (0, 2), (1, 0), (2, 0), (3, 0), (3, 1), (3, 2), (4, 0)]);
+        let all: Vec<_> = (0..buffer.line_count() + w.extra())
+            .map(|r| w.at(&folds, r))
+            .collect();
+        assert_eq!(
+            all,
+            [
+                (0, 0),
+                (0, 1),
+                (0, 2),
+                (1, 0),
+                (2, 0),
+                (3, 0),
+                (3, 1),
+                (3, 2),
+                (4, 0)
+            ]
+        );
         for (row, (line, index)) in all.into_iter().enumerate() {
             assert_eq!(w.row(&folds, line) + index, row);
         }
         folds.add([(1, 3)]);
         w.refresh(&folds);
-        assert_eq!((w.extra(), w.at(&folds, 3), w.at(&folds, 4)), (2, (1, 0), (4, 0)));
+        assert_eq!(
+            (w.extra(), w.at(&folds, 3), w.at(&folds, 4)),
+            (2, (1, 0), (4, 0))
+        );
     }
 }

@@ -17,7 +17,9 @@ pub fn symbol(name: &str) -> Option<Retained<NSImage>> {
 
 /// Version majeure de macOS (26 = Tahoe).
 pub fn macos_major() -> u32 {
-    NSProcessInfo::processInfo().operatingSystemVersion().majorVersion as u32
+    NSProcessInfo::processInfo()
+        .operatingSystemVersion()
+        .majorVersion as u32
 }
 
 pub fn color(c: Color) -> Retained<NSColor> {
@@ -42,7 +44,9 @@ pub fn tone_color(t: Tone) -> Retained<NSColor> {
     }
 }
 
-pub fn activate(constraints: Vec<Retained<NSLayoutConstraint>>) -> Vec<Retained<NSLayoutConstraint>> {
+pub fn activate(
+    constraints: Vec<Retained<NSLayoutConstraint>>,
+) -> Vec<Retained<NSLayoutConstraint>> {
     NSLayoutConstraint::activateConstraints(&NSArray::from_retained_slice(&constraints));
     constraints
 }
@@ -57,10 +61,18 @@ pub fn deactivate(constraints: &[Retained<NSLayoutConstraint>]) {
 pub fn pin_edges(child: &NSView, parent: &NSView) -> Vec<Retained<NSLayoutConstraint>> {
     child.setTranslatesAutoresizingMaskIntoConstraints(false);
     activate(vec![
-        child.leadingAnchor().constraintEqualToAnchor(&parent.leadingAnchor()),
-        child.trailingAnchor().constraintEqualToAnchor(&parent.trailingAnchor()),
-        child.topAnchor().constraintEqualToAnchor(&parent.topAnchor()),
-        child.bottomAnchor().constraintEqualToAnchor(&parent.bottomAnchor()),
+        child
+            .leadingAnchor()
+            .constraintEqualToAnchor(&parent.leadingAnchor()),
+        child
+            .trailingAnchor()
+            .constraintEqualToAnchor(&parent.trailingAnchor()),
+        child
+            .topAnchor()
+            .constraintEqualToAnchor(&parent.topAnchor()),
+        child
+            .bottomAnchor()
+            .constraintEqualToAnchor(&parent.bottomAnchor()),
     ])
 }
 

@@ -1,7 +1,9 @@
 use nativeui_core::{Context, Material, Property};
 use std::rc::Rc;
 
-use nativeui_platform::{Align, Color, Margins, Menu, NativeMaterial, Prop, Rect, UiEvent, WidgetId};
+use nativeui_platform::{
+    Align, Color, Margins, Menu, NativeMaterial, Prop, Rect, UiEvent, WidgetId,
+};
 
 /// Tout ce qui peut être placé dans une interface (équivalent `QWidget`).
 pub trait Widget {
@@ -39,7 +41,10 @@ pub trait WidgetExt: Widget {
     }
     /// Marges extérieures (gauche, haut, droite, bas — ordre Qt).
     fn set_contents_margins(&self, left: i32, top: i32, right: i32, bottom: i32) {
-        ctx().set(self.widget_id(), Prop::Margins(Margins::new(top, right, bottom, left)));
+        ctx().set(
+            self.widget_id(),
+            Prop::Margins(Margins::new(top, right, bottom, left)),
+        );
     }
     /// Marges extérieures.
     fn set_margins(&self, m: Margins) {
@@ -103,7 +108,10 @@ pub trait WidgetExt: Widget {
     }
     /// Le widget a-t-il cette classe de style ?
     fn has_class(&self, class: &str) -> bool {
-        ctx().style_classes(self.widget_id()).iter().any(|c| c == class)
+        ctx()
+            .style_classes(self.widget_id())
+            .iter()
+            .any(|c| c == class)
     }
     /// Style en ligne (`"margin: 4; tone: dim"`), après les feuilles.
     fn set_inline_style(&self, style: &str) -> Result<(), nativeui_core::StyleError> {
@@ -118,7 +126,10 @@ pub trait WidgetExt: Widget {
     }
     /// Nombre défini par la feuille de style pour ce widget.
     fn style_number(&self, name: &str) -> Option<f64> {
-        ctx().style_var(self.widget_id(), name)?.first()?.as_number()
+        ctx()
+            .style_var(self.widget_id(), name)?
+            .first()?
+            .as_number()
     }
     /// Lie une connexion à la vie du widget : déconnectée à sa destruction.
     fn own(&self, connection: nativeui_core::Connection) {
@@ -164,7 +175,10 @@ pub trait WidgetExt: Widget {
     }
     /// `label` nomme ce widget (étiquette d'un champ de saisie).
     fn set_accessible_labelled_by(&self, label: &dyn Widget) {
-        ctx().set(self.widget_id(), Prop::AccessibleLabelledBy(Some(label.widget_id())));
+        ctx().set(
+            self.widget_id(),
+            Prop::AccessibleLabelledBy(Some(label.widget_id())),
+        );
     }
     /// Cache le widget aux technologies d'assistance (décoration).
     fn set_accessible_hidden(&self, hidden: bool) {
@@ -244,7 +258,14 @@ pub trait WidgetExt: Widget {
     }
     /// Ouvre un menu natif sous le widget.
     fn popup_menu(&self, menu: Menu) {
-        ctx().set(self.widget_id(), Prop::PopupMenu { menu, x: -1.0, y: -1.0 });
+        ctx().set(
+            self.widget_id(),
+            Prop::PopupMenu {
+                menu,
+                x: -1.0,
+                y: -1.0,
+            },
+        );
     }
     /// Reçoit l'id de l'entrée choisie dans un menu porté par ce widget
     /// (contextuel, de bouton, ouvert par [`WidgetExt::popup_menu`]).

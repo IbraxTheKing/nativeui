@@ -29,6 +29,9 @@ impl AppKitBackend {
 
     /// `NSWindow` d'un `WidgetKind::Window`.
     pub fn native_window(&self, id: WidgetId) -> Option<Retained<NSWindow>> {
-        self.entries.borrow().get(&id).and_then(|e| e.window.as_ref().map(|w| w.window.clone()))
+        self.entries
+            .borrow()
+            .get(&id)
+            .and_then(|e| e.window.as_ref().map(|w| w.window.clone()))
     }
 }

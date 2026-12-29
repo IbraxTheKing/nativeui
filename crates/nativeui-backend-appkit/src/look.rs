@@ -4,7 +4,9 @@
 
 use objc2::rc::Retained;
 use objc2::{AnyThread, MainThreadMarker};
-use objc2_app_kit::{NSBezierPath, NSColor, NSControl, NSFont, NSFontManager, NSFontTraitMask, NSImage, NSView};
+use objc2_app_kit::{
+    NSBezierPath, NSColor, NSControl, NSFont, NSFontManager, NSFontTraitMask, NSImage, NSView,
+};
 use objc2_foundation::{NSAffineTransform, NSPoint, NSSize};
 
 use nativeui_platform::{IconSet, PathSeg, StandardIcon};
@@ -57,11 +59,17 @@ pub(crate) fn register_fonts() {
     for file in nativeui_platform::look().font_files {
         #[link(name = "CoreText", kind = "framework")]
         extern "C" {
-            fn CTFontManagerRegisterFontsForURL(url: *const std::ffi::c_void, scope: u32, error: *mut *mut std::ffi::c_void) -> bool;
+            fn CTFontManagerRegisterFontsForURL(
+                url: *const std::ffi::c_void,
+                scope: u32,
+                error: *mut *mut std::ffi::c_void,
+            ) -> bool;
         }
         let url = objc2_foundation::NSURL::fileURLWithPath(&ns(&file.to_string_lossy()));
         // SAFETY : NSURL est interchangeable avec CFURLRef ; portée 1 = processus.
-        let ok = unsafe { CTFontManagerRegisterFontsForURL(Retained::as_ptr(&url).cast(), 1, std::ptr::null_mut()) };
+        let ok = unsafe {
+            CTFontManagerRegisterFontsForURL(Retained::as_ptr(&url).cast(), 1, std::ptr::null_mut())
+        };
         if !ok {
             eprintln!("nativeui : police non chargée : {}", file.display());
         }
@@ -76,12 +84,17 @@ pub(crate) fn ui_font(size: f64, bold: bool) -> Option<Retained<NSFont>> {
         return Some(font);
     }
     let mtm = MainThreadMarker::new()?;
-    Some(NSFontManager::sharedFontManager(mtm).convertFont_toHaveTrait(&font, NSFontTraitMask::BoldFontMask))
+    Some(
+        NSFontManager::sharedFontManager(mtm)
+            .convertFont_toHaveTrait(&font, NSFontTraitMask::BoldFontMask),
+    )
 }
 
 /// Donne la police de l'interface à un contrôle qui vient d'être créé.
 pub(crate) fn apply_ui_font(view: &NSView) {
-    let Some(c) = view.downcast_ref::<NSControl>() else { return };
+    let Some(c) = view.downcast_ref::<NSControl>() else {
+        return;
+    };
     let Some(current) = c.font() else { return };
     if let Some(f) = ui_font(current.pointSize(), false) {
         c.setFont(Some(&f));

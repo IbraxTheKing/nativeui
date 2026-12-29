@@ -34,16 +34,16 @@ mod animation;
 mod app;
 mod canvas;
 mod code_editor;
-mod extra;
 mod containers;
+mod extra;
 mod inputs;
 mod layout;
 mod list_view;
 pub mod markdown;
 pub mod markup;
+pub mod native;
 pub mod system;
 mod timer;
-pub mod native;
 mod virtual_list;
 mod virtual_tree;
 mod widget;
@@ -52,47 +52,55 @@ mod workbench;
 
 pub use animation::{durations, Animation, AnimationHandle};
 pub use app::{set_accent_color, set_color_scheme, Application};
-pub use extra::{
-    set_button_menu, CheckBox, Date, DatePicker, Dialog, Expander, FlowLayout, InfoBar, NumberField, Overlay, Popover, Slider, Spinner,
-    TreeView,
-};
 pub use canvas::{clipboard, Canvas};
 pub use code_editor::CodeEditorView;
-/// Moteur d'édition de [`CodeEditorView`] : commandes, sélections,
-/// coloration, thèmes, diagnostics.
-pub use nativeui_editor as editor;
 pub use containers::{Action, Card, MainWindow, ScrollArea, StackedWidget};
+pub use extra::{
+    set_button_menu, CheckBox, Date, DatePicker, Dialog, Expander, FlowLayout, InfoBar,
+    NumberField, Overlay, Popover, Slider, Spinner, TreeView,
+};
 pub use inputs::{ComboBox, ImageView, ListWidget, SegmentedControl, TextEdit};
 pub use layout::{GridLayout, HBoxLayout, VBoxLayout};
 pub use list_view::ListView;
-pub use virtual_list::{RowState, VirtualListView};
-pub use virtual_tree::{TreeRow, TreeRowState, VirtualTreeView};
-pub use timer::Timer;
-pub use widget::{Widget, WidgetExt};
+pub use markdown::Markdown;
 pub use markup::{AnyWidget, View};
 pub use nativeui_core::{InlineStyle, StyleError, StyleSheet, StyleValue};
+/// Moteur d'édition de [`CodeEditorView`] : commandes, sélections,
+/// coloration, thèmes, diagnostics.
+pub use nativeui_editor as editor;
+pub use timer::Timer;
+pub use virtual_list::{RowState, VirtualListView};
+pub use virtual_tree::{TreeRow, TreeRowState, VirtualTreeView};
+pub use widget::{Widget, WidgetExt};
+pub use widgets::{
+    Badge, Icon, Label, LineEdit, ProgressBar, PushButton, RichText, Separator, Switch,
+};
 pub use workbench::{Menu, Splitter, TabWidget};
-pub use markdown::Markdown;
-pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, RichText, Separator, Switch};
 
-pub use nativeui_core::{batch_channel, bounded_channel, channel, latest_channel, Connection, TrySendError, MAX_PER_WAKE, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
+pub use nativeui_core::{
+    batch_channel, bounded_channel, channel, latest_channel, Connection, ListChange, ListModel,
+    Material, Property, Receiver, Sender, Signal, TrySendError, MAX_PER_WAKE,
+};
 pub use nativeui_platform::{
-    Align, ButtonStyle, CanvasAppearance, CanvasFont, CanvasMetrics, Capabilities, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent,
-    Modifiers, MouseButton, PointerEvent, PointerPhase, Preedit, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,
-    Orientation, Platform, Shortcut, SidebarCollapse, SplitPane, StandardIcon, TabItem, TextStyle, Tone, VibrancyKind,
+    Align, ButtonStyle, CanvasAppearance, CanvasFont, CanvasMetrics, Capabilities, Color,
+    ColorScheme, CursorShape, DrawOp, FontFamily, GlassStyle, Key, KeyEvent, ListItem, Margins,
+    Modifiers, MouseButton, NativeMaterial, NavItem, Orientation, Platform, PointerEvent,
+    PointerPhase, Preedit, Shortcut, SidebarCollapse, SplitPane, StandardIcon, TabItem, TextStyle,
+    Tone, VibrancyKind,
 };
 // Ajouts : dessin vectoriel, interactions, apparence.
 pub use nativeui_platform::{
-    Appearance, ButtonRole, ContentButton, Drawing, Easing, FileFilter, FontWeight, ImageData, LineCap, LineJoin,
-    Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect, StackTransition, Stroke, TextAlign, TextBaseline,
-    TextSpan, TreeItem, WidgetId, APP,
+    Appearance, ButtonRole, ContentButton, Drawing, Easing, FileFilter, FontWeight, ImageData,
+    LineCap, LineJoin, Menu as MenuModel, MenuEntry, MenuItem, Paint, Path, PathSeg, Point, Rect,
+    StackTransition, Stroke, TextAlign, TextBaseline, TextSpan, TreeItem, WidgetId, APP,
 };
 #[doc(hidden)]
 #[deprecated(since = "1.0.0", note = "remplacé par `Key`")]
 pub type KeyCode = Key;
 // Capacités, erreurs explicites et cycle de vie (fiche d'évolution, phase 1).
 pub use nativeui_platform::{
-    unsupported_reports, Capability, CapabilityTier, LifecycleEvent, PlatformError, PlatformResult, Support, Unsupported, Validation,
+    unsupported_reports, Capability, CapabilityTier, LifecycleEvent, PlatformError, PlatformResult,
+    Support, Unsupported, Validation,
 };
 // Accessibilité (fiche d'évolution, phase 3).
 pub use nativeui_platform::{AccessibleRole, AccessibleState, Politeness};

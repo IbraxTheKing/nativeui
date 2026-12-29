@@ -14,6 +14,10 @@ Les règles de version sont dans
   Material ; messages brefs en « snackbar ». `AdaptiveTabs` devient une barre
   de navigation de 80 dp. Toujours sans dépendance.
 
+### Corrigé
+
+- Android : `on_click` d'un `Canvas` n'était jamais appelé au toucher.
+
 ### Ajouté
 
 - Android : la classe native `fab` fait d'un `PushButton` un bouton flottant.

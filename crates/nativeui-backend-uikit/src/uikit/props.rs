@@ -17,11 +17,22 @@ use super::{menus, retain, Entry, UiKitBackend};
 use crate::layout::{Edges, Size};
 
 fn edges(m: &Margins) -> Edges {
-    Edges { top: m.top as f64, right: m.right as f64, bottom: m.bottom as f64, left: m.left as f64 }
+    Edges {
+        top: m.top as f64,
+        right: m.right as f64,
+        bottom: m.bottom as f64,
+        left: m.left as f64,
+    }
 }
 
 fn row(i: &ListItem) -> Row {
-    Row { title: i.title.clone(), subtitle: i.subtitle.clone(), icon: i.icon, indent: i.indent, ..Row::default() }
+    Row {
+        title: i.title.clone(),
+        subtitle: i.subtitle.clone(),
+        icon: i.icon,
+        indent: i.indent,
+        ..Row::default()
+    }
 }
 
 impl UiKitBackend {
@@ -30,12 +41,19 @@ impl UiKitBackend {
         match m {
             Mutation::Create { id, kind } => {
                 let e = widgets::create(self.mtm, id, kind);
-                self.tree.borrow_mut().nodes.insert(id.0, widgets::node(kind));
+                self.tree
+                    .borrow_mut()
+                    .nodes
+                    .insert(id.0, widgets::node(kind));
                 self.entries.borrow_mut().insert(id, e);
                 self.chrome(id);
             }
             Mutation::Set { id, prop } => self.set(id, prop),
-            Mutation::Insert { parent, child, index } => self.insert(parent, child, index),
+            Mutation::Insert {
+                parent,
+                child,
+                index,
+            } => self.insert(parent, child, index),
             Mutation::Remove { parent, child } => self.remove(parent, child),
             Mutation::Destroy { id } => self.destroy(id),
             Mutation::Present { window } => self.present(window),
@@ -49,8 +67,12 @@ impl UiKitBackend {
     fn insert(&self, parent: WidgetId, child: WidgetId, index: usize) {
         {
             let mut entries = self.entries.borrow_mut();
-            let Some(view) = entries.get(&child).map(|c| c.view.clone()) else { return };
-            let Some(p) = entries.get_mut(&parent) else { return };
+            let Some(view) = entries.get(&child).map(|c| c.view.clone()) else {
+                return;
+            };
+            let Some(p) = entries.get_mut(&parent) else {
+                return;
+            };
             let index = index.min(p.children.len());
             // L'ordre des vues est aussi celui de VoiceOver.
             match p.children.get(index).copied() {
@@ -74,7 +96,9 @@ impl UiKitBackend {
                 c.parent = Some(parent);
             }
             if animated {
-                self.transitions.borrow_mut().push((child, StackTransition::Crossfade));
+                self.transitions
+                    .borrow_mut()
+                    .push((child, StackTransition::Crossfade));
             }
             if let Some(n) = self.tree.borrow_mut().nodes.get_mut(&parent.0) {
                 n.children.insert(index, child.0);
@@ -137,7 +161,8 @@ impl UiKitBackend {
                 shown.retain(|w| *w != id);
                 shown.push(id);
             }
-            w.window.setOverrideUserInterfaceStyle(self.interface_style());
+            w.window
+                .setOverrideUserInterfaceStyle(self.interface_style());
             style::tint(&w.window, &style::accent());
             w.present(self.windows.borrow().len() > 1);
         }
@@ -177,7 +202,9 @@ impl UiKitBackend {
             let Some(e) = entries.get(&id) else { return };
             let shown = match (&e.parts, e.kind) {
                 (Parts::Expander(x), _) => x.open.get().then_some(0),
-                (_, WidgetKind::Stack | WidgetKind::TabView) => Some(e.page.min(e.children.len().saturating_sub(1))),
+                (_, WidgetKind::Stack | WidgetKind::TabView) => {
+                    Some(e.page.min(e.children.len().saturating_sub(1)))
+                }
                 _ => return,
             };
             let mut tree = self.tree.borrow_mut();
@@ -195,7 +222,12 @@ impl UiKitBackend {
     }
 
     fn show(&self, id: WidgetId) {
-        let hidden = self.tree.borrow().nodes.get(&id.0).is_some_and(|n| !n.visible || n.off_page);
+        let hidden = self
+            .tree
+            .borrow()
+            .nodes
+            .get(&id.0)
+            .is_some_and(|n| !n.visible || n.off_page);
         if let Some(e) = self.entries.borrow().get(&id) {
             if !matches!(e.parts, Parts::Window(_) | Parts::Popup(_)) {
                 e.view.setHidden(hidden);
@@ -207,7 +239,9 @@ impl UiKitBackend {
     pub(crate) fn show_page(&self, id: WidgetId, page: usize) -> bool {
         let next = {
             let mut entries = self.entries.borrow_mut();
-            let Some(e) = entries.get_mut(&id) else { return false };
+            let Some(e) = entries.get_mut(&id) else {
+                return false;
+            };
             if e.page == page {
                 return false;
             }
@@ -259,7 +293,11 @@ impl UiKitBackend {
 
     pub(crate) fn refresh_tree(&self, id: WidgetId) {
         let _busy = self.work();
-        if let Some(Entry { parts: Parts::Rows { table, rows, tree }, .. }) = self.entries.borrow().get(&id) {
+        if let Some(Entry {
+            parts: Parts::Rows { table, rows, tree },
+            ..
+        }) = self.entries.borrow().get(&id)
+        {
             rows.set_rows(table, tree.rows());
             rows.select(table, tree.selected_row());
         }
@@ -271,12 +309,19 @@ impl UiKitBackend {
         let entries = self.entries.borrow();
         let Some(e) = entries.get(&id) else { return };
         let mut tree = self.tree.borrow_mut();
-        let Some(n) = tree.nodes.get_mut(&id.0) else { return };
+        let Some(n) = tree.nodes.get_mut(&id.0) else {
+            return;
+        };
         match &e.parts {
             Parts::Tabs(_) => n.padding.top = TABS,
             Parts::Expander(x) => {
                 let side = if x.open.get() { 16.0 } else { 0.0 };
-                n.padding = Edges { top: x.height(), right: 16.0, bottom: side, left: 16.0 };
+                n.padding = Edges {
+                    top: x.height(),
+                    right: 16.0,
+                    bottom: side,
+                    left: 16.0,
+                };
                 n.min = Size::new(200.0, x.height());
             }
             _ => {}
@@ -321,7 +366,9 @@ impl UiKitBackend {
     // ── Propriétés ──────────────────────────────────────────────────────
 
     fn set(&self, id: WidgetId, prop: Prop) {
-        let Some(kind) = self.entries.borrow().get(&id).map(|e| e.kind) else { return };
+        let Some(kind) = self.entries.borrow().get(&id).map(|e| e.kind) else {
+            return;
+        };
         let done = self.set_layout(id, kind, &prop) || self.set_tree(id, &prop) || {
             let mut entries = self.entries.borrow_mut();
             match entries.get_mut(&id) {
@@ -344,7 +391,9 @@ impl UiKitBackend {
     /// Propriétés de mise en page.
     fn set_layout(&self, id: WidgetId, kind: WidgetKind, prop: &Prop) -> bool {
         let mut tree = self.tree.borrow_mut();
-        let Some(n) = tree.nodes.get_mut(&id.0) else { return true };
+        let Some(n) = tree.nodes.get_mut(&id.0) else {
+            return true;
+        };
         match prop {
             Prop::HExpand(v) => n.hexpand = Some(*v),
             Prop::VExpand(v) => n.vexpand = Some(*v),
@@ -356,7 +405,12 @@ impl UiKitBackend {
                     _ => NSTextAlignment::Natural,
                 };
                 if kind == WidgetKind::Label {
-                    if let Some(l) = self.entries.borrow().get(&id).and_then(|e| e.view.downcast_ref::<UILabel>().map(retain)) {
+                    if let Some(l) = self
+                        .entries
+                        .borrow()
+                        .get(&id)
+                        .and_then(|e| e.view.downcast_ref::<UILabel>().map(retain))
+                    {
                         l.setTextAlignment(align);
                     }
                 }
@@ -364,22 +418,55 @@ impl UiKitBackend {
             Prop::VAlign(a) => n.valign = *a,
             Prop::Margins(m) if kind == WidgetKind::Window => n.padding = edges(m),
             Prop::Margins(m) => n.margins = edges(m),
-            Prop::Padding(m) if kind.is_container() && !matches!(kind, WidgetKind::Expander | WidgetKind::TabView) => n.padding = edges(m),
-            Prop::MinSize { width, height } => n.min = Size::new((*width).max(0) as f64, (*height).max(0) as f64),
-            Prop::MaxWidth(w) => n.max_width = (*w > 0).then_some(*w as f64),
-            Prop::GridCell { row, column, row_span, column_span } => {
-                let at = |v: i32| v.max(0) as usize;
-                n.cell = (at(*row), at(*column), at(*row_span).max(1), at(*column_span).max(1));
+            Prop::Padding(m)
+                if kind.is_container()
+                    && !matches!(kind, WidgetKind::Expander | WidgetKind::TabView) =>
+            {
+                n.padding = edges(m)
             }
-            Prop::Spacing(s) if matches!(kind, WidgetKind::Box(_) | WidgetKind::Card | WidgetKind::Grid | WidgetKind::Flow) => {
+            Prop::MinSize { width, height } => {
+                n.min = Size::new((*width).max(0) as f64, (*height).max(0) as f64)
+            }
+            Prop::MaxWidth(w) => n.max_width = (*w > 0).then_some(*w as f64),
+            Prop::GridCell {
+                row,
+                column,
+                row_span,
+                column_span,
+            } => {
+                let at = |v: i32| v.max(0) as usize;
+                n.cell = (
+                    at(*row),
+                    at(*column),
+                    at(*row_span).max(1),
+                    at(*column_span).max(1),
+                );
+            }
+            Prop::Spacing(s)
+                if matches!(
+                    kind,
+                    WidgetKind::Box(_) | WidgetKind::Card | WidgetKind::Grid | WidgetKind::Flow
+                ) =>
+            {
                 (n.spacing, n.row_spacing, n.column_spacing) = (*s as f64, *s as f64, *s as f64);
             }
             Prop::RowSpacing(s) if kind == WidgetKind::Grid => n.row_spacing = *s as f64,
             Prop::ColumnSpacing(s) if kind == WidgetKind::Grid => n.column_spacing = *s as f64,
-            Prop::Homogeneous(h) if matches!(kind, WidgetKind::Box(_) | WidgetKind::Card | WidgetKind::Grid) => n.homogeneous = *h,
+            Prop::Homogeneous(h)
+                if matches!(
+                    kind,
+                    WidgetKind::Box(_) | WidgetKind::Card | WidgetKind::Grid
+                ) =>
+            {
+                n.homogeneous = *h
+            }
             Prop::Homogeneous(false) => {}
-            Prop::SplitPosition(p) if matches!(kind, WidgetKind::Splitter(_)) => n.split = (*p >= 0).then_some(*p as f64),
-            Prop::SplitKeep(p) if matches!(kind, WidgetKind::Splitter(_)) => n.keep_end = *p == SplitPane::End,
+            Prop::SplitPosition(p) if matches!(kind, WidgetKind::Splitter(_)) => {
+                n.split = (*p >= 0).then_some(*p as f64)
+            }
+            Prop::SplitKeep(p) if matches!(kind, WidgetKind::Splitter(_)) => {
+                n.keep_end = *p == SplitPane::End
+            }
             _ => return false,
         }
         true
@@ -400,7 +487,13 @@ impl UiKitBackend {
                 }
                 self.enable(id);
             }
-            Prop::CurrentPage(page) if self.entries.borrow().get(&id).is_some_and(|e| matches!(e.kind, WidgetKind::Stack | WidgetKind::TabView)) => {
+            Prop::CurrentPage(page)
+                if self
+                    .entries
+                    .borrow()
+                    .get(&id)
+                    .is_some_and(|e| matches!(e.kind, WidgetKind::Stack | WidgetKind::TabView)) =>
+            {
                 if !self.show_page(id, *page) {
                     self.pages(id);
                 }
@@ -422,7 +515,9 @@ impl UiKitBackend {
     /// l'étiquette.
     fn relabel(&self, label: WidgetId) {
         let entries = self.entries.borrow();
-        let Some(text) = entries.get(&label).map(|l| ns(&l.look.text)) else { return };
+        let Some(text) = entries.get(&label).map(|l| ns(&l.look.text)) else {
+            return;
+        };
         for e in entries.values().filter(|e| e.labelled_by == Some(label)) {
             widgets::focus_view(e).setAccessibilityLabel(Some(&text), self.mtm);
         }
@@ -441,7 +536,11 @@ impl UiKitBackend {
             Prop::Opacity(o) => v.setAlpha(o.clamp(0.0, 1.0)),
             Prop::Translation { x, y } => {
                 let t = v.transform();
-                v.setTransform(CGAffineTransform { tx: *x, ty: *y, ..t });
+                v.setTransform(CGAffineTransform {
+                    tx: *x,
+                    ty: *y,
+                    ..t
+                });
             }
             Prop::Scale { x, y } => {
                 let t = v.transform();
@@ -455,10 +554,15 @@ impl UiKitBackend {
                     return m.is_none();
                 }
                 e.context_menu = m.clone();
-                let ready = v.interactions().iter().any(|i| i.isKindOfClass(UIContextMenuInteraction::class()));
+                let ready = v
+                    .interactions()
+                    .iter()
+                    .any(|i| i.isKindOfClass(UIContextMenuInteraction::class()));
                 // Canvas et listes ont déjà leur interaction.
                 if m.is_some() && !ready && !matches!(e.parts, Parts::Rows { .. }) {
-                    e.delegate.get_or_insert_with(|| Delegate::new(mtm, id)).add_context_menu(&v);
+                    e.delegate
+                        .get_or_insert_with(|| Delegate::new(mtm, id))
+                        .add_context_menu(&v);
                     v.setUserInteractionEnabled(true);
                 }
             }
@@ -483,20 +587,34 @@ impl UiKitBackend {
             }
             Prop::ReportTouch(on) => widgets::raw_touch(e, id, *on),
             Prop::Clickable(on) if !popup_or_window => {
-                let tap = v.gestureRecognizers().and_then(|l| l.iter().find(|g| g.name().is_some_and(|n| n.to_string() == "nativeui.clic")));
+                let tap = v.gestureRecognizers().and_then(|l| {
+                    l.iter()
+                        .find(|g| g.name().is_some_and(|n| n.to_string() == "nativeui.clic"))
+                });
                 if let Some(t) = tap {
                     t.setEnabled(*on);
                 } else if *on {
-                    let target = super::classes::Target::new(mtm, move |_| super::emit(UiEvent::Clicked(id)));
+                    let target = super::classes::Target::new(mtm, move |_| {
+                        super::emit(UiEvent::Clicked(id))
+                    });
                     // SAFETY : la cible est retenue par `keep`.
-                    let tap = unsafe { UITapGestureRecognizer::initWithTarget_action(UITapGestureRecognizer::alloc(mtm), Some(&target), Some(super::classes::Target::action())) };
+                    let tap = unsafe {
+                        UITapGestureRecognizer::initWithTarget_action(
+                            UITapGestureRecognizer::alloc(mtm),
+                            Some(&target),
+                            Some(super::classes::Target::action()),
+                        )
+                    };
                     tap.setName(Some(&ns("nativeui.clic")));
                     v.addGestureRecognizer(&tap);
                     v.setUserInteractionEnabled(true);
                     e.keep.push(objc2::rc::Retained::into_super(target));
                 }
                 if *on {
-                    v.setAccessibilityTraits(v.accessibilityTraits(mtm) | unsafe { UIAccessibilityTraitButton }, mtm);
+                    v.setAccessibilityTraits(
+                        v.accessibilityTraits(mtm) | unsafe { UIAccessibilityTraitButton },
+                        mtm,
+                    );
                 }
             }
             // Fournis par l'application pour ses feuilles de style.
@@ -504,8 +622,12 @@ impl UiKitBackend {
             Prop::AcceptDrops(on) => return !on,
             Prop::AnimatedChildren(on) => e.animated = *on,
             Prop::Material(m) => return *m == NativeMaterial::Solid || material(e, *m),
-            Prop::AccessibleName(n) => widgets::focus_view(e).setAccessibilityLabel(Some(&ns(n)), mtm),
-            Prop::AccessibleDescription(d) => widgets::focus_view(e).setAccessibilityHint(Some(&ns(d)), mtm),
+            Prop::AccessibleName(n) => {
+                widgets::focus_view(e).setAccessibilityLabel(Some(&ns(n)), mtm)
+            }
+            Prop::AccessibleDescription(d) => {
+                widgets::focus_view(e).setAccessibilityHint(Some(&ns(d)), mtm)
+            }
             Prop::AccessibleHidden(h) => v.setAccessibilityElementsHidden(*h, mtm),
             Prop::AccessibleRole(r) => role(&v, *r),
             Prop::AccessibleState(s) => {
@@ -549,7 +671,11 @@ impl UiKitBackend {
             }
             Parts::Rows { table, rows, tree } => match prop {
                 Prop::ListItems(items) => rows.set_rows(table, items.iter().map(row).collect()),
-                Prop::ListItemsSplice { index, remove, insert } => rows.splice(table, *index, *remove, insert.iter().map(row).collect()),
+                Prop::ListItemsSplice {
+                    index,
+                    remove,
+                    insert,
+                } => rows.splice(table, *index, *remove, insert.iter().map(row).collect()),
                 Prop::SelectedIndex(i) => rows.select(table, *i),
                 Prop::TreeItems(items) => {
                     *tree.items.borrow_mut() = items.clone();
@@ -591,7 +717,9 @@ impl UiKitBackend {
             Prop::Text(t) => {
                 l.text = t.clone();
                 match kind {
-                    K::Label | K::Badge => v.downcast_ref::<UILabel>().unwrap().setText(Some(&ns(t))),
+                    K::Label | K::Badge => {
+                        v.downcast_ref::<UILabel>().unwrap().setText(Some(&ns(t)))
+                    }
                     K::LineEdit | K::PasswordField | K::SearchField => {
                         let f = v.downcast_ref::<UITextField>().unwrap();
                         // Remettre le même texte déplacerait le curseur.
@@ -611,13 +739,17 @@ impl UiKitBackend {
                 return true;
             }
             Prop::Placeholder(t) => {
-                let Some(f) = v.downcast_ref::<UITextField>() else { return false };
+                let Some(f) = v.downcast_ref::<UITextField>() else {
+                    return false;
+                };
                 f.setPlaceholder(Some(&ns(t)));
                 return true;
             }
             Prop::Keyboard(k) => {
                 l.hint = *k;
-                let Some(f) = v.downcast_ref::<UITextField>() else { return false };
+                let Some(f) = v.downcast_ref::<UITextField>() else {
+                    return false;
+                };
                 widgets::keyboard(f, kind, *k);
                 return true;
             }
@@ -632,7 +764,9 @@ impl UiKitBackend {
             }
             Prop::Framed(on) => return widgets::framed(e, *on),
             Prop::Selectable(on) => {
-                let Some(t) = v.downcast_ref::<UITextView>() else { return !on };
+                let Some(t) = v.downcast_ref::<UITextView>() else {
+                    return !on;
+                };
                 t.setSelectable(*on);
                 return true;
             }
@@ -641,8 +775,14 @@ impl UiKitBackend {
                 match kind {
                     K::Slider => v.downcast_ref::<UISlider>().unwrap().setValue(*x as f32),
                     K::ProgressBar => {
-                        let part = if max > min { (x - min) / (max - min) } else { 0.0 };
-                        v.downcast_ref::<UIProgressView>().unwrap().setProgress(part.clamp(0.0, 1.0) as f32);
+                        let part = if max > min {
+                            (x - min) / (max - min)
+                        } else {
+                            0.0
+                        };
+                        v.downcast_ref::<UIProgressView>()
+                            .unwrap()
+                            .setProgress(part.clamp(0.0, 1.0) as f32);
                     }
                     _ => return false,
                 }
@@ -650,13 +790,17 @@ impl UiKitBackend {
             }
             Prop::Range { min, max, step } => {
                 l.range = Some((*min, *max, *step));
-                let Some(s) = v.downcast_ref::<UISlider>() else { return false };
+                let Some(s) = v.downcast_ref::<UISlider>() else {
+                    return false;
+                };
                 s.setMinimumValue(*min as f32);
                 s.setMaximumValue(*max as f32);
                 return true;
             }
             Prop::Date(d) => {
-                let Some(p) = v.downcast_ref::<UIDatePicker>() else { return false };
+                let Some(p) = v.downcast_ref::<UIDatePicker>() else {
+                    return false;
+                };
                 // `UIDatePicker` montre toujours une date : `None` laisse celle
                 // du jour.
                 if let Some((y, m, d)) = d {
@@ -671,22 +815,32 @@ impl UiKitBackend {
                 return true;
             }
             Prop::Items(list) => {
-                let Some(s) = v.downcast_ref::<UISegmentedControl>() else { return false };
+                let Some(s) = v.downcast_ref::<UISegmentedControl>() else {
+                    return false;
+                };
                 let old = s.selectedSegmentIndex();
                 s.removeAllSegments();
                 for (i, t) in list.iter().enumerate() {
                     s.insertSegmentWithTitle_atIndex_animated(Some(&ns(t)), i, false);
                 }
-                s.setSelectedSegmentIndex(if old < list.len() as NSInteger { old } else { -1 });
+                s.setSelectedSegmentIndex(if old < list.len() as NSInteger {
+                    old
+                } else {
+                    -1
+                });
                 return true;
             }
             Prop::SelectedIndex(i) => {
-                let Some(s) = v.downcast_ref::<UISegmentedControl>() else { return false };
+                let Some(s) = v.downcast_ref::<UISegmentedControl>() else {
+                    return false;
+                };
                 s.setSelectedSegmentIndex(i.map_or(-1, |i| i as NSInteger));
                 return true;
             }
             Prop::ImageData(data) => {
-                let Some(i) = v.downcast_ref::<UIImageView>().filter(|_| kind == K::Image) else { return false };
+                let Some(i) = v.downcast_ref::<UIImageView>().filter(|_| kind == K::Image) else {
+                    return false;
+                };
                 i.setImage(data.as_ref().and_then(super::services::image).as_deref());
                 return true;
             }
@@ -696,7 +850,11 @@ impl UiKitBackend {
                     K::Switch => v.downcast_ref::<UISwitch>().unwrap().setOn(*on),
                     K::Spinner => {
                         let s = v.downcast_ref::<UIActivityIndicatorView>().unwrap();
-                        if *on { s.startAnimating() } else { s.stopAnimating() }
+                        if *on {
+                            s.startAnimating()
+                        } else {
+                            s.stopAnimating()
+                        }
                     }
                     K::Button | K::CheckBox => widgets::refresh(e, id),
                     _ => return false,
@@ -712,16 +870,27 @@ impl UiKitBackend {
                 return kind == K::ScrollArea;
             }
             Prop::ReportViewport(on) => {
-                let Some(s) = v.downcast_ref::<UIScrollView>().filter(|_| kind == K::ScrollArea) else { return false };
+                let Some(s) = v
+                    .downcast_ref::<UIScrollView>()
+                    .filter(|_| kind == K::ScrollArea)
+                else {
+                    return false;
+                };
                 if *on {
-                    let d = e.delegate.get_or_insert_with(|| Delegate::new(self.mtm, id));
+                    let d = e
+                        .delegate
+                        .get_or_insert_with(|| Delegate::new(self.mtm, id));
                     // SAFETY : référence faible ; l'entrée retient le délégué.
                     unsafe { s.setDelegate(Some(ProtocolObject::from_ref(&**d))) };
                     // Hauteur visible du départ, une fois la vue placée.
                     let s = objc2::rc::Weak::from_retained(&retain(s));
                     self.later(move || {
                         if let Some(s) = s.load() {
-                            super::emit(UiEvent::ViewportChanged { id, offset: s.contentOffset().y, height: UIView::bounds(&s).size.height });
+                            super::emit(UiEvent::ViewportChanged {
+                                id,
+                                offset: s.contentOffset().y,
+                                height: UIView::bounds(&s).size.height,
+                            });
                         }
                     });
                 } else {
@@ -731,7 +900,10 @@ impl UiKitBackend {
                 return true;
             }
             Prop::ScrollOffset(y) => {
-                if v.downcast_ref::<UIScrollView>().filter(|_| kind == K::ScrollArea).is_none() {
+                if v.downcast_ref::<UIScrollView>()
+                    .filter(|_| kind == K::ScrollArea)
+                    .is_none()
+                {
                     return false;
                 }
                 // Le contenu demandé peut ne pas encore être mis en page.
@@ -739,15 +911,22 @@ impl UiKitBackend {
                 self.later(move || {
                     if let Some(v) = view.load() {
                         if let Some(s) = v.downcast_ref::<UIScrollView>() {
-                            let end = (s.contentSize().height - UIView::bounds(s).size.height).max(0.0);
+                            let end =
+                                (s.contentSize().height - UIView::bounds(s).size.height).max(0.0);
                             s.setContentOffset(CGPoint::new(0.0, y.clamp(0.0, end)));
                         }
                     }
                 });
                 return true;
             }
-            Prop::DrawOps(_) | Prop::CanvasFont(_) | Prop::CaretRect(..) | Prop::CapturedShortcuts(_) | Prop::Cursor(_) => {
-                let Some(c) = v.downcast_ref::<Canvas>() else { return false };
+            Prop::DrawOps(_)
+            | Prop::CanvasFont(_)
+            | Prop::CaretRect(..)
+            | Prop::CapturedShortcuts(_)
+            | Prop::Cursor(_) => {
+                let Some(c) = v.downcast_ref::<Canvas>() else {
+                    return false;
+                };
                 match prop {
                     Prop::DrawOps(ops) => c.set_ops(ops.clone()),
                     Prop::CanvasFont(f) => c.set_font(f),
@@ -783,8 +962,20 @@ impl UiKitBackend {
         match prop {
             Prop::Icon(_) | Prop::IconSize(_) => matches!(kind, K::Icon | K::Button),
             Prop::ButtonStyle(_) | Prop::ButtonMenu(_) | Prop::Compact(_) => kind == K::Button,
-            Prop::Tone(_) => matches!(kind, K::Label | K::Badge | K::RichText | K::TextEdit | K::Icon | K::ProgressBar | K::Button),
-            Prop::Foreground(_) => matches!(kind, K::Label | K::Badge | K::RichText | K::TextEdit | K::Icon | K::Button),
+            Prop::Tone(_) => matches!(
+                kind,
+                K::Label
+                    | K::Badge
+                    | K::RichText
+                    | K::TextEdit
+                    | K::Icon
+                    | K::ProgressBar
+                    | K::Button
+            ),
+            Prop::Foreground(_) => matches!(
+                kind,
+                K::Label | K::Badge | K::RichText | K::TextEdit | K::Icon | K::Button
+            ),
             Prop::TextStyle(_) => matches!(kind, K::Label | K::RichText | K::TextEdit | K::Button),
             Prop::Spans(_) => kind == K::RichText,
             Prop::Tint(_) => matches!(kind, K::Button | K::Card),
@@ -806,7 +997,11 @@ fn material(e: &Entry, m: NativeMaterial) -> bool {
     let mtm = e.view.mtm();
     let effect: objc2::rc::Retained<UIVisualEffect> = match m {
         NativeMaterial::LiquidGlass(s) if objc2::available!(ios = 26.0) => {
-            let style = if s == GlassStyle::Clear { UIGlassEffectStyle::Clear } else { UIGlassEffectStyle::Regular };
+            let style = if s == GlassStyle::Clear {
+                UIGlassEffectStyle::Clear
+            } else {
+                UIGlassEffectStyle::Regular
+            };
             objc2::rc::Retained::into_super(UIGlassEffect::effectWithStyle(style, mtm))
         }
         NativeMaterial::Vibrancy(k) => {
@@ -819,7 +1014,12 @@ fn material(e: &Entry, m: NativeMaterial) -> bool {
         }
         _ => return false,
     };
-    for v in e.view.subviews().iter().filter(|v| v.downcast_ref::<UIVisualEffectView>().is_some()) {
+    for v in e
+        .view
+        .subviews()
+        .iter()
+        .filter(|v| v.downcast_ref::<UIVisualEffectView>().is_some())
+    {
         v.removeFromSuperview();
     }
     let v = UIVisualEffectView::initWithEffect(UIVisualEffectView::alloc(mtm), Some(&effect));
@@ -838,7 +1038,9 @@ fn role(v: &UIView, r: AccessibleRole) {
     // SAFETY : constantes d'UIKit.
     let traits = unsafe {
         match r {
-            R::Button | R::MenuItem | R::CheckBox | R::Switch | R::RadioButton | R::Tab => UIAccessibilityTraitButton,
+            R::Button | R::MenuItem | R::CheckBox | R::Switch | R::RadioButton | R::Tab => {
+                UIAccessibilityTraitButton
+            }
             R::Link => UIAccessibilityTraitLink,
             R::Heading(_) => UIAccessibilityTraitHeader,
             R::Image => UIAccessibilityTraitImage,
@@ -851,7 +1053,16 @@ fn role(v: &UIView, r: AccessibleRole) {
     };
     match r {
         R::Presentation => v.setIsAccessibilityElement(false, mtm),
-        R::Generic | R::Group | R::List | R::Tree | R::TabList | R::TabPanel | R::Toolbar | R::Menu | R::Dialog | R::Alert => {}
+        R::Generic
+        | R::Group
+        | R::List
+        | R::Tree
+        | R::TabList
+        | R::TabPanel
+        | R::Toolbar
+        | R::Menu
+        | R::Dialog
+        | R::Alert => {}
         _ => {
             v.setIsAccessibilityElement(true, mtm);
             v.setAccessibilityTraits(traits, mtm);

@@ -16,20 +16,20 @@
 pub use {objc2, objc2_app_kit, objc2_foundation};
 
 mod accessibility;
-mod look;
 mod canvas;
 mod classes;
 mod extra;
 mod layouts;
+mod look;
 mod menus;
 mod more;
 mod native;
 mod platform;
 mod rich;
+mod system;
 mod util;
 mod widgets;
 mod window;
-mod system;
 mod workbench;
 
 use std::cell::{Cell, RefCell};
@@ -47,9 +47,10 @@ use objc2_app_kit::*;
 use objc2_foundation::{NSDictionary, NSEdgeInsets, NSPoint, NSProcessInfo, NSSize, NSTimer};
 
 use nativeui_platform::{
-    Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, GlassStyle,
-    Margins, Menu, MenuEntry, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, SplitPane, Rect, TabItem, TextStyle,
-    TimerToken, Tone, UiEvent, VibrancyKind, WidgetId, WidgetKind,
+    Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse,
+    Dispatcher, EventSink, FileDialog, GlassStyle, Margins, Menu, MenuEntry, Mutation,
+    NativeMaterial, Orientation, OsVersion, Platform, Prop, Rect, SidebarCollapse, SplitPane,
+    TabItem, TextStyle, TimerToken, Tone, UiEvent, VibrancyKind, WidgetId, WidgetKind,
 };
 use nativeui_platform::{Capability as C, PlatformResult, Support, Validation};
 
@@ -137,7 +138,10 @@ impl Entry {
             bg: None,
             bg_constraints: Vec::new(),
             retain: Vec::new(),
-            hints: Hints { cell: (0, 0, 1, 1), ..Default::default() },
+            hints: Hints {
+                cell: (0, 0, 1, 1),
+                ..Default::default()
+            },
             parent: None,
             children: Vec::new(),
             parent_constraints: Vec::new(),
@@ -168,7 +172,9 @@ impl Entry {
     }
 
     fn stack(&self) -> Option<&NSStackView> {
-        self.host.as_ref().and_then(|h| h.downcast_ref::<NSStackView>())
+        self.host
+            .as_ref()
+            .and_then(|h| h.downcast_ref::<NSStackView>())
     }
 }
 
@@ -201,8 +207,16 @@ thread_local! {
 }
 
 /// Appelé par le délégué du menu d'une liste juste avant son affichage.
-pub(crate) fn context_menu_opening(id: WidgetId, menu: &NSMenu, row: Option<usize>, x: f32, y: f32) {
-    let Some(emit) = SINK.with(|s| s.borrow().clone()) else { return };
+pub(crate) fn context_menu_opening(
+    id: WidgetId,
+    menu: &NSMenu,
+    row: Option<usize>,
+    x: f32,
+    y: f32,
+) {
+    let Some(emit) = SINK.with(|s| s.borrow().clone()) else {
+        return;
+    };
     OPENING.with(|o| *o.borrow_mut() = Some((id, menu.retain())));
     emit(UiEvent::ContextMenuRequested { id, row, x, y });
     OPENING.with(|o| *o.borrow_mut() = None);
@@ -210,7 +224,8 @@ pub(crate) fn context_menu_opening(id: WidgetId, menu: &NSMenu, row: Option<usiz
 
 impl AppKitBackend {
     pub fn new() -> Result<Rc<Self>, String> {
-        let mtm = MainThreadMarker::new().ok_or("NativeUI doit être initialisé sur le thread principal")?;
+        let mtm = MainThreadMarker::new()
+            .ok_or("NativeUI doit être initialisé sur le thread principal")?;
         let app = NSApplication::sharedApplication(mtm);
         look::register_fonts();
         app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -238,7 +253,10 @@ impl AppKitBackend {
     }
 
     fn is_popup(&self, id: WidgetId) -> bool {
-        matches!(self.entries.borrow().get(&id).map(|e| e.kind), Some(WidgetKind::Dialog | WidgetKind::Popover))
+        matches!(
+            self.entries.borrow().get(&id).map(|e| e.kind),
+            Some(WidgetKind::Dialog | WidgetKind::Popover)
+        )
     }
 
     fn emitter(&self) -> Rc<dyn Fn(UiEvent)> {
@@ -254,7 +272,6 @@ impl AppKitBackend {
     fn target(&self, cb: impl Fn(Option<&AnyObject>) + 'static) -> Retained<Target> {
         Target::new(self.mtm, cb)
     }
-
 }
 
 fn new_stack(mtm: MainThreadMarker, o: Orientation) -> Retained<NSStackView> {
@@ -278,14 +295,26 @@ fn new_stack(mtm: MainThreadMarker, o: Orientation) -> Retained<NSStackView> {
 
 /// Texte attribué d'un `RichText` (morceaux, style, ton).
 fn refresh_rich(e: &Entry) {
-    let Some(l) = e.view.downcast_ref::<NSTextField>() else { return };
-    let color = if e.tone == Tone::Neutral { NSColor::labelColor() } else { tone_color(e.tone) };
-    l.setAttributedStringValue(&rich::attributed(&e.spans, &text_font(e.text_style), &color));
+    let Some(l) = e.view.downcast_ref::<NSTextField>() else {
+        return;
+    };
+    let color = if e.tone == Tone::Neutral {
+        NSColor::labelColor()
+    } else {
+        tone_color(e.tone)
+    };
+    l.setAttributedStringValue(&rich::attributed(
+        &e.spans,
+        &text_font(e.text_style),
+        &color,
+    ));
 }
 
 fn text_font(s: TextStyle) -> Retained<NSFont> {
     // Police de l'application : mêmes tailles que les styles du système.
-    if nativeui_platform::look().ui_font.is_some() && !matches!(s, TextStyle::Numeric | TextStyle::Monospace) {
+    if nativeui_platform::look().ui_font.is_some()
+        && !matches!(s, TextStyle::Numeric | TextStyle::Monospace)
+    {
         let base = NSFont::systemFontSize();
         let (size, bold) = match s {
             TextStyle::LargeTitle => (26.0, true),
@@ -307,10 +336,21 @@ fn text_font(s: TextStyle) -> Retained<NSFont> {
             TextStyle::Heading => NSFontTextStyleHeadline,
             TextStyle::Body => NSFontTextStyleBody,
             TextStyle::Caption => NSFontTextStyleCaption1,
-            TextStyle::Display => return NSFont::systemFontOfSize_weight(40.0, NSFontWeightSemibold),
-            TextStyle::Strong => return NSFont::systemFontOfSize_weight(NSFont::systemFontSize(), NSFontWeightSemibold),
-            TextStyle::Numeric => return NSFont::monospacedDigitSystemFontOfSize_weight(26.0, NSFontWeightSemibold),
-            TextStyle::Monospace => return NSFont::monospacedSystemFontOfSize_weight(12.0, NSFontWeightRegular),
+            TextStyle::Display => {
+                return NSFont::systemFontOfSize_weight(40.0, NSFontWeightSemibold)
+            }
+            TextStyle::Strong => {
+                return NSFont::systemFontOfSize_weight(
+                    NSFont::systemFontSize(),
+                    NSFontWeightSemibold,
+                )
+            }
+            TextStyle::Numeric => {
+                return NSFont::monospacedDigitSystemFontOfSize_weight(26.0, NSFontWeightSemibold)
+            }
+            TextStyle::Monospace => {
+                return NSFont::monospacedSystemFontOfSize_weight(12.0, NSFontWeightRegular)
+            }
             _ => NSFontTextStyleBody,
         };
         NSFont::preferredFontForTextStyle_options(style, &NSDictionary::new())

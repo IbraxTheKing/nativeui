@@ -93,7 +93,10 @@ fn batch_groups_values() {
         tx.send(i).unwrap();
     }
     b.run_pending();
-    assert_eq!(*got.borrow(), vec![vec![0, 1, 2, 3], vec![4, 5, 6, 7], vec![8, 9]]);
+    assert_eq!(
+        *got.borrow(),
+        vec![vec![0, 1, 2, 3], vec![4, 5, 6, 7], vec![8, 9]]
+    );
 }
 
 #[test]
@@ -144,7 +147,9 @@ fn receiver_detaches_when_senders_are_gone() {
         let _ = &p;
     });
     let tx2 = tx.clone();
-    std::thread::spawn(move || tx2.send(1).unwrap()).join().unwrap();
+    std::thread::spawn(move || tx2.send(1).unwrap())
+        .join()
+        .unwrap();
     drop(tx);
     b.run_pending();
     // Le closure (et ce qu'il capture) est libéré.

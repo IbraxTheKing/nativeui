@@ -10,13 +10,23 @@ use crate::bindings::*;
 pub(crate) fn handles(prop: &Prop) -> bool {
     matches!(
         prop,
-        Prop::AccessibleName(_) | Prop::AccessibleDescription(_) | Prop::AccessibleRole(_) | Prop::AccessibleLabelledBy(_) | Prop::AccessibleHidden(_) | Prop::AccessibleState(_)
+        Prop::AccessibleName(_)
+            | Prop::AccessibleDescription(_)
+            | Prop::AccessibleRole(_)
+            | Prop::AccessibleLabelledBy(_)
+            | Prop::AccessibleHidden(_)
+            | Prop::AccessibleState(_)
     )
 }
 
 /// Applique une propriété d'accessibilité à `el`. `label` : élément désigné
 /// par `AccessibleLabelledBy`.
-pub(crate) fn apply(kind: WidgetKind, el: &UIElement, prop: &Prop, label: Option<&UIElement>) -> Result<()> {
+pub(crate) fn apply(
+    kind: WidgetKind,
+    el: &UIElement,
+    prop: &Prop,
+    label: Option<&UIElement>,
+) -> Result<()> {
     match prop {
         Prop::AccessibleName(name) => AutomationProperties::SetName(el, name)?,
         Prop::AccessibleDescription(d) => AutomationProperties::SetHelpText(el, d)?,
@@ -36,12 +46,24 @@ pub(crate) fn apply(kind: WidgetKind, el: &UIElement, prop: &Prop, label: Option
             AutomationProperties::SetHeadingLevel(el, level)?;
         }
         Prop::AccessibleLabelledBy(_) => AutomationProperties::SetLabeledBy(el, label)?,
-        Prop::AccessibleHidden(h) => AutomationProperties::SetAccessibilityView(el, if *h { AccessibilityView::Raw } else { AccessibilityView::Content })?,
+        Prop::AccessibleHidden(h) => AutomationProperties::SetAccessibilityView(
+            el,
+            if *h {
+                AccessibilityView::Raw
+            } else {
+                AccessibilityView::Content
+            },
+        )?,
         Prop::AccessibleState(s) => {
             // Les états viennent des pairs natifs (ToggleButton, Expander…) ;
             // seul « obligatoire » se règle sans pair personnalisé.
             AutomationProperties::SetIsRequiredForForm(el, s.required)?;
-            if s.checked.is_some() || s.expanded.is_some() || s.selected.is_some() || s.busy || s.invalid {
+            if s.checked.is_some()
+                || s.expanded.is_some()
+                || s.selected.is_some()
+                || s.busy
+                || s.invalid
+            {
                 nativeui_platform::report_unsupported_prop(Platform::Windows, kind, prop);
             }
         }
@@ -60,5 +82,10 @@ pub(crate) fn announce(el: &UIElement, text: &str, politeness: Politeness) -> Re
         Politeness::Polite => AutomationNotificationProcessing::MostRecent,
         Politeness::Assertive => AutomationNotificationProcessing::ImportantMostRecent,
     };
-    peer.RaiseNotificationEvent(AutomationNotificationKind::Other, processing, text, "nativeui.announce")
+    peer.RaiseNotificationEvent(
+        AutomationNotificationKind::Other,
+        processing,
+        text,
+        "nativeui.announce",
+    )
 }

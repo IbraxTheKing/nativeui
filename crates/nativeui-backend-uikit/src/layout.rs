@@ -29,12 +29,20 @@ impl Size {
     }
 
     fn get(self, horizontal: bool) -> f64 {
-        if horizontal { self.w } else { self.h }
+        if horizontal {
+            self.w
+        } else {
+            self.h
+        }
     }
 
     /// Taille donnée par son sens principal et son travers.
     fn along(horizontal: bool, main: f64, cross: f64) -> Self {
-        if horizontal { Self::new(main, cross) } else { Self::new(cross, main) }
+        if horizontal {
+            Self::new(main, cross)
+        } else {
+            Self::new(cross, main)
+        }
     }
 }
 
@@ -63,12 +71,16 @@ pub enum Arrange {
     Leaf,
     /// Espace élastique, dans le sens de la boîte qui le contient.
     Spacer,
-    Line { horizontal: bool },
+    Line {
+        horizontal: bool,
+    },
     Grid,
     Flow,
     /// Enfants superposés, chacun dans toute la place.
     Layer,
-    Split { horizontal: bool },
+    Split {
+        horizontal: bool,
+    },
     /// Défile verticalement ; un seul enfant.
     Scroll,
 }
@@ -178,11 +190,20 @@ impl Tree {
     }
 
     fn pass<'a>(&'a self, measure: Measure<'a>) -> Pass<'a> {
-        Pass { tree: self, measure, cache: RefCell::default(), out: RefCell::default() }
+        Pass {
+            tree: self,
+            measure,
+            cache: RefCell::default(),
+            out: RefCell::default(),
+        }
     }
 
     fn shown(&self, n: &Node) -> Vec<u64> {
-        n.children.iter().copied().filter(|c| self.nodes.get(c).is_some_and(|c| c.visible && !c.off_page)).collect()
+        n.children
+            .iter()
+            .copied()
+            .filter(|c| self.nodes.get(c).is_some_and(|c| c.visible && !c.off_page))
+            .collect()
     }
 
     fn expands(&self, id: u64, horizontal: bool, parent: &Node) -> bool {
@@ -193,14 +214,19 @@ impl Tree {
         match n.arrange {
             Arrange::Spacer => parent.arrange == Arrange::Line { horizontal },
             Arrange::Leaf => false,
-            _ => self.shown(n).into_iter().any(|c| self.expands(c, horizontal, n)),
+            _ => self
+                .shown(n)
+                .into_iter()
+                .any(|c| self.expands(c, horizontal, n)),
         }
     }
 
     /// Milieu de la poignée de deux volets, dans le sens de lecture.
     pub fn handle_middle(&self, id: u64, size: Size, measure: Measure) -> Option<f64> {
         let n = self.nodes.get(&id)?;
-        let Arrange::Split { horizontal } = n.arrange else { return None };
+        let Arrange::Split { horizontal } = n.arrange else {
+            return None;
+        };
         let shown = self.shown(n);
         (shown.len() == 2).then(|| {
             let (first, _) = self.pass(measure).split(n, &shown, horizontal, size);
@@ -220,10 +246,24 @@ impl Pass<'_> {
         let n = &self.tree.nodes[&id];
         let (px, py) = (n.padding.width(), n.padding.height());
         let inner = Size::new((room.w - px).max(0.0), (room.h - py).max(0.0));
-        let s = self.natural(id, n, inner, fw && room.w.is_finite(), fh && room.h.is_finite());
+        let s = self.natural(
+            id,
+            n,
+            inner,
+            fw && room.w.is_finite(),
+            fh && room.h.is_finite(),
+        );
         let s = Size::new(
-            if fw && room.w.is_finite() { room.w } else { (s.w + px).min(room.w) },
-            if fh && room.h.is_finite() { room.h } else { (s.h + py).min(room.h) },
+            if fw && room.w.is_finite() {
+                room.w
+            } else {
+                (s.w + px).min(room.w)
+            },
+            if fh && room.h.is_finite() {
+                room.h
+            } else {
+                (s.h + py).min(room.h)
+            },
         );
         self.cache.borrow_mut().insert(key, s);
         s
@@ -256,10 +296,21 @@ impl Pass<'_> {
                 let sizes = self.mains(n, &shown, horizontal, room, fixed_main, fixed_cross);
                 let other = shown.iter().zip(&sizes).fold(0.0f64, |m, (c, s)| {
                     // Un travers imposé ne l'est pas pour l'enfant : c'est sa taille à lui qu'on cherche.
-                    let (cw, ch) = if horizontal { (true, false) } else { (false, true) };
-                    m.max(self.wanted(*c, Size::along(horizontal, *s, cross), cw, ch).get(!horizontal))
+                    let (cw, ch) = if horizontal {
+                        (true, false)
+                    } else {
+                        (false, true)
+                    };
+                    m.max(
+                        self.wanted(*c, Size::along(horizontal, *s, cross), cw, ch)
+                            .get(!horizontal),
+                    )
                 });
-                Size::along(horizontal, sizes.iter().sum::<f64>() + gaps(n.spacing, shown.len()), other)
+                Size::along(
+                    horizontal,
+                    sizes.iter().sum::<f64>() + gaps(n.spacing, shown.len()),
+                    other,
+                )
             }
             Arrange::Grid => {
                 let columns = self.tracks(n, &shown, true, room.w, fw, None, room.h);
@@ -271,7 +322,11 @@ impl Pass<'_> {
                     room.w
                 } else {
                     // Largeur libre : une seule ligne.
-                    shown.iter().map(|c| self.wanted(*c, Size::new(FREE, FREE), false, false).w).sum::<f64>() + gaps(n.spacing, shown.len())
+                    shown
+                        .iter()
+                        .map(|c| self.wanted(*c, Size::new(FREE, FREE), false, false).w)
+                        .sum::<f64>()
+                        + gaps(n.spacing, shown.len())
                 };
                 Size::new(w, self.flow(n, &shown, w, false))
             }
@@ -280,26 +335,49 @@ impl Pass<'_> {
                 Size::new(m.w.max(s.w), m.h.max(s.h))
             }),
             Arrange::Split { horizontal } => {
-                let mut out = Size::along(horizontal, if shown.len() == 2 { HANDLE } else { 0.0 }, 0.0);
+                let mut out =
+                    Size::along(horizontal, if shown.len() == 2 { HANDLE } else { 0.0 }, 0.0);
                 for c in &shown {
                     let s = self.wanted(*c, room, !horizontal && fw, horizontal && fh);
-                    out = Size::along(horizontal, out.get(horizontal) + s.get(horizontal), out.get(!horizontal).max(s.get(!horizontal)));
+                    out = Size::along(
+                        horizontal,
+                        out.get(horizontal) + s.get(horizontal),
+                        out.get(!horizontal).max(s.get(!horizontal)),
+                    );
                 }
                 out
             }
-            Arrange::Scroll => shown.first().map_or(Size::default(), |c| self.wanted(*c, Size::new(room.w, FREE), fw, false)),
+            Arrange::Scroll => shown.first().map_or(Size::default(), |c| {
+                self.wanted(*c, Size::new(room.w, FREE), fw, false)
+            }),
         }
     }
 
     /// Tailles des enfants d'une boîte, dans son sens.
-    fn mains(&self, n: &Node, shown: &[u64], horizontal: bool, room: Size, fixed_main: bool, fixed_cross: bool) -> Vec<f64> {
+    fn mains(
+        &self,
+        n: &Node,
+        shown: &[u64],
+        horizontal: bool,
+        room: Size,
+        fixed_main: bool,
+        fixed_cross: bool,
+    ) -> Vec<f64> {
         let cross = room.get(!horizontal);
         let space = (room.get(horizontal) - gaps(n.spacing, shown.len())).max(0.0);
         let wanted = |c: u64, main: f64| {
-            let (fw, fh) = if horizontal { (false, fixed_cross) } else { (fixed_cross, false) };
-            self.wanted(c, Size::along(horizontal, main, cross), fw, fh).get(horizontal)
+            let (fw, fh) = if horizontal {
+                (false, fixed_cross)
+            } else {
+                (fixed_cross, false)
+            };
+            self.wanted(c, Size::along(horizontal, main, cross), fw, fh)
+                .get(horizontal)
         };
-        let expand: Vec<bool> = shown.iter().map(|c| self.tree.expands(*c, horizontal, n)).collect();
+        let expand: Vec<bool> = shown
+            .iter()
+            .map(|c| self.tree.expands(*c, horizontal, n))
+            .collect();
         let mut sizes = vec![0.0; shown.len()];
         let mut left = space;
         // Les enfants qui s'étendent se partagent ce que laissent les autres.
@@ -307,7 +385,12 @@ impl Pass<'_> {
             sizes[i] = wanted(*c, left);
             left = (left - sizes[i]).max(0.0);
         }
-        let mut flexible: Vec<f64> = shown.iter().zip(&expand).filter(|(_, e)| **e).map(|(c, _)| wanted(*c, left)).collect();
+        let mut flexible: Vec<f64> = shown
+            .iter()
+            .zip(&expand)
+            .filter(|(_, e)| **e)
+            .map(|(c, _)| wanted(*c, left))
+            .collect();
         shrink(&mut flexible, left);
         let expanding = flexible.len();
         let mut next = flexible.into_iter();
@@ -331,14 +414,40 @@ impl Pass<'_> {
     /// Pistes d'une grille. `columns` : largeurs déjà fixées quand on calcule
     /// les lignes.
     #[allow(clippy::too_many_arguments)]
-    fn tracks(&self, n: &Node, shown: &[u64], horizontal: bool, room: f64, fixed: bool, columns: Option<&Tracks>, cross: f64) -> Tracks {
+    fn tracks(
+        &self,
+        n: &Node,
+        shown: &[u64],
+        horizontal: bool,
+        room: f64,
+        fixed: bool,
+        columns: Option<&Tracks>,
+        cross: f64,
+    ) -> Tracks {
         let cell = |id: u64| {
             let c = self.tree.nodes[&id].cell;
-            if horizontal { (c.1, c.3.max(1)) } else { (c.0, c.2.max(1)) }
+            if horizontal {
+                (c.1, c.3.max(1))
+            } else {
+                (c.0, c.2.max(1))
+            }
         };
-        let count = shown.iter().map(|c| cell(*c)).map(|(at, span)| at + span).max().unwrap_or(0);
-        let gap = if horizontal { n.column_spacing } else { n.row_spacing };
-        let mut t = Tracks { sizes: vec![0.0; count], used: vec![false; count], gap };
+        let count = shown
+            .iter()
+            .map(|c| cell(*c))
+            .map(|(at, span)| at + span)
+            .max()
+            .unwrap_or(0);
+        let gap = if horizontal {
+            n.column_spacing
+        } else {
+            n.row_spacing
+        };
+        let mut t = Tracks {
+            sizes: vec![0.0; count],
+            used: vec![false; count],
+            gap,
+        };
         let mut expand = vec![false; count];
         // Les cellules simples d'abord ; une cellule étendue ne compte que
         // pour ce qui lui manque.
@@ -352,7 +461,13 @@ impl Pass<'_> {
                     None => self.wanted(*c, Size::new(room, cross), false, false).w,
                     Some(cols) => {
                         let node = &self.tree.nodes[c].cell;
-                        self.wanted(*c, Size::new(cols.span(node.1, node.3.max(1)), room), true, false).h
+                        self.wanted(
+                            *c,
+                            Size::new(cols.span(node.1, node.3.max(1)), room),
+                            true,
+                            false,
+                        )
+                        .h
                     }
                 };
                 let range = at..at + span;
@@ -391,16 +506,30 @@ impl Pass<'_> {
         if shown.is_empty() {
             return 0.0;
         }
-        let item = shown.iter().map(|c| self.wanted(*c, Size::new(w, FREE), false, false).w).fold(0.0, f64::max);
+        let item = shown
+            .iter()
+            .map(|c| self.wanted(*c, Size::new(w, FREE), false, false).w)
+            .fold(0.0, f64::max);
         // La tolérance absorbe l'arrondi d'une largeur calculée au plus juste.
-        let columns = (((w + n.spacing + 0.01) / (item + n.spacing).max(1.0)) as usize).clamp(1, shown.len());
+        let columns =
+            (((w + n.spacing + 0.01) / (item + n.spacing).max(1.0)) as usize).clamp(1, shown.len());
         let cell = ((w - gaps(n.spacing, columns)) / columns as f64).max(0.0);
         let mut y = 0.0;
         for line in shown.chunks(columns) {
-            let row = line.iter().map(|c| self.wanted(*c, Size::new(cell, FREE), true, false).h).fold(0.0, f64::max);
+            let row = line
+                .iter()
+                .map(|c| self.wanted(*c, Size::new(cell, FREE), true, false).h)
+                .fold(0.0, f64::max);
             if place {
                 for (k, c) in line.iter().enumerate() {
-                    self.place(n, w, *c, k as f64 * (cell + n.spacing), y, Size::new(cell, row));
+                    self.place(
+                        n,
+                        w,
+                        *c,
+                        k as f64 * (cell + n.spacing),
+                        y,
+                        Size::new(cell, row),
+                    );
                 }
             }
             y += row + n.spacing;
@@ -415,11 +544,20 @@ impl Pass<'_> {
             Some(p) => p.clamp(0.0, room),
             None => {
                 let pane = shown[usize::from(n.keep_end)];
-                let s = self.wanted(pane, Size::along(horizontal, room, size.get(!horizontal)), !horizontal, horizontal);
+                let s = self.wanted(
+                    pane,
+                    Size::along(horizontal, room, size.get(!horizontal)),
+                    !horizontal,
+                    horizontal,
+                );
                 s.get(horizontal).min(room / 2.0)
             }
         };
-        if n.keep_end { (room - kept, kept) } else { (kept, room - kept) }
+        if n.keep_end {
+            (room - kept, kept)
+        } else {
+            (kept, room - kept)
+        }
     }
 
     // ── Pose ────────────────────────────────────────────────────────────
@@ -427,10 +565,20 @@ impl Pass<'_> {
     /// Pose une vue à sa taille finale, puis son contenu.
     fn put(&self, id: u64, x: f64, y: f64, size: Size) {
         let at = self.out.borrow().len();
-        self.out.borrow_mut().push(Placed { id, x, y, w: size.w, h: size.h, content: None });
+        self.out.borrow_mut().push(Placed {
+            id,
+            x,
+            y,
+            w: size.w,
+            h: size.h,
+            content: None,
+        });
         let n = &self.tree.nodes[&id];
         let shown = self.tree.shown(n);
-        let room = Size::new((size.w - n.padding.width()).max(0.0), (size.h - n.padding.height()).max(0.0));
+        let room = Size::new(
+            (size.w - n.padding.width()).max(0.0),
+            (size.h - n.padding.height()).max(0.0),
+        );
         match n.arrange {
             Arrange::Leaf | Arrange::Spacer => {}
             Arrange::Line { horizontal } => {
@@ -438,7 +586,14 @@ impl Pass<'_> {
                 let mut main = 0.0;
                 for (c, s) in shown.iter().zip(sizes) {
                     let (x, y) = if horizontal { (main, 0.0) } else { (0.0, main) };
-                    self.place(n, room.w, *c, x, y, Size::along(horizontal, s, room.get(!horizontal)));
+                    self.place(
+                        n,
+                        room.w,
+                        *c,
+                        x,
+                        y,
+                        Size::along(horizontal, s, room.get(!horizontal)),
+                    );
                     main += s + n.spacing;
                 }
             }
@@ -447,7 +602,14 @@ impl Pass<'_> {
                 let rows = self.tracks(n, &shown, false, room.h, true, Some(&columns), 0.0);
                 for c in shown {
                     let (row, col, rs, cs) = self.tree.nodes[&c].cell;
-                    self.place(n, room.w, c, columns.start(col), rows.start(row), Size::new(columns.span(col, cs.max(1)), rows.span(row, rs.max(1))));
+                    self.place(
+                        n,
+                        room.w,
+                        c,
+                        columns.start(col),
+                        rows.start(row),
+                        Size::new(columns.span(col, cs.max(1)), rows.span(row, rs.max(1))),
+                    );
                 }
             }
             Arrange::Flow => {
@@ -467,15 +629,32 @@ impl Pass<'_> {
                 }
                 let cross = room.get(!horizontal);
                 let (first, second) = self.split(n, &shown, horizontal, room);
-                self.place(n, room.w, shown[0], 0.0, 0.0, Size::along(horizontal, first, cross));
+                self.place(
+                    n,
+                    room.w,
+                    shown[0],
+                    0.0,
+                    0.0,
+                    Size::along(horizontal, first, cross),
+                );
                 let after = Size::along(horizontal, first + HANDLE, 0.0);
-                self.place(n, room.w, shown[1], after.w, after.h, Size::along(horizontal, second, cross));
+                self.place(
+                    n,
+                    room.w,
+                    shown[1],
+                    after.w,
+                    after.h,
+                    Size::along(horizontal, second, cross),
+                );
             }
             Arrange::Scroll => {
                 let Some(c) = shown.first() else { return };
                 // Au moins la hauteur visible, pour qu'un contenu court puisse
                 // s'étendre ou se centrer.
-                let h = self.wanted(*c, Size::new(room.w, FREE), true, false).h.max(room.h);
+                let h = self
+                    .wanted(*c, Size::new(room.w, FREE), true, false)
+                    .h
+                    .max(room.h);
                 self.out.borrow_mut()[at].content = Some(h + n.padding.height());
                 self.place(n, room.w, *c, 0.0, 0.0, Size::new(room.w, h));
             }
@@ -487,7 +666,10 @@ impl Pass<'_> {
     /// gauche.
     fn place(&self, parent: &Node, width: f64, id: u64, x: f64, y: f64, case: Size) {
         let n = &self.tree.nodes[&id];
-        let room = Size::new((case.w - n.margins.width()).max(0.0), (case.h - n.margins.height()).max(0.0));
+        let room = Size::new(
+            (case.w - n.margins.width()).max(0.0),
+            (case.h - n.margins.height()).max(0.0),
+        );
         let (fill_w, fill_h) = (n.halign == Align::Fill, n.valign == Align::Fill);
         let mut halign = n.halign;
         let mut size = room;
@@ -508,8 +690,17 @@ impl Pass<'_> {
         }
         let left = n.margins.left + offset(halign, room.w - size.w);
         let top = n.margins.top + offset(n.valign, room.h - size.h);
-        let x = if self.tree.rtl { width - x - left - size.w } else { x + left };
-        self.put(id, parent.padding.left + x, parent.padding.top + y + top, size);
+        let x = if self.tree.rtl {
+            width - x - left - size.w
+        } else {
+            x + left
+        };
+        self.put(
+            id,
+            parent.padding.left + x,
+            parent.padding.top + y + top,
+            size,
+        );
     }
 }
 
@@ -531,11 +722,16 @@ impl Tracks {
 
     fn span(&self, at: usize, count: usize) -> f64 {
         let end = (at + count).min(self.sizes.len());
-        self.sizes[at..end].iter().sum::<f64>() + gaps(self.gap, self.used[at..end].iter().filter(|u| **u).count())
+        self.sizes[at..end].iter().sum::<f64>()
+            + gaps(self.gap, self.used[at..end].iter().filter(|u| **u).count())
     }
 
     fn start(&self, at: usize) -> f64 {
-        self.sizes[..at].iter().zip(&self.used).map(|(s, u)| s + if *u { self.gap } else { 0.0 }).sum()
+        self.sizes[..at]
+            .iter()
+            .zip(&self.used)
+            .map(|(s, u)| s + if *u { self.gap } else { 0.0 })
+            .sum()
     }
 }
 

@@ -63,7 +63,10 @@ pub(crate) fn load(tag: &str, attrs: &str) -> Result<UIElement> {
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 fn boxed_f64(v: f64) -> Result<IInspectable> {
@@ -164,7 +167,9 @@ impl Slot {
 
 pub(crate) fn slot(e: &Entry) -> Option<Slot> {
     match e.extra.as_ref()? {
-        Extra::Expander(_) | Extra::Dialog(_) => e.element.cast::<IContentControl>().ok().map(Slot::Content),
+        Extra::Expander(_) | Extra::Dialog(_) => {
+            e.element.cast::<IContentControl>().ok().map(Slot::Content)
+        }
         Extra::Popover(p) => p.flyout.cast::<IFlyout>().ok().map(Slot::Flyout),
         _ => None,
     }
@@ -175,7 +180,10 @@ pub(crate) fn slot(e: &Entry) -> Option<Slot> {
 pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
     let mut e = match kind {
         WidgetKind::Slider => {
-            let el = load("Slider", "IsThumbToolTipEnabled=\"True\" VerticalAlignment=\"Center\"")?;
+            let el = load(
+                "Slider",
+                "IsThumbToolTipEnabled=\"True\" VerticalAlignment=\"Center\"",
+            )?;
             let rv = el.cast::<IRangeBase>()?.ValueChanged(move |sender, _| {
                 if quiet() {
                     return;
@@ -186,7 +194,9 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             })?;
             let mut e = Entry::new(kind, el)?;
             e._revokers.push(rv);
-            e.extra = Some(Extra::Value { digits: Cell::new(6) });
+            e.extra = Some(Extra::Value {
+                digits: Cell::new(6),
+            });
             e
         }
         WidgetKind::NumberField => {
@@ -202,9 +212,12 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                 }
             });
             let dp = statics::<NumberBoxClass, INumberBoxStatics>()?.ValueProperty()?;
-            el.cast::<IDependencyObject>()?.RegisterPropertyChangedCallback(&dp, &cb)?;
+            el.cast::<IDependencyObject>()?
+                .RegisterPropertyChangedCallback(&dp, &cb)?;
             let mut e = Entry::new(kind, el)?;
-            e.extra = Some(Extra::Value { digits: Cell::new(0) });
+            e.extra = Some(Extra::Value {
+                digits: Cell::new(0),
+            });
             e
         }
         WidgetKind::CheckBox => {
@@ -238,8 +251,10 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                     .map(|d| crate::services::ticks_to_date(d.universal_time));
                 emit(UiEvent::DateChanged(id, date));
             });
-            let dp = statics::<CalendarDatePickerClass, ICalendarDatePickerStatics>()?.DateProperty()?;
-            el.cast::<IDependencyObject>()?.RegisterPropertyChangedCallback(&dp, &cb)?;
+            let dp =
+                statics::<CalendarDatePickerClass, ICalendarDatePickerStatics>()?.DateProperty()?;
+            el.cast::<IDependencyObject>()?
+                .RegisterPropertyChangedCallback(&dp, &cb)?;
             let mut e = Entry::new(kind, el)?;
             e.extra = Some(Extra::Date);
             e.hints.halign = nativeui_platform::Align::Start;
@@ -252,16 +267,30 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             )?;
             let header = StackPanel::new()?;
             header.cast::<IStackPanel>()?.SetSpacing(2.0)?;
-            xaml::fe(&header)?.SetMargin(Thickness { left: 0.0, top: 8.0, right: 0.0, bottom: 8.0 })?;
+            xaml::fe(&header)?.SetMargin(Thickness {
+                left: 0.0,
+                top: 8.0,
+                right: 0.0,
+                bottom: 8.0,
+            })?;
             let title = TextBlock::new()?;
-            xaml::set_style(&title, Some(&style::text_key(TextStyle::Strong, Tone::Neutral)))?;
+            xaml::set_style(
+                &title,
+                Some(&style::text_key(TextStyle::Strong, Tone::Neutral)),
+            )?;
             let subtitle = TextBlock::new()?;
-            xaml::set_style(&subtitle, Some(&style::text_key(TextStyle::Caption, Tone::Dim)))?;
-            subtitle.cast::<ITextBlock>()?.SetTextWrapping(TextWrapping::WrapWholeWords)?;
+            xaml::set_style(
+                &subtitle,
+                Some(&style::text_key(TextStyle::Caption, Tone::Dim)),
+            )?;
+            subtitle
+                .cast::<ITextBlock>()?
+                .SetTextWrapping(TextWrapping::WrapWholeWords)?;
             xaml::ui(&subtitle)?.SetVisibility(Visibility::Collapsed)?;
             xaml::append(&header, &title)?;
             xaml::append(&header, &subtitle)?;
-            el.cast::<IExpander>()?.SetHeader(&header.cast::<IInspectable>()?)?;
+            el.cast::<IExpander>()?
+                .SetHeader(&header.cast::<IInspectable>()?)?;
             let cb = DependencyPropertyChangedCallback::new(move |obj, _| {
                 if quiet() {
                     return;
@@ -271,7 +300,8 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                 }
             });
             let dp = statics::<ExpanderClass, IExpanderStatics>()?.IsExpandedProperty()?;
-            el.cast::<IDependencyObject>()?.RegisterPropertyChangedCallback(&dp, &cb)?;
+            el.cast::<IDependencyObject>()?
+                .RegisterPropertyChangedCallback(&dp, &cb)?;
             let mut e = Entry::new(kind, el)?;
             e.extra = Some(Extra::Expander(ExpanderState { title, subtitle }));
             e
@@ -310,7 +340,9 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                 }
             })?);
             rv.push(xaml::ui(&l)?.KeyDown(move |sender, args| {
-                let Ok(a) = args.ok().and_then(|a| a.cast::<IKeyRoutedEventArgs>()) else { return };
+                let Ok(a) = args.ok().and_then(|a| a.cast::<IKeyRoutedEventArgs>()) else {
+                    return;
+                };
                 let key = a.Key().unwrap_or(VirtualKey::None);
                 let item = sender
                     .ok()
@@ -369,14 +401,21 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                 }
             });
             let dp = statics::<InfoBarClass, IInfoBarStatics>()?.IsOpenProperty()?;
-            el.cast::<IDependencyObject>()?.RegisterPropertyChangedCallback(&dp, &cb)?;
+            el.cast::<IDependencyObject>()?
+                .RegisterPropertyChangedCallback(&dp, &cb)?;
             el.cast::<IInfoBar>()?.SetIsClosable(false)?;
             let mut e = Entry::new(kind, el)?;
-            e.extra = Some(Extra::Info(InfoState { action: RefCell::new(None), revoker: RefCell::new(None) }));
+            e.extra = Some(Extra::Info(InfoState {
+                action: RefCell::new(None),
+                revoker: RefCell::new(None),
+            }));
             e
         }
         WidgetKind::Spinner => {
-            let el = load("ProgressRing", "IsActive=\"True\" Width=\"24\" Height=\"24\"")?;
+            let el = load(
+                "ProgressRing",
+                "IsActive=\"True\" Width=\"24\" Height=\"24\"",
+            )?;
             let mut e = Entry::new(kind, el)?;
             e.extra = Some(Extra::Spinner);
             e.hints.halign = nativeui_platform::Align::Center;
@@ -398,10 +437,17 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
                 });
             })?);
             rv.push(cd.Closing(move |_, args| {
-                let Ok(a) = args.ok().and_then(|a| a.cast::<IContentDialogClosingEventArgsExt>()) else { return };
+                let Ok(a) = args
+                    .ok()
+                    .and_then(|a| a.cast::<IContentDialogClosingEventArgsExt>())
+                else {
+                    return;
+                };
                 let result = a.Result().unwrap_or(0);
                 let decision = crate::backend::with_entry(id, |e| {
-                    let Some(Extra::Dialog(s)) = &e.extra else { return None };
+                    let Some(Extra::Dialog(s)) = &e.extra else {
+                        return None;
+                    };
                     if s.hiding.get() {
                         return None;
                     }
@@ -464,7 +510,11 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             let holder = Grid::new()?;
             let mut e = Entry::new(kind, holder)?;
             e._revokers.push(rv);
-            e.extra = Some(Extra::Popover(PopoverState { flyout: f, owner: Cell::new(None), hiding: Cell::new(false) }));
+            e.extra = Some(Extra::Popover(PopoverState {
+                flyout: f,
+                owner: Cell::new(None),
+                hiding: Cell::new(false),
+            }));
             e
         }
         _ => unreachable!("widget de base"),
@@ -476,9 +526,15 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
 // ── Propriétés ──────────────────────────────────────────────────────────
 
 /// `Ok(Err(prop))` : propriété non traitée ici (traitement commun ensuite).
-pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<std::result::Result<Effect, Prop>> {
+pub(crate) fn set_prop(
+    e: &mut Entry,
+    id: WidgetId,
+    prop: Prop,
+) -> Result<std::result::Result<Effect, Prop>> {
     let el = e.element.clone();
-    let Some(extra) = e.extra.as_ref() else { return Ok(Err(prop)) };
+    let Some(extra) = e.extra.as_ref() else {
+        return Ok(Err(prop));
+    };
     match (extra, prop) {
         // Curseur et champ numérique.
         (Extra::Value { digits }, Prop::Range { min, max, step }) => {
@@ -517,7 +573,9 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<std::r
             }
         }
         // Case à cocher.
-        (Extra::Check, Prop::Text(t)) => el.cast::<IContentControl>()?.SetContent(&xaml::boxed(&t)?)?,
+        (Extra::Check, Prop::Text(t)) => el
+            .cast::<IContentControl>()?
+            .SetContent(&xaml::boxed(&t)?)?,
         (Extra::Check, Prop::Checked(c)) => {
             let t = el.cast::<IToggleButton>()?;
             if t.IsChecked().and_then(|r| r.Value()).ok() != Some(c) {
@@ -529,18 +587,28 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<std::r
             let p = el.cast::<ICalendarDatePicker>()?;
             match d {
                 Some((y, m, day)) => {
-                    let dt = windows_time::DateTime { universal_time: crate::services::date_to_ticks(y, m, day) };
+                    let dt = windows_time::DateTime {
+                        universal_time: crate::services::date_to_ticks(y, m, day),
+                    };
                     p.SetDate(&windows_reference::IReference::<windows_time::DateTime>::from(dt))?;
                 }
-                None => p.SetDate(None::<&windows_reference::IReference<windows_time::DateTime>>)?,
+                None => {
+                    p.SetDate(None::<&windows_reference::IReference<windows_time::DateTime>>)?
+                }
             }
         }
-        (Extra::Date, Prop::Placeholder(t)) => el.cast::<ICalendarDatePicker>()?.SetPlaceholderText(&t)?,
+        (Extra::Date, Prop::Placeholder(t)) => {
+            el.cast::<ICalendarDatePicker>()?.SetPlaceholderText(&t)?
+        }
         // Section repliable.
         (Extra::Expander(s), Prop::Title(t)) => s.title.cast::<ITextBlock>()?.SetText(&t)?,
         (Extra::Expander(s), Prop::Subtitle(t)) => {
             s.subtitle.cast::<ITextBlock>()?.SetText(&t)?;
-            xaml::ui(&s.subtitle)?.SetVisibility(if t.is_empty() { Visibility::Collapsed } else { Visibility::Visible })?;
+            xaml::ui(&s.subtitle)?.SetVisibility(if t.is_empty() {
+                Visibility::Collapsed
+            } else {
+                Visibility::Visible
+            })?;
         }
         (Extra::Expander(_), Prop::Expanded(v)) => {
             let x = el.cast::<IExpander>()?;
@@ -580,7 +648,11 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<std::r
         (Extra::Info(_), Prop::Closable(c)) => el.cast::<IInfoBar>()?.SetIsClosable(c)?,
         (Extra::Info(_), Prop::Visible(v)) => {
             el.cast::<IInfoBar>()?.SetIsOpen(v)?;
-            xaml::ui(&el)?.SetVisibility(if v { Visibility::Visible } else { Visibility::Collapsed })?;
+            xaml::ui(&el)?.SetVisibility(if v {
+                Visibility::Visible
+            } else {
+                Visibility::Collapsed
+            })?;
         }
         (Extra::Info(s), Prop::InfoAction(a)) => {
             let bar = el.cast::<IInfoBar>()?;
@@ -588,9 +660,12 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<std::r
             match a {
                 Some((aid, title)) => {
                     let b = Button::new()?;
-                    b.cast::<IContentControl>()?.SetContent(&xaml::boxed(&title)?)?;
+                    b.cast::<IContentControl>()?
+                        .SetContent(&xaml::boxed(&title)?)?;
                     *s.action.borrow_mut() = Some(aid.clone());
-                    let r = b.cast::<IButtonBase>()?.Click(move |_, _| emit(UiEvent::DialogResponse(id, aid.clone())))?;
+                    let r = b
+                        .cast::<IButtonBase>()?
+                        .Click(move |_, _| emit(UiEvent::DialogResponse(id, aid.clone())))?;
                     *s.revoker.borrow_mut() = Some(r);
                     bar.SetActionButton(&b.cast::<ButtonBase>()?)?;
                 }
@@ -612,7 +687,9 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<std::r
         }
         (Extra::Spinner, Prop::Checked(_)) => {}
         // Dialogue.
-        (Extra::Dialog(_), Prop::Title(t)) => el.cast::<IContentDialog>()?.SetTitle(&xaml::boxed(&t)?)?,
+        (Extra::Dialog(_), Prop::Title(t)) => {
+            el.cast::<IContentDialog>()?.SetTitle(&xaml::boxed(&t)?)?
+        }
         (Extra::Dialog(s), Prop::Owner(o)) => s.owner.set(Some(o)),
         (Extra::Dialog(s), Prop::ContentButtons(buttons)) => set_dialog_buttons(&el, s, &buttons)?,
         (Extra::Dialog(s), Prop::MinSize { width, .. }) => {
@@ -634,7 +711,11 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<std::r
 
 fn decimals(step: f64) -> u32 {
     let s = format!("{step}");
-    s.split('.').nth(1).map(|d| d.len() as u32).unwrap_or(0).min(6)
+    s.split('.')
+        .nth(1)
+        .map(|d| d.len() as u32)
+        .unwrap_or(0)
+        .min(6)
 }
 
 fn set_dialog_buttons(el: &UIElement, s: &DialogState, buttons: &[ContentButton]) -> Result<()> {
@@ -649,10 +730,22 @@ fn set_dialog_buttons(el: &UIElement, s: &DialogState, buttons: &[ContentButton]
             }
             continue;
         }
-        let slot = if ids[0].is_none() { 0 } else if ids[1].is_none() { 1 } else { continue };
+        let slot = if ids[0].is_none() {
+            0
+        } else if ids[1].is_none() {
+            1
+        } else {
+            continue;
+        };
         ids[slot] = Some(b.id.clone());
         let destructive = b.role == ButtonRole::Destructive;
-        let style = if destructive { xaml::style("Nui.Button.Destructive") } else if b.role == ButtonRole::Default { xaml::style("AccentButtonStyle") } else { None };
+        let style = if destructive {
+            xaml::style("Nui.Button.Destructive")
+        } else if b.role == ButtonRole::Default {
+            xaml::style("AccentButtonStyle")
+        } else {
+            None
+        };
         if slot == 0 {
             cd.SetPrimaryButtonText(&b.label)?;
             cd.SetIsPrimaryButtonEnabled(b.enabled)?;
@@ -667,7 +760,11 @@ fn set_dialog_buttons(el: &UIElement, s: &DialogState, buttons: &[ContentButton]
             }
         }
         if b.role == ButtonRole::Default {
-            default = if slot == 0 { ContentDialogButton::Primary } else { ContentDialogButton::Secondary };
+            default = if slot == 0 {
+                ContentDialogButton::Primary
+            } else {
+                ContentDialogButton::Secondary
+            };
         }
     }
     if ids[0].is_none() {
@@ -743,7 +840,12 @@ pub(crate) fn owner(e: &Entry) -> Option<WidgetId> {
 
 /// (élément, déplaçable, accepte des enfants) lus dans le nom d'une ligne.
 fn tree_id(item: &IInspectable) -> Option<(u64, bool, bool)> {
-    let name = item.cast::<IFrameworkElement>().ok()?.Name().ok()?.to_string();
+    let name = item
+        .cast::<IFrameworkElement>()
+        .ok()?
+        .Name()
+        .ok()?
+        .to_string();
     let rest = name.strip_prefix("nuitree-")?;
     let mut parts = rest.split('-');
     let id = parts.next()?.parse().ok()?;
@@ -769,7 +871,13 @@ fn tree_row_of(src: &IInspectable) -> Option<(u64, bool, bool)> {
 fn visible_rows(items: &[TreeItem], expanded: &HashSet<u64>) -> Vec<(usize, usize, bool)> {
     // (indice, profondeur, a des enfants)
     let mut out = Vec::new();
-    fn walk(items: &[TreeItem], expanded: &HashSet<u64>, parent: Option<u64>, depth: usize, out: &mut Vec<(usize, usize, bool)>) {
+    fn walk(
+        items: &[TreeItem],
+        expanded: &HashSet<u64>,
+        parent: Option<u64>,
+        depth: usize,
+        out: &mut Vec<(usize, usize, bool)>,
+    ) {
         for (i, it) in items.iter().enumerate() {
             if it.parent != parent {
                 continue;
@@ -808,7 +916,12 @@ fn render_tree(el: &UIElement, id: WidgetId, t: &TreeState) -> Result<()> {
         let expanded = t.expanded.borrow();
         visible_rows(&items, &expanded)
             .into_iter()
-            .map(|(i, depth, has_children)| TreeRowSig { item: items[i].clone(), depth, has_children, open: expanded.contains(&items[i].id) })
+            .map(|(i, depth, has_children)| TreeRowSig {
+                item: items[i].clone(),
+                depth,
+                has_children,
+                open: expanded.contains(&items[i].id),
+            })
             .collect()
     };
     let Some(d) = nativeui_platform::Splice::between(&t.shown.borrow(), &sigs) else {
@@ -838,9 +951,19 @@ fn render_tree(el: &UIElement, id: WidgetId, t: &TreeState) -> Result<()> {
     select_row(el, t.selected.get())
 }
 
-fn tree_row(id: WidgetId, it: &TreeItem, depth: usize, has: bool, open: bool) -> Result<(UIElement, Option<EventRevoker>)> {
+fn tree_row(
+    id: WidgetId,
+    it: &TreeItem,
+    depth: usize,
+    has: bool,
+    open: bool,
+) -> Result<(UIElement, Option<EventRevoker>)> {
     let mut rv = None;
-    let flags = format!("{}{}", if it.draggable { "d" } else { "" }, if it.drop_target { "t" } else { "" });
+    let flags = format!(
+        "{}{}",
+        if it.draggable { "d" } else { "" },
+        if it.drop_target { "t" } else { "" }
+    );
     let mut xml = format!(
         "<Grid {NS} Name=\"nuitree-{}-{}\" ColumnSpacing=\"6\" Padding=\"0,4\" CanDrag=\"{}\" AllowDrop=\"{}\" Background=\"Transparent\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"{}\"/><ColumnDefinition Width=\"28\"/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"*\"/><ColumnDefinition Width=\"Auto\"/></Grid.ColumnDefinitions>",
         it.id,
@@ -882,9 +1005,14 @@ fn tree_row(id: WidgetId, it: &TreeItem, depth: usize, has: bool, open: bool) ->
     let row: UIElement = XamlReader::Load(&xml)?.cast()?;
     let fe = xaml::fe(&row)?;
     if let Ok(sub) = fe.FindName("sub") {
-        xaml::set_style(&sub.cast::<UIElement>()?, Some(&style::text_key(TextStyle::Caption, Tone::Dim)))?;
+        xaml::set_style(
+            &sub.cast::<UIElement>()?,
+            Some(&style::text_key(TextStyle::Caption, Tone::Dim)),
+        )?;
     }
-    if let (Some((_, tone)), Ok(b), Ok(bt)) = (&it.badge, fe.FindName("badge"), fe.FindName("badgetext")) {
+    if let (Some((_, tone)), Ok(b), Ok(bt)) =
+        (&it.badge, fe.FindName("badge"), fe.FindName("badgetext"))
+    {
         let (bk, tk) = style::badge_keys(*tone);
         xaml::set_style(&b.cast::<UIElement>()?, Some(&bk))?;
         xaml::set_style(&bt.cast::<UIElement>()?, Some(&tk))?;
@@ -915,7 +1043,9 @@ fn select_row(el: &UIElement, item: Option<u64>) -> Result<()> {
 /// Ouvre, ferme (`Some`) ou bascule (`None`) un nœud et le signale.
 fn set_expanded(id: WidgetId, item: u64, want: Option<bool>) {
     let changed = crate::backend::with_entry(id, |e| {
-        let Some(Extra::Tree(t)) = &e.extra else { return None };
+        let Some(Extra::Tree(t)) = &e.extra else {
+            return None;
+        };
         let has = t.items.borrow().iter().any(|c| c.parent == Some(item));
         if !has {
             return None;
@@ -948,7 +1078,11 @@ fn tree_dnd(l: &ListView, id: WidgetId) -> Result<Vec<EventRevoker>> {
     xaml::ui(l)?.SetAllowDrop(true)?;
     rv.push(base.DragItemsStarting(move |_, args| {
         let Ok(args) = args.ok() else { return };
-        let row = args.Items().ok().and_then(|v| v.GetAt(0).ok()).and_then(|it| tree_id(&it));
+        let row = args
+            .Items()
+            .ok()
+            .and_then(|v| v.GetAt(0).ok())
+            .and_then(|it| tree_id(&it));
         match row {
             Some((item, true, _)) => {
                 DRAGGED.with(|d| d.set(Some((id, item))));
@@ -963,11 +1097,16 @@ fn tree_dnd(l: &ListView, id: WidgetId) -> Result<Vec<EventRevoker>> {
         }
     })?);
     let target = |args: &DragEventArgs| -> Option<(u64, bool, bool)> {
-        args.cast::<IRoutedEventArgs>().and_then(|a| a.OriginalSource()).ok().and_then(|s| tree_row_of(&s))
+        args.cast::<IRoutedEventArgs>()
+            .and_then(|a| a.OriginalSource())
+            .ok()
+            .and_then(|s| tree_row_of(&s))
     };
     rv.push(xaml::ui(l)?.DragOver(move |_, args| {
         let Ok(args) = args.ok() else { return };
-        let Some((tree, item)) = DRAGGED.with(|d| d.get()) else { return };
+        let Some((tree, item)) = DRAGGED.with(|d| d.get()) else {
+            return;
+        };
         if tree != id {
             return;
         }
@@ -975,12 +1114,18 @@ fn tree_dnd(l: &ListView, id: WidgetId) -> Result<Vec<EventRevoker>> {
             Some((t, _, accepts)) => accepts && t != item,
             None => true,
         };
-        let _ = args.SetAcceptedOperation(if ok { DataPackageOperation::Move } else { DataPackageOperation::None });
+        let _ = args.SetAcceptedOperation(if ok {
+            DataPackageOperation::Move
+        } else {
+            DataPackageOperation::None
+        });
         let _ = args.SetHandled(true);
     })?);
     rv.push(xaml::ui(l)?.Drop(move |_, args| {
         let Ok(args) = args.ok() else { return };
-        let Some((tree, item)) = DRAGGED.with(|d| d.take()) else { return };
+        let Some((tree, item)) = DRAGGED.with(|d| d.take()) else {
+            return;
+        };
         if tree != id {
             return;
         }
@@ -1041,8 +1186,12 @@ fn arrange_flow(grid: &UIElement, f: &FlowState, id: WidgetId) -> Result<()> {
                     fe.SizeChanged(move |_, args| {
                         let grew = args
                             .ok()
-                            .and_then(|a| Ok::<_, windows_core::Error>((a.PreviousSize()?, a.NewSize()?)))
-                            .map(|(a, b)| (a.height - b.height).abs() > 0.5 || (a.width - b.width).abs() > 0.5)
+                            .and_then(|a| {
+                                Ok::<_, windows_core::Error>((a.PreviousSize()?, a.NewSize()?))
+                            })
+                            .map(|(a, b)| {
+                                (a.height - b.height).abs() > 0.5 || (a.width - b.width).abs() > 0.5
+                            })
                             .unwrap_or(true);
                         if grew {
                             crate::backend::post(Box::new(move || relayout_flow(id)));
@@ -1056,39 +1205,72 @@ fn arrange_flow(grid: &UIElement, f: &FlowState, id: WidgetId) -> Result<()> {
     }
     let visible: Vec<&UIElement> = children
         .iter()
-        .filter(|c| xaml::ui(*c).and_then(|u| u.Visibility()).map(|v| v == Visibility::Visible).unwrap_or(true))
+        .filter(|c| {
+            xaml::ui(*c)
+                .and_then(|u| u.Visibility())
+                .map(|v| v == Visibility::Visible)
+                .unwrap_or(true)
+        })
         .collect();
     let (cols, cell) = if iw > 0.0 {
         let cols = (((width + sp) / (iw + sp)).floor() as usize).max(1);
-        (cols, ((width - sp * (cols as f64 - 1.0)) / cols as f64).floor())
+        (
+            cols,
+            ((width - sp * (cols as f64 - 1.0)) / cols as f64).floor(),
+        )
     } else {
         (0, 0.0)
     };
     let (mut x, mut y, mut row_h, mut col) = (0.0f64, 0.0f64, 0.0f64, 0usize);
-    let inf = Size { width: f32::INFINITY, height: f32::INFINITY };
+    let inf = Size {
+        width: f32::INFINITY,
+        height: f32::INFINITY,
+    };
     for c in visible {
         let fe = xaml::fe(c)?;
         fe.SetHorizontalAlignment(HorizontalAlignment::Left)?;
         fe.SetVerticalAlignment(VerticalAlignment::Top)?;
         let (w, h) = if cols > 0 {
             fe.SetWidth(cell)?;
-            fe.SetMargin(Thickness { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 })?;
-            xaml::ui(c)?.Measure(Size { width: cell as f32, height: f32::INFINITY })?;
+            fe.SetMargin(Thickness {
+                left: 0.0,
+                top: 0.0,
+                right: 0.0,
+                bottom: 0.0,
+            })?;
+            xaml::ui(c)?.Measure(Size {
+                width: cell as f32,
+                height: f32::INFINITY,
+            })?;
             (cell, xaml::ui(c)?.DesiredSize()?.height as f64)
         } else {
-            fe.SetMargin(Thickness { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 })?;
+            fe.SetMargin(Thickness {
+                left: 0.0,
+                top: 0.0,
+                right: 0.0,
+                bottom: 0.0,
+            })?;
             xaml::ui(c)?.Measure(inf)?;
             let d = xaml::ui(c)?.DesiredSize()?;
             ((d.width as f64).min(width), d.height as f64)
         };
-        let wrap = if cols > 0 { col >= cols } else { x > 0.0 && x + w > width + 0.5 };
+        let wrap = if cols > 0 {
+            col >= cols
+        } else {
+            x > 0.0 && x + w > width + 0.5
+        };
         if wrap {
             x = 0.0;
             y += row_h + sp;
             row_h = 0.0;
             col = 0;
         }
-        fe.SetMargin(Thickness { left: x, top: y, right: 0.0, bottom: 0.0 })?;
+        fe.SetMargin(Thickness {
+            left: x,
+            top: y,
+            right: 0.0,
+            bottom: 0.0,
+        })?;
         x += w + sp;
         row_h = row_h.max(h);
         col += 1;

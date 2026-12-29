@@ -23,7 +23,12 @@ pub mod screen;
 
 pub use adaptive::{AdaptiveTabs, ListDetail};
 pub use entry::launch;
-pub use gesture::{Direction, Gesture, GestureDetector, GesturePhase, GestureRecognizer, GestureSettings};
+pub use gesture::{
+    Direction, Gesture, GestureDetector, GesturePhase, GestureRecognizer, GestureSettings,
+};
+pub use nativeui_platform::{
+    Insets, KeyboardHint, KeyboardInput, OrientationLock, Permission, PermissionStatus, ReturnKey,
+    ScreenMetrics, ScreenOrientation, TouchEvent, TouchPhase,
+};
 pub use navigation::{Navigator, Screen, UnknownRoute};
-pub use nativeui_platform::{Insets, KeyboardHint, KeyboardInput, ReturnKey, OrientationLock, Permission, PermissionStatus, ScreenMetrics, ScreenOrientation, TouchEvent, TouchPhase};
 pub use screen::{request_permission, SafeArea, ScreenInfo, SizeClass};

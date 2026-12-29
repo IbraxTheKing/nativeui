@@ -16,7 +16,10 @@
 
 use std::fmt::Write;
 
-use nativeui_platform::{Color, DrawOp, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, Stroke, TextAlign, TextBaseline};
+use nativeui_platform::{
+    Color, DrawOp, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, Stroke, TextAlign,
+    TextBaseline,
+};
 
 /// Police des opérations `Text` (grille de caractères).
 pub(crate) struct LegacyFont<'a> {
@@ -25,7 +28,8 @@ pub(crate) struct LegacyFont<'a> {
 }
 
 pub(crate) fn has_vector(ops: &[DrawOp]) -> bool {
-    ops.iter().any(|o| !matches!(o, DrawOp::Rect { .. } | DrawOp::Text { .. }))
+    ops.iter()
+        .any(|o| !matches!(o, DrawOp::Rect { .. } | DrawOp::Text { .. }))
 }
 
 fn color(c: Color) -> String {
@@ -72,7 +76,16 @@ fn data(p: &Path) -> String {
                 let _ = write!(d, " L{},{}", n(a.x), n(a.y));
             }
             PathSeg::CubicTo(a, b, c) => {
-                let _ = write!(d, " C{},{} {},{} {},{}", n(a.x), n(a.y), n(b.x), n(b.y), n(c.x), n(c.y));
+                let _ = write!(
+                    d,
+                    " C{},{} {},{} {},{}",
+                    n(a.x),
+                    n(a.y),
+                    n(b.x),
+                    n(b.y),
+                    n(c.x),
+                    n(c.y)
+                );
             }
             PathSeg::Close => d.push_str(" Z"),
         }
@@ -81,7 +94,9 @@ fn data(p: &Path) -> String {
 }
 
 fn gradient(tag: &str, p: &Paint) -> String {
-    let Paint::Linear { from, to, stops } = p else { return String::new() };
+    let Paint::Linear { from, to, stops } = p else {
+        return String::new();
+    };
     let mut s = format!(
         "<Path.{tag}><LinearGradientBrush MappingMode=\"Absolute\" StartPoint=\"{},{}\" EndPoint=\"{},{}\">",
         n(from.x),
@@ -90,7 +105,12 @@ fn gradient(tag: &str, p: &Paint) -> String {
         n(to.y)
     );
     for (o, c) in stops {
-        let _ = write!(s, "<GradientStop Offset=\"{}\" Color=\"{}\"/>", n(*o as f64), color(*c));
+        let _ = write!(
+            s,
+            "<GradientStop Offset=\"{}\" Color=\"{}\"/>",
+            n(*o as f64),
+            color(*c)
+        );
     }
     let _ = write!(s, "</LinearGradientBrush></Path.{tag}>");
     s
@@ -138,7 +158,9 @@ fn path(out: &mut String, p: &Path, fill: Option<&Paint>, stroke: Option<&Stroke
         }
     }
     let fill_grad = fill.map(|f| gradient("Fill", f)).unwrap_or_default();
-    let stroke_grad = stroke.map(|s| gradient("Stroke", &s.paint)).unwrap_or_default();
+    let stroke_grad = stroke
+        .map(|s| gradient("Stroke", &s.paint))
+        .unwrap_or_default();
     if fill_grad.is_empty() && stroke_grad.is_empty() {
         out.push_str("/>");
     } else {
@@ -154,7 +176,13 @@ pub(crate) fn to_xaml(ops: &[DrawOp], font: &LegacyFont) -> String {
     let mut depth = 0usize;
     for op in ops {
         match op {
-            DrawOp::Rect { x, y, width, height, color: c } => {
+            DrawOp::Rect {
+                x,
+                y,
+                width,
+                height,
+                color: c,
+            } => {
                 let _ = write!(
                     out,
                     "<Rectangle Canvas.Left=\"{}\" Canvas.Top=\"{}\" Width=\"{}\" Height=\"{}\" Fill=\"{}\"/>",
@@ -165,7 +193,14 @@ pub(crate) fn to_xaml(ops: &[DrawOp], font: &LegacyFont) -> String {
                     color(*c)
                 );
             }
-            DrawOp::Text { x, y, text, color: c, bold, italic } => {
+            DrawOp::Text {
+                x,
+                y,
+                text,
+                color: c,
+                bold,
+                italic,
+            } => {
                 let _ = write!(
                     out,
                     "<TextBlock Canvas.Left=\"{}\" Canvas.Top=\"{}\" Text=\"{}\" Foreground=\"{}\" FontFamily=\"{}\" FontSize=\"{}\" FontWeight=\"{}\" FontStyle=\"{}\" IsTextScaleFactorEnabled=\"False\"/>",
@@ -179,8 +214,22 @@ pub(crate) fn to_xaml(ops: &[DrawOp], font: &LegacyFont) -> String {
                     if *italic { "Italic" } else { "Normal" }
                 );
             }
-            DrawOp::Path { path: p, fill, stroke } => path(&mut out, p, fill.as_ref(), stroke.as_ref()),
-            DrawOp::TextAt { x, y, text, size, weight, color: c, align, baseline, .. } => {
+            DrawOp::Path {
+                path: p,
+                fill,
+                stroke,
+            } => path(&mut out, p, fill.as_ref(), stroke.as_ref()),
+            DrawOp::TextAt {
+                x,
+                y,
+                text,
+                size,
+                weight,
+                color: c,
+                align,
+                baseline,
+                ..
+            } => {
                 const BOX: f64 = 2000.0;
                 let (left, width, ta) = match align {
                     TextAlign::Start => (*x, None, "Left"),
@@ -234,7 +283,9 @@ pub(crate) fn to_xaml(ops: &[DrawOp], font: &LegacyFont) -> String {
                     out.push_str("</Canvas>");
                 }
             }
-            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Windows, other),
+            other => {
+                nativeui_platform::report_unhandled(nativeui_platform::Platform::Windows, other)
+            }
         }
     }
     for _ in 0..depth {
@@ -252,20 +303,49 @@ mod tests {
     #[test]
     fn builds_balanced_xaml() {
         let mut d = Drawing::default();
-        d.push_clip(Rect { x: 0.0, y: 0.0, width: 100.0, height: 50.0 });
+        d.push_clip(Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 50.0,
+        });
         let mut p = Path::new();
         p.move_to(0.0, 0.0).line_to(10.5, 20.25).close();
         d.fill_paint(
             p.clone(),
-            Paint::Linear { from: Point::new(0.0, 0.0), to: Point::new(0.0, 50.0), stops: vec![(0.0, Color::rgb(255, 0, 0)), (1.0, Color::rgba(255, 0, 0, 0))] },
+            Paint::Linear {
+                from: Point::new(0.0, 0.0),
+                to: Point::new(0.0, 50.0),
+                stops: vec![
+                    (0.0, Color::rgb(255, 0, 0)),
+                    (1.0, Color::rgba(255, 0, 0, 0)),
+                ],
+            },
         );
         d.stroke(p, Stroke::new(2.0, Color::rgb(0, 0, 0)).dashed(&[4.0, 2.0]));
-        d.text(50.0, 25.0, "A < B & \"C\"", 12.0, Color::rgb(1, 2, 3), TextAlign::Center, TextBaseline::Middle);
-        let x = to_xaml(&d.into_ops(), &LegacyFont { family: "Consolas", size: 12.0 });
+        d.text(
+            50.0,
+            25.0,
+            "A < B & \"C\"",
+            12.0,
+            Color::rgb(1, 2, 3),
+            TextAlign::Center,
+            TextBaseline::Middle,
+        );
+        let x = to_xaml(
+            &d.into_ops(),
+            &LegacyFont {
+                family: "Consolas",
+                size: 12.0,
+            },
+        );
         assert!(x.contains("F1 M0,0 L10.5,20.25 Z"));
         assert!(x.contains("StrokeDashArray=\"2 1\""));
         assert!(x.contains("A &lt; B &amp; &quot;C&quot;"));
         assert!(x.contains("TextAlignment=\"Center\""));
-        assert_eq!(x.matches("<Canvas").count() - x.matches("<Canvas.Clip>").count(), x.matches("</Canvas>").count());
+        assert_eq!(
+            x.matches("<Canvas").count() - x.matches("<Canvas.Clip>").count(),
+            x.matches("</Canvas>").count()
+        );
     }
 }

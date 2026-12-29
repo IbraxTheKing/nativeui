@@ -22,7 +22,8 @@ use std::rc::Rc;
 use nativeui_platform::{PlatformResult, Prop, WidgetId};
 
 pub use nativeui_platform::{
-    ButtonRole, Dialog, DialogButton, DialogInput, DialogKind, DialogResponse, FileDialog, FileDialogMode,
+    ButtonRole, Dialog, DialogButton, DialogInput, DialogKind, DialogResponse, FileDialog,
+    FileDialogMode,
 };
 
 use crate::widget::{ctx, Widget};
@@ -32,8 +33,14 @@ use crate::{Action, Menu};
 /// fois le dialogue fermé (jamais pendant l'appel).
 ///
 /// `Err` : aucun dialogue n'a été ouvert et `done` ne sera jamais appelé.
-pub fn show_dialog(parent: Option<&dyn Widget>, dialog: Dialog, done: impl FnOnce(DialogResponse) + 'static) -> PlatformResult<()> {
-    ctx().backend().show_dialog(parent.map(|w| w.widget_id()), dialog, Box::new(done))
+pub fn show_dialog(
+    parent: Option<&dyn Widget>,
+    dialog: Dialog,
+    done: impl FnOnce(DialogResponse) + 'static,
+) -> PlatformResult<()> {
+    ctx()
+        .backend()
+        .show_dialog(parent.map(|w| w.widget_id()), dialog, Box::new(done))
 }
 
 /// Demande un texte (nom de fichier…) : `done` reçoit `Some(texte)` si
@@ -51,24 +58,44 @@ pub fn ask_text(
         title: title.into(),
         message: message.into(),
         buttons: vec![
-            DialogButton { label: accept.into(), role: ButtonRole::Default },
-            DialogButton { label: cancel_label().into(), role: ButtonRole::Cancel },
+            DialogButton {
+                label: accept.into(),
+                role: ButtonRole::Default,
+            },
+            DialogButton {
+                label: cancel_label().into(),
+                role: ButtonRole::Cancel,
+            },
         ],
         input: Some(input),
     };
-    show_dialog(parent, dialog, move |r| done((r.button == Some(0)).then_some(r.text)))
+    show_dialog(parent, dialog, move |r| {
+        done((r.button == Some(0)).then_some(r.text))
+    })
 }
 
 /// Demande confirmation d'une action destructive : `done(true)` si
 /// l'utilisateur confirme.
-pub fn confirm(parent: Option<&dyn Widget>, title: &str, message: &str, accept: &str, done: impl FnOnce(bool) + 'static) -> PlatformResult<()> {
+pub fn confirm(
+    parent: Option<&dyn Widget>,
+    title: &str,
+    message: &str,
+    accept: &str,
+    done: impl FnOnce(bool) + 'static,
+) -> PlatformResult<()> {
     let dialog = Dialog {
         kind: DialogKind::Warning,
         title: title.into(),
         message: message.into(),
         buttons: vec![
-            DialogButton { label: accept.into(), role: ButtonRole::Destructive },
-            DialogButton { label: cancel_label().into(), role: ButtonRole::Cancel },
+            DialogButton {
+                label: accept.into(),
+                role: ButtonRole::Destructive,
+            },
+            DialogButton {
+                label: cancel_label().into(),
+                role: ButtonRole::Cancel,
+            },
         ],
         input: None,
     };
@@ -83,8 +110,14 @@ pub fn cancel_label() -> &'static str {
 /// Sélecteur de fichiers ou de dossiers du système.
 ///
 /// `Err` : aucun sélecteur n'a été ouvert et `done` ne sera jamais appelé.
-pub fn show_file_dialog(parent: Option<&dyn Widget>, dialog: FileDialog, done: impl FnOnce(Vec<PathBuf>) + 'static) -> PlatformResult<()> {
-    ctx().backend().show_file_dialog(parent.map(|w| w.widget_id()), dialog, Box::new(done))
+pub fn show_file_dialog(
+    parent: Option<&dyn Widget>,
+    dialog: FileDialog,
+    done: impl FnOnce(Vec<PathBuf>) + 'static,
+) -> PlatformResult<()> {
+    ctx()
+        .backend()
+        .show_file_dialog(parent.map(|w| w.widget_id()), dialog, Box::new(done))
 }
 
 /// Met `path` à la corbeille du système.
@@ -108,7 +141,14 @@ impl PopupActions {
         let mut all = Vec::new();
         menu.actions(&mut all);
         *self.0.borrow_mut() = all;
-        ctx().set(id, Prop::PopupMenu { menu: menu.to_platform(), x, y });
+        ctx().set(
+            id,
+            Prop::PopupMenu {
+                menu: menu.to_platform(),
+                x,
+                y,
+            },
+        );
     }
 
     /// Déclenche l'action `aid` du menu ; `false` si elle n'en fait pas partie.

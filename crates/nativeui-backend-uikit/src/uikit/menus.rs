@@ -34,17 +34,36 @@ pub fn fill_opening(id: WidgetId, menu: &Menu) -> bool {
 
 /// Menu contextuel du widget : celui qu'il porte (`Prop::ContextMenu`), sinon
 /// celui que l'application donne en réponse à l'événement.
-pub fn context(mtm: MainThreadMarker, id: WidgetId, row: Option<usize>, at: CGPoint) -> Option<Retained<UIContextMenuConfiguration>> {
+pub fn context(
+    mtm: MainThreadMarker,
+    id: WidgetId,
+    row: Option<usize>,
+    at: CGPoint,
+) -> Option<Retained<UIContextMenuConfiguration>> {
     let own = with(|b| b.context_menu(id)).flatten();
     let menu = own.or_else(|| {
         OPENING.set(Some((id, None)));
-        emit_now(UiEvent::ContextMenuRequested { id, row, x: at.x as f32, y: at.y as f32 });
+        emit_now(UiEvent::ContextMenuRequested {
+            id,
+            row,
+            x: at.x as f32,
+            y: at.y as f32,
+        });
         OPENING.take().and_then(|(_, m)| m)
     })?;
     let native = native(mtm, id, &menu);
-    let provider = RcBlock::new(move |_: NonNull<NSArray<UIMenuElement>>| Retained::autorelease_return(native.clone()));
+    let provider = RcBlock::new(move |_: NonNull<NSArray<UIMenuElement>>| {
+        Retained::autorelease_return(native.clone())
+    });
     // SAFETY : UIKit copie le bloc, appelé sur le thread principal.
-    Some(unsafe { UIContextMenuConfiguration::configurationWithIdentifier_previewProvider_actionProvider(None, std::ptr::null_mut(), RcBlock::as_ptr(&provider), mtm) })
+    Some(unsafe {
+        UIContextMenuConfiguration::configurationWithIdentifier_previewProvider_actionProvider(
+            None,
+            std::ptr::null_mut(),
+            RcBlock::as_ptr(&provider),
+            mtm,
+        )
+    })
 }
 
 /// `UIMenu` dont les entrées envoient `ActionTriggered` à `id`. Chaque groupe
@@ -62,22 +81,38 @@ pub fn native(mtm: MainThreadMarker, id: WidgetId, menu: &Menu) -> Retained<UIMe
                     MenuEntry::Submenu(m) => Some(Retained::into_super(native(mtm, id, m))),
                     MenuEntry::Separator => None,
                     other => {
-                        nativeui_platform::report_unhandled(nativeui_platform::Platform::IOS, other);
+                        nativeui_platform::report_unhandled(
+                            nativeui_platform::Platform::IOS,
+                            other,
+                        );
                         None
                     }
                 })
                 .collect();
-            let group = UIMenu::menuWithTitle_image_identifier_options_children(&ns(""), None, None, UIMenuOptions::DisplayInline, &NSArray::from_retained_slice(&items), mtm);
+            let group = UIMenu::menuWithTitle_image_identifier_options_children(
+                &ns(""),
+                None,
+                None,
+                UIMenuOptions::DisplayInline,
+                &NSArray::from_retained_slice(&items),
+                mtm,
+            );
             Retained::into_super(group)
         })
         .collect();
-    UIMenu::menuWithTitle_children(&ns(&menu.title), &NSArray::from_retained_slice(&groups), mtm)
+    UIMenu::menuWithTitle_children(
+        &ns(&menu.title),
+        &NSArray::from_retained_slice(&groups),
+        mtm,
+    )
 }
 
 fn action(mtm: MainThreadMarker, id: WidgetId, i: &MenuItem) -> Retained<UIAction> {
     let name = i.id.clone();
     let image = i.icon.and_then(|k| icon(k, 17.0));
-    let a = plain(mtm, &i.title, image.as_deref(), move || emit(UiEvent::ActionTriggered(id, name.clone())));
+    let a = plain(mtm, &i.title, image.as_deref(), move || {
+        emit(UiEvent::ActionTriggered(id, name.clone()))
+    });
     let mut attributes = UIMenuElementAttributes::empty();
     attributes.set(UIMenuElementAttributes::Disabled, !i.enabled);
     attributes.set(UIMenuElementAttributes::Destructive, i.destructive);
@@ -88,10 +123,23 @@ fn action(mtm: MainThreadMarker, id: WidgetId, i: &MenuItem) -> Retained<UIActio
     a
 }
 
-pub fn plain(mtm: MainThreadMarker, title: &str, image: Option<&UIImage>, f: impl Fn() + 'static) -> Retained<UIAction> {
+pub fn plain(
+    mtm: MainThreadMarker,
+    title: &str,
+    image: Option<&UIImage>,
+    f: impl Fn() + 'static,
+) -> Retained<UIAction> {
     let block = RcBlock::new(move |_: NonNull<UIAction>| f());
     // SAFETY : UIKit copie le bloc.
-    unsafe { UIAction::actionWithTitle_image_identifier_handler(&ns(title), image, None, RcBlock::as_ptr(&block), mtm) }
+    unsafe {
+        UIAction::actionWithTitle_image_identifier_handler(
+            &ns(title),
+            image,
+            None,
+            RcBlock::as_ptr(&block),
+            mtm,
+        )
+    }
 }
 
 /// Menu demandé par le code. UIKit n'ouvre un `UIMenu` que sous le doigt :
@@ -99,10 +147,20 @@ pub fn plain(mtm: MainThreadMarker, title: &str, image: Option<&UIImage>, f: imp
 pub fn sheet(view: &UIView, id: WidgetId, menu: &Menu, x: f64, y: f64) {
     let mtm = view.mtm();
     let title = (!menu.title.is_empty()).then(|| ns(&menu.title));
-    let alert = UIAlertController::alertControllerWithTitle_message_preferredStyle(title.as_deref(), None, UIAlertControllerStyle::ActionSheet, mtm);
+    let alert = UIAlertController::alertControllerWithTitle_message_preferredStyle(
+        title.as_deref(),
+        None,
+        UIAlertControllerStyle::ActionSheet,
+        mtm,
+    );
     let add = |title: &str, style: UIAlertActionStyle, enabled: bool, f: Box<dyn Fn()>| {
         let block = RcBlock::new(move |_: NonNull<UIAlertAction>| f());
-        let a = UIAlertAction::actionWithTitle_style_handler(Some(&ns(title)), style, Some(&block), mtm);
+        let a = UIAlertAction::actionWithTitle_style_handler(
+            Some(&ns(title)),
+            style,
+            Some(&block),
+            mtm,
+        );
         a.setEnabled(enabled);
         alert.addAction(&a);
     };
@@ -110,12 +168,28 @@ pub fn sheet(view: &UIView, id: WidgetId, menu: &Menu, x: f64, y: f64) {
         match e {
             MenuEntry::Item(i) => {
                 let name = i.id.clone();
-                let title = if i.checked == Some(true) { format!("✓ {}", i.title) } else { i.title.clone() };
-                let style = if i.destructive { UIAlertActionStyle::Destructive } else { UIAlertActionStyle::Default };
-                add(&title, style, i.enabled, Box::new(move || emit(UiEvent::ActionTriggered(id, name.clone()))));
+                let title = if i.checked == Some(true) {
+                    format!("✓ {}", i.title)
+                } else {
+                    i.title.clone()
+                };
+                let style = if i.destructive {
+                    UIAlertActionStyle::Destructive
+                } else {
+                    UIAlertActionStyle::Default
+                };
+                add(
+                    &title,
+                    style,
+                    i.enabled,
+                    Box::new(move || emit(UiEvent::ActionTriggered(id, name.clone()))),
+                );
             }
             MenuEntry::Submenu(m) => {
-                let (sub, view) = (m.clone(), objc2::rc::Weak::from_retained(&objc2::Message::retain(view)));
+                let (sub, view) = (
+                    m.clone(),
+                    objc2::rc::Weak::from_retained(&objc2::Message::retain(view)),
+                );
                 add(
                     &format!("{} …", m.title),
                     UIAlertActionStyle::Default,
@@ -131,13 +205,24 @@ pub fn sheet(view: &UIView, id: WidgetId, menu: &Menu, x: f64, y: f64) {
             other => nativeui_platform::report_unhandled(nativeui_platform::Platform::IOS, other),
         }
     }
-    add(&super::label("Annuler", "Cancel"), UIAlertActionStyle::Cancel, true, Box::new(|| {}));
+    add(
+        &super::label("Annuler", "Cancel"),
+        UIAlertActionStyle::Cancel,
+        true,
+        Box::new(|| {}),
+    );
     if let Some(p) = alert.popoverPresentationController() {
         p.setSourceView(Some(view));
         let b = view.bounds();
-        let at = if x < 0.0 { b } else { CGRect::new(CGPoint::new(b.origin.x + x, b.origin.y + y), CGSize::new(1.0, 1.0)) };
+        let at = if x < 0.0 {
+            b
+        } else {
+            CGRect::new(
+                CGPoint::new(b.origin.x + x, b.origin.y + y),
+                CGSize::new(1.0, 1.0),
+            )
+        };
         p.setSourceRect(at);
     }
     with(|b| b.present_on_top(&alert));
 }
-

@@ -14,11 +14,24 @@ fn main() {
     window.resize(520, 640);
 
     let model = ListModel::from_vec((0..1_000_000u32).collect());
-    let list = VirtualListView::new(&model, 28, || Label::new(""), |label: &Label, n: &u32, row| {
-        let text = format!("Fichier n° {n:>7}  —  {} Ko", (n * 37) % 9000);
-        label.set_text(if row.selected { format!("▶ {text}") } else { text });
-        label.set_tone(if row.selected { Tone::Accent } else { Tone::Neutral });
-    });
+    let list = VirtualListView::new(
+        &model,
+        28,
+        || Label::new(""),
+        |label: &Label, n: &u32, row| {
+            let text = format!("Fichier n° {n:>7}  —  {} Ko", (n * 37) % 9000);
+            label.set_text(if row.selected {
+                format!("▶ {text}")
+            } else {
+                text
+            });
+            label.set_tone(if row.selected {
+                Tone::Accent
+            } else {
+                Tone::Neutral
+            });
+        },
+    );
     list.set_vexpand(true);
 
     let status = Label::new("");
@@ -29,11 +42,19 @@ fn main() {
     tick.set_interval(500);
     tick.timeout().connect(move |_| {
         let r = l.bound_range();
-        s.set_text(format!("1 000 000 éléments · {} widgets de ligne · lignes {}–{} liées", l.active_rows(), r.start, r.end));
+        s.set_text(format!(
+            "1 000 000 éléments · {} widgets de ligne · lignes {}–{} liées",
+            l.active_rows(),
+            r.start,
+            r.end
+        ));
     });
     tick.start();
 
-    if let Some(i) = std::env::var("GRANDE_LISTE_SELECTION").ok().and_then(|v| v.parse().ok()) {
+    if let Some(i) = std::env::var("GRANDE_LISTE_SELECTION")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
         let l = list.clone();
         Timer::single_shot(800, move || l.set_selected(Some(i)));
     }

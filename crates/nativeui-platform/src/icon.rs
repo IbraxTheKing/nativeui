@@ -133,7 +133,6 @@ pub enum StandardIcon {
     PaneClose,
 }
 
-
 /// Noms des icônes dans les vues `.nuiv` et les styles `.nuis` : nom de la
 /// variante en kebab-case (`StandardIcon::FolderOpen` → `"folder-open"`).
 impl StandardIcon {
@@ -387,7 +386,10 @@ impl StandardIcon {
         let mut cmd = ' ';
         let mut nums: Vec<f64> = Vec::new();
         let flush = |cmd: char, nums: &mut Vec<f64>, segs: &mut Vec<crate::PathSeg>| {
-            let p = |i: usize| crate::Point { x: nums[i], y: nums[i + 1] };
+            let p = |i: usize| crate::Point {
+                x: nums[i],
+                y: nums[i + 1],
+            };
             match (cmd, nums.len()) {
                 ('M', 2) => segs.push(crate::PathSeg::MoveTo(p(0))),
                 ('L', 2) => segs.push(crate::PathSeg::LineTo(p(0))),
@@ -418,7 +420,10 @@ impl StandardIcon {
 
     /// Icône embarquée en SVG symbolique 16 × 16 (couleur recolorée par le système).
     pub fn bundled_svg(self) -> String {
-        format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256"><path fill="#2e3436" d="{}"/></svg>"##, self.bundled_path())
+        format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 256 256"><path fill="#2e3436" d="{}"/></svg>"##,
+            self.bundled_path()
+        )
     }
 
     /// Caractère de l'icône embarquée dans la police [`ICON_FONT`]

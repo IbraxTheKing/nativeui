@@ -93,7 +93,11 @@ pub(crate) fn system_dark() -> bool {
 /// Couleur d'accent (DWM, `0xAABBGGRR`).
 pub(crate) fn accent() -> Option<Color> {
     let v = reg_dword("Software\\Microsoft\\Windows\\DWM", "AccentColor")?;
-    Some(Color::rgb((v & 0xff) as u8, ((v >> 8) & 0xff) as u8, ((v >> 16) & 0xff) as u8))
+    Some(Color::rgb(
+        (v & 0xff) as u8,
+        ((v >> 8) & 0xff) as u8,
+        ((v >> 16) & 0xff) as u8,
+    ))
 }
 
 pub(crate) fn appearance(scheme: ColorScheme) -> Appearance {
@@ -103,12 +107,23 @@ pub(crate) fn appearance(scheme: ColorScheme) -> Appearance {
         ColorScheme::System => system_dark(),
     };
     let mut animations: windows_core::BOOL = true.into();
-    let mut hc = HighContrast { size: std::mem::size_of::<HighContrast>() as u32, flags: 0, scheme: std::ptr::null_mut() };
+    let mut hc = HighContrast {
+        size: std::mem::size_of::<HighContrast>() as u32,
+        flags: 0,
+        scheme: std::ptr::null_mut(),
+    };
     // SAFETY: structures de la taille attendue par chaque action.
     let (anim_ok, hc_ok) = unsafe {
         (
-            SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &mut animations as *mut _ as *mut _, 0).as_bool(),
-            SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.size, &mut hc as *mut _ as *mut _, 0).as_bool(),
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                &mut animations as *mut _ as *mut _,
+                0,
+            )
+            .as_bool(),
+            SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.size, &mut hc as *mut _ as *mut _, 0)
+                .as_bool(),
         )
     };
     Appearance {
@@ -159,7 +174,10 @@ thread_local! {
 }
 
 fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 /// Identité de l'app pour le centre de notifications (inscrite une fois).
@@ -176,7 +194,11 @@ fn aumid(display: &str) -> String {
             .unwrap_or_else(|| "app".into());
         let id = format!("NativeUI.{stem}");
         let key = format!("Software\\Classes\\AppUserModelId\\{id}");
-        let name = if display.is_empty() { stem.as_str() } else { display };
+        let name = if display.is_empty() {
+            stem.as_str()
+        } else {
+            display
+        };
         reg_set_string(&key, "DisplayName", name);
         if let Some(icon) = exe.as_ref().and_then(|p| p.to_str()) {
             reg_set_string(&key, "IconUri", icon);

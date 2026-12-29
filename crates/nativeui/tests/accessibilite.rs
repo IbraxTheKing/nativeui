@@ -29,12 +29,20 @@ fn accessible_properties_reach_the_backend() {
     let canvas = Canvas::new();
     b.take_log();
     field.set_accessible_labelled_by(&label);
-    field.set_accessible_state(AccessibleState { required: true, invalid: true, ..Default::default() });
+    field.set_accessible_state(AccessibleState {
+        required: true,
+        invalid: true,
+        ..Default::default()
+    });
     assert_eq!(
         props(&b, field.widget_id()),
         vec![
             Prop::AccessibleLabelledBy(Some(label.widget_id())),
-            Prop::AccessibleState(AccessibleState { required: true, invalid: true, ..Default::default() }),
+            Prop::AccessibleState(AccessibleState {
+                required: true,
+                invalid: true,
+                ..Default::default()
+            }),
         ]
     );
     canvas.set_accessible_role(AccessibleRole::Document);
@@ -51,7 +59,10 @@ fn accessible_properties_reach_the_backend() {
     let deco = Icon::new(StandardIcon::Home);
     b.take_log();
     deco.set_accessible_hidden(true);
-    assert_eq!(props(&b, deco.widget_id()), vec![Prop::AccessibleHidden(true)]);
+    assert_eq!(
+        props(&b, deco.widget_id()),
+        vec![Prop::AccessibleHidden(true)]
+    );
 }
 
 #[test]
@@ -69,8 +80,16 @@ fn live_region_announces_new_text() {
     assert_eq!(
         *b.announcements.borrow(),
         vec![
-            (Some(status.widget_id()), "3 résultats".to_string(), Politeness::Polite),
-            (Some(alert.widget_id()), "Échec de la compilation".to_string(), Politeness::Assertive),
+            (
+                Some(status.widget_id()),
+                "3 résultats".to_string(),
+                Politeness::Polite
+            ),
+            (
+                Some(alert.widget_id()),
+                "Échec de la compilation".to_string(),
+                Politeness::Assertive
+            ),
         ]
     );
 }
@@ -78,14 +97,22 @@ fn live_region_announces_new_text() {
 #[test]
 fn announce_is_explicit_when_unsupported() {
     let mut caps = presets::linux_gtk();
-    caps.features.remove(&Capability::AccessibilityAnnouncements);
+    caps.features
+        .remove(&Capability::AccessibilityAnnouncements);
     let (app, _b) = app(caps);
-    assert!(matches!(app.announce("Enregistré", Politeness::Polite), Err(PlatformError::Unsupported(_))));
+    assert!(matches!(
+        app.announce("Enregistré", Politeness::Polite),
+        Err(PlatformError::Unsupported(_))
+    ));
 }
 
 #[test]
 fn application_announce() {
     let (app, b) = app(presets::linux_gtk());
-    app.announce("Fichier enregistré", Politeness::Polite).unwrap();
-    assert_eq!(b.announcements.borrow()[0], (None, "Fichier enregistré".to_string(), Politeness::Polite));
+    app.announce("Fichier enregistré", Politeness::Polite)
+        .unwrap();
+    assert_eq!(
+        b.announcements.borrow()[0],
+        (None, "Fichier enregistré".to_string(), Politeness::Polite)
+    );
 }

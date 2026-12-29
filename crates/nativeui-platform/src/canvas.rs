@@ -41,7 +41,10 @@ pub struct CanvasFont {
 
 impl Default for CanvasFont {
     fn default() -> Self {
-        Self { family: FontFamily::Monospace, size: 14.0 }
+        Self {
+            family: FontFamily::Monospace,
+            size: 14.0,
+        }
     }
 }
 
@@ -67,7 +70,10 @@ pub struct CanvasAppearance {
 
 impl Default for CanvasAppearance {
     fn default() -> Self {
-        Self { dark: false, accent: Color::rgb(0x35, 0x84, 0xe4) }
+        Self {
+            dark: false,
+            accent: Color::rgb(0x35, 0x84, 0xe4),
+        }
     }
 }
 
@@ -78,16 +84,33 @@ pub enum DrawOp {
     /// Rectangle plein.
     /// Rectangle plein.
     #[allow(missing_docs)]
-    Rect { x: f32, y: f32, width: f32, height: f32, color: Color },
+    Rect {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        color: Color,
+    },
     /// Texte sur une ligne ; `y` est le **haut** de la ligne (la ligne de base
     /// est à `y + ascent`).
     /// Texte dans la police du `Canvas` ; `(x, y)` est le coin haut gauche de la ligne.
     #[allow(missing_docs)]
-    Text { x: f32, y: f32, text: String, color: Color, bold: bool, italic: bool },
+    Text {
+        x: f32,
+        y: f32,
+        text: String,
+        color: Color,
+        bold: bool,
+        italic: bool,
+    },
     /// Chemin vectoriel rempli et/ou tracé (voir [`crate::Drawing`]).
     /// Tracé rempli, entouré, ou les deux.
     #[allow(missing_docs)]
-    Path { path: Path, fill: Option<Paint>, stroke: Option<Stroke> },
+    Path {
+        path: Path,
+        fill: Option<Paint>,
+        stroke: Option<Stroke>,
+    },
     /// Texte positionné dans la police de l'interface, avec sa taille, sa
     /// graisse et son alignement (indépendant de la police du canvas).
     TextAt {

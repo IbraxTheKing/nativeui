@@ -12,7 +12,9 @@ use std::sync::Arc;
 use windows_collections::IVector;
 use windows_core::{EventRevoker, IInspectable, Interface, Result};
 
-use nativeui_platform::{Key, Menu, MenuEntry, Orientation, Shortcut, SplitPane, TabItem, UiEvent, WidgetId};
+use nativeui_platform::{
+    Key, Menu, MenuEntry, Orientation, Shortcut, SplitPane, TabItem, UiEvent, WidgetId,
+};
 
 use crate::bindings::*;
 use crate::{emit, xaml};
@@ -35,12 +37,16 @@ impl SplitInfo {
     }
 
     pub fn set_keep(&self, keep: SplitPane) {
-        self.keep_end.store(keep == SplitPane::End, Ordering::Relaxed);
+        self.keep_end
+            .store(keep == SplitPane::End, Ordering::Relaxed);
     }
 }
 
 pub(crate) fn pixel(v: f64) -> GridLength {
-    GridLength { value: v, grid_unit_type: GridUnitType::Pixel }
+    GridLength {
+        value: v,
+        grid_unit_type: GridUnitType::Pixel,
+    }
 }
 
 /// Pistes (début, poignée, fin) selon le volet gardé.
@@ -54,13 +60,18 @@ pub(crate) fn split_tracks(keep: SplitPane, size: i32) -> [GridLength; 3] {
 
 /// Crée la grille du volet scindé et sa poignée ; renvoie (grille, état,
 /// gestionnaires).
-pub(crate) fn splitter(o: Orientation, id: WidgetId) -> Result<(Grid, SplitInfo, Vec<EventRevoker>)> {
+pub(crate) fn splitter(
+    o: Orientation,
+    id: WidgetId,
+) -> Result<(Grid, SplitInfo, Vec<EventRevoker>)> {
     let horizontal = o == Orientation::Horizontal;
     let grid = Grid::new()?;
     let size = Arc::new(AtomicI32::new(240));
 
     let handle = Grid::new()?;
-    handle.cast::<IPanel>()?.SetBackground(&xaml::transparent()?)?;
+    handle
+        .cast::<IPanel>()?
+        .SetBackground(&xaml::transparent()?)?;
     let line = Border::new()?;
     xaml::set_style(&line, Some("Nui.Divider"))?;
     let lf = xaml::fe(&line)?;
@@ -78,7 +89,11 @@ pub(crate) fn splitter(o: Orientation, id: WidgetId) -> Result<(Grid, SplitInfo,
     xaml::append(&handle, &line)?;
     // Curseur ↔ / ↕ : propriété protégée de UIElement, accessible par QI.
     if let Ok(p) = handle.cast::<IUIElementProtected>() {
-        let shape = if horizontal { InputSystemCursorShape::SizeWestEast } else { InputSystemCursorShape::SizeNorthSouth };
+        let shape = if horizontal {
+            InputSystemCursorShape::SizeWestEast
+        } else {
+            InputSystemCursorShape::SizeNorthSouth
+        };
         if let Ok(c) = InputSystemCursor::Create(shape) {
             let _ = p.SetProtectedCursor(&c);
         }
@@ -92,11 +107,19 @@ pub(crate) fn splitter(o: Orientation, id: WidgetId) -> Result<(Grid, SplitInfo,
 
     let d = dragging.clone();
     rv.push(ui.PointerPressed(move |sender, args| {
-        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok()) else { return };
-        if let (Ok(ui), Ok(p)) = (s.cast::<IUIElement>(), a.cast::<IPointerRoutedEventArgs>().and_then(|a| a.Pointer())) {
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok()) else {
+            return;
+        };
+        if let (Ok(ui), Ok(p)) = (
+            s.cast::<IUIElement>(),
+            a.cast::<IPointerRoutedEventArgs>()
+                .and_then(|a| a.Pointer()),
+        ) {
             if ui.CapturePointer(&p).unwrap_or(false) {
                 d.store(true, Ordering::Relaxed);
-                let _ = a.cast::<IPointerRoutedEventArgs>().and_then(|a| a.SetHandled(true));
+                let _ = a
+                    .cast::<IPointerRoutedEventArgs>()
+                    .and_then(|a| a.SetHandled(true));
             }
         }
     })?);
@@ -106,29 +129,52 @@ pub(crate) fn splitter(o: Orientation, id: WidgetId) -> Result<(Grid, SplitInfo,
         if !d.load(Ordering::Relaxed) {
             return;
         }
-        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok()) else { return };
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok()) else {
+            return;
+        };
         let _ = (|| -> Result<()> {
             let handle = s.cast::<IFrameworkElement>()?;
             let grid: Grid = handle.Parent()?.cast()?;
             let gf = xaml::fe(&grid)?;
-            let pt = a.cast::<IPointerRoutedEventArgs>()?.GetCurrentPoint(&grid)?.cast::<IPointerPoint>()?.Position()?;
-            let (pos, total) = if horizontal { (pt.x as f64, gf.ActualWidth()?) } else { (pt.y as f64, gf.ActualHeight()?) };
+            let pt = a
+                .cast::<IPointerRoutedEventArgs>()?
+                .GetCurrentPoint(&grid)?
+                .cast::<IPointerPoint>()?
+                .Position()?;
+            let (pos, total) = if horizontal {
+                (pt.x as f64, gf.ActualWidth()?)
+            } else {
+                (pt.y as f64, gf.ActualHeight()?)
+            };
             let start = (pos - HANDLE / 2.0).clamp(0.0, (total - HANDLE).max(0.0));
-            let kept = if ke.load(Ordering::Relaxed) { total - HANDLE - start } else { start };
+            let kept = if ke.load(Ordering::Relaxed) {
+                total - HANDLE - start
+            } else {
+                start
+            };
             let kept = kept.max(0.0).round() as i32;
             sz.store(kept, Ordering::Relaxed);
-            let keep = if ke.load(Ordering::Relaxed) { SplitPane::End } else { SplitPane::Start };
+            let keep = if ke.load(Ordering::Relaxed) {
+                SplitPane::End
+            } else {
+                SplitPane::Start
+            };
             apply_tracks(&grid, horizontal, keep, kept)
         })();
     })?);
 
     let (d, sz) = (dragging, size.clone());
-    let release = move |sender: windows_core::Ref<IInspectable>, args: windows_core::Ref<PointerRoutedEventArgs>| {
+    let release = move |sender: windows_core::Ref<IInspectable>,
+                        args: windows_core::Ref<PointerRoutedEventArgs>| {
         if !d.swap(false, Ordering::Relaxed) {
             return;
         }
         if let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok()) {
-            if let (Ok(ui), Ok(p)) = (s.cast::<IUIElement>(), a.cast::<IPointerRoutedEventArgs>().and_then(|a| a.Pointer())) {
+            if let (Ok(ui), Ok(p)) = (
+                s.cast::<IUIElement>(),
+                a.cast::<IPointerRoutedEventArgs>()
+                    .and_then(|a| a.Pointer()),
+            ) {
                 let _ = ui.ReleasePointerCapture(&p);
             }
         }
@@ -141,7 +187,12 @@ pub(crate) fn splitter(o: Orientation, id: WidgetId) -> Result<(Grid, SplitInfo,
     Ok((grid, SplitInfo { keep_end, size }, rv))
 }
 
-pub(crate) fn apply_tracks(grid: &Grid, horizontal: bool, keep: SplitPane, size: i32) -> Result<()> {
+pub(crate) fn apply_tracks(
+    grid: &Grid,
+    horizontal: bool,
+    keep: SplitPane,
+    size: i32,
+) -> Result<()> {
     let g = grid.cast::<IGrid>()?;
     let t = split_tracks(keep, size);
     if horizontal {
@@ -153,7 +204,9 @@ pub(crate) fn apply_tracks(grid: &Grid, horizontal: bool, keep: SplitPane, size:
             }
         }
         for (i, l) in t.into_iter().enumerate() {
-            v.GetAt(i as u32)?.cast::<IColumnDefinition>()?.SetWidth(l)?;
+            v.GetAt(i as u32)?
+                .cast::<IColumnDefinition>()?
+                .SetWidth(l)?;
         }
     } else {
         let v: IVector<RowDefinition> = g.RowDefinitions()?.cast()?;
@@ -184,7 +237,11 @@ pub(crate) fn tab_view(id: WidgetId) -> Result<(TabView, Vec<EventRevoker>)> {
         if crate::applying() {
             return;
         }
-        if let Some(Ok(i)) = sender.ok().ok().map(|s| s.cast::<ITabView>().and_then(|t| t.SelectedIndex())) {
+        if let Some(Ok(i)) = sender
+            .ok()
+            .ok()
+            .map(|s| s.cast::<ITabView>().and_then(|t| t.SelectedIndex()))
+        {
             if i >= 0 {
                 emit(UiEvent::SelectionChanged(id, Some(i as usize)));
             }
@@ -192,7 +249,9 @@ pub(crate) fn tab_view(id: WidgetId) -> Result<(TabView, Vec<EventRevoker>)> {
     })?);
     rv.push(tv.TabCloseRequested(move |sender, args| {
         let _ = (|| -> Result<()> {
-            let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok()) else { return Ok(()) };
+            let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok()) else {
+                return Ok(());
+            };
             let tab = a.cast::<ITabViewTabCloseRequestedEventArgs>()?.Tab()?;
             let items = s.cast::<ITabView>()?.TabItems()?;
             let mut index = 0u32;
@@ -205,7 +264,11 @@ pub(crate) fn tab_view(id: WidgetId) -> Result<(TabView, Vec<EventRevoker>)> {
     Ok((t, rv))
 }
 
-pub(crate) fn insert_tab(view: &UIElement, element: &UIElement, index: usize) -> Result<TabViewItem> {
+pub(crate) fn insert_tab(
+    view: &UIElement,
+    element: &UIElement,
+    index: usize,
+) -> Result<TabViewItem> {
     let item = TabViewItem::new()?;
     item.cast::<IContentControl>()?.SetContent(element)?;
     let items = view.cast::<ITabView>()?.TabItems()?;
@@ -220,7 +283,8 @@ pub(crate) fn remove_tab(view: &UIElement, item: &TabViewItem) -> Result<()> {
     if items.IndexOf(&item.cast::<IInspectable>()?, &mut index)? {
         items.RemoveAt(index)?;
     }
-    item.cast::<IContentControl>()?.SetContent(None::<&IInspectable>)
+    item.cast::<IContentControl>()?
+        .SetContent(None::<&IInspectable>)
 }
 
 pub(crate) fn set_tabs(items: &[TabViewItem], tabs: &[TabItem]) -> Result<()> {
@@ -228,7 +292,11 @@ pub(crate) fn set_tabs(items: &[TabViewItem], tabs: &[TabItem]) -> Result<()> {
         let ti = item.cast::<ITabViewItem>()?;
         // Convention Fluent (Visual Studio, Bloc-notes) : point après le
         // titre d'un document modifié.
-        let title = if t.modified { format!("{} ●", t.title) } else { t.title.clone() };
+        let title = if t.modified {
+            format!("{} ●", t.title)
+        } else {
+            t.title.clone()
+        };
         ti.SetHeader(&xaml::boxed(&title)?)?;
         ti.SetIsClosable(t.closable)?;
         match t.icon {
@@ -327,7 +395,9 @@ fn shortcut_label(sc: Shortcut) -> String {
 }
 
 fn accelerator(sc: Shortcut) -> Result<Option<KeyboardAccelerator>> {
-    let Some(key) = virtual_key(sc.key) else { return Ok(None) };
+    let Some(key) = virtual_key(sc.key) else {
+        return Ok(None);
+    };
     let a = KeyboardAccelerator::new()?;
     let ai = a.cast::<IKeyboardAccelerator>()?;
     ai.SetKey(key)?;
@@ -374,7 +444,9 @@ fn fill_flyout_with(
 ) -> Result<()> {
     for e in entries {
         match e {
-            MenuEntry::Separator => out.Append(&MenuFlyoutSeparator::new()?.cast::<MenuFlyoutItemBase>()?)?,
+            MenuEntry::Separator => {
+                out.Append(&MenuFlyoutSeparator::new()?.cast::<MenuFlyoutItemBase>()?)?
+            }
             MenuEntry::Submenu(m) => {
                 let sub = MenuFlyoutSubItem::new()?;
                 let si = sub.cast::<IMenuFlyoutSubItem>()?;
@@ -415,14 +487,20 @@ fn fill_flyout_with(
                 }
                 out.Append(&mi.cast::<MenuFlyoutItemBase>()?)?;
             }
-            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Windows, other),
+            other => {
+                nativeui_platform::report_unhandled(nativeui_platform::Platform::Windows, other)
+            }
         }
     }
     Ok(())
 }
 
 /// Remplit la `MenuBar` (vidée d'abord) ; renvoie les gestionnaires.
-pub(crate) fn fill_menu_bar(bar: &MenuBar, menus: &[Menu], window: WidgetId) -> Result<Vec<EventRevoker>> {
+pub(crate) fn fill_menu_bar(
+    bar: &MenuBar,
+    menus: &[Menu],
+    window: WidgetId,
+) -> Result<Vec<EventRevoker>> {
     let items = bar.cast::<IMenuBar>()?.Items()?;
     items.Clear()?;
     let mut rv = Vec::new();

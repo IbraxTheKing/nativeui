@@ -712,7 +712,11 @@ final class Node {
                     boolean on = (Boolean) v;
                     view.setOnClickListener(on ? w -> emit("Clicked") : null);
                     view.setClickable(on);
-                    view.setFocusable(on);
+                    if (view instanceof CanvasView) {
+                        ((CanvasView) view).setTile(on);
+                    } else {
+                        view.setFocusable(on);
+                    }
                     view.setForeground(on ? theme.ripple(null, radius()) : null);
                 }
                 return true;

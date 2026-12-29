@@ -34,14 +34,21 @@ fn arc(cx: f64, cy: f64, r: f64, from: f64, to: f64) -> Path {
     for i in 0..=48 {
         let a = angle(from + (to - from) * f64::from(i) / 48.0);
         let (x, y) = (cx + r * a.cos(), cy - r * a.sin());
-        if i == 0 { path.move_to(x, y) } else { path.line_to(x, y) };
+        if i == 0 {
+            path.move_to(x, y)
+        } else {
+            path.line_to(x, y)
+        };
     }
     path
 }
 
 impl Dial {
     fn new(title: &str) -> Self {
-        let dial = Self { canvas: Canvas::new(), value: Property::new(0.0) };
+        let dial = Self {
+            canvas: Canvas::new(),
+            value: Property::new(0.0),
+        };
         dial.set_minimum_size(180, 180);
 
         // Un widget dessiné n'a pas de sens pour un lecteur d'écran : le dire.
@@ -53,13 +60,28 @@ impl Dial {
             let look = canvas.appearance();
             let v = value.get();
             let (cx, cy, r) = (width / 2.0, height / 2.0, width.min(height) / 2.0 - 12.0);
-            let text = if look.dark { Color::rgb(255, 255, 255) } else { Color::rgb(30, 30, 30) };
+            let text = if look.dark {
+                Color::rgb(255, 255, 255)
+            } else {
+                Color::rgb(30, 30, 30)
+            };
             let mut d = Drawing::new();
-            d.stroke(arc(cx, cy, r, 0.0, 100.0), Stroke::new(12.0, text.with_alpha(30)));
+            d.stroke(
+                arc(cx, cy, r, 0.0, 100.0),
+                Stroke::new(12.0, text.with_alpha(30)),
+            );
             if v > 0.0 {
                 d.stroke(arc(cx, cy, r, 0.0, v), Stroke::new(12.0, look.accent));
             }
-            d.text(cx, cy, format!("{v:.0} %"), 28.0, text, TextAlign::Center, TextBaseline::Middle);
+            d.text(
+                cx,
+                cy,
+                format!("{v:.0} %"),
+                28.0,
+                text,
+                TextAlign::Center,
+                TextBaseline::Middle,
+            );
             d
         });
 
@@ -67,7 +89,9 @@ impl Dial {
         let canvas = dial.canvas.clone();
         dial.value.changed().connect(move |_| canvas.update());
         let canvas = dial.canvas.clone();
-        dial.canvas.appearance_changed().connect(move |_| canvas.update());
+        dial.canvas
+            .appearance_changed()
+            .connect(move |_| canvas.update());
 
         let value = dial.value.clone();
         dial.canvas.key_pressed().connect(move |e| {

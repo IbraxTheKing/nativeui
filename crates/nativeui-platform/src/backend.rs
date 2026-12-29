@@ -5,8 +5,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::{
-    Appearance, Capabilities, Capability, Color, ColorScheme, Dialog, DialogResponse, FileDialog, Mutation, PlatformError, PlatformResult, Rect, UiEvent,
-    Unsupported, WidgetId,
+    Appearance, Capabilities, Capability, Color, ColorScheme, Dialog, DialogResponse, FileDialog,
+    Mutation, PlatformError, PlatformResult, Rect, UiEvent, Unsupported, WidgetId,
 };
 
 /// Callback installé par la couche métier pour recevoir les événements.
@@ -98,20 +98,33 @@ pub trait Backend {
     /// `callback` est appelé sur le thread UI, éventuellement plus tard
     /// (lecture asynchrone sous GNOME et Windows). `Some("")` et `None`
     /// (presse-papiers vide ou sans texte) sont des réponses normales.
-    fn request_clipboard_text(&self, _callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
+    fn request_clipboard_text(
+        &self,
+        _callback: Box<dyn FnOnce(Option<String>)>,
+    ) -> PlatformResult<()> {
         Err(self.unsupported(Capability::ClipboardRead, "Backend::request_clipboard_text"))
     }
 
     /// Affiche un dialogue modal attaché à `parent` (fenêtre) ; `done` est
     /// appelé sur le thread UI une fois le dialogue fermé, jamais pendant
     /// l'appel (les backends natifs sont asynchrones). [`Capability::MessageDialogs`]
-    fn show_dialog(&self, _parent: Option<WidgetId>, _dialog: Dialog, _done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
+    fn show_dialog(
+        &self,
+        _parent: Option<WidgetId>,
+        _dialog: Dialog,
+        _done: Box<dyn FnOnce(DialogResponse)>,
+    ) -> PlatformResult<()> {
         Err(self.unsupported(Capability::MessageDialogs, "Backend::show_dialog"))
     }
 
     /// Sélecteur de fichiers ou de dossiers ; `done` reçoit les chemins
     /// choisis (vide si l'utilisateur renonce). [`Capability::FileDialogs`]
-    fn show_file_dialog(&self, _parent: Option<WidgetId>, _dialog: FileDialog, _done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
+    fn show_file_dialog(
+        &self,
+        _parent: Option<WidgetId>,
+        _dialog: FileDialog,
+        _done: Box<dyn FnOnce(Vec<PathBuf>)>,
+    ) -> PlatformResult<()> {
         Err(self.unsupported(Capability::FileDialogs, "Backend::show_file_dialog"))
     }
 
@@ -124,7 +137,10 @@ pub trait Backend {
     /// Montre le fichier dans le gestionnaire de fichiers (Explorateur,
     /// Finder, Fichiers). [`Capability::RevealInFileManager`]
     fn reveal_in_file_manager(&self, _path: &Path) -> PlatformResult<()> {
-        Err(self.unsupported(Capability::RevealInFileManager, "Backend::reveal_in_file_manager"))
+        Err(self.unsupported(
+            Capability::RevealInFileManager,
+            "Backend::reveal_in_file_manager",
+        ))
     }
 
     /// Rectangle d'un widget dans sa fenêtre (pixels logiques) :
@@ -149,7 +165,12 @@ pub trait Backend {
     /// enregistré », « 3 résultats »). `source` : widget à l'origine de
     /// l'annonce, ou `None` pour la fenêtre active.
     /// [`Capability::AccessibilityAnnouncements`]
-    fn announce(&self, _source: Option<WidgetId>, _text: &str, _politeness: crate::Politeness) -> PlatformResult<()> {
+    fn announce(
+        &self,
+        _source: Option<WidgetId>,
+        _text: &str,
+        _politeness: crate::Politeness,
+    ) -> PlatformResult<()> {
         Err(self.unsupported(Capability::AccessibilityAnnouncements, "Backend::announce"))
     }
 
@@ -162,13 +183,21 @@ pub trait Backend {
     }
 
     /// Restreint les orientations de `window`. [`Capability::OrientationLock`]
-    fn set_orientation_lock(&self, _window: WidgetId, _lock: crate::OrientationLock) -> PlatformResult<()> {
+    fn set_orientation_lock(
+        &self,
+        _window: WidgetId,
+        _lock: crate::OrientationLock,
+    ) -> PlatformResult<()> {
         Err(self.unsupported(Capability::OrientationLock, "Backend::set_orientation_lock"))
     }
 
     /// Demande une autorisation. Déjà accordée ou refusée pour de bon,
     /// `done` répond sans rien afficher. [`Capability::Permissions`]
-    fn request_permission(&self, _permission: crate::Permission, _done: Box<dyn FnOnce(crate::PermissionStatus)>) -> PlatformResult<()> {
+    fn request_permission(
+        &self,
+        _permission: crate::Permission,
+        _done: Box<dyn FnOnce(crate::PermissionStatus)>,
+    ) -> PlatformResult<()> {
         Err(self.unsupported(Capability::Permissions, "Backend::request_permission"))
     }
 
@@ -177,7 +206,11 @@ pub trait Backend {
     /// Implémentation par défaut neutre et documentée : variable `LANG`,
     /// sinon « en ».
     fn locale(&self) -> String {
-        std::env::var("LANG").ok().and_then(|l| l.split('.').next().map(|s| s.replace('_', "-"))).filter(|l| !l.is_empty() && l != "C" && l != "POSIX").unwrap_or_else(|| "en".into())
+        std::env::var("LANG")
+            .ok()
+            .and_then(|l| l.split('.').next().map(|s| s.replace('_', "-")))
+            .filter(|l| !l.is_empty() && l != "C" && l != "POSIX")
+            .unwrap_or_else(|| "en".into())
     }
 
     /// Le backend concret, pour les **extensions natives** propres à une
@@ -190,6 +223,10 @@ pub trait Backend {
 
     /// Erreur « non pris en charge » de ce backend pour `capability`.
     fn unsupported(&self, capability: Capability, what: &'static str) -> PlatformError {
-        PlatformError::Unsupported(Unsupported::new(self.capabilities().platform, capability, what))
+        PlatformError::Unsupported(Unsupported::new(
+            self.capabilities().platform,
+            capability,
+            what,
+        ))
     }
 }

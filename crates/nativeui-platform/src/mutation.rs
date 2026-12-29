@@ -8,8 +8,8 @@ use std::sync::Arc;
 use crate::{CanvasFont, ContentButton, CursorShape, DrawOp, Shortcut, StackTransition, TreeItem};
 
 use crate::{
-    Menu, TabItem, Align, ButtonStyle, Color, Margins, NativeMaterial, NavItem, Orientation, StandardIcon, TextStyle,
-    Tone, ToolbarAction, WidgetId,
+    Align, ButtonStyle, Color, Margins, Menu, NativeMaterial, NavItem, Orientation, StandardIcon,
+    TabItem, TextStyle, Tone, ToolbarAction, WidgetId,
 };
 
 /// Type de widget natif à créer.
@@ -114,13 +114,20 @@ impl WidgetKind {
     pub fn is_single_child(self) -> bool {
         matches!(
             self,
-            WidgetKind::Window | WidgetKind::ScrollArea | WidgetKind::Expander | WidgetKind::Dialog | WidgetKind::Popover
+            WidgetKind::Window
+                | WidgetKind::ScrollArea
+                | WidgetKind::Expander
+                | WidgetKind::Dialog
+                | WidgetKind::Popover
         )
     }
 
     /// Fenêtres secondaires : affichées par `Present`, masquées par `Close`.
     pub fn is_toplevel(self) -> bool {
-        matches!(self, WidgetKind::Window | WidgetKind::Dialog | WidgetKind::Popover)
+        matches!(
+            self,
+            WidgetKind::Window | WidgetKind::Dialog | WidgetKind::Popover
+        )
     }
 }
 
@@ -153,10 +160,21 @@ pub enum Prop {
     VExpand(bool),
     HAlign(Align),
     VAlign(Align),
-    MinSize { width: i32, height: i32 },
-    DefaultSize { width: i32, height: i32 },
+    MinSize {
+        width: i32,
+        height: i32,
+    },
+    DefaultSize {
+        width: i32,
+        height: i32,
+    },
     /// Position dans un [`WidgetKind::Grid`] parent.
-    GridCell { row: i32, column: i32, row_span: i32, column_span: i32 },
+    GridCell {
+        row: i32,
+        column: i32,
+        row_span: i32,
+        column_span: i32,
+    },
     RowSpacing(i32),
     ColumnSpacing(i32),
     /// Ajouts et retraits d'enfants animés selon la convention de l'OS
@@ -166,7 +184,10 @@ pub enum Prop {
 
     // ── Structure de fenêtre (voir `navigation.rs`) ──────────
     /// Entrées de la barre latérale (haut) et de pied (bas).
-    Navigation { items: Vec<NavItem>, footer: Vec<NavItem> },
+    Navigation {
+        items: Vec<NavItem>,
+        footer: Vec<NavItem>,
+    },
     SelectedNavigation(String),
     /// Titre de page affiché selon la convention de la plateforme.
     PageTitle(String),
@@ -202,7 +223,11 @@ pub enum Prop {
     /// partir de `index` puis insère `insert` à cet endroit. Les autres
     /// lignes natives sont gardées telles quelles ; l'index sélectionné est
     /// conservé comme avec `ListItems`. Capacité `IncrementalLists`.
-    ListItemsSplice { index: usize, remove: usize, insert: Vec<ListItem> },
+    ListItemsSplice {
+        index: usize,
+        remove: usize,
+        insert: Vec<ListItem>,
+    },
     SelectedIndex(Option<usize>),
     ImageData(Option<ImageData>),
 
@@ -258,7 +283,11 @@ pub enum Prop {
     /// `UiEvent::ContextMenuRequested`). Les entrées remontent en
     /// `UiEvent::ActionTriggered(widget, id)`.
     /// `x < 0` : sous le widget, aligné à gauche (bouton à menu, entrée de navigation).
-    PopupMenu { menu: Menu, x: f32, y: f32 },
+    PopupMenu {
+        menu: Menu,
+        x: f32,
+        y: f32,
+    },
     /// Lignes d'une `ItemList` serrées (arborescences d'IDE) plutôt qu'aérées.
     Compact(bool),
 
@@ -292,19 +321,35 @@ pub enum Prop {
     /// Transition du prochain changement de page.
     StackTransition(StackTransition),
     /// Message éphémère de la fenêtre (toast, bandeau).
-    Toast { text: String, tone: Tone },
+    Toast {
+        text: String,
+        tone: Tone,
+    },
     TreeItems(Vec<TreeItem>),
     SelectedItem(Option<u64>),
     /// Bornes et pas d'un curseur ou d'un champ numérique.
-    Range { min: f64, max: f64, step: f64 },
+    Range {
+        min: f64,
+        max: f64,
+        step: f64,
+    },
     Digits(u32),
     /// Date (année, mois, jour) d'un sélecteur de date.
     Date(Option<(i32, u32, u32)>),
     Expanded(bool),
     Opacity(f64),
-    Translation { x: f64, y: f64 },
-    Scale { x: f64, y: f64 },
-    TransformOrigin { x: f64, y: f64 },
+    Translation {
+        x: f64,
+        y: f64,
+    },
+    Scale {
+        x: f64,
+        y: f64,
+    },
+    TransformOrigin {
+        x: f64,
+        y: f64,
+    },
     /// Menu contextuel (clic droit, appui long) : `UiEvent::ActionTriggered(id, entrée)`.
     ContextMenu(Option<Menu>),
     /// Menu déroulant d'un bouton.
@@ -348,7 +393,10 @@ pub struct TextSpan {
 impl TextSpan {
     /// Morceau sans mise en forme.
     pub fn plain(text: impl Into<String>) -> Self {
-        Self { text: text.into(), ..Self::default() }
+        Self {
+            text: text.into(),
+            ..Self::default()
+        }
     }
 
     /// Texte brut de plusieurs morceaux.
@@ -361,15 +409,34 @@ impl TextSpan {
 #[derive(Clone, PartialEq, Debug)]
 #[allow(missing_docs)]
 pub enum Mutation {
-    Create { id: WidgetId, kind: WidgetKind },
-    Set { id: WidgetId, prop: Prop },
+    Create {
+        id: WidgetId,
+        kind: WidgetKind,
+    },
+    Set {
+        id: WidgetId,
+        prop: Prop,
+    },
     /// Insère `child` dans `parent` à la position `index`.
-    Insert { parent: WidgetId, child: WidgetId, index: usize },
-    Remove { parent: WidgetId, child: WidgetId },
+    Insert {
+        parent: WidgetId,
+        child: WidgetId,
+        index: usize,
+    },
+    Remove {
+        parent: WidgetId,
+        child: WidgetId,
+    },
     /// Libère le widget natif (après `Remove`).
-    Destroy { id: WidgetId },
-    Present { window: WidgetId },
-    Close { window: WidgetId },
+    Destroy {
+        id: WidgetId,
+    },
+    Present {
+        window: WidgetId,
+    },
+    Close {
+        window: WidgetId,
+    },
 }
 
 /// Volet d'un [`WidgetKind::Splitter`].

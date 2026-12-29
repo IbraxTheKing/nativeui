@@ -33,7 +33,10 @@ pub(crate) fn create(
             let (e, s) = (emit, suppress);
             tv.buffer().connect_changed(move |b| {
                 if !s.get() {
-                    e(UiEvent::TextChanged(id, b.text(&b.start_iter(), &b.end_iter(), false).to_string()));
+                    e(UiEvent::TextChanged(
+                        id,
+                        b.text(&b.start_iter(), &b.end_iter(), false).to_string(),
+                    ));
                 }
             });
             let scroll = gtk::ScrolledWindow::new();
@@ -55,7 +58,10 @@ pub(crate) fn create(
             d.connect_selected_notify(move |d| {
                 if !s.get() {
                     let i = d.selected();
-                    e(UiEvent::SelectionChanged(id, (i != gtk::INVALID_LIST_POSITION).then_some(i as usize)));
+                    e(UiEvent::SelectionChanged(
+                        id,
+                        (i != gtk::INVALID_LIST_POSITION).then_some(i as usize),
+                    ));
                 }
             });
             (d.upcast(), None)
@@ -75,7 +81,10 @@ pub(crate) fn create(
             let (e, s) = (emit, suppress);
             l.connect_row_selected(move |_, row| {
                 if !s.get() {
-                    e(UiEvent::SelectionChanged(id, row.map(|r| r.index() as usize)));
+                    e(UiEvent::SelectionChanged(
+                        id,
+                        row.map(|r| r.index() as usize),
+                    ));
                 }
             });
             (l.upcast(), None)
@@ -149,11 +158,21 @@ fn tint_class(c: Color) -> String {
     TINTS.with(|t| {
         let mut t = t.borrow_mut();
         if t.1.insert(c) {
-            t.2.push_str(&format!(".{name} {{ color: rgba({}, {}, {}, {:.3}); }}\n", c.r, c.g, c.b, c.a as f32 / 255.0));
+            t.2.push_str(&format!(
+                ".{name} {{ color: rgba({}, {}, {}, {:.3}); }}\n",
+                c.r,
+                c.g,
+                c.b,
+                c.a as f32 / 255.0
+            ));
             if t.0.is_none() {
                 let p = gtk::CssProvider::new();
                 if let Some(d) = gdk::Display::default() {
-                    gtk::style_context_add_provider_for_display(&d, &p, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 3);
+                    gtk::style_context_add_provider_for_display(
+                        &d,
+                        &p,
+                        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 3,
+                    );
                 }
                 t.0 = Some(p);
             }
@@ -167,7 +186,9 @@ fn tint_class(c: Color) -> String {
 }
 
 pub(crate) fn set_list_items(w: &gtk::Widget, items: &[ListItem], suppress: &Cell<bool>) {
-    let Some(l) = w.downcast_ref::<gtk::ListBox>() else { return };
+    let Some(l) = w.downcast_ref::<gtk::ListBox>() else {
+        return;
+    };
     let selected = l.selected_row().map(|r| r.index());
     suppress.set(true);
     while let Some(r) = l.row_at_index(0) {
@@ -184,8 +205,16 @@ pub(crate) fn set_list_items(w: &gtk::Widget, items: &[ListItem], suppress: &Cel
 
 /// `Prop::ListItemsSplice` : seules les lignes retirées ou insérées sont
 /// touchées ; l'index sélectionné est conservé.
-pub(crate) fn splice_list_items(w: &gtk::Widget, index: usize, remove: usize, insert: &[ListItem], suppress: &Cell<bool>) {
-    let Some(l) = w.downcast_ref::<gtk::ListBox>() else { return };
+pub(crate) fn splice_list_items(
+    w: &gtk::Widget,
+    index: usize,
+    remove: usize,
+    insert: &[ListItem],
+    suppress: &Cell<bool>,
+) {
+    let Some(l) = w.downcast_ref::<gtk::ListBox>() else {
+        return;
+    };
     let selected = l.selected_row().map(|r| r.index());
     suppress.set(true);
     for _ in 0..remove {
@@ -236,12 +265,21 @@ fn list_row(it: &ListItem) -> gtk::ListBoxRow {
     row
 }
 
-pub(crate) fn set_selected(kind: WidgetKind, w: &gtk::Widget, index: Option<usize>, suppress: &Cell<bool>) {
+pub(crate) fn set_selected(
+    kind: WidgetKind,
+    w: &gtk::Widget,
+    index: Option<usize>,
+    suppress: &Cell<bool>,
+) {
     suppress.set(true);
     match kind {
         WidgetKind::ComboBox => {
             if let Some(d) = w.downcast_ref::<gtk::DropDown>() {
-                d.set_selected(index.map(|i| i as u32).unwrap_or(gtk::INVALID_LIST_POSITION));
+                d.set_selected(
+                    index
+                        .map(|i| i as u32)
+                        .unwrap_or(gtk::INVALID_LIST_POSITION),
+                );
             }
         }
         WidgetKind::Segmented => {
@@ -269,7 +307,9 @@ pub(crate) fn set_selected(kind: WidgetKind, w: &gtk::Widget, index: Option<usiz
 }
 
 pub(crate) fn set_image(w: &gtk::Widget, img: Option<&ImageData>) {
-    let Some(p) = w.downcast_ref::<gtk::Picture>() else { return };
+    let Some(p) = w.downcast_ref::<gtk::Picture>() else {
+        return;
+    };
     match img {
         Some(i) => {
             let bytes = glib::Bytes::from(&i.rgba[..]);

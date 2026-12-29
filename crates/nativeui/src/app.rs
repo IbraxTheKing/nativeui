@@ -3,7 +3,10 @@ use std::rc::Rc;
 use std::path::PathBuf;
 
 use nativeui_core::{Context, Signal};
-use nativeui_platform::{Appearance, Backend, Capabilities, Color, ColorScheme, FileDialog, FileDialogMode, FileFilter, LifecycleEvent, PlatformResult, UiEvent};
+use nativeui_platform::{
+    Appearance, Backend, Capabilities, Color, ColorScheme, FileDialog, FileDialogMode, FileFilter,
+    LifecycleEvent, PlatformResult, UiEvent,
+};
 
 use crate::widget::Widget;
 
@@ -39,7 +42,12 @@ impl Application {
                 l.emit(ev)
             }
         }));
-        Self { ctx, app_id: app_id.into(), appearance_changed, lifecycle }
+        Self {
+            ctx,
+            app_id: app_id.into(),
+            appearance_changed,
+            lifecycle,
+        }
     }
 
     /// Étapes du cycle de vie de l'application (démarrage, arrêt, et sur
@@ -51,7 +59,12 @@ impl Application {
 
     /// Application courante (comme `qApp`).
     pub fn instance() -> Option<Self> {
-        Context::try_current().map(|ctx| Self { ctx, app_id: "".into(), appearance_changed: Signal::new(), lifecycle: Signal::new() })
+        Context::try_current().map(|ctx| Self {
+            ctx,
+            app_id: "".into(),
+            appearance_changed: Signal::new(),
+            lifecycle: Signal::new(),
+        })
     }
 
     /// Thème affiché, accent et réglages d'accessibilité du système.
@@ -82,7 +95,11 @@ impl Application {
 
     /// Annonce `text` aux lecteurs d'écran (« Fichier enregistré »).
     /// [`Capability::AccessibilityAnnouncements`](nativeui_platform::Capability::AccessibilityAnnouncements)
-    pub fn announce(&self, text: &str, politeness: nativeui_platform::Politeness) -> PlatformResult<()> {
+    pub fn announce(
+        &self,
+        text: &str,
+        politeness: nativeui_platform::Politeness,
+    ) -> PlatformResult<()> {
         self.ctx.announce(None, text, politeness)
     }
 
@@ -92,9 +109,22 @@ impl Application {
     }
 
     /// Choisir un fichier à ouvrir (`None` : annulé).
-    pub fn pick_file(&self, window: &impl Widget, title: &str, filters: &[FileFilter], done: impl FnOnce(Option<PathBuf>) + 'static) -> PlatformResult<()> {
-        let d = FileDialog { mode: FileDialogMode::OpenFile, title: title.into(), filters: filters.to_vec(), ..Default::default() };
-        crate::system::show_file_dialog(Some(window as &dyn Widget), d, move |p| done(p.into_iter().next()))
+    pub fn pick_file(
+        &self,
+        window: &impl Widget,
+        title: &str,
+        filters: &[FileFilter],
+        done: impl FnOnce(Option<PathBuf>) + 'static,
+    ) -> PlatformResult<()> {
+        let d = FileDialog {
+            mode: FileDialogMode::OpenFile,
+            title: title.into(),
+            filters: filters.to_vec(),
+            ..Default::default()
+        };
+        crate::system::show_file_dialog(Some(window as &dyn Widget), d, move |p| {
+            done(p.into_iter().next())
+        })
     }
 
     /// Choisir où enregistrer un fichier (`None` : annulé).
@@ -113,7 +143,9 @@ impl Application {
             filters: filters.to_vec(),
             ..Default::default()
         };
-        crate::system::show_file_dialog(Some(window as &dyn Widget), d, move |p| done(p.into_iter().next()))
+        crate::system::show_file_dialog(Some(window as &dyn Widget), d, move |p| {
+            done(p.into_iter().next())
+        })
     }
 
     /// Identifiant donné à [`Application::new`].
@@ -133,7 +165,10 @@ impl Application {
     /// puis l'application se ferme — utile en CI et pour la documentation.
     pub fn exec(&self) -> i32 {
         if let Ok(path) = std::env::var("NATIVEUI_AUTO_SCREENSHOT") {
-            let delay = std::env::var("NATIVEUI_AUTO_SCREENSHOT_DELAY").ok().and_then(|v| v.parse().ok()).unwrap_or(3000);
+            let delay = std::env::var("NATIVEUI_AUTO_SCREENSHOT_DELAY")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(3000);
             let ctx = self.ctx.clone();
             let mut once = Some(path);
             self.ctx.start_timer(
@@ -219,7 +254,14 @@ fn default_backend() -> Rc<dyn Backend> {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos", windows, target_os = "android", target_os = "ios", feature = "android-hote")))]
+#[cfg(not(any(
+    target_os = "linux",
+    target_os = "macos",
+    windows,
+    target_os = "android",
+    target_os = "ios",
+    feature = "android-hote"
+)))]
 fn default_backend() -> Rc<dyn Backend> {
     panic!(
         "NativeUI : le backend natif de cette plateforme n'est pas encore disponible \

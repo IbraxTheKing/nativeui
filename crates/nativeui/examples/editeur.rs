@@ -6,7 +6,9 @@
 //! cargo run -p nativeui --example editeur -- src/lib.rs
 //! ```
 
-use nativeui::editor::{Annotation, Diagnostic, Position, Range, SearchQuery, Selection, Severity, SimpleHighlighter};
+use nativeui::editor::{
+    Annotation, Diagnostic, Position, Range, SearchQuery, Selection, Severity, SimpleHighlighter,
+};
 use nativeui::prelude::*;
 
 const SAMPLE: &str = r#"//! Un compteur partagé.
@@ -39,10 +41,17 @@ fn find_bar(editor: &CodeEditorView) -> HBoxLayout {
     count.set_tone(Tone::Dim);
     let by = LineEdit::new();
     by.set_placeholder_text("Remplacer par");
-    let (previous, next) = (PushButton::with_icon(StandardIcon::ChevronUp, ""), PushButton::with_icon(StandardIcon::ChevronDown, ""));
+    let (previous, next) = (
+        PushButton::with_icon(StandardIcon::ChevronUp, ""),
+        PushButton::with_icon(StandardIcon::ChevronDown, ""),
+    );
     previous.set_accessible_name("Occurrence précédente");
     next.set_accessible_name("Occurrence suivante");
-    let (one, all, close) = (PushButton::new("Remplacer"), PushButton::new("Tout"), PushButton::new("Fermer"));
+    let (one, all, close) = (
+        PushButton::new("Remplacer"),
+        PushButton::new("Tout"),
+        PushButton::new("Fermer"),
+    );
     bar.add_widget(&field);
     bar.add_widget(&words);
     bar.add_widget(&count);
@@ -66,9 +75,17 @@ fn find_bar(editor: &CodeEditorView) -> HBoxLayout {
         }
     };
     let search = {
-        let (e, f, w, c) = (editor.clone(), field.clone(), words.clone(), show_count.clone());
+        let (e, f, w, c) = (
+            editor.clone(),
+            field.clone(),
+            words.clone(),
+            show_count.clone(),
+        );
         move || {
-            let query = SearchQuery { whole_word: w.is_checked(), ..SearchQuery::new(f.text()) };
+            let query = SearchQuery {
+                whole_word: w.is_checked(),
+                ..SearchQuery::new(f.text())
+            };
             e.update(|e| {
                 e.set_search(Some(query));
                 e.find_from_caret();
@@ -87,10 +104,18 @@ fn find_bar(editor: &CodeEditorView) -> HBoxLayout {
             c();
         });
     };
-    on(&previous, |e, _| { e.find_previous(); });
-    on(&next, |e, _| { e.find_next(); });
-    on(&one, |e, by| { e.replace_match(by); });
-    on(&all, |e, by| { e.replace_matches(by); });
+    on(&previous, |e, _| {
+        e.find_previous();
+    });
+    on(&next, |e, _| {
+        e.find_next();
+    });
+    on(&one, |e, by| {
+        e.replace_match(by);
+    });
+    on(&all, |e, by| {
+        e.replace_matches(by);
+    });
     let (e, c) = (editor.clone(), show_count.clone());
     field.return_pressed().connect(move |_| {
         e.update(|e| e.find_next());
@@ -134,20 +159,37 @@ fn main() {
             editor.set_text(&SAMPLE.repeat(18_750));
             editor.go_to(299_990, 0);
         }
-        Some(path) => editor.set_text(&std::fs::read_to_string(path).unwrap_or_else(|e| format!("// {path} : {e}\n"))),
+        Some(path) => editor.set_text(
+            &std::fs::read_to_string(path).unwrap_or_else(|e| format!("// {path} : {e}\n")),
+        ),
         None => {
             editor.set_text(SAMPLE);
             let span = |l, a, b| Range::new(Position::new(l, a), Position::new(l, b));
             editor.set_diagnostics(vec![
-                Diagnostic { range: span(10, 8, 14), severity: Severity::Warning, message: "variable inutilisée".into() },
-                Diagnostic { range: span(14, 4, 14), severity: Severity::Error, message: "exemple d'erreur".into() },
+                Diagnostic {
+                    range: span(10, 8, 14),
+                    severity: Severity::Warning,
+                    message: "variable inutilisée".into(),
+                },
+                Diagnostic {
+                    range: span(14, 4, 14),
+                    severity: Severity::Error,
+                    message: "exemple d'erreur".into(),
+                },
             ]);
-            editor.set_annotations(vec![Annotation { line: 9, text: ": usize".into() }]);
+            editor.set_annotations(vec![Annotation {
+                line: 9,
+                text: ": usize".into(),
+            }]);
             editor.update(|e| {
-                e.set_selections([9, 11, 14].map(|l| {
-                    let at = e.buffer().line(l).find("before").unwrap_or(0);
-                    Selection::new(Position::new(l, at), Position::new(l, at + 6))
-                }).to_vec())
+                e.set_selections(
+                    [9, 11, 14]
+                        .map(|l| {
+                            let at = e.buffer().line(l).find("before").unwrap_or(0);
+                            Selection::new(Position::new(l, at), Position::new(l, at + 6))
+                        })
+                        .to_vec(),
+                )
             });
         }
     }
@@ -160,7 +202,12 @@ fn main() {
             let text = e.with(|e| {
                 let p = e.selection().head;
                 let modified = if e.is_modified() { " · modifié" } else { "" };
-                format!("Ligne {} sur {} · {} curseur(s){modified}", p.line + 1, e.buffer().line_count(), e.selections().len())
+                format!(
+                    "Ligne {} sur {} · {} curseur(s){modified}",
+                    p.line + 1,
+                    e.buffer().line_count(),
+                    e.selections().len()
+                )
             });
             s.set_text(text);
         }

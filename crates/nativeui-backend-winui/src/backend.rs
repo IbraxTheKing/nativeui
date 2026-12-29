@@ -10,10 +10,13 @@ use std::sync::{Arc, Mutex};
 use windows_core::{EventRevoker, Interface};
 
 use nativeui_platform::{
-    Backend, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, Mutation, NativeMaterial,
-    Orientation, OsVersion, Platform, SidebarCollapse, TimerToken, UiEvent, WidgetId, WidgetKind,
+    Backend, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink,
+    FileDialog, Mutation, NativeMaterial, Orientation, OsVersion, Platform, SidebarCollapse,
+    TimerToken, UiEvent, WidgetId, WidgetKind,
 };
-use nativeui_platform::{Capability as C, PlatformError, PlatformResult, Prop, Support, Validation};
+use nativeui_platform::{
+    Capability as C, PlatformError, PlatformResult, Prop, Support, Validation,
+};
 
 use crate::bindings::*;
 use crate::widgets::{self, Entry};
@@ -69,7 +72,9 @@ pub(crate) fn with_entry<R>(id: WidgetId, f: impl FnOnce(&mut Entry) -> R) -> Op
 
 /// Thème demandé par l'application.
 pub(crate) fn scheme() -> ColorScheme {
-    current().map(|b| b.scheme.get()).unwrap_or(ColorScheme::System)
+    current()
+        .map(|b| b.scheme.get())
+        .unwrap_or(ColorScheme::System)
 }
 
 /// Menu contextuel du widget `id` au point `(x, y)` (négatif : sous lui).
@@ -84,7 +89,10 @@ pub(crate) fn canvas_context(id: WidgetId, x: f32, y: f32) {
 
 /// Menu déroulant d'un bouton (ouvert sous lui).
 pub(crate) fn open_button_menu(id: WidgetId) {
-    let found = with_entry(id, |e| e.button_menu.clone().map(|m| (m, e.element.clone()))).flatten();
+    let found = with_entry(id, |e| {
+        e.button_menu.clone().map(|m| (m, e.element.clone()))
+    })
+    .flatten();
     if let Some((menu, el)) = found {
         if let Err(err) = crate::system::popup_menu(&el, id, &menu, -1.0, -1.0) {
             eprintln!("NativeUI (WinUI) : menu du bouton : {err}");
@@ -94,9 +102,16 @@ pub(crate) fn open_button_menu(id: WidgetId) {
 
 /// Titre de la première fenêtre (nom de l'app pour les notifications).
 pub(crate) fn app_title() -> String {
-    let Some(b) = current() else { return String::new() };
-    let Ok(entries) = b.entries.try_borrow() else { return String::new() };
-    entries.values().find_map(|e| e.window.as_ref().map(|w| w.app_title())).unwrap_or_default()
+    let Some(b) = current() else {
+        return String::new();
+    };
+    let Ok(entries) = b.entries.try_borrow() else {
+        return String::new();
+    };
+    entries
+        .values()
+        .find_map(|e| e.window.as_ref().map(|w| w.app_title()))
+        .unwrap_or_default()
 }
 
 pub(crate) fn store_application(app: Application) {
@@ -266,7 +281,9 @@ impl WinUiBackend {
                 let found = {
                     let entries = self.entries.borrow();
                     let label = match &prop {
-                        Prop::AccessibleLabelledBy(Some(l)) => entries.get(l).map(|l| l.element.clone()),
+                        Prop::AccessibleLabelledBy(Some(l)) => {
+                            entries.get(l).map(|l| l.element.clone())
+                        }
                         _ => None,
                     };
                     entries.get(&id).map(|e| (e.kind, e.element.clone(), label))
@@ -328,11 +345,19 @@ impl WinUiBackend {
             }
             Mutation::Present { window } if self.is_popup(window) => {
                 let entries = self.entries.borrow();
-                let Some(e) = entries.get(&window) else { return Ok(()) };
+                let Some(e) = entries.get(&window) else {
+                    return Ok(());
+                };
                 let owner = crate::extra::owner(e);
-                let anchor = owner.and_then(|o| entries.get(&o)).map(|o| o.element.clone());
+                let anchor = owner
+                    .and_then(|o| entries.get(&o))
+                    .map(|o| o.element.clone());
                 let root = owner.and_then(|o| self.xaml_root(&entries, o)).or_else(|| {
-                    entries.values().find_map(|x| x.window.as_ref().and_then(|w| xaml::ui(w.root()).ok()?.XamlRoot().ok()))
+                    entries.values().find_map(|x| {
+                        x.window
+                            .as_ref()
+                            .and_then(|w| xaml::ui(w.root()).ok()?.XamlRoot().ok())
+                    })
                 });
                 crate::extra::present(e, root, anchor)?;
             }
@@ -536,8 +561,15 @@ pub(crate) fn install_compact_density() {
         return;
     }
     let r = (|| -> windows_core::Result<()> {
-        let app = APPLICATION.with(|a| a.borrow().clone()).map(Ok).unwrap_or_else(Application::Current)?;
-        let merged = app.cast::<IApplication>()?.Resources()?.cast::<IResourceDictionary>()?.MergedDictionaries()?;
+        let app = APPLICATION
+            .with(|a| a.borrow().clone())
+            .map(Ok)
+            .unwrap_or_else(Application::Current)?;
+        let merged = app
+            .cast::<IApplication>()?
+            .Resources()?
+            .cast::<IResourceDictionary>()?
+            .MergedDictionaries()?;
         let merged: windows_collections::IVector<ResourceDictionary> = merged.cast()?;
         let xaml = r#"<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="ms-appx:///Microsoft.UI.Xaml/DensityStyles/Compact.xaml"/></ResourceDictionary.MergedDictionaries><x:Double xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Key="ControlContentThemeFontSize">13</x:Double></ResourceDictionary>"#;
         let d = XamlReader::Load(&xaml.to_string())?;
@@ -665,18 +697,37 @@ impl Backend for WinUiBackend {
         Ok(())
     }
 
-    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
+    fn request_clipboard_text(
+        &self,
+        callback: Box<dyn FnOnce(Option<String>)>,
+    ) -> PlatformResult<()> {
         callback(crate::canvas::clipboard_get(self.any_hwnd()));
         Ok(())
     }
 
-    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
-        let root = self.parent_window(parent).and_then(|w| xaml::ui(w.root()).ok()?.XamlRoot().ok());
-        crate::system::show_dialog(root, dialog, done).map_err(|e| format!("dialogue impossible : {e}").into())
+    fn show_dialog(
+        &self,
+        parent: Option<WidgetId>,
+        dialog: Dialog,
+        done: Box<dyn FnOnce(DialogResponse)>,
+    ) -> PlatformResult<()> {
+        let root = self
+            .parent_window(parent)
+            .and_then(|w| xaml::ui(w.root()).ok()?.XamlRoot().ok());
+        crate::system::show_dialog(root, dialog, done)
+            .map_err(|e| format!("dialogue impossible : {e}").into())
     }
 
-    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
-        let owner = self.parent_window(parent).and_then(|w| w.hwnd().ok()).unwrap_or_else(|| self.any_hwnd());
+    fn show_file_dialog(
+        &self,
+        parent: Option<WidgetId>,
+        dialog: FileDialog,
+        done: Box<dyn FnOnce(Vec<PathBuf>)>,
+    ) -> PlatformResult<()> {
+        let owner = self
+            .parent_window(parent)
+            .and_then(|w| w.hwnd().ok())
+            .unwrap_or_else(|| self.any_hwnd());
         // Boîte modale : la boucle de messages tourne pendant `Show`.
         let paths = crate::system::pick(owner, &dialog);
         FILE_DONE.with(|d| *d.borrow_mut() = Some(done));
@@ -694,21 +745,32 @@ impl Backend for WinUiBackend {
             // Un parent replié garde à ses enfants leur dernière taille.
             let mut at = Some(id);
             while let Some(e) = at.and_then(|id| entries.get(&id)) {
-                if e.window.is_none() && e.element.cast::<IUIElement>()?.Visibility()? != Visibility::Visible {
+                if e.window.is_none()
+                    && e.element.cast::<IUIElement>()?.Visibility()? != Visibility::Visible
+                {
                     return Ok(None);
                 }
                 at = e.parent;
             }
-            let Some(e) = entries.get(&id) else { return Ok(None) };
+            let Some(e) = entries.get(&id) else {
+                return Ok(None);
+            };
             let el = e.element.cast::<IFrameworkElement>()?;
             let (width, height) = (el.ActualWidth()?, el.ActualHeight()?);
             if !el.IsLoaded()? || width <= 0.0 || height <= 0.0 {
                 return Ok(None);
             }
             // `None` : par rapport à la racine de la fenêtre.
-            let to_root = e.element.cast::<IUIElement>()?.TransformToVisual(None::<&UIElement>)?;
-            let p = to_root.cast::<IGeneralTransform>()?.TransformPoint(Point { x: 0.0, y: 0.0 })?;
-            Ok(Some(nativeui_platform::Rect::new(p.x as f64, p.y as f64, width, height)))
+            let to_root = e
+                .element
+                .cast::<IUIElement>()?
+                .TransformToVisual(None::<&UIElement>)?;
+            let p = to_root
+                .cast::<IGeneralTransform>()?
+                .TransformPoint(Point { x: 0.0, y: 0.0 })?;
+            Ok(Some(nativeui_platform::Rect::new(
+                p.x as f64, p.y as f64, width, height,
+            )))
         };
         measure().map_err(|e| format!("position illisible : {e}").into())
     }
@@ -729,22 +791,36 @@ impl Backend for WinUiBackend {
         Ok(crate::services::open_uri(uri)?)
     }
 
-    fn announce(&self, source: Option<WidgetId>, text: &str, politeness: nativeui_platform::Politeness) -> PlatformResult<()> {
+    fn announce(
+        &self,
+        source: Option<WidgetId>,
+        text: &str,
+        politeness: nativeui_platform::Politeness,
+    ) -> PlatformResult<()> {
         let el = {
             let entries = self.entries.borrow();
             source
                 .and_then(|id| entries.get(&id).map(|e| e.element.clone()))
-                .or_else(|| entries.values().find(|e| e.kind == WidgetKind::Window).map(|e| e.element.clone()))
+                .or_else(|| {
+                    entries
+                        .values()
+                        .find(|e| e.kind == WidgetKind::Window)
+                        .map(|e| e.element.clone())
+                })
         };
         let Some(el) = el else {
-            return Err(PlatformError::Failed("aucune fenêtre pour porter l'annonce".into()));
+            return Err(PlatformError::Failed(
+                "aucune fenêtre pour porter l'annonce".into(),
+            ));
         };
-        crate::accessibility::announce(&el, text, politeness).map_err(|e| PlatformError::Failed(format!("annonce : {e}")))
+        crate::accessibility::announce(&el, text, politeness)
+            .map_err(|e| PlatformError::Failed(format!("annonce : {e}")))
     }
 
     fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {
         let name = app_title();
-        crate::services::notify(&name, title, body).map_err(|e| format!("notification : {e}").into())
+        crate::services::notify(&name, title, body)
+            .map_err(|e| format!("notification : {e}").into())
     }
 
     fn locale(&self) -> String {
@@ -767,7 +843,10 @@ impl Backend for WinUiBackend {
 /// Copie la zone client d'une fenêtre (`PrintWindow`, rendu composé inclus).
 impl WinUiBackend {
     fn is_popup(&self, id: WidgetId) -> bool {
-        matches!(self.entries.borrow().get(&id).map(|e| e.kind), Some(WidgetKind::Dialog | WidgetKind::Popover))
+        matches!(
+            self.entries.borrow().get(&id).map(|e| e.kind),
+            Some(WidgetKind::Dialog | WidgetKind::Popover)
+        )
     }
 
     /// `XamlRoot` de la fenêtre qui contient `id`.

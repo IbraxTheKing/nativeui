@@ -18,7 +18,10 @@ fn main() {
     }
     // La DLL d'amorçage du Windows App Runtime doit être à côté de
     // l'exécutable du test.
-    if let (Some(dll), Ok(exe)) = (option_env!("NATIVEUI_WINUI_BOOTSTRAP_DLL"), std::env::current_exe()) {
+    if let (Some(dll), Ok(exe)) = (
+        option_env!("NATIVEUI_WINUI_BOOTSTRAP_DLL"),
+        std::env::current_exe(),
+    ) {
         if let Some(dir) = exe.parent() {
             let _ = std::fs::copy(dll, dir.join("Microsoft.WindowsAppRuntime.Bootstrap.dll"));
         }
@@ -28,7 +31,10 @@ fn main() {
     println!("{}", report.to_markdown());
     report.write_if_requested();
     if !report.failures().is_empty() {
-        eprintln!("conformité WinUI : {} cas en échec", report.failures().len());
+        eprintln!(
+            "conformité WinUI : {} cas en échec",
+            report.failures().len()
+        );
         std::process::exit(1);
     }
 }

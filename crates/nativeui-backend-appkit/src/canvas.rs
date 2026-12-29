@@ -18,19 +18,24 @@ use std::sync::Arc;
 
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
-use objc2::{define_class, msg_send, AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly};
+use objc2::{
+    define_class, msg_send, AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly,
+};
 use objc2_app_kit::{
-    NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSBezierPath, NSColor, NSColorSpace, NSCursor, NSEvent,
-    NSEventModifierFlags, NSFont, NSFontAttributeName, NSForegroundColorAttributeName, NSFontWeightRegular,
-    NSAppearanceCustomization, NSAttributedStringNSStringDrawing, NSTextInputClient, NSView,
+    NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+    NSAttributedStringNSStringDrawing, NSBezierPath, NSColor, NSColorSpace, NSCursor, NSEvent,
+    NSEventModifierFlags, NSFont, NSFontAttributeName, NSFontWeightRegular,
+    NSForegroundColorAttributeName, NSTextInputClient, NSView,
 };
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSDictionary, NSNotFound, NSPoint, NSRange, NSRangePointer, NSRect, NSSize, NSString, NSUInteger,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSDictionary, NSNotFound, NSPoint, NSRange,
+    NSRangePointer, NSRect, NSSize, NSString, NSUInteger,
 };
 
 use nativeui_platform::{
-    CanvasAppearance, CanvasFont, CanvasMetrics, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent, Modifiers,
-    MouseButton, PointerEvent, PointerPhase, Preedit, Shortcut, UiEvent, WidgetId,
+    CanvasAppearance, CanvasFont, CanvasMetrics, Color, CursorShape, DrawOp, FontFamily, Key,
+    KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase, Preedit, Shortcut, UiEvent,
+    WidgetId,
 };
 
 use crate::util::{color, ns};
@@ -236,7 +241,10 @@ define_class!(
 
 /// Texte reçu de la méthode de saisie : `NSString` ou `NSAttributedString`.
 fn plain(string: &AnyObject) -> String {
-    match (string.downcast_ref::<NSAttributedString>(), string.downcast_ref::<NSString>()) {
+    match (
+        string.downcast_ref::<NSAttributedString>(),
+        string.downcast_ref::<NSString>(),
+    ) {
         (Some(a), _) => a.string().to_string(),
         (_, Some(s)) => s.to_string(),
         _ => String::new(),
@@ -294,7 +302,9 @@ impl NuiCanvas {
     }
 
     fn send_appearance(&self) {
-        let names = NSArray::from_slice(&[unsafe { NSAppearanceNameAqua }, unsafe { NSAppearanceNameDarkAqua }]);
+        let names = NSArray::from_slice(&[unsafe { NSAppearanceNameAqua }, unsafe {
+            NSAppearanceNameDarkAqua
+        }]);
         let dark = self
             .effectiveAppearance()
             .bestMatchFromAppearancesWithNames(&names)
@@ -303,26 +313,45 @@ impl NuiCanvas {
             .colorUsingColorSpace(&NSColorSpace::sRGBColorSpace())
             .map(|c| {
                 let to = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-                Color::rgb(to(c.redComponent()), to(c.greenComponent()), to(c.blueComponent()))
+                Color::rgb(
+                    to(c.redComponent()),
+                    to(c.greenComponent()),
+                    to(c.blueComponent()),
+                )
             })
             .unwrap_or(CanvasAppearance::default().accent);
-        (self.ivars().emit)(UiEvent::CanvasAppearance(self.ivars().id, CanvasAppearance { dark, accent }));
+        (self.ivars().emit)(UiEvent::CanvasAppearance(
+            self.ivars().id,
+            CanvasAppearance { dark, accent },
+        ));
     }
 
     pub fn set_font(&self, font: &CanvasFont) {
         let size = font.size as f64;
         let f = match &font.family {
-            FontFamily::Monospace => Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular })),
+            FontFamily::Monospace => {
+                Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe {
+                    NSFontWeightRegular
+                }))
+            }
             FontFamily::Ui => Some(NSFont::systemFontOfSize(size)),
             FontFamily::Named(n) => NSFont::fontWithName_size(&ns(n), size),
-            _ => Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular })),
+            _ => Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe {
+                NSFontWeightRegular
+            })),
         }
-        .unwrap_or_else(|| NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular }));
+        .unwrap_or_else(|| {
+            NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular })
+        });
         let bold = NSFont::monospacedSystemFontOfSize_weight(size, 0.4);
         let probe = attributed(&"M".repeat(64), &f, &NSColor::textColor());
         let width = probe.size().width / 64.0;
         let line = (f.ascender() - f.descender() + f.leading()).ceil();
-        let metrics = CanvasMetrics { char_width: width as f32, line_height: line as f32, ascent: f.ascender() as f32 };
+        let metrics = CanvasMetrics {
+            char_width: width as f32,
+            line_height: line as f32,
+            ascent: f.ascender() as f32,
+        };
         *self.ivars().font.borrow_mut() = Some(f);
         *self.ivars().bold.borrow_mut() = Some(bold);
         self.ivars().metrics.set(metrics);
@@ -347,7 +376,10 @@ impl NuiCanvas {
     }
 
     pub fn set_caret(&self, x: f32, y: f32, width: f32, height: f32) {
-        self.ivars().caret.set(NSRect::new(NSPoint::new(x as f64, y as f64), NSSize::new(width as f64, height as f64)));
+        self.ivars().caret.set(NSRect::new(
+            NSPoint::new(x as f64, y as f64),
+            NSSize::new(width as f64, height as f64),
+        ));
         if self.composing() {
             if let Some(c) = self.inputContext() {
                 c.invalidateCharacterCoordinates();
@@ -385,7 +417,10 @@ impl NuiCanvas {
     }
 
     fn send_text(&self, text: &str) {
-        let text: String = text.chars().filter(|c| !c.is_control() && !(0xF700..=0xF8FF).contains(&(*c as u32))).collect();
+        let text: String = text
+            .chars()
+            .filter(|c| !c.is_control() && !(0xF700..=0xF8FF).contains(&(*c as u32)))
+            .collect();
         if !text.is_empty() {
             (self.ivars().emit)(UiEvent::TextInput(self.ivars().id, text));
         }
@@ -401,27 +436,55 @@ impl NuiCanvas {
         let ops = self.ivars().ops.borrow().clone();
         let font = self.ivars().font.borrow().clone();
         let bold = self.ivars().bold.borrow().clone();
-        let fallback = NSFont::monospacedSystemFontOfSize_weight(14.0, unsafe { NSFontWeightRegular });
+        let fallback =
+            NSFont::monospacedSystemFontOfSize_weight(14.0, unsafe { NSFontWeightRegular });
         for op in ops.iter() {
             match op {
-                DrawOp::Rect { x, y, width, height, color: c } => {
+                DrawOp::Rect {
+                    x,
+                    y,
+                    width,
+                    height,
+                    color: c,
+                } => {
                     color(*c).setFill();
                     NSBezierPath::fillRect(NSRect::new(
                         NSPoint::new(*x as f64, *y as f64),
                         NSSize::new(*width as f64, *height as f64),
                     ));
                 }
-                DrawOp::Text { x, y, text, color: c, bold: b, .. } => {
+                DrawOp::Text {
+                    x,
+                    y,
+                    text,
+                    color: c,
+                    bold: b,
+                    ..
+                } => {
                     let f = if *b { bold.as_ref() } else { font.as_ref() }.unwrap_or(&fallback);
                     attributed(text, f, &color(*c)).drawAtPoint(NSPoint::new(*x as f64, *y as f64));
                 }
-                DrawOp::Path { path, fill, stroke } => vector::path(path, fill.as_ref(), stroke.as_ref()),
-                DrawOp::TextAt { x, y, text, size, weight, color: c, align, baseline, tabular } => {
-                    vector::text(*x, *y, text, *size, *weight, *c, *align, *baseline, *tabular)
+                DrawOp::Path { path, fill, stroke } => {
+                    vector::path(path, fill.as_ref(), stroke.as_ref())
                 }
+                DrawOp::TextAt {
+                    x,
+                    y,
+                    text,
+                    size,
+                    weight,
+                    color: c,
+                    align,
+                    baseline,
+                    tabular,
+                } => vector::text(
+                    *x, *y, text, *size, *weight, *c, *align, *baseline, *tabular,
+                ),
                 DrawOp::PushClip(r) => vector::push_clip(*r),
                 DrawOp::PopClip => vector::pop_clip(),
-                other => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
+                other => {
+                    nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other)
+                }
             }
         }
         vector::reset_clips();
@@ -430,11 +493,18 @@ impl NuiCanvas {
     fn on_key(&self, event: &NSEvent) {
         let iv = self.ivars();
         let m = modifiers(event.modifierFlags());
-        let chars = event.charactersIgnoringModifiers().map(|s| s.to_string()).unwrap_or_default();
+        let chars = event
+            .charactersIgnoringModifiers()
+            .map(|s| s.to_string())
+            .unwrap_or_default();
         let first = chars.chars().next();
         if self.composing() && !m.primary {
             // Flèches, Entrée, Échap… : la méthode de saisie d'abord.
-            iv.pending.set(first.and_then(special_key).map(|key| KeyEvent { key, modifiers: m }));
+            iv.pending.set(
+                first
+                    .and_then(special_key)
+                    .map(|key| KeyEvent { key, modifiers: m }),
+            );
             let handled = self.inputContext().is_some_and(|c| c.handleEvent(event));
             let left = iv.pending.take();
             if !handled {
@@ -470,7 +540,12 @@ impl NuiCanvas {
             return;
         }
         // Option sert à taper des caractères sous macOS.
-        self.send_text(&event.characters().map(|s| s.to_string()).unwrap_or_default());
+        self.send_text(
+            &event
+                .characters()
+                .map(|s| s.to_string())
+                .unwrap_or_default(),
+        );
     }
 
     fn captured(&self, key: Key, m: Modifiers) -> bool {
@@ -489,28 +564,60 @@ impl NuiCanvas {
             self.focus();
             iv.pressed.set(button);
         }
-        let button = if phase == PointerPhase::Move { iv.pressed.get() } else { button };
+        let button = if phase == PointerPhase::Move {
+            iv.pressed.get()
+        } else {
+            button
+        };
         if phase == PointerPhase::Up {
             iv.pressed.set(MouseButton::None);
         }
-        let clicks = if phase == PointerPhase::Down { event.clickCount().clamp(1, 3) as u8 } else { 0 };
+        let clicks = if phase == PointerPhase::Down {
+            event.clickCount().clamp(1, 3) as u8
+        } else {
+            0
+        };
         (iv.emit)(UiEvent::Pointer(
             iv.id,
-            PointerEvent { phase, x: p.x as f32, y: p.y as f32, button, clicks, modifiers: modifiers(event.modifierFlags()) },
+            PointerEvent {
+                phase,
+                x: p.x as f32,
+                y: p.y as f32,
+                button,
+                clicks,
+                modifiers: modifiers(event.modifierFlags()),
+            },
         ));
         // Clic droit, ou Contrôle-clic (convention macOS) : menu contextuel.
-        let control = event.modifierFlags().contains(objc2_app_kit::NSEventModifierFlags::Control);
-        if phase == PointerPhase::Down && (button == MouseButton::Secondary || (button == MouseButton::Primary && control)) {
-            (iv.emit)(UiEvent::ContextMenuRequested { id: iv.id, row: None, x: p.x as f32, y: p.y as f32 });
+        let control = event
+            .modifierFlags()
+            .contains(objc2_app_kit::NSEventModifierFlags::Control);
+        if phase == PointerPhase::Down
+            && (button == MouseButton::Secondary || (button == MouseButton::Primary && control))
+        {
+            (iv.emit)(UiEvent::ContextMenuRequested {
+                id: iv.id,
+                row: None,
+                x: p.x as f32,
+                y: p.y as f32,
+            });
         }
     }
 }
 
 fn attributed(text: &str, font: &NSFont, c: &NSColor) -> Retained<NSAttributedString> {
-    let keys = [unsafe { NSFontAttributeName }, unsafe { NSForegroundColorAttributeName }];
+    let keys = [unsafe { NSFontAttributeName }, unsafe {
+        NSForegroundColorAttributeName
+    }];
     let values: [&AnyObject; 2] = [font.as_ref(), c.as_ref()];
     let attrs = NSDictionary::from_slices(&keys, &values);
-    unsafe { NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &ns(text), Some(&attrs)) }
+    unsafe {
+        NSAttributedString::initWithString_attributes(
+            NSAttributedString::alloc(),
+            &ns(text),
+            Some(&attrs),
+        )
+    }
 }
 
 /// Presse-papiers général (texte).
@@ -522,7 +629,8 @@ pub(crate) fn clipboard_set(text: &str) {
 
 pub(crate) fn clipboard_get() -> Option<String> {
     let pb = objc2_app_kit::NSPasteboard::generalPasteboard();
-    pb.stringForType(unsafe { objc2_app_kit::NSPasteboardTypeString }).map(|s: Retained<NSString>| s.to_string())
+    pb.stringForType(unsafe { objc2_app_kit::NSPasteboardTypeString })
+        .map(|s: Retained<NSString>| s.to_string())
 }
 
 /// Tracés vectoriels (`NSBezierPath`, `NSGradient`) et texte positionné.
@@ -531,12 +639,16 @@ mod vector {
 
     use objc2::AllocAnyThread;
     use objc2_app_kit::{
-        NSAttributedStringNSStringDrawing, NSBezierPath, NSColor, NSFont, NSFontWeightBold, NSFontWeightRegular,
-        NSFontWeightSemibold, NSGradient, NSGraphicsContext, NSLineCapStyle, NSLineJoinStyle,
+        NSAttributedStringNSStringDrawing, NSBezierPath, NSColor, NSFont, NSFontWeightBold,
+        NSFontWeightRegular, NSFontWeightSemibold, NSGradient, NSGraphicsContext, NSLineCapStyle,
+        NSLineJoinStyle,
     };
     use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize};
 
-    use nativeui_platform::{Color, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, Rect, Stroke, TextAlign, TextBaseline};
+    use nativeui_platform::{
+        Color, FontWeight, LineCap, LineJoin, Paint, Path, PathSeg, Rect, Stroke, TextAlign,
+        TextBaseline,
+    };
 
     use crate::util::color;
 
@@ -565,7 +677,8 @@ mod vector {
         if stops.is_empty() {
             return;
         }
-        let colors: Vec<objc2::rc::Retained<NSColor>> = stops.iter().map(|(_, c)| color(*c)).collect();
+        let colors: Vec<objc2::rc::Retained<NSColor>> =
+            stops.iter().map(|(_, c)| color(*c)).collect();
         let refs: Vec<&NSColor> = colors.iter().map(|c| &**c).collect();
         let arr = NSArray::from_slice(&refs);
         let locs: Vec<f64> = stops.iter().map(|(o, _)| *o as f64).collect();
@@ -600,9 +713,13 @@ mod vector {
                 color(*c).setFill();
                 b.fill();
             }
-            Some(Paint::Linear { from, to, stops }) => gradient(&b, (from.x, from.y), (to.x, to.y), stops),
+            Some(Paint::Linear { from, to, stops }) => {
+                gradient(&b, (from.x, from.y), (to.x, to.y), stops)
+            }
             None => {}
-            Some(other) => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
+            Some(other) => {
+                nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other)
+            }
         }
         let Some(s) = stroke else { return };
         b.setLineWidth(s.width);
@@ -637,7 +754,17 @@ mod vector {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn text(x: f64, y: f64, text: &str, size: f64, weight: FontWeight, c: Color, align: TextAlign, baseline: TextBaseline, tabular: bool) {
+    pub(super) fn text(
+        x: f64,
+        y: f64,
+        text: &str,
+        size: f64,
+        weight: FontWeight,
+        c: Color,
+        align: TextAlign,
+        baseline: TextBaseline,
+        tabular: bool,
+    ) {
         let w = unsafe {
             match weight {
                 FontWeight::Regular => NSFontWeightRegular,
@@ -646,7 +773,11 @@ mod vector {
                 _ => NSFontWeightRegular,
             }
         };
-        let font = if tabular { NSFont::monospacedDigitSystemFontOfSize_weight(size, w) } else { NSFont::systemFontOfSize_weight(size, w) };
+        let font = if tabular {
+            NSFont::monospacedDigitSystemFontOfSize_weight(size, w)
+        } else {
+            NSFont::systemFontOfSize_weight(size, w)
+        };
         let s = super::attributed(text, &font, &color(c));
         let NSSize { width, height } = s.size();
         let left = match align {
@@ -664,7 +795,10 @@ mod vector {
 
     pub(super) fn push_clip(r: Rect) {
         NSGraphicsContext::saveGraphicsState_class();
-        NSBezierPath::clipRect(NSRect::new(NSPoint::new(r.x, r.y), NSSize::new(r.width.max(0.0), r.height.max(0.0))));
+        NSBezierPath::clipRect(NSRect::new(
+            NSPoint::new(r.x, r.y),
+            NSSize::new(r.width.max(0.0), r.height.max(0.0)),
+        ));
         DEPTH.with(|d| d.set(d.get() + 1));
     }
 

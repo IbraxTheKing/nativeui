@@ -135,7 +135,11 @@ struct Edit {
 impl Edit {
     fn new(range: Range, text: impl Into<String>) -> Self {
         let text = text.into();
-        Self { range, caret: text.len(), text }
+        Self {
+            range,
+            caret: text.len(),
+            text,
+        }
     }
 }
 
@@ -149,7 +153,10 @@ pub(crate) enum Granularity {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Drag {
     /// Sélection à partir de `origin`.
-    Select { granularity: Granularity, origin: Range },
+    Select {
+        granularity: Granularity,
+        origin: Range,
+    },
     /// Sélection en colonnes (Alt) : rangée et colonne de départ, à l'écran.
     Column { row: usize, column: usize },
     /// Ascenseur : écart entre le pointeur et le haut du curseur.
@@ -173,13 +180,23 @@ impl Row {
     /// présent là où est son curseur.
     pub fn clip(&self, range: Range) -> Option<(usize, usize)> {
         let part = &self.part;
-        let start = if range.start.line < self.line { 0 } else { range.start.column };
-        let end = if range.end.line > self.line { part.end } else { range.end.column };
+        let start = if range.start.line < self.line {
+            0
+        } else {
+            range.start.column
+        };
+        let end = if range.end.line > self.line {
+            part.end
+        } else {
+            range.end.column
+        };
         if range.start.line > self.line || range.end.line < self.line {
             return None;
         }
         let (a, b) = (start.max(part.start), end.min(part.end));
-        let here = a < b || (a == b && start == end && (a < part.end || part.last)) || (a == b && part.last && range.end.line > self.line);
+        let here = a < b
+            || (a == b && start == end && (a < part.end || part.last))
+            || (a == b && part.last && range.end.line > self.line);
         here.then_some((a, b))
     }
 }
@@ -241,7 +258,11 @@ impl EditorEngine {
             preedit: Preedit::default(),
             scroll: (0.0, 0.0),
             viewport: (0.0, 0.0),
-            metrics: CanvasMetrics { char_width: 8.0, line_height: 18.0, ascent: 14.0 },
+            metrics: CanvasMetrics {
+                char_width: 8.0,
+                line_height: 18.0,
+                ascent: 14.0,
+            },
             focused: false,
             drag: None,
         }
@@ -309,7 +330,10 @@ impl EditorEngine {
     /// intervalles sont donnés dans le texte actuel ; ceux qui se recouvrent
     /// sont rognés.
     pub fn replace_all(&mut self, edits: Vec<(Range, String)>) {
-        let edits = edits.into_iter().map(|(r, t)| Edit::new(self.buffer.clamp_range(r), t)).collect();
+        let edits = edits
+            .into_iter()
+            .map(|(r, t)| Edit::new(self.buffer.clamp_range(r), t))
+            .collect();
         self.edit_mapped(edits);
     }
 
@@ -360,7 +384,10 @@ impl EditorEngine {
     /// Diagnostics au point donné (infobulle).
     pub fn diagnostics_at(&self, x: f64, y: f64) -> Vec<&Diagnostic> {
         let p = self.position_at(x, y);
-        self.diagnostics.iter().filter(|d| d.range.contains(p) || (d.range.is_empty() && d.range.start == p)).collect()
+        self.diagnostics
+            .iter()
+            .filter(|d| d.range.contains(p) || (d.range.is_empty() && d.range.start == p))
+            .collect()
     }
 
     /// Une annotation par ligne au plus : la dernière donnée l'emporte.
@@ -383,8 +410,10 @@ impl EditorEngine {
     /// Remplace les sélections ; la dernière de la liste est la principale.
     /// Une liste vide laisse un curseur au début du texte.
     pub fn set_selections(&mut self, list: Vec<Selection>) {
-        let list: Vec<_> =
-            list.iter().map(|s| Selection::new(self.buffer.clamp(s.anchor), self.buffer.clamp(s.head))).collect();
+        let list: Vec<_> = list
+            .iter()
+            .map(|s| Selection::new(self.buffer.clamp(s.anchor), self.buffer.clamp(s.head)))
+            .collect();
         let last = list.len().saturating_sub(1);
         self.select(Selections::new(list, last));
     }
@@ -445,7 +474,11 @@ impl EditorEngine {
             SingleCaret => {
                 let p = self.selections.primary();
                 let one = self.selections.len() == 1;
-                self.select(Selections::single(if one { Selection::caret(p.head) } else { p }));
+                self.select(Selections::single(if one {
+                    Selection::caret(p.head)
+                } else {
+                    p
+                }));
             }
             Backspace => self.delete_with(|e, p| e.backspace_target(p)),
             Delete => self.delete_with(|e, p| e.step(p, Motion::Right)),
@@ -488,7 +521,12 @@ impl EditorEngine {
         if after_space && !text.starts_with(char::is_whitespace) {
             self.coalesce = false;
         }
-        let edits = self.selections.all().iter().map(|s| Edit::new(s.range(), text)).collect();
+        let edits = self
+            .selections
+            .all()
+            .iter()
+            .map(|s| Edit::new(s.range(), text))
+            .collect();
         self.edit_at_carets(EditKind::Typing, edits);
         self.reveal_caret();
     }
@@ -503,10 +541,19 @@ impl EditorEngine {
 
     /// Texte des sélections ; sans sélection, la ligne entière du curseur.
     pub fn copy(&self) -> CopiedText {
-        let mut parts: Vec<String> =
-            self.selections.all().iter().filter(|s| !s.is_empty()).map(|s| self.buffer.slice(s.range())).collect();
+        let mut parts: Vec<String> = self
+            .selections
+            .all()
+            .iter()
+            .filter(|s| !s.is_empty())
+            .map(|s| self.buffer.slice(s.range()))
+            .collect();
         if parts.is_empty() {
-            parts = self.touched_lines().into_iter().map(|l| format!("{}\n", self.buffer.line(l))).collect();
+            parts = self
+                .touched_lines()
+                .into_iter()
+                .map(|l| format!("{}\n", self.buffer.line(l)))
+                .collect();
         }
         CopiedText { parts }
     }
@@ -520,7 +567,12 @@ impl EditorEngine {
         if self.selections.all().iter().all(Selection::is_empty) {
             self.delete_lines();
         } else {
-            let edits = self.selections.all().iter().map(|s| Edit::new(s.range(), "")).collect();
+            let edits = self
+                .selections
+                .all()
+                .iter()
+                .map(|s| Edit::new(s.range(), ""))
+                .collect();
             self.edit_at_carets(EditKind::Other, edits);
         }
         self.reveal_caret();
@@ -534,7 +586,11 @@ impl EditorEngine {
             return;
         }
         let text = text.replace("\r\n", "\n");
-        let lines: Vec<&str> = text.strip_suffix('\n').unwrap_or(&text).split('\n').collect();
+        let lines: Vec<&str> = text
+            .strip_suffix('\n')
+            .unwrap_or(&text)
+            .split('\n')
+            .collect();
         let spread = self.selections.len() > 1 && lines.len() == self.selections.len();
         let edits = self
             .selections
@@ -560,7 +616,10 @@ impl EditorEngine {
         for e in edits {
             let start = e.range.start.max(old);
             let end = e.range.end.max(start);
-            let range = Range { start: crate::buffer::shift(start, old, new), end: crate::buffer::shift(end, old, new) };
+            let range = Range {
+                start: crate::buffer::shift(start, old, new),
+                end: crate::buffer::shift(end, old, new),
+            };
             let c = self.buffer.replace(range, &e.text);
             self.changed(&c);
             carets.push(advance(c.start, &e.text[..e.caret]));
@@ -586,7 +645,11 @@ impl EditorEngine {
             // Texte retiré à partir d'un début de ligne : c'est la dernière
             // ligne touchée qui survit ; sinon, la première.
             let whole = c.start.column == 0;
-            let gone = if whole { c.start.line..old } else { c.start.line + 1..old + 1 };
+            let gone = if whole {
+                c.start.line..old
+            } else {
+                c.start.line + 1..old + 1
+            };
             let moved = std::mem::take(&mut self.annotations);
             self.annotations = moved
                 .into_iter()
@@ -601,7 +664,10 @@ impl EditorEngine {
     fn edit_at_carets(&mut self, kind: EditKind, edits: Vec<Edit>) {
         let before = self.selections.clone();
         let (changes, carets) = self.apply(edits);
-        self.selections = Selections::new(carets.into_iter().map(Selection::caret).collect(), before.primary_index());
+        self.selections = Selections::new(
+            carets.into_iter().map(Selection::caret).collect(),
+            before.primary_index(),
+        );
         self.record(kind, changes, before);
     }
 
@@ -626,12 +692,20 @@ impl EditorEngine {
         let after = self.selections.clone();
         let saved = self.saved_id;
         match self.undo.last_mut() {
-            Some(t) if self.coalesce && kind != EditKind::Other && t.kind == kind && t.id != saved => {
+            Some(t)
+                if self.coalesce && kind != EditKind::Other && t.kind == kind && t.id != saved =>
+            {
                 t.changes.extend(changes);
                 t.after = after;
             }
             _ => {
-                self.undo.push(Transaction { id: self.next_id, kind, changes, before, after });
+                self.undo.push(Transaction {
+                    id: self.next_id,
+                    kind,
+                    changes,
+                    before,
+                    after,
+                });
                 self.next_id += 1;
             }
         }
@@ -661,7 +735,13 @@ impl EditorEngine {
     }
 
     fn replay(&mut self, c: &Change) {
-        let c = self.buffer.replace(Range { start: c.start, end: c.old_end() }, &c.inserted);
+        let c = self.buffer.replace(
+            Range {
+                start: c.start,
+                end: c.old_end(),
+            },
+            &c.inserted,
+        );
         self.changed(&c);
     }
 
@@ -682,7 +762,16 @@ impl EditorEngine {
             .selections
             .all()
             .iter()
-            .map(|s| Edit::new(if s.is_empty() { Range::new(target(self, s.head), s.head) } else { s.range() }, ""))
+            .map(|s| {
+                Edit::new(
+                    if s.is_empty() {
+                        Range::new(target(self, s.head), s.head)
+                    } else {
+                        s.range()
+                    },
+                    "",
+                )
+            })
             .collect();
         self.edit_at_carets(EditKind::Deleting, edits);
     }
@@ -728,8 +817,16 @@ impl EditorEngine {
                 };
                 let inner = format!("\n{indent}{unit}");
                 let caret = inner.len();
-                let text = if after.starts_with(closer) { format!("{inner}\n{indent}") } else { inner };
-                Edit { range: r, text, caret }
+                let text = if after.starts_with(closer) {
+                    format!("{inner}\n{indent}")
+                } else {
+                    inner
+                };
+                Edit {
+                    range: r,
+                    text,
+                    caret,
+                }
             })
             .collect();
         self.edit_at_carets(EditKind::Other, edits);
@@ -741,7 +838,11 @@ impl EditorEngine {
         let mut out: Vec<usize> = Vec::new();
         for s in self.selections.all() {
             let r = s.range();
-            let last = if r.end.line > r.start.line && r.end.column == 0 { r.end.line - 1 } else { r.end.line };
+            let last = if r.end.line > r.start.line && r.end.column == 0 {
+                r.end.line - 1
+            } else {
+                r.end.line
+            };
             let first = out.last().map_or(r.start.line, |l| r.start.line.max(l + 1));
             out.extend(first..=last);
         }
@@ -762,7 +863,12 @@ impl EditorEngine {
 
     fn indent(&mut self) {
         let unit = self.indent_unit();
-        if self.selections.all().iter().all(|s| s.anchor.line == s.head.line) {
+        if self
+            .selections
+            .all()
+            .iter()
+            .all(|s| s.anchor.line == s.head.line)
+        {
             let tab = self.options.tab_width.max(1);
             let edits = self
                 .selections
@@ -770,8 +876,16 @@ impl EditorEngine {
                 .iter()
                 .map(|s| {
                     let r = s.range();
-                    let at = layout::visual_column(self.buffer.line(r.start.line), r.start.column, tab);
-                    Edit::new(r, if self.options.insert_spaces { " ".repeat(tab - at % tab) } else { unit.clone() })
+                    let at =
+                        layout::visual_column(self.buffer.line(r.start.line), r.start.column, tab);
+                    Edit::new(
+                        r,
+                        if self.options.insert_spaces {
+                            " ".repeat(tab - at % tab)
+                        } else {
+                            unit.clone()
+                        },
+                    )
                 })
                 .collect();
             self.edit_at_carets(EditKind::Other, edits);
@@ -793,7 +907,11 @@ impl EditorEngine {
             .into_iter()
             .filter_map(|l| {
                 let line = self.buffer.line(l);
-                let n = if line.starts_with('\t') { 1 } else { line.bytes().take(tab).take_while(|b| *b == b' ').count() };
+                let n = if line.starts_with('\t') {
+                    1
+                } else {
+                    line.bytes().take(tab).take_while(|b| *b == b' ').count()
+                };
                 (n > 0).then(|| Edit::new(Range::new(Position::new(l, 0), Position::new(l, n)), ""))
             })
             .collect();
@@ -801,12 +919,23 @@ impl EditorEngine {
     }
 
     fn toggle_comment(&mut self) {
-        let Some(mark) = self.options.line_comment.clone() else { return };
+        let Some(mark) = self.options.line_comment.clone() else {
+            return;
+        };
         let blank = |s: &str| s.len() - s.trim_start().len();
-        let lines: Vec<usize> =
-            self.touched_lines().into_iter().filter(|&l| !self.buffer.line(l).trim().is_empty()).collect();
-        let commented = lines.iter().all(|&l| self.buffer.line(l).trim_start().starts_with(&mark));
-        let column = lines.iter().map(|&l| blank(self.buffer.line(l))).min().unwrap_or(0);
+        let lines: Vec<usize> = self
+            .touched_lines()
+            .into_iter()
+            .filter(|&l| !self.buffer.line(l).trim().is_empty())
+            .collect();
+        let commented = lines
+            .iter()
+            .all(|&l| self.buffer.line(l).trim_start().starts_with(&mark));
+        let column = lines
+            .iter()
+            .map(|&l| blank(self.buffer.line(l)))
+            .min()
+            .unwrap_or(0);
         let edits = lines
             .into_iter()
             .map(|l| {
@@ -819,7 +948,10 @@ impl EditorEngine {
                 if line[end..].starts_with(' ') {
                     end += 1;
                 }
-                Edit::new(Range::new(Position::new(l, start), Position::new(l, end)), "")
+                Edit::new(
+                    Range::new(Position::new(l, start), Position::new(l, end)),
+                    "",
+                )
             })
             .collect();
         self.edit_mapped(edits);
@@ -831,7 +963,14 @@ impl EditorEngine {
             .into_iter()
             .map(|(a, b)| {
                 let start = Position::new(a, 0);
-                Edit::new(Range::empty(start), format!("{}\n", self.buffer.slice(Range::new(start, self.buffer.line_end(b)))))
+                Edit::new(
+                    Range::empty(start),
+                    format!(
+                        "{}\n",
+                        self.buffer
+                            .slice(Range::new(start, self.buffer.line_end(b)))
+                    ),
+                )
             })
             .collect();
         self.edit_mapped(edits);
@@ -858,14 +997,20 @@ impl EditorEngine {
 
     fn move_lines(&mut self, up: bool) {
         let last = self.buffer.line_count() - 1;
-        let blocks: Vec<_> = self.touched_blocks().into_iter().filter(|&(a, b)| if up { a > 0 } else { b < last }).collect();
+        let blocks: Vec<_> = self
+            .touched_blocks()
+            .into_iter()
+            .filter(|&(a, b)| if up { a > 0 } else { b < last })
+            .collect();
         if blocks.is_empty() {
             return;
         }
         let edits = blocks
             .iter()
             .map(|&(a, b)| {
-                let block = self.buffer.slice(Range::new(Position::new(a, 0), self.buffer.line_end(b)));
+                let block = self
+                    .buffer
+                    .slice(Range::new(Position::new(a, 0), self.buffer.line_end(b)));
                 if up {
                     let r = Range::new(Position::new(a - 1, 0), self.buffer.line_end(b));
                     Edit::new(r, format!("{block}\n{}", self.buffer.line(a - 1)))
@@ -882,7 +1027,12 @@ impl EditorEngine {
             if !blocks.iter().any(|&(a, b)| (a..=b).contains(&first)) {
                 return *s;
             }
-            let go = |p: Position| self.buffer.clamp(Position::new(if up { p.line - 1 } else { p.line + 1 }, p.column));
+            let go = |p: Position| {
+                self.buffer.clamp(Position::new(
+                    if up { p.line - 1 } else { p.line + 1 },
+                    p.column,
+                ))
+            };
             Selection::new(go(s.anchor), go(s.head))
         });
         self.selections = shifted;
@@ -896,10 +1046,18 @@ impl EditorEngine {
         let line = self.buffer.line(p.line);
         let left = matches!(motion, Motion::Left | Motion::WordLeft);
         if left && p.column == 0 {
-            return if p.line == 0 { p } else { self.buffer.line_end(p.line - 1) };
+            return if p.line == 0 {
+                p
+            } else {
+                self.buffer.line_end(p.line - 1)
+            };
         }
         if !left && p.column >= line.len() {
-            return if p.line + 1 >= self.buffer.line_count() { p } else { Position::new(p.line + 1, 0) };
+            return if p.line + 1 >= self.buffer.line_count() {
+                p
+            } else {
+                Position::new(p.line + 1, 0)
+            };
         }
         let column = match motion {
             Motion::Left => layout::previous(line, p.column),
@@ -916,7 +1074,9 @@ impl EditorEngine {
         let head = match motion {
             Motion::Left if !extend && !s.is_empty() => s.range().start,
             Motion::Right if !extend && !s.is_empty() => s.range().end,
-            Motion::Left | Motion::Right | Motion::WordLeft | Motion::WordRight => self.skip_fold(self.step(s.head, motion), s.head),
+            Motion::Left | Motion::Right | Motion::WordLeft | Motion::WordRight => {
+                self.skip_fold(self.step(s.head, motion), s.head)
+            }
             Motion::LineStart => {
                 let start = self.row_of(s.head).1.part.start;
                 let line = self.buffer.line(s.head.line);
@@ -935,13 +1095,23 @@ impl EditorEngine {
                 // D'abord la fin de la rangée, puis celle de la ligne.
                 let row = self.row_of(s.head).1;
                 let end = self.row_end(&row);
-                if s.head.column < end { Position::new(row.line, end) } else { self.buffer.line_end(row.line) }
+                if s.head.column < end {
+                    Position::new(row.line, end)
+                } else {
+                    self.buffer.line_end(row.line)
+                }
             }
             Motion::DocumentStart => Position::default(),
             Motion::DocumentEnd => self.buffer.end(),
             Motion::Up | Motion::Down | Motion::PageUp | Motion::PageDown => {
-                let page = ((self.viewport.1 / self.line_height()) as usize).saturating_sub(1).max(1);
-                let n = if matches!(motion, Motion::Up | Motion::Down) { 1 } else { page };
+                let page = ((self.viewport.1 / self.line_height()) as usize)
+                    .saturating_sub(1)
+                    .max(1);
+                let n = if matches!(motion, Motion::Up | Motion::Down) {
+                    1
+                } else {
+                    page
+                };
                 let up = matches!(motion, Motion::Up | Motion::PageUp);
                 let ((index, row), last) = (self.row_of(s.head), self.row_count() - 1);
                 if up && index == 0 {
@@ -949,19 +1119,33 @@ impl EditorEngine {
                 } else if !up && index == last {
                     self.buffer.line_end(row.line)
                 } else {
-                    let to = self.row(if up { index.saturating_sub(n) } else { (index + n).min(last) });
-                    let column = s.goal.unwrap_or_else(|| self.column_in(&row, s.head.column));
+                    let to = self.row(if up {
+                        index.saturating_sub(n)
+                    } else {
+                        (index + n).min(last)
+                    });
+                    let column = s
+                        .goal
+                        .unwrap_or_else(|| self.column_in(&row, s.head.column));
                     goal = Some(column);
                     self.position_in(&to, column as f32)
                 }
             }
         };
-        Selection { anchor: if extend { s.anchor } else { head }, head, goal }
+        Selection {
+            anchor: if extend { s.anchor } else { head },
+            head,
+            goal,
+        }
     }
 
     fn add_caret(&mut self, motion: Motion) {
         let all = self.selections.all();
-        let from = if motion == Motion::Up { all[0] } else { all[all.len() - 1] };
+        let from = if motion == Motion::Up {
+            all[0]
+        } else {
+            all[all.len() - 1]
+        };
         let new = self.moved(&from, motion, false);
         if self.row_of(new.head).0 != self.row_of(from.head).0 {
             let s = self.selections.with(new);
@@ -988,14 +1172,24 @@ impl EditorEngine {
             return;
         }
         let count = self.buffer.line_count();
-        let taken = |r: Range| self.selections.all().iter().any(|s| s.range().start < r.end && r.start < s.range().end);
+        let taken = |r: Range| {
+            self.selections
+                .all()
+                .iter()
+                .any(|s| s.range().start < r.end && r.start < s.range().end)
+        };
         // `count + 1` : la ligne de départ est relue depuis son début.
         for i in 0..=count {
             let line = (from.end.line + i) % count;
             let skip = if i == 0 { from.end.column } else { 0 };
-            let found = self.buffer.line(line)[skip..].match_indices(&needle).map(|(at, _)| {
-                Range::new(Position::new(line, skip + at), Position::new(line, skip + at + needle.len()))
-            });
+            let found = self.buffer.line(line)[skip..]
+                .match_indices(&needle)
+                .map(|(at, _)| {
+                    Range::new(
+                        Position::new(line, skip + at),
+                        Position::new(line, skip + at + needle.len()),
+                    )
+                });
             if let Some(r) = found.into_iter().find(|r| !taken(*r)) {
                 let s = self.selections.with(Selection::new(r.start, r.end));
                 return self.select(s);
@@ -1023,7 +1217,16 @@ impl EditorEngine {
 
     /// Rang de l'occurrence sélectionnée (« 3 sur 12 »).
     pub fn current_match(&self) -> Option<usize> {
-        self.search.matches.binary_search_by_key(&(self.selections.primary().range().start, self.selections.primary().range().end), |m| (m.start, m.end)).ok()
+        self.search
+            .matches
+            .binary_search_by_key(
+                &(
+                    self.selections.primary().range().start,
+                    self.selections.primary().range().end,
+                ),
+                |m| (m.start, m.end),
+            )
+            .ok()
     }
 
     /// Sélectionne l'occurrence du curseur ou la première après lui : pour
@@ -1043,7 +1246,9 @@ impl EditorEngine {
     pub fn find_previous(&mut self) -> bool {
         let at = self.selections.primary().range().start;
         let n = self.search.matches.len();
-        self.go_to_match((self.search.matches.partition_point(|m| m.end <= at) + n).saturating_sub(1))
+        self.go_to_match(
+            (self.search.matches.partition_point(|m| m.end <= at) + n).saturating_sub(1),
+        )
     }
 
     fn go_to_match(&mut self, index: usize) -> bool {
@@ -1079,7 +1284,12 @@ impl EditorEngine {
         if self.options.read_only {
             return 0;
         }
-        let edits: Vec<_> = self.search.matches.iter().map(|m| Edit::new(*m, text)).collect();
+        let edits: Vec<_> = self
+            .search
+            .matches
+            .iter()
+            .map(|m| Edit::new(*m, text))
+            .collect();
         let count = edits.len();
         self.edit_mapped(edits);
         self.reveal_caret();
@@ -1098,8 +1308,12 @@ impl EditorEngine {
     /// La ligne commence-t-elle un bloc ? C'est le cas si la ligne non vide
     /// qui la suit est plus en retrait.
     pub fn is_foldable(&self, line: usize) -> bool {
-        let Some(indent) = self.indent_of(line) else { return false };
-        (line + 1..self.buffer.line_count()).find_map(|l| self.indent_of(l)).is_some_and(|i| i > indent)
+        let Some(indent) = self.indent_of(line) else {
+            return false;
+        };
+        (line + 1..self.buffer.line_count())
+            .find_map(|l| self.indent_of(l))
+            .is_some_and(|i| i > indent)
     }
 
     /// Dernière ligne du bloc que commence `header`.
@@ -1122,8 +1336,12 @@ impl EditorEngine {
             return Some((line, last));
         }
         let indent = self.indent_of(line).unwrap_or(usize::MAX);
-        let header = (0..line).rev().find(|&l| self.indent_of(l).is_some_and(|i| i < indent))?;
-        self.fold_end(header).filter(|&last| last >= line).map(|last| (header, last))
+        let header = (0..line)
+            .rev()
+            .find(|&l| self.indent_of(l).is_some_and(|i| i < indent))?;
+        self.fold_end(header)
+            .filter(|&last| last >= line)
+            .map(|last| (header, last))
     }
 
     /// Replie le bloc de `line` ; les curseurs qu'il contient vont à la fin
@@ -1149,7 +1367,9 @@ impl EditorEngine {
         let mut blocks = Vec::new();
         let mut previous = 0;
         for line in 0..self.buffer.line_count() {
-            let Some(indent) = self.indent_of(line) else { continue };
+            let Some(indent) = self.indent_of(line) else {
+                continue;
+            };
             while let Some(&(header, _)) = open.last().filter(|b| b.1 >= indent) {
                 open.pop();
                 if previous > header {
@@ -1159,7 +1379,11 @@ impl EditorEngine {
             open.push((line, indent));
             previous = line;
         }
-        blocks.extend(open.into_iter().filter(|b| previous > b.0).map(|b| (b.0, previous)));
+        blocks.extend(
+            open.into_iter()
+                .filter(|b| previous > b.0)
+                .map(|b| (b.0, previous)),
+        );
         self.folds.add(blocks);
         self.refresh_rows();
         self.leave_folds();
@@ -1177,8 +1401,20 @@ impl EditorEngine {
     }
 
     fn leave_folds(&mut self) {
-        let out = |p: Position| if self.folds.is_hidden(p.line) { self.buffer.line_end(self.folds.shown(p.line)) } else { p };
-        let s = self.selections.map(|s| if out(s.head) == s.head && out(s.anchor) == s.anchor { *s } else { Selection::new(out(s.anchor), out(s.head)) });
+        let out = |p: Position| {
+            if self.folds.is_hidden(p.line) {
+                self.buffer.line_end(self.folds.shown(p.line))
+            } else {
+                p
+            }
+        };
+        let s = self.selections.map(|s| {
+            if out(s.head) == s.head && out(s.anchor) == s.anchor {
+                *s
+            } else {
+                Selection::new(out(s.anchor), out(s.head))
+            }
+        });
         self.select(s);
         self.clamp_scroll();
     }
@@ -1200,13 +1436,16 @@ impl EditorEngine {
     /// Ligne dont le repère de repli (marge), ou le « … » d'un bloc replié,
     /// est sous le point.
     fn fold_marker_at(&self, x: f64, y: f64) -> Option<usize> {
-        if !self.options.folding || y + self.scroll.1 >= self.row_count() as f64 * self.line_height() {
+        if !self.options.folding
+            || y + self.scroll.1 >= self.row_count() as f64 * self.line_height()
+        {
             return None;
         }
         let (row, cw) = (self.row(self.row_at(y)), self.char_width());
         let (line, gutter) = (row.line, self.gutter_width());
         if (gutter - 1.5 * cw..gutter).contains(&x) {
-            return (row.part.first && (self.folds.is_folded(line) || self.is_foldable(line))).then_some(line);
+            return (row.part.first && (self.folds.is_folded(line) || self.is_foldable(line)))
+                .then_some(line);
         }
         let badge = self.fold_badge_x(&row)?;
         (x >= gutter && (badge..badge + 3.0 * cw).contains(&x)).then_some(line)
@@ -1215,7 +1454,8 @@ impl EditorEngine {
     /// Bord gauche du « … » (3 colonnes) d'un bloc replié, à la fin de sa
     /// première ligne.
     pub(crate) fn fold_badge_x(&self, row: &Row) -> Option<f64> {
-        (row.part.last && self.folds.is_folded(row.line)).then(|| self.column_x(self.column_in(row, row.part.end) + 1))
+        (row.part.last && self.folds.is_folded(row.line))
+            .then(|| self.column_x(self.column_in(row, row.part.end) + 1))
     }
 
     // ── Géométrie ──────────────────────────────────────────────
@@ -1255,7 +1495,11 @@ impl EditorEngine {
 
     /// Largeur de la marge (repères et numéros de ligne).
     pub fn gutter_width(&self) -> f64 {
-        let digits = if self.options.line_numbers { self.buffer.line_count().to_string().len().max(3) } else { 0 };
+        let digits = if self.options.line_numbers {
+            self.buffer.line_count().to_string().len().max(3)
+        } else {
+            0
+        };
         (digits + 3) as f64 * self.char_width()
     }
 
@@ -1270,7 +1514,11 @@ impl EditorEngine {
 
     fn clamp_scroll(&mut self) {
         self.scroll.1 = self.scroll.1.clamp(0.0, self.max_scroll_y());
-        self.scroll.0 = if self.options.soft_wrap { 0.0 } else { self.scroll.0.max(0.0) };
+        self.scroll.0 = if self.options.soft_wrap {
+            0.0
+        } else {
+            self.scroll.0.max(0.0)
+        };
     }
 
     /// Fait défiler de `(dx, dy)` pixels. À droite, s'arrête à la fin de la
@@ -1279,7 +1527,11 @@ impl EditorEngine {
         self.scroll.1 += dy;
         self.clamp_scroll();
         if dx != 0.0 && !self.options.soft_wrap {
-            let widest = self.drawn_rows().iter().map(|r| self.column_in(r, r.part.end)).max();
+            let widest = self
+                .drawn_rows()
+                .iter()
+                .map(|r| self.column_in(r, r.part.end))
+                .max();
             let content = (widest.unwrap_or(0) + 4) as f64 * self.char_width();
             let max = (content - (self.viewport.0 - self.gutter_width())).max(0.0);
             self.scroll.0 = (self.scroll.0 + dx).clamp(0.0, max);
@@ -1291,8 +1543,12 @@ impl EditorEngine {
     /// reste en place.
     fn refresh_rows(&mut self) {
         let room = self.viewport.0 - self.gutter_width() - SCROLLBAR_WIDTH;
-        let limits = (self.options.soft_wrap && self.viewport.0 > 0.0)
-            .then(|| ((room / self.char_width()).max(MIN_WRAP) as usize, self.options.tab_width));
+        let limits = (self.options.soft_wrap && self.viewport.0 > 0.0).then(|| {
+            (
+                (room / self.char_width()).max(MIN_WRAP) as usize,
+                self.options.tab_width,
+            )
+        });
         let position = self.scroll.1 / self.line_height();
         let top = self.row((position as usize).min(self.row_count().saturating_sub(1)));
         if self.wraps.set_limits(limits, &self.buffer) {
@@ -1328,7 +1584,11 @@ impl EditorEngine {
     }
 
     fn shown_position(&self, p: Position) -> Position {
-        if self.folds.is_hidden(p.line) { self.buffer.line_end(self.folds.shown(p.line)) } else { p }
+        if self.folds.is_hidden(p.line) {
+            self.buffer.line_end(self.folds.shown(p.line))
+        } else {
+            p
+        }
     }
 
     /// Colonne à l'écran d'un octet de la ligne, compté sur `row`.
@@ -1350,7 +1610,11 @@ impl EditorEngine {
     /// Dernière place du curseur sur une rangée : la fin de la ligne, ou le
     /// caractère qui précède la coupure.
     fn row_end(&self, row: &Row) -> usize {
-        if row.part.last { row.part.end } else { layout::previous(self.buffer.line(row.line), row.part.end) }
+        if row.part.last {
+            row.part.end
+        } else {
+            layout::previous(self.buffer.line(row.line), row.part.end)
+        }
     }
 
     /// Position la plus proche d'une colonne à l'écran.
@@ -1358,9 +1622,13 @@ impl EditorEngine {
         let part = &row.part;
         let column = (column - part.hang as f32).max(0.0) + part.column as f32;
         let end = self.row_end(row);
-        let byte = layout::cells_from(&self.buffer.line(row.line)[part.start..part.end], part.column, self.options.tab_width)
-            .find(|&(_, _, at, w)| column < at as f32 + w as f32 / 2.0)
-            .map_or(end, |(b, ..)| part.start + b);
+        let byte = layout::cells_from(
+            &self.buffer.line(row.line)[part.start..part.end],
+            part.column,
+            self.options.tab_width,
+        )
+        .find(|&(_, _, at, w)| column < at as f32 + w as f32 / 2.0)
+        .map_or(end, |(b, ..)| part.start + b);
         Position::new(row.line, byte.min(end))
     }
 
@@ -1417,13 +1685,25 @@ impl EditorEngine {
     /// fenêtre de la méthode de saisie.
     pub fn caret_rect(&self) -> (f64, f64, f64, f64) {
         let (x, y) = self.point_at(self.selections.primary().head);
-        let shift = layout::width(&self.preedit.text[..self.preedit_cursor()], self.options.tab_width);
-        (x + shift as f64 * self.char_width(), y, 2.0, self.line_height())
+        let shift = layout::width(
+            &self.preedit.text[..self.preedit_cursor()],
+            self.options.tab_width,
+        );
+        (
+            x + shift as f64 * self.char_width(),
+            y,
+            2.0,
+            self.line_height(),
+        )
     }
 
     pub(crate) fn preedit_cursor(&self) -> usize {
         let p = &self.preedit;
-        if p.text.is_char_boundary(p.cursor) { p.cursor } else { p.text.len() }
+        if p.text.is_char_boundary(p.cursor) {
+            p.cursor
+        } else {
+            p.text.len()
+        }
     }
 
     /// Défile juste assez pour montrer le curseur principal.
@@ -1438,7 +1718,10 @@ impl EditorEngine {
         } else if y + lh > self.viewport.1 {
             self.scroll.1 += y + lh - self.viewport.1;
         }
-        let (left, right) = (self.gutter_width(), self.viewport.0 - SCROLLBAR_WIDTH - 2.0 * cw);
+        let (left, right) = (
+            self.gutter_width(),
+            self.viewport.0 - SCROLLBAR_WIDTH - 2.0 * cw,
+        );
         if x < left {
             self.scroll.0 += x - left;
         } else if x > right && right > left {
@@ -1456,7 +1739,8 @@ impl EditorEngine {
     }
 
     fn center(&mut self, p: Position) {
-        self.scroll.1 = self.row_of(p).0 as f64 * self.line_height() - (self.viewport.1 - self.line_height()) / 2.0;
+        self.scroll.1 = self.row_of(p).0 as f64 * self.line_height()
+            - (self.viewport.1 - self.line_height()) / 2.0;
         self.clamp_scroll();
     }
 
@@ -1499,9 +1783,16 @@ impl EditorEngine {
     }
 
     fn pointer_down(&mut self, x: f64, y: f64, e: &PointerEvent) {
-        if let Some((top, height)) = self.scroll_thumb().filter(|_| x >= self.viewport.0 - SCROLLBAR_WIDTH) {
+        if let Some((top, height)) = self
+            .scroll_thumb()
+            .filter(|_| x >= self.viewport.0 - SCROLLBAR_WIDTH)
+        {
             // Hors du curseur de l'ascenseur, il se centre sous le pointeur.
-            let grab = if (top..top + height).contains(&y) { y - top } else { height / 2.0 };
+            let grab = if (top..top + height).contains(&y) {
+                y - top
+            } else {
+                height / 2.0
+            };
             self.drag = Some(Drag::Scrollbar { grab });
             return self.pointer_drag(x, y, Drag::Scrollbar { grab });
         }
@@ -1521,18 +1812,35 @@ impl EditorEngine {
             _ => Granularity::Line,
         };
         if e.modifiers.alt && granularity == Granularity::Character {
-            self.drag = Some(Drag::Column { row: self.row_at(y), column: self.column_at(x).round() as usize });
+            self.drag = Some(Drag::Column {
+                row: self.row_at(y),
+                column: self.column_at(x).round() as usize,
+            });
             let s = self.selections.with(Selection::caret(p));
             return self.select(s);
         }
-        let origin = if e.modifiers.shift { Range::empty(self.selections.primary().anchor) } else { self.unit(p, granularity) };
-        self.drag = Some(Drag::Select { granularity, origin });
-        self.select(Selections::single(self.selection_between(origin, p, granularity)));
+        let origin = if e.modifiers.shift {
+            Range::empty(self.selections.primary().anchor)
+        } else {
+            self.unit(p, granularity)
+        };
+        self.drag = Some(Drag::Select {
+            granularity,
+            origin,
+        });
+        self.select(Selections::single(self.selection_between(
+            origin,
+            p,
+            granularity,
+        )));
     }
 
     fn pointer_drag(&mut self, x: f64, y: f64, d: Drag) {
         match d {
-            Drag::Select { granularity, origin } => {
+            Drag::Select {
+                granularity,
+                origin,
+            } => {
                 let s = self.selection_between(origin, self.position_at(x, y), granularity);
                 self.select(Selections::single(s));
                 self.reveal_caret();
@@ -1542,12 +1850,19 @@ impl EditorEngine {
                 if (to, end) == (row, column) {
                     return;
                 }
-                let rows: Vec<usize> = if to >= row { (row..=to).collect() } else { (to..=row).rev().collect() };
+                let rows: Vec<usize> = if to >= row {
+                    (row..=to).collect()
+                } else {
+                    (to..=row).rev().collect()
+                };
                 let list: Vec<_> = rows
                     .into_iter()
                     .map(|r| {
                         let r = self.row(r);
-                        Selection::new(self.position_in(&r, column as f32), self.position_in(&r, end as f32))
+                        Selection::new(
+                            self.position_in(&r, column as f32),
+                            self.position_in(&r, end as f32),
+                        )
                     })
                     .collect();
                 let last = list.len() - 1;
@@ -1575,7 +1890,11 @@ impl EditorEngine {
             Granularity::Line => {
                 // Un bloc replié est pris en entier.
                 let next = Position::new(self.folds.next_shown(p.line), 0);
-                let end = if next.line < self.buffer.line_count() { next } else { self.buffer.end() };
+                let end = if next.line < self.buffer.line_count() {
+                    next
+                } else {
+                    self.buffer.end()
+                };
                 Range::new(Position::new(p.line, 0), end)
             }
         }
@@ -1604,7 +1923,9 @@ impl EditorEngine {
     }
 
     pub(crate) fn tokens(&mut self, line: usize) -> Rc<[Token]> {
-        let Some(h) = &self.highlighter else { return Rc::from([]) };
+        let Some(h) = &self.highlighter else {
+            return Rc::from([]);
+        };
         let state = self.states.state(line);
         if let Some((_, t)) = self.tokens.get(&line).filter(|(s, _)| *s == state) {
             return t.clone();
@@ -1633,27 +1954,43 @@ impl EditorEngine {
         let bracket = |c: char| PAIRS.iter().find(|p| p.0 == c || p.1 == c).copied();
         let after = line[head.column..].chars().next();
         let before = line[..head.column].chars().next_back();
-        let (at, c, pair) = match (after.and_then(|c| Some((c, bracket(c)?))), before.and_then(|c| Some((c, bracket(c)?)))) {
+        let (at, c, pair) = match (
+            after.and_then(|c| Some((c, bracket(c)?))),
+            before.and_then(|c| Some((c, bracket(c)?))),
+        ) {
             (Some((c, p)), _) => (head, c, p),
             (None, Some((c, p))) => (Position::new(head.line, head.column - 1), c, p),
             _ => return None,
         };
         let mut depth = 0i32;
         let mut hit = |d: char| {
-            depth += if d == c { 1 } else if d == pair.0 || d == pair.1 { -1 } else { 0 };
+            depth += if d == c {
+                1
+            } else if d == pair.0 || d == pair.1 {
+                -1
+            } else {
+                0
+            };
             depth == 0
         };
         if c == pair.0 {
             for l in at.line..self.buffer.line_count().min(at.line + MAX_LINES) {
                 let skip = if l == at.line { at.column } else { 0 };
-                if let Some((i, _)) = self.buffer.line(l)[skip..].char_indices().find(|&(_, d)| hit(d)) {
+                if let Some((i, _)) = self.buffer.line(l)[skip..]
+                    .char_indices()
+                    .find(|&(_, d)| hit(d))
+                {
                     return Some((at, Position::new(l, skip + i)));
                 }
             }
         } else {
             for l in (at.line.saturating_sub(MAX_LINES)..=at.line).rev() {
                 let text = self.buffer.line(l);
-                let end = if l == at.line { at.column + 1 } else { text.len() };
+                let end = if l == at.line {
+                    at.column + 1
+                } else {
+                    text.len()
+                };
                 if let Some((i, _)) = text[..end].char_indices().rev().find(|&(_, d)| hit(d)) {
                     return Some((at, Position::new(l, i)));
                 }

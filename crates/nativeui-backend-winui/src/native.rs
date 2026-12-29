@@ -16,17 +16,28 @@ use crate::backend::WinUiBackend;
 impl WinUiBackend {
     /// Élément XAML de `id` (`UIElement`), `None` si `id` n'existe pas ou plus.
     pub fn native_element(&self, id: WidgetId) -> Option<IInspectable> {
-        self.entries.borrow().get(&id).and_then(|e| e.element.cast::<IInspectable>().ok())
+        self.entries
+            .borrow()
+            .get(&id)
+            .and_then(|e| e.element.cast::<IInspectable>().ok())
     }
 
     /// `Microsoft.UI.Xaml.Window` d'un `WidgetKind::Window`.
     pub fn native_window(&self, id: WidgetId) -> Option<IInspectable> {
-        self.entries.borrow().get(&id).and_then(|e| e.window.as_ref().and_then(|w| w.window.cast::<IInspectable>().ok()))
+        self.entries.borrow().get(&id).and_then(|e| {
+            e.window
+                .as_ref()
+                .and_then(|w| w.window.cast::<IInspectable>().ok())
+        })
     }
 
     /// `HWND` Win32 de la fenêtre (interopérabilité Win32, DWM, capture…).
     pub fn native_hwnd(&self, id: WidgetId) -> Option<isize> {
-        let w = self.entries.borrow().get(&id).and_then(|e| e.window.clone())?;
+        let w = self
+            .entries
+            .borrow()
+            .get(&id)
+            .and_then(|e| e.window.clone())?;
         w.hwnd().ok().map(|h| h as isize)
     }
 }

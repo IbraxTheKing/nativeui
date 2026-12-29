@@ -31,7 +31,11 @@ impl SplitState {
         match self.keep.get() {
             SplitPane::Start => p.position(),
             SplitPane::End => {
-                let total = if self.horizontal { p.width() } else { p.height() };
+                let total = if self.horizontal {
+                    p.width()
+                } else {
+                    p.height()
+                };
                 (total - p.position()).max(0)
             }
         }
@@ -45,11 +49,20 @@ pub(crate) fn splitter(
     suppress: Rc<Cell<bool>>,
 ) -> (gtk::Widget, Rc<SplitState>) {
     let horizontal = o == Orientation::Horizontal;
-    let p = gtk::Paned::new(if horizontal { gtk::Orientation::Horizontal } else { gtk::Orientation::Vertical });
+    let p = gtk::Paned::new(if horizontal {
+        gtk::Orientation::Horizontal
+    } else {
+        gtk::Orientation::Vertical
+    });
     p.set_wide_handle(false);
     p.set_shrink_start_child(false);
     p.set_shrink_end_child(false);
-    let state = Rc::new(SplitState { keep: Cell::new(SplitPane::Start), size: Cell::new(-1), horizontal, placing: Cell::new(false) });
+    let state = Rc::new(SplitState {
+        keep: Cell::new(SplitPane::Start),
+        size: Cell::new(-1),
+        horizontal,
+        placing: Cell::new(false),
+    });
     apply_keep(&p, SplitPane::Start);
     let st = state.clone();
     p.connect_position_notify(move |p| {
@@ -81,8 +94,15 @@ pub(crate) fn set_keep(w: &gtk::Widget, state: &SplitState, keep: SplitPane) {
 /// taille du `Paned`, et les `Paned` imbriqués reçoivent d'abord des tailles
 /// provisoires : on replace la poignée à chaque rendu tant que la taille
 /// totale change, puis on laisse la main à l'utilisateur.
-pub(crate) fn set_position(w: &gtk::Widget, state: &Rc<SplitState>, size: i32, suppress: &Rc<Cell<bool>>) {
-    let Some(p) = w.downcast_ref::<gtk::Paned>() else { return };
+pub(crate) fn set_position(
+    w: &gtk::Widget,
+    state: &Rc<SplitState>,
+    size: i32,
+    suppress: &Rc<Cell<bool>>,
+) {
+    let Some(p) = w.downcast_ref::<gtk::Paned>() else {
+        return;
+    };
     state.size.set(size);
     let place = {
         let (state, suppress) = (state.clone(), suppress.clone());
@@ -147,7 +167,11 @@ pub(crate) fn remove_split(w: &gtk::Widget, child: &gtk::Widget) {
 // ── Onglets ─────────────────────────────────────────────────────────────
 
 /// (boîte extérieure, `AdwTabView` interne).
-pub(crate) fn tab_view(id: WidgetId, emit: Emit, suppress: Rc<Cell<bool>>) -> (gtk::Widget, gtk::Widget) {
+pub(crate) fn tab_view(
+    id: WidgetId,
+    emit: Emit,
+    suppress: Rc<Cell<bool>>,
+) -> (gtk::Widget, gtk::Widget) {
     let view = adw::TabView::new();
     // Ctrl(+Maj)+Début/Fin restent aux éditeurs (début/fin du document) ;
     // Ctrl+PgPréc/PgSuiv et Alt+chiffre changent toujours d'onglet.
@@ -173,7 +197,10 @@ pub(crate) fn tab_view(id: WidgetId, emit: Emit, suppress: Rc<Cell<bool>>) -> (g
             return;
         }
         if let Some(p) = v.selected_page() {
-            e(UiEvent::SelectionChanged(id, Some(v.page_position(&p).max(0) as usize)));
+            e(UiEvent::SelectionChanged(
+                id,
+                Some(v.page_position(&p).max(0) as usize),
+            ));
         }
     });
     // La couche métier décide de la fermeture (document modifié…) : on
@@ -183,7 +210,10 @@ pub(crate) fn tab_view(id: WidgetId, emit: Emit, suppress: Rc<Cell<bool>>) -> (g
             v.close_page_finish(page, true);
         } else {
             v.close_page_finish(page, false);
-            emit(UiEvent::TabCloseRequested(id, v.page_position(page).max(0) as usize));
+            emit(UiEvent::TabCloseRequested(
+                id,
+                v.page_position(page).max(0) as usize,
+            ));
         }
         glib::Propagation::Stop
     });
@@ -194,7 +224,12 @@ fn as_tab_view(inner: Option<&gtk::Widget>) -> Option<&adw::TabView> {
     inner.and_then(|i| i.downcast_ref::<adw::TabView>())
 }
 
-pub(crate) fn insert_tab(inner: Option<&gtk::Widget>, child: &gtk::Widget, index: usize, suppress: &Cell<bool>) {
+pub(crate) fn insert_tab(
+    inner: Option<&gtk::Widget>,
+    child: &gtk::Widget,
+    index: usize,
+    suppress: &Cell<bool>,
+) {
     if let Some(v) = as_tab_view(inner) {
         suppress.set(true);
         let i = (index as i32).min(v.n_pages());
@@ -221,10 +256,18 @@ pub(crate) fn set_tabs(inner: Option<&gtk::Widget>, tabs: &[TabItem]) {
         let page = v.nth_page(i as i32);
         // Convention GNOME Text Editor : point devant le titre d'un document
         // modifié.
-        let title = if t.modified { format!("• {}", t.title) } else { t.title.clone() };
+        let title = if t.modified {
+            format!("• {}", t.title)
+        } else {
+            t.title.clone()
+        };
         page.set_title(&title);
         page.set_tooltip(t.tooltip.as_deref().unwrap_or(""));
-        page.set_icon(t.icon.map(|i| gio::ThemedIcon::new(&crate::system::icon_name(i))).as_ref());
+        page.set_icon(
+            t.icon
+                .map(|i| gio::ThemedIcon::new(&crate::system::icon_name(i)))
+                .as_ref(),
+        );
     }
 }
 

@@ -10,13 +10,19 @@
 #[cfg(target_os = "ios")]
 fn main() {
     if !nativeui_conformance::requested() {
-        finish("conformité UIKit ignorée (NATIVEUI_CONFORMANCE=1 pour la lancer)", 0);
+        finish(
+            "conformité UIKit ignorée (NATIVEUI_CONFORMANCE=1 pour la lancer)",
+            0,
+        );
     }
     nativeui_backend_uikit::launch(|| {
         let backend = nativeui_backend_uikit::UiKitBackend::new().expect("UIKit ne démarre pas");
         nativeui_conformance::start(backend, |report| {
             report.write_if_requested();
-            finish(&report.to_markdown(), i32::from(!report.failures().is_empty()));
+            finish(
+                &report.to_markdown(),
+                i32::from(!report.failures().is_empty()),
+            );
         });
     })
 }

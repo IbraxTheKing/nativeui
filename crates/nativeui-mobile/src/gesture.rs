@@ -11,7 +11,9 @@ use std::time::Instant;
 
 use nativeui::{Signal, Timer, Widget};
 use nativeui_core::Context;
-use nativeui_platform::{Capability, MouseButton, PointerPhase, Prop, TouchEvent, TouchPhase, UiEvent};
+use nativeui_platform::{
+    Capability, MouseButton, PointerPhase, Prop, TouchEvent, TouchPhase, UiEvent,
+};
 
 /// Étape d'un geste continu.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -52,14 +54,25 @@ pub enum Gesture {
     LongPress { x: f32, y: f32 },
     /// Glissement d'un doigt ; `dx`, `dy` : distance depuis le début.
     #[allow(missing_docs)]
-    Pan { phase: GesturePhase, x: f32, y: f32, dx: f32, dy: f32 },
+    Pan {
+        phase: GesturePhase,
+        x: f32,
+        y: f32,
+        dx: f32,
+        dy: f32,
+    },
     /// Balayage : suit un `Pan` terminé assez vite (vitesse en pixels par
     /// seconde).
     #[allow(missing_docs)]
     Swipe { direction: Direction, velocity: f32 },
     /// Pincement à deux doigts, autour de `(x, y)` ; `scale` : 1 au début.
     #[allow(missing_docs)]
-    Pinch { phase: GesturePhase, x: f32, y: f32, scale: f32 },
+    Pinch {
+        phase: GesturePhase,
+        x: f32,
+        y: f32,
+        scale: f32,
+    },
 }
 
 /// Seuils de reconnaissance.
@@ -79,7 +92,13 @@ pub struct GestureSettings {
 
 impl Default for GestureSettings {
     fn default() -> Self {
-        Self { slop: 10.0, long_press_ms: 500, double_tap_ms: 300, double_tap_distance: 40.0, swipe_velocity: 500.0 }
+        Self {
+            slop: 10.0,
+            long_press_ms: 500,
+            double_tap_ms: 300,
+            double_tap_distance: 40.0,
+            swipe_velocity: 500.0,
+        }
     }
 }
 
@@ -98,7 +117,10 @@ enum State {
     Pressed,
     Panning,
     /// Deux doigts ; distance de départ, dernière échelle.
-    Pinching { distance: f32, scale: f32 },
+    Pinching {
+        distance: f32,
+        scale: f32,
+    },
     /// Geste fini mais des doigts restent posés.
     Done,
 }
@@ -120,7 +142,13 @@ const VELOCITY_WINDOW_MS: u64 = 100;
 impl GestureRecognizer {
     /// Aucun doigt posé.
     pub fn new(settings: GestureSettings) -> Self {
-        Self { settings, state: State::Idle, fingers: Vec::new(), samples: VecDeque::new(), last_tap: None }
+        Self {
+            settings,
+            state: State::Idle,
+            fingers: Vec::new(),
+            samples: VecDeque::new(),
+            last_tap: None,
+        }
     }
 
     /// Prend un contact en compte et renvoie les gestes qui en résultent.
@@ -162,7 +190,12 @@ impl GestureRecognizer {
     fn began(&mut self, e: &TouchEvent, out: &mut Vec<Gesture>) {
         // Un `Ended` perdu ne doit pas laisser de doigt fantôme.
         self.fingers.retain(|f| f.id != e.finger);
-        self.fingers.push(Finger { id: e.finger, start: (e.x, e.y), at: (e.x, e.y), since: e.time_ms });
+        self.fingers.push(Finger {
+            id: e.finger,
+            start: (e.x, e.y),
+            at: (e.x, e.y),
+            since: e.time_ms,
+        });
         match (self.fingers.len(), self.state) {
             (1, _) => {
                 self.state = State::Pressed;
@@ -172,8 +205,16 @@ impl GestureRecognizer {
             (2, State::Pressed | State::Panning) => {
                 self.finish(GesturePhase::Ended, out);
                 let (x, y, distance) = self.spread();
-                self.state = State::Pinching { distance: distance.max(1.0), scale: 1.0 };
-                out.push(Gesture::Pinch { phase: GesturePhase::Began, x, y, scale: 1.0 });
+                self.state = State::Pinching {
+                    distance: distance.max(1.0),
+                    scale: 1.0,
+                };
+                out.push(Gesture::Pinch {
+                    phase: GesturePhase::Began,
+                    x,
+                    y,
+                    scale: 1.0,
+                });
             }
             // Un troisième doigt ne change rien au pincement.
             _ => {}
@@ -181,7 +222,9 @@ impl GestureRecognizer {
     }
 
     fn moved(&mut self, e: &TouchEvent, out: &mut Vec<Gesture>) {
-        let Some(f) = self.fingers.iter_mut().find(|f| f.id == e.finger) else { return };
+        let Some(f) = self.fingers.iter_mut().find(|f| f.id == e.finger) else {
+            return;
+        };
         if f.at == (e.x, e.y) && e.phase == TouchPhase::Moved {
             return;
         }
@@ -193,21 +236,47 @@ impl GestureRecognizer {
                 self.sample(e);
                 self.state = State::Panning;
                 let (x, y) = self.fingers[0].start;
-                out.push(Gesture::Pan { phase: GesturePhase::Began, x, y, dx: 0.0, dy: 0.0 });
-                out.push(Gesture::Pan { phase: GesturePhase::Changed, x: e.x, y: e.y, dx, dy });
+                out.push(Gesture::Pan {
+                    phase: GesturePhase::Began,
+                    x,
+                    y,
+                    dx: 0.0,
+                    dy: 0.0,
+                });
+                out.push(Gesture::Pan {
+                    phase: GesturePhase::Changed,
+                    x: e.x,
+                    y: e.y,
+                    dx,
+                    dy,
+                });
             }
             State::Panning => {
                 self.sample(e);
                 if changed {
-                    out.push(Gesture::Pan { phase: GesturePhase::Changed, x: e.x, y: e.y, dx, dy });
+                    out.push(Gesture::Pan {
+                        phase: GesturePhase::Changed,
+                        x: e.x,
+                        y: e.y,
+                        dx,
+                        dy,
+                    });
                 }
             }
-            State::Pinching { distance, scale: before } => {
+            State::Pinching {
+                distance,
+                scale: before,
+            } => {
                 let (x, y, now) = self.spread();
                 let scale = now / distance;
                 if scale != before {
                     self.state = State::Pinching { distance, scale };
-                    out.push(Gesture::Pinch { phase: GesturePhase::Changed, x, y, scale });
+                    out.push(Gesture::Pinch {
+                        phase: GesturePhase::Changed,
+                        x,
+                        y,
+                        scale,
+                    });
                 }
             }
             _ => {}
@@ -222,17 +291,23 @@ impl GestureRecognizer {
             let s = self.settings;
             let count = match self.last_tap {
                 Some((t, x, y, n))
-                    if e.time_ms.saturating_sub(t) <= s.double_tap_ms && (e.x - x).hypot(e.y - y) <= s.double_tap_distance =>
+                    if e.time_ms.saturating_sub(t) <= s.double_tap_ms
+                        && (e.x - x).hypot(e.y - y) <= s.double_tap_distance =>
                 {
                     n + 1
                 }
                 _ => 1,
             };
             self.last_tap = Some((e.time_ms, e.x, e.y, count));
-            out.push(Gesture::Tap { x: e.x, y: e.y, count });
+            out.push(Gesture::Tap {
+                x: e.x,
+                y: e.y,
+                count,
+            });
         } else {
             self.last_tap = None;
-            let pinched_with_other = matches!(self.state, State::Pinching { .. }) && self.fingers.iter().skip(2).any(|f| f.id == e.finger);
+            let pinched_with_other = matches!(self.state, State::Pinching { .. })
+                && self.fingers.iter().skip(2).any(|f| f.id == e.finger);
             if !pinched_with_other {
                 self.finish(GesturePhase::Ended, out);
             }
@@ -246,7 +321,13 @@ impl GestureRecognizer {
             State::Panning => {
                 let f = self.fingers[0];
                 let ((x, y), (sx, sy)) = (f.at, f.start);
-                out.push(Gesture::Pan { phase, x, y, dx: x - sx, dy: y - sy });
+                out.push(Gesture::Pan {
+                    phase,
+                    x,
+                    y,
+                    dx: x - sx,
+                    dy: y - sy,
+                });
                 // Un second doigt posé n'est pas un lâcher : pas de balayage.
                 if phase == GesturePhase::Ended && self.fingers.len() == 1 {
                     out.extend(self.swipe());
@@ -269,17 +350,36 @@ impl GestureRecognizer {
         }
         let (vx, vy) = ((x1 - x0) / seconds, (y1 - y0) / seconds);
         let (velocity, direction) = if vx.abs() >= vy.abs() {
-            (vx.abs(), if vx < 0.0 { Direction::Left } else { Direction::Right })
+            (
+                vx.abs(),
+                if vx < 0.0 {
+                    Direction::Left
+                } else {
+                    Direction::Right
+                },
+            )
         } else {
-            (vy.abs(), if vy < 0.0 { Direction::Up } else { Direction::Down })
+            (
+                vy.abs(),
+                if vy < 0.0 {
+                    Direction::Up
+                } else {
+                    Direction::Down
+                },
+            )
         };
-        (velocity >= self.settings.swipe_velocity).then_some(Gesture::Swipe { direction, velocity })
+        (velocity >= self.settings.swipe_velocity).then_some(Gesture::Swipe {
+            direction,
+            velocity,
+        })
     }
 
     fn sample(&mut self, e: &TouchEvent) {
         self.samples.push_back((e.time_ms, e.x, e.y));
         // Garde toujours deux points, sans quoi il n'y a pas de vitesse.
-        while self.samples.len() > 2 && e.time_ms.saturating_sub(self.samples[0].0) > VELOCITY_WINDOW_MS {
+        while self.samples.len() > 2
+            && e.time_ms.saturating_sub(self.samples[0].0) > VELOCITY_WINDOW_MS
+        {
             self.samples.pop_front();
         }
     }
@@ -287,7 +387,11 @@ impl GestureRecognizer {
     /// Milieu et écart des deux premiers doigts.
     fn spread(&self) -> (f32, f32, f32) {
         let (a, b) = (self.fingers[0].at, self.fingers[1].at);
-        ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0, (a.0 - b.0).hypot(a.1 - b.1))
+        (
+            (a.0 + b.0) / 2.0,
+            (a.1 + b.1) / 2.0,
+            (a.0 - b.0).hypot(a.1 - b.1),
+        )
     }
 
     fn remove(&mut self, finger: u64) {
@@ -367,7 +471,13 @@ impl GestureDetector {
                         PointerPhase::Cancel => TouchPhase::Cancelled,
                         _ => return,
                     };
-                    s.feed(&TouchEvent { finger: 0, phase, x: p.x, y: p.y, time_ms: s.started.elapsed().as_millis() as u64 });
+                    s.feed(&TouchEvent {
+                        finger: 0,
+                        phase,
+                        x: p.x,
+                        y: p.y,
+                        time_ms: s.started.elapsed().as_millis() as u64,
+                    });
                 }
                 _ => {}
             }),

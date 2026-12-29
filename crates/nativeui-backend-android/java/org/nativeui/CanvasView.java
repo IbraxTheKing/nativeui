@@ -149,6 +149,20 @@ final class CanvasView extends View implements DrawOps.Fonts {
         if (node.touches(this, e)) {
             return true;
         }
+        boolean used = pointed(e);
+        // `on_click` : appui, onde et clic d'une vue ordinaire, en plus du pointeur.
+        if (hasOnClickListeners() && pressed != 3) {
+            super.onTouchEvent(e);
+        }
+        return used;
+    }
+
+    /** Dessin cliquable : une tuile. Le premier contact clique au lieu de prendre le focus. */
+    void setTile(boolean on) {
+        setFocusableInTouchMode(!on);
+    }
+
+    private boolean pointed(MotionEvent e) {
         if (!e.isFromSource(InputDevice.SOURCE_MOUSE)) {
             return gestures.onTouchEvent(e) || true;
         }

@@ -18,11 +18,17 @@ impl GtkBackend {
     /// Widget interne qui reçoit la saisie (la `GtkTextView` d'un
     /// `TextEdit`, la zone de dessin d'un `Canvas`…), sinon le widget.
     pub fn native_focus_widget(&self, id: WidgetId) -> Option<gtk::Widget> {
-        self.entries.borrow().get(&id).map(|e| e.inner.clone().unwrap_or_else(|| e.widget.clone()))
+        self.entries
+            .borrow()
+            .get(&id)
+            .map(|e| e.inner.clone().unwrap_or_else(|| e.widget.clone()))
     }
 
     /// Fenêtre libadwaita d'un `WidgetKind::Window`.
     pub fn native_window(&self, id: WidgetId) -> Option<adw::Window> {
-        self.entries.borrow().get(&id).and_then(|e| e.window.as_ref().map(|w| w.window.clone()))
+        self.entries
+            .borrow()
+            .get(&id)
+            .and_then(|e| e.window.as_ref().map(|w| w.window.clone()))
     }
 }

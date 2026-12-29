@@ -11,7 +11,8 @@ use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 
 use nativeui_platform::{
-    ButtonRole, Dialog, DialogResponse, FileDialog, FileDialogMode, Menu, MenuEntry, UiEvent, WidgetId,
+    ButtonRole, Dialog, DialogResponse, FileDialog, FileDialogMode, Menu, MenuEntry, UiEvent,
+    WidgetId,
 };
 
 pub(crate) type Emit = Rc<dyn Fn(UiEvent)>;
@@ -101,9 +102,14 @@ pub(crate) fn install_fonts() {
     for f in &look.font_files {
         #[link(name = "fontconfig")]
         extern "C" {
-            fn FcConfigAppFontAddFile(config: *mut std::ffi::c_void, file: *const std::ffi::c_char) -> i32;
+            fn FcConfigAppFontAddFile(
+                config: *mut std::ffi::c_void,
+                file: *const std::ffi::c_char,
+            ) -> i32;
         }
-        let Ok(path) = std::ffi::CString::new(f.to_string_lossy().as_bytes()) else { continue };
+        let Ok(path) = std::ffi::CString::new(f.to_string_lossy().as_bytes()) else {
+            continue;
+        };
         // SAFETY : configuration courante (NULL) et chemin C valide le temps de l'appel.
         if unsafe { FcConfigAppFontAddFile(std::ptr::null_mut(), path.as_ptr()) } == 0 {
             eprintln!("nativeui : police illisible : {}", f.display());
@@ -115,8 +121,15 @@ pub(crate) fn install_fonts() {
     // Police à chasse fixe de l'application : blocs de code, texte `Monospace`.
     if let (Some(mono), Some(display)) = (&look.mono_font, gdk::Display::default()) {
         let css = gtk::CssProvider::new();
-        css.load_from_string(&format!(".monospace {{ font-family: \"{}\", monospace; }}", mono.replace('"', "")));
-        gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        css.load_from_string(&format!(
+            ".monospace {{ font-family: \"{}\", monospace; }}",
+            mono.replace('"', "")
+        ));
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &css,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
     }
 }
 
@@ -124,7 +137,14 @@ pub(crate) fn install_fonts() {
 
 /// Ouvre `menu` au point `(x, y)` de `widget` ; les entrées remontent en
 /// `ActionTriggered(id, entrée)`.
-pub(crate) fn popup_menu(widget: &gtk::Widget, id: WidgetId, emit: Emit, menu: &Menu, x: f32, y: f32) {
+pub(crate) fn popup_menu(
+    widget: &gtk::Widget,
+    id: WidgetId,
+    emit: Emit,
+    menu: &Menu,
+    x: f32,
+    y: f32,
+) {
     let group = gio::SimpleActionGroup::new();
     let mut n = 0usize;
     let model = build_menu(menu, &group, id, &emit, &mut n);
@@ -137,7 +157,12 @@ pub(crate) fn popup_menu(widget: &gtk::Widget, id: WidgetId, emit: Emit, menu: &
     if x < 0.0 {
         // Sous le widget (bouton à menu, entrée de navigation).
         pop.set_position(gtk::PositionType::Bottom);
-        pop.set_pointing_to(Some(&gdk::Rectangle::new(0, 0, widget.width().max(1), widget.height().max(1))));
+        pop.set_pointing_to(Some(&gdk::Rectangle::new(
+            0,
+            0,
+            widget.width().max(1),
+            widget.height().max(1),
+        )));
     } else {
         pop.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
     }
@@ -154,7 +179,13 @@ pub(crate) fn popup_menu(widget: &gtk::Widget, id: WidgetId, emit: Emit, menu: &
     glib::idle_add_local_once(move || p.popup());
 }
 
-fn build_menu(m: &Menu, group: &gio::SimpleActionGroup, id: WidgetId, emit: &Emit, n: &mut usize) -> gio::Menu {
+fn build_menu(
+    m: &Menu,
+    group: &gio::SimpleActionGroup,
+    id: WidgetId,
+    emit: &Emit,
+    n: &mut usize,
+) -> gio::Menu {
     let menu = gio::Menu::new();
     let mut section = gio::Menu::new();
     for entry in &m.entries {
@@ -208,7 +239,12 @@ pub(crate) fn list_context(l: &gtk::ListBox, id: WidgetId, emit: Emit) {
             let Some(l) = l.upgrade() else { return };
             g.set_state(gtk::EventSequenceState::Claimed);
             let row = l.row_at_y(y as i32).map(|r| r.index() as usize);
-            e(UiEvent::ContextMenuRequested { id, row, x: x as f32, y: y as f32 });
+            e(UiEvent::ContextMenuRequested {
+                id,
+                row,
+                x: x as f32,
+                y: y as f32,
+            });
         });
     }
     l.add_controller(click);
@@ -216,14 +252,24 @@ pub(crate) fn list_context(l: &gtk::ListBox, id: WidgetId, emit: Emit) {
     let keys = gtk::ShortcutController::new();
     let e = emit;
     let action = gtk::CallbackAction::new(move |w, _| {
-        let Some(l) = w.downcast_ref::<gtk::ListBox>() else { return glib::Propagation::Proceed };
-        let row = l.selected_row().or_else(|| l.focus_child().and_then(|c| c.downcast::<gtk::ListBoxRow>().ok()));
+        let Some(l) = w.downcast_ref::<gtk::ListBox>() else {
+            return glib::Propagation::Proceed;
+        };
+        let row = l.selected_row().or_else(|| {
+            l.focus_child()
+                .and_then(|c| c.downcast::<gtk::ListBoxRow>().ok())
+        });
         let (x, y) = row
             .as_ref()
             .and_then(|r| r.compute_bounds(l))
             .map(|b| (b.x() + 24.0, b.y() + b.height()))
             .unwrap_or((24.0, 24.0));
-        e(UiEvent::ContextMenuRequested { id, row: row.map(|r| r.index() as usize), x, y });
+        e(UiEvent::ContextMenuRequested {
+            id,
+            row: row.map(|r| r.index() as usize),
+            x,
+            y,
+        });
         glib::Propagation::Stop
     });
     for trigger in ["Menu", "<Shift>F10"] {
@@ -236,8 +282,15 @@ pub(crate) fn list_context(l: &gtk::ListBox, id: WidgetId, emit: Emit) {
 
 // ── Dialogues ───────────────────────────────────────────────────────────
 
-pub(crate) fn show_dialog(parent: Option<gtk::Widget>, d: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
-    let dialog = adw::AlertDialog::new(Some(&d.title), (!d.message.is_empty()).then_some(d.message.as_str()));
+pub(crate) fn show_dialog(
+    parent: Option<gtk::Widget>,
+    d: Dialog,
+    done: Box<dyn FnOnce(DialogResponse)>,
+) {
+    let dialog = adw::AlertDialog::new(
+        Some(&d.title),
+        (!d.message.is_empty()).then_some(d.message.as_str()),
+    );
     // Convention GNOME : Annuler à gauche, l'action recommandée à droite.
     let mut order: Vec<usize> = (0..d.buttons.len()).collect();
     order.reverse();
@@ -251,7 +304,9 @@ pub(crate) fn show_dialog(parent: Option<gtk::Widget>, d: Dialog, done: Box<dyn 
                 dialog.set_response_appearance(&rid, adw::ResponseAppearance::Suggested);
                 dialog.set_default_response(Some(&rid));
             }
-            ButtonRole::Destructive => dialog.set_response_appearance(&rid, adw::ResponseAppearance::Destructive),
+            ButtonRole::Destructive => {
+                dialog.set_response_appearance(&rid, adw::ResponseAppearance::Destructive)
+            }
             ButtonRole::Cancel => close = Some(rid.clone()),
             ButtonRole::Normal => {}
         }
@@ -261,7 +316,9 @@ pub(crate) fn show_dialog(parent: Option<gtk::Widget>, d: Dialog, done: Box<dyn 
     let entry = d.input.as_ref().map(|input| {
         let entry = gtk::Entry::new();
         entry.set_text(&input.text);
-        entry.set_placeholder_text((!input.placeholder.is_empty()).then_some(input.placeholder.as_str()));
+        entry.set_placeholder_text(
+            (!input.placeholder.is_empty()).then_some(input.placeholder.as_str()),
+        );
         entry.set_activates_default(true);
         let sel = input.selection;
         let done_once = Rc::new(Cell::new(false));
@@ -301,7 +358,11 @@ pub(crate) fn show_dialog(parent: Option<gtk::Widget>, d: Dialog, done: Box<dyn 
     }
 }
 
-pub(crate) fn show_file_dialog(parent: Option<gtk::Window>, d: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
+pub(crate) fn show_file_dialog(
+    parent: Option<gtk::Window>,
+    d: FileDialog,
+    done: Box<dyn FnOnce(Vec<PathBuf>)>,
+) {
     let fd = gtk::FileDialog::new();
     fd.set_modal(true);
     if !d.title.is_empty() {
@@ -328,17 +389,28 @@ pub(crate) fn show_file_dialog(parent: Option<gtk::Window>, d: FileDialog, done:
         }
         fd.set_filters(Some(&store));
     }
-    let one = |r: Result<gio::File, glib::Error>| r.ok().and_then(|f| f.path()).into_iter().collect::<Vec<_>>();
+    let one = |r: Result<gio::File, glib::Error>| {
+        r.ok()
+            .and_then(|f| f.path())
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
     let p = parent.as_ref();
     match d.mode {
         FileDialogMode::OpenFile => fd.open(p, gio::Cancellable::NONE, move |r| done(one(r))),
-        FileDialogMode::OpenFolder => fd.select_folder(p, gio::Cancellable::NONE, move |r| done(one(r))),
+        FileDialogMode::OpenFolder => {
+            fd.select_folder(p, gio::Cancellable::NONE, move |r| done(one(r)))
+        }
         FileDialogMode::Save => fd.save(p, gio::Cancellable::NONE, move |r| done(one(r))),
         FileDialogMode::OpenFiles => fd.open_multiple(p, gio::Cancellable::NONE, move |r| {
             let mut out = Vec::new();
             if let Ok(model) = r {
                 for i in 0..model.n_items() {
-                    if let Some(path) = model.item(i).and_downcast::<gio::File>().and_then(|f| f.path()) {
+                    if let Some(path) = model
+                        .item(i)
+                        .and_downcast::<gio::File>()
+                        .and_then(|f| f.path())
+                    {
                         out.push(path);
                     }
                 }
@@ -351,7 +423,9 @@ pub(crate) fn show_file_dialog(parent: Option<gtk::Window>, d: FileDialog, done:
 // ── Fichiers ────────────────────────────────────────────────────────────
 
 pub(crate) fn move_to_trash(path: &Path) -> Result<(), String> {
-    gio::File::for_path(path).trash(gio::Cancellable::NONE).map_err(|e| e.message().to_string())
+    gio::File::for_path(path)
+        .trash(gio::Cancellable::NONE)
+        .map_err(|e| e.message().to_string())
 }
 
 pub(crate) fn reveal(parent: Option<gtk::Window>, path: &Path) -> Result<(), String> {

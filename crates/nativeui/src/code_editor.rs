@@ -7,9 +7,12 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use nativeui_core::Signal;
-use nativeui_editor::{Annotation, Command, Diagnostic, EditorEngine, EditorTheme, Highlighter, KeyProfile, Position};
+use nativeui_editor::{
+    Annotation, Command, Diagnostic, EditorEngine, EditorTheme, Highlighter, KeyProfile, Position,
+};
 use nativeui_platform::{
-    AccessibleRole, CanvasAppearance, CanvasFont, CursorShape, DrawOp, KeyEvent, Platform, PointerPhase, Prop, UiEvent, WidgetId, WidgetKind,
+    AccessibleRole, CanvasAppearance, CanvasFont, CursorShape, DrawOp, KeyEvent, Platform,
+    PointerPhase, Prop, UiEvent, WidgetId, WidgetKind,
 };
 
 use crate::widget::{ctx, impl_widget};
@@ -97,7 +100,10 @@ impl EditorState {
         }
         if self.last_caret.replace(caret) != caret {
             let (x, y, w, h) = caret;
-            ctx().set(self.id, Prop::CaretRect(x as f32, y as f32, w as f32, h as f32));
+            ctx().set(
+                self.id,
+                Prop::CaretRect(x as f32, y as f32, w as f32, h as f32),
+            );
         }
         if frame.pending && !self.repaint_pending.replace(true) {
             let weak = Rc::downgrade(self);
@@ -113,7 +119,11 @@ impl EditorState {
     fn apply_system_theme(&self) {
         if !self.custom_theme.get() {
             let a = self.appearance.get();
-            let theme = if a.dark { EditorTheme::dark(a.accent) } else { EditorTheme::light(a.accent) };
+            let theme = if a.dark {
+                EditorTheme::dark(a.accent)
+            } else {
+                EditorTheme::light(a.accent)
+            };
             self.engine.borrow_mut().set_theme(theme);
         }
     }
@@ -171,7 +181,11 @@ impl CodeEditorView {
     pub fn new() -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::Canvas);
-        let profile = if c.capabilities().platform == Platform::MacOS { KeyProfile::Mac } else { KeyProfile::Pc };
+        let profile = if c.capabilities().platform == Platform::MacOS {
+            KeyProfile::Mac
+        } else {
+            KeyProfile::Pc
+        };
         let state = Rc::new(EditorState {
             id,
             engine: RefCell::new(EditorEngine::new("")),
@@ -195,7 +209,9 @@ impl CodeEditorView {
         c.on_event(
             id,
             Rc::new(move |e| match e {
-                UiEvent::CanvasResized(_, w, h) => s.update(|e| e.set_viewport(*w as f64, *h as f64)),
+                UiEvent::CanvasResized(_, w, h) => {
+                    s.update(|e| e.set_viewport(*w as f64, *h as f64))
+                }
                 UiEvent::CanvasMetrics(_, m) => s.update(|e| e.set_metrics(*m)),
                 UiEvent::CanvasAppearance(_, a) => {
                     s.appearance.set(*a);
@@ -225,7 +241,10 @@ impl CodeEditorView {
         );
         c.set(id, Prop::CanvasFont(CanvasFont::default()));
         c.set(id, Prop::Cursor(CursorShape::Text));
-        c.set(id, Prop::CapturedShortcuts(Command::captured_shortcuts(profile)));
+        c.set(
+            id,
+            Prop::CapturedShortcuts(Command::captured_shortcuts(profile)),
+        );
         c.set(id, Prop::AccessibleRole(AccessibleRole::Document));
         Self { id, state }
     }
@@ -303,7 +322,10 @@ impl CodeEditorView {
     /// Interdit les modifications ; la sélection et la copie restent possibles.
     pub fn set_read_only(&self, read_only: bool) {
         self.update(|e| {
-            let options = nativeui_editor::EditorOptions { read_only, ..e.options().clone() };
+            let options = nativeui_editor::EditorOptions {
+                read_only,
+                ..e.options().clone()
+            };
             e.set_options(options);
         });
     }
@@ -312,7 +334,10 @@ impl CodeEditorView {
     /// défaut.
     pub fn set_soft_wrap(&self, soft_wrap: bool) {
         self.update(|e| {
-            let options = nativeui_editor::EditorOptions { soft_wrap, ..e.options().clone() };
+            let options = nativeui_editor::EditorOptions {
+                soft_wrap,
+                ..e.options().clone()
+            };
             e.set_options(options);
         });
     }

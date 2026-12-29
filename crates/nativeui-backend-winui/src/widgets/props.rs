@@ -29,7 +29,11 @@ pub(crate) fn set_window_prop(w: &WinWindow, prop: Prop) -> Result<()> {
         Prop::AcceptDrops(true) => crate::dnd::install_window(w.root(), w.id()),
         Prop::AcceptDrops(false) => Ok(()),
         other => {
-            nativeui_platform::report_unsupported_prop(nativeui_platform::Platform::Windows, WidgetKind::Window, &other);
+            nativeui_platform::report_unsupported_prop(
+                nativeui_platform::Platform::Windows,
+                WidgetKind::Window,
+                &other,
+            );
             Ok(())
         }
     }
@@ -46,16 +50,30 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
     };
     let el = e.element.clone();
     match prop {
-        Prop::MaxWidth(px) => xaml::fe(&el)?.SetMaxWidth(if px > 0 { px as f64 } else { f64::INFINITY })?,
+        Prop::MaxWidth(px) => {
+            xaml::fe(&el)?.SetMaxWidth(if px > 0 { px as f64 } else { f64::INFINITY })?
+        }
         Prop::Opacity(o) => xaml::ui(&el)?.SetOpacity(o.clamp(0.0, 1.0))?,
-        Prop::Translation { x, y } => xaml::ui(&el)?.SetTranslation(windows_numerics::Vector3 { x: x as f32, y: y as f32, z: 0.0 })?,
+        Prop::Translation { x, y } => xaml::ui(&el)?.SetTranslation(windows_numerics::Vector3 {
+            x: x as f32,
+            y: y as f32,
+            z: 0.0,
+        })?,
         Prop::TransformOrigin { x, y } => e.origin = (x, y),
         Prop::Scale { x, y } => {
             let f = xaml::fe(&el)?;
             let (w, h) = (f.ActualWidth()?, f.ActualHeight()?);
             let u = xaml::ui(&el)?;
-            u.SetCenterPoint(windows_numerics::Vector3 { x: (w * e.origin.0) as f32, y: (h * e.origin.1) as f32, z: 0.0 })?;
-            u.SetScale(windows_numerics::Vector3 { x: x as f32, y: y as f32, z: 1.0 })?;
+            u.SetCenterPoint(windows_numerics::Vector3 {
+                x: (w * e.origin.0) as f32,
+                y: (h * e.origin.1) as f32,
+                z: 0.0,
+            })?;
+            u.SetScale(windows_numerics::Vector3 {
+                x: x as f32,
+                y: y as f32,
+                z: 1.0,
+            })?;
         }
         Prop::StackTransition(t) if e.kind == WidgetKind::Stack => {
             let cc = el.cast::<IContentControl>()?;
@@ -83,16 +101,21 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             if !e.context_hooked && e.kind != WidgetKind::Canvas && e.kind != WidgetKind::ItemList {
                 e.context_hooked = true;
                 let r = xaml::ui(&el)?.ContextRequested(move |sender, args| {
-                    let (Ok(sender), Ok(args)) = (sender.ok(), args.ok()) else { return };
+                    let (Ok(sender), Ok(args)) = (sender.ok(), args.ok()) else {
+                        return;
+                    };
                     let mut p = Point { x: -1.0, y: -1.0 };
                     if !args.TryGetPosition(sender, &mut p).unwrap_or(false) {
                         p = Point { x: -1.0, y: -1.0 };
                     }
                     let (x, y) = (p.x, p.y);
-                    let has = crate::backend::with_entry(id, |e| e.context.is_some()).unwrap_or(false);
+                    let has =
+                        crate::backend::with_entry(id, |e| e.context.is_some()).unwrap_or(false);
                     if has {
                         let _ = args.SetHandled(true);
-                        crate::backend::post(Box::new(move || crate::backend::canvas_context(id, x, y)));
+                        crate::backend::post(Box::new(move || {
+                            crate::backend::canvas_context(id, x, y)
+                        }));
                     }
                 })?;
                 e._revokers.push(r);
@@ -126,7 +149,9 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             } else if let Ok(ctl) = el.cast::<IControl>() {
                 match &brush {
                     Some(b) => ctl.SetForeground(b)?,
-                    None => el.cast::<IDependencyObject>()?.ClearValue(&Control::ForegroundProperty()?)?,
+                    None => el
+                        .cast::<IDependencyObject>()?
+                        .ClearValue(&Control::ForegroundProperty()?)?,
                 }
             }
         }
@@ -135,14 +160,18 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             if let Ok(b) = el.cast::<IBorder>() {
                 match &brush {
                     Some(br) => b.SetBackground(br)?,
-                    None => el.cast::<IDependencyObject>()?.ClearValue(&Border::BackgroundProperty()?)?,
+                    None => el
+                        .cast::<IDependencyObject>()?
+                        .ClearValue(&Border::BackgroundProperty()?)?,
                 }
             } else if let Ok(p) = el.cast::<IPanel>() {
                 p.SetBackground(brush.as_ref())?;
             } else if let Ok(ctl) = el.cast::<IControl>() {
                 match &brush {
                     Some(br) => ctl.SetBackground(br)?,
-                    None => el.cast::<IDependencyObject>()?.ClearValue(&Control::BackgroundProperty()?)?,
+                    None => el
+                        .cast::<IDependencyObject>()?
+                        .ClearValue(&Control::BackgroundProperty()?)?,
                 }
             }
         }
@@ -383,7 +412,12 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         Prop::SplitPosition(px) => {
             if let (Some(info), Some(g)) = (&e.split, &e.host) {
                 info.size.store(px, std::sync::atomic::Ordering::Relaxed);
-                workbench::apply_tracks(g, e.orientation == Orientation::Horizontal, info.keep(), px)?;
+                workbench::apply_tracks(
+                    g,
+                    e.orientation == Orientation::Horizontal,
+                    info.keep(),
+                    px,
+                )?;
             }
         }
         Prop::SplitKeep(keep) => {
@@ -467,10 +501,18 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         }
         Prop::Wrap(v) if e.kind == WidgetKind::TextEdit => {
             let tb = el.cast::<ITextBox>()?;
-            tb.SetTextWrapping(if v { TextWrapping::Wrap } else { TextWrapping::NoWrap })?;
+            tb.SetTextWrapping(if v {
+                TextWrapping::Wrap
+            } else {
+                TextWrapping::NoWrap
+            })?;
             ScrollViewer::SetHorizontalScrollBarVisibility(
                 &el.cast::<DependencyObject>()?,
-                if v { ScrollBarVisibility::Disabled } else { ScrollBarVisibility::Auto },
+                if v {
+                    ScrollBarVisibility::Disabled
+                } else {
+                    ScrollBarVisibility::Auto
+                },
             )?;
         }
         Prop::Spans(spans) if e.kind == WidgetKind::RichText => set_rich_spans(e, &spans)?,
@@ -485,7 +527,11 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         Prop::Wrap(v) if e.kind == WidgetKind::RichText => {
             e.rich_wrap = v;
             if let Some(t) = &e.label {
-                t.cast::<ITextBlock>()?.SetTextWrapping(if v { TextWrapping::Wrap } else { TextWrapping::NoWrap })?;
+                t.cast::<ITextBlock>()?.SetTextWrapping(if v {
+                    TextWrapping::Wrap
+                } else {
+                    TextWrapping::NoWrap
+                })?;
             }
         }
         Prop::Wrap(v) => {
@@ -504,7 +550,11 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         }
         Prop::Items(items) => set_items(e, &items)?,
         Prop::ListItems(items) => set_list_items(&el, &items)?,
-        Prop::ListItemsSplice { index, remove, insert } => splice_list_items(&el, index, remove, &insert)?,
+        Prop::ListItemsSplice {
+            index,
+            remove,
+            insert,
+        } => splice_list_items(&el, index, remove, &insert)?,
         Prop::SelectedIndex(i) => set_selected(e.kind, &el, i)?,
         Prop::ImageData(img) => set_image(&el, img.as_ref())?,
         Prop::DrawOps(ops) => {
@@ -567,7 +617,21 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         Prop::Compact(on) if e.kind == WidgetKind::Button => {
             // Bouton de barre d'état : petit, aligné sur le texte.
             let c = el.cast::<IControl>()?;
-            c.SetPadding(if on { Thickness { left: 6.0, top: 1.0, right: 6.0, bottom: 1.0 } } else { Thickness { left: 11.0, top: 5.0, right: 11.0, bottom: 6.0 } })?;
+            c.SetPadding(if on {
+                Thickness {
+                    left: 6.0,
+                    top: 1.0,
+                    right: 6.0,
+                    bottom: 1.0,
+                }
+            } else {
+                Thickness {
+                    left: 11.0,
+                    top: 5.0,
+                    right: 11.0,
+                    bottom: 6.0,
+                }
+            })?;
             c.SetFontSize(if on { 12.0 } else { 14.0 })?;
             xaml::fe(&el)?.SetMinHeight(0.0)?;
         }
@@ -588,7 +652,11 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             }
         },
         // Les propriétés de fenêtre passent par `set_window_prop`.
-        other => nativeui_platform::report_unsupported_prop(nativeui_platform::Platform::Windows, e.kind, &other),
+        other => nativeui_platform::report_unsupported_prop(
+            nativeui_platform::Platform::Windows,
+            e.kind,
+            &other,
+        ),
     }
     Ok(Effect::None)
 }

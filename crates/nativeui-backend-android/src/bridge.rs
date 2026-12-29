@@ -35,9 +35,16 @@ fn check<T>(env: &mut JNIEnv, what: &str, r: jni::errors::Result<T>) -> T {
 }
 
 impl Bridge {
-    pub fn with<R>(&self, what: &str, f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) -> R {
+    pub fn with<R>(
+        &self,
+        what: &str,
+        f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>,
+    ) -> R {
         // Le thread UI d'Android est toujours attaché à la JVM.
-        let mut env = self.vm.get_env().unwrap_or_else(|e| panic!("NativeUI (Android) : {what} hors du thread UI : {e}"));
+        let mut env = self
+            .vm
+            .get_env()
+            .unwrap_or_else(|e| panic!("NativeUI (Android) : {what} hors du thread UI : {e}"));
         let mut out = None;
         // Les références locales (chaînes, tableaux) sont libérées tout de
         // suite : un seul rappel Java peut entraîner des milliers de mutations.
@@ -57,7 +64,13 @@ impl Bridge {
                 Some(b) => JObject::from(env.byte_array_from_slice(b)?),
                 None => JObject::null(),
             };
-            env.call_method(host, "apply", "(Ljava/lang/String;[B)Z", &[JValue::Object(&json), JValue::Object(&blob)])?.z()
+            env.call_method(
+                host,
+                "apply",
+                "(Ljava/lang/String;[B)Z",
+                &[JValue::Object(&json), JValue::Object(&blob)],
+            )?
+            .z()
         })
     }
 
@@ -67,12 +80,20 @@ impl Bridge {
         let request = serde_json::json!([name, args]).to_string();
         let answer: String = self.with(name, |env, host| {
             let json = env.new_string(&request)?;
-            let r = env.call_method(host, "call", "(Ljava/lang/String;)Ljava/lang/String;", &[JValue::Object(&json)])?.l()?;
+            let r = env
+                .call_method(
+                    host,
+                    "call",
+                    "(Ljava/lang/String;)Ljava/lang/String;",
+                    &[JValue::Object(&json)],
+                )?
+                .l()?;
             let r = JString::from(r);
             let s = env.get_string(&r)?.into();
             Ok(s)
         });
-        let mut v: Value = serde_json::from_str(&answer).map_err(|e| format!("réponse illisible de {name} : {e}"))?;
+        let mut v: Value = serde_json::from_str(&answer)
+            .map_err(|e| format!("réponse illisible de {name} : {e}"))?;
         match v.get("error").and_then(Value::as_str) {
             Some(e) => Err(e.into()),
             None => Ok(v.get_mut(0).map(Value::take).unwrap_or(Value::Null)),
@@ -94,8 +115,14 @@ fn guard<R: Default>(env: &mut JNIEnv, f: impl FnOnce(&mut JNIEnv) -> R) -> R {
     match catch_unwind(AssertUnwindSafe(|| f(env))) {
         Ok(r) => r,
         Err(p) => {
-            let msg = p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()));
-            let _ = env.throw_new("java/lang/RuntimeException", msg.unwrap_or_else(|| "panique Rust".into()));
+            let msg = p
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()));
+            let _ = env.throw_new(
+                "java/lang/RuntimeException",
+                msg.unwrap_or_else(|| "panique Rust".into()),
+            );
             R::default()
         }
     }
@@ -117,7 +144,9 @@ extern "system" fn native_event(mut env: JNIEnv, _: JClass, json: JString) {
 }
 
 extern "system" fn native_timer(mut env: JNIEnv, _: JClass, token: jlong) -> jboolean {
-    guard(&mut env, |_| current().is_some_and(|b| b.fire_timer(token as u64))) as jboolean
+    guard(&mut env, |_| {
+        current().is_some_and(|b| b.fire_timer(token as u64))
+    }) as jboolean
 }
 
 extern "system" fn native_drain(mut env: JNIEnv, _: JClass) {
@@ -132,7 +161,10 @@ extern "system" fn native_reply(mut env: JNIEnv, _: JClass, token: jlong, json: 
     guard(&mut env, |env| {
         let json = string(env, &json);
         if let Some(b) = current() {
-            b.reply(token as u64, serde_json::from_str(&json).unwrap_or(Value::Null));
+            b.reply(
+                token as u64,
+                serde_json::from_str(&json).unwrap_or(Value::Null),
+            );
         }
     })
 }
@@ -140,7 +172,9 @@ extern "system" fn native_reply(mut env: JNIEnv, _: JClass, token: jlong, json: 
 extern "system" fn native_stop(mut env: JNIEnv, _: JClass) {
     guard(&mut env, |_| {
         if let Some(b) = current() {
-            b.emit(nativeui_platform::UiEvent::Lifecycle(nativeui_platform::LifecycleEvent::ApplicationClosing));
+            b.emit(nativeui_platform::UiEvent::Lifecycle(
+                nativeui_platform::LifecycleEvent::ApplicationClosing,
+            ));
             b.stop();
         }
         CURRENT.with(|c| c.borrow_mut().take());
@@ -159,14 +193,26 @@ extern "system" fn native_icon(mut env: JNIEnv, _: JClass, name: JString) -> jby
 }
 
 fn register(env: &mut JNIEnv) -> jni::errors::Result<()> {
-    let m = |name: &str, sig: &str, f: *mut c_void| NativeMethod { name: name.into(), sig: sig.into(), fn_ptr: f };
+    let m = |name: &str, sig: &str, f: *mut c_void| NativeMethod {
+        name: name.into(),
+        sig: sig.into(),
+        fn_ptr: f,
+    };
     env.register_native_methods(
         "org/nativeui/Native",
         &[
-            m("event", "(Ljava/lang/String;)V", native_event as *mut c_void),
+            m(
+                "event",
+                "(Ljava/lang/String;)V",
+                native_event as *mut c_void,
+            ),
             m("timer", "(J)Z", native_timer as *mut c_void),
             m("drain", "()V", native_drain as *mut c_void),
-            m("reply", "(JLjava/lang/String;)V", native_reply as *mut c_void),
+            m(
+                "reply",
+                "(JLjava/lang/String;)V",
+                native_reply as *mut c_void,
+            ),
             m("stop", "()V", native_stop as *mut c_void),
             m("icon", "(Ljava/lang/String;)[B", native_icon as *mut c_void),
         ],
@@ -180,7 +226,12 @@ pub fn start(mut env: JNIEnv, host: JObject, app: fn()) {
     #[cfg(target_os = "android")]
     crate::logcat::redirect();
     guard(&mut env, |env| {
-        let r = register(env).and_then(|()| Ok(Bridge { vm: env.get_java_vm()?, host: env.new_global_ref(&host)? }));
+        let r = register(env).and_then(|()| {
+            Ok(Bridge {
+                vm: env.get_java_vm()?,
+                host: env.new_global_ref(&host)?,
+            })
+        });
         let bridge = check(env, "démarrage", r);
         let backend = AndroidBackend::with_bridge(bridge);
         CURRENT.with(|c| *c.borrow_mut() = Some(backend));
