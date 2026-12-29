@@ -265,13 +265,27 @@ impl UiKitBackend {
                 }
                 _ => continue,
             };
+            let window = match &e.parts {
+                Parts::Window(w) => Some(w),
+                _ => None,
+            };
+            let mut followed: Option<Retained<UIScrollView>> = None;
             for p in tree.layout(id.0, size, &measure).into_iter().skip(1) {
                 if let Some(e) = entries.get(&WidgetId(p.id)) {
                     put(e, &p);
+                    if let (Some(w), true) = (window, e.look.edge) {
+                        if let Some(s) = e.view.downcast_ref::<UIScrollView>() {
+                            under_bars(s, &w.root(), w.insets());
+                            followed.get_or_insert_with(|| s.retain());
+                        }
+                    }
                     if e.kind.is_split() {
                         self.put_handle(e, &tree, &p, &measure);
                     }
                 }
+            }
+            if let Some(w) = window.filter(|w| w.has_tabs()) {
+                w.follow(followed.as_deref());
             }
         }
         for (id, kind) in self.transitions.borrow_mut().drain(..) {
@@ -391,7 +405,9 @@ fn put(e: &Entry, p: &Placed) {
     let anchor = v.layer().anchorPoint();
     v.setCenter(CGPoint::new(p.x + p.w * anchor.x, p.y + p.h * anchor.y));
     if let (Some(content), Some(s)) = (p.content, v.downcast_ref::<UIScrollView>()) {
-        let end = |h: f64| (h - p.h).max(0.0);
+        // Sous les barres, le contenu va de `-top` à la fin, `bottom` compris.
+        let i = s.contentInset();
+        let end = |h: f64| (h + i.bottom - p.h).max(-i.top);
         let at_end = s.contentOffset().y >= end(s.contentSize().height) - 2.0;
         let grown = content > s.contentSize().height;
         s.setContentSize(CGSize::new(p.w, content));
@@ -400,6 +416,26 @@ fn put(e: &Entry, p: &Placed) {
         }
     }
     widgets::placed(e, size);
+}
+
+/// Le contenu passe sous la barre du haut et les onglets, et s'arrête à leur
+/// bord en bout de course.
+fn under_bars(s: &UIScrollView, root: &UIView, safe: UIEdgeInsets) {
+    let at = s.convertRect_toView(UIView::bounds(s), Some(root));
+    let height = root.bounds().size.height;
+    let top = (safe.top - at.origin.y).max(0.0);
+    let bottom = (at.origin.y + at.size.height - (height - safe.bottom)).max(0.0);
+    let old = s.contentInset();
+    if (old.top, old.bottom) == (top, bottom) {
+        return;
+    }
+    let first = s.contentOffset().y <= -old.top + 0.5;
+    let new = UIEdgeInsets { top, bottom, ..old };
+    s.setContentInset(new);
+    s.setVerticalScrollIndicatorInsets(new);
+    if first {
+        s.setContentOffset(CGPoint::new(0.0, -top));
+    }
 }
 
 trait Kind {

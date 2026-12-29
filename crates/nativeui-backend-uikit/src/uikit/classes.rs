@@ -77,7 +77,7 @@ define_class!(
     unsafe impl UIScrollViewDelegate for Delegate {
         #[unsafe(method(scrollViewDidScroll:))]
         fn did_scroll(&self, s: &UIScrollView) {
-            let offset = s.contentOffset().y.max(0.0);
+            let offset = (s.contentOffset().y + s.contentInset().top).max(0.0);
             emit(UiEvent::ViewportChanged { id: *self.ivars(), offset, height: UIView::bounds(s).size.height });
         }
     }
@@ -117,6 +117,28 @@ define_class!(
     }
 
     unsafe impl UIPopoverPresentationControllerDelegate for Delegate {}
+
+    unsafe impl UITabBarControllerDelegate for Delegate {
+        #[unsafe(method(tabBarController:shouldSelectTab:))]
+        fn should_select_tab(&self, _c: &UITabBarController, tab: &UITab) -> bool {
+            let w = with(|b| b.window_parts(*self.ivars())).flatten();
+            w.is_none_or(|w| w.tab_tapped(&tab.identifier().to_string()))
+        }
+
+        /// Avant iOS 18 ; ensuite, `shouldSelectTab` a déjà répondu.
+        #[unsafe(method(tabBarController:shouldSelectViewController:))]
+        fn should_select_controller(&self, c: &UITabBarController, v: &UIViewController) -> bool {
+            if objc2::available!(ios = 18.0) {
+                return true;
+            }
+            let at = c.viewControllers().and_then(|l| l.iter().position(|x| std::ptr::eq(&*x, v)));
+            let w = with(|b| b.window_parts(*self.ivars())).flatten();
+            match (at, w) {
+                (Some(i), Some(w)) => w.tab_at(i),
+                _ => true,
+            }
+        }
+    }
 
     unsafe impl UISearchResultsUpdating for Delegate {
         #[unsafe(method(updateSearchResultsForSearchController:))]
@@ -201,6 +223,12 @@ define_class!(
         fn did_layout(&self) {
             let _: () = unsafe { msg_send![super(self), viewDidLayoutSubviews] };
             with(|b| b.page_resized(self.ivars().id));
+        }
+
+        #[unsafe(method(viewSafeAreaInsetsDidChange))]
+        fn insets_changed(&self) {
+            let _: () = unsafe { msg_send![super(self), viewSafeAreaInsetsDidChange] };
+            with(|b| b.invalidate());
         }
 
         #[unsafe(method(traitCollectionDidChange:))]

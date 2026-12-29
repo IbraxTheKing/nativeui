@@ -9,9 +9,12 @@ use nativeui::{
     VBoxLayout, Widget, WidgetExt, WidgetId,
 };
 use nativeui_core::Context;
-use nativeui_platform::{AccessibleRole, AccessibleState, Platform, ScreenMetrics};
+use nativeui_platform::{AccessibleRole, AccessibleState, NavItem, Platform, Prop, ScreenMetrics, UiEvent};
 
 use crate::{Navigator, ScreenInfo, SizeClass};
+
+/// Identifiant du bouton de recherche dans la barre du système.
+const SEARCH: &str = "nativeui.search";
 
 /// L'état vit autant que le widget, même si l'application n'en garde pas
 /// la poignée.
@@ -70,10 +73,39 @@ struct TabsState {
     at_bottom: Cell<Option<bool>>,
     current: Cell<Option<usize>>,
     changed: Signal<usize>,
+    /// Barre d'onglets du système : la fenêtre, les entrées et la recherche.
+    native: Cell<Option<WidgetId>>,
+    entries: RefCell<Vec<NavItem>>,
+    search: RefCell<Option<(NavItem, Rc<dyn Fn()>)>>,
 }
 
 impl TabsState {
+    /// Donne les entrées à la barre du système.
+    fn push(&self) {
+        let Some(window) = self.native.get() else { return };
+        let footer = self.search.borrow().iter().map(|s| s.0.clone()).collect();
+        Context::current().set(window, Prop::Navigation { items: self.entries.borrow().clone(), footer });
+    }
+
+    fn native_selected(&self, id: &str) {
+        if id == SEARCH {
+            let f = self.search.borrow().as_ref().map(|s| s.1.clone());
+            return f.into_iter().for_each(|f| f());
+        }
+        let Some(i) = self.entries.borrow().iter().position(|n| n.id == id) else { return };
+        // Retoucher l'onglet affiché ramène à son premier écran.
+        match self.navigator().filter(|_| self.current.get() == Some(i)) {
+            Some(n) => {
+                n.pop_to_root();
+            }
+            None => self.select(i),
+        }
+    }
+
     fn adapt(&self, m: &ScreenMetrics) {
+        if self.native.get().is_some() {
+            return;
+        }
         // Un téléphone en paysage n'a pas la hauteur de cinq destinations
         // empilées (0 : pas encore mesuré).
         let low = m.height > 0.0 && m.height < 480.0;
@@ -93,6 +125,9 @@ impl TabsState {
             pair.iter().for_each(|b| b.set_selected(i == index));
         }
         self.pages.set_current_index(index);
+        if let (Some(w), Some(n)) = (self.native.get(), self.entries.borrow().get(index)) {
+            Context::current().set(w, Prop::SelectedNavigation(n.id.clone()));
+        }
         self.changed.emit(&index);
     }
 
@@ -156,6 +191,9 @@ impl AdaptiveTabs {
             at_bottom: Cell::new(None),
             current: Cell::new(None),
             changed: Signal::new(),
+            native: Cell::new(None),
+            entries: RefCell::default(),
+            search: RefCell::default(),
         });
         state.adapt(&info.metrics());
         keep(state.grid.widget_id(), &state);
@@ -169,6 +207,44 @@ impl AdaptiveTabs {
             }),
         );
         Self { state }
+    }
+
+    /// Prend la barre d'onglets du système là où elle existe (iOS : en verre et
+    /// flottante depuis iOS 26, en haut d'un iPad depuis iOS 18) ; sans effet
+    /// ailleurs. Renvoie vrai si elle est utilisée.
+    ///
+    /// À appeler avant d'ajouter les onglets. Le contenu passe alors **sous**
+    /// les barres : la classe native `edge-to-edge` d'une `ScrollArea` l'arrête
+    /// à leur bord, et [`SafeArea::sides`](crate::SafeArea::sides) garde les
+    /// côtés. Retirer les onglets : `window.set_navigation(vec![], vec![])`.
+    pub fn use_system_bar(&self, window: &MainWindow) -> bool {
+        let c = Context::current();
+        if c.capabilities().platform != Platform::IOS {
+            return false;
+        }
+        let s = &self.state;
+        s.native.set(Some(window.widget_id()));
+        s.bottom.set_visible(false);
+        s.side.set_visible(false);
+        window.add_native_class("tabs");
+        let weak = Rc::downgrade(s);
+        c.add_handler(
+            window.widget_id(),
+            Rc::new(move |e| {
+                if let (UiEvent::NavigationSelected(_, id), Some(s)) = (e, weak.upgrade()) {
+                    s.native_selected(id);
+                }
+            }),
+        );
+        s.push();
+        true
+    }
+
+    /// Bouton de recherche à côté des onglets, avec la barre du système
+    /// seulement : ailleurs, la recherche est une action de l'écran.
+    pub fn set_search(&self, title: &str, f: impl Fn() + 'static) {
+        *self.state.search.borrow_mut() = Some((NavItem::new(SEARCH, title, StandardIcon::Search), Rc::new(f)));
+        self.state.push();
     }
 
     /// Ajoute une destination ; la première est affichée. Renvoie son indice.
@@ -190,6 +266,8 @@ impl AdaptiveTabs {
         self.state.rail.add_widget(&pair[1].root);
         self.state.buttons.borrow_mut().push(pair);
         self.state.navigators.borrow_mut().push(None);
+        self.state.entries.borrow_mut().push(NavItem::new(&format!("tab{index}"), title, icon));
+        self.state.push();
         if index == 0 {
             self.state.select(0);
         }

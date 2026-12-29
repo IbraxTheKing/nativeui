@@ -54,6 +54,18 @@ recréer une : les fenêtres y sont rattachées, l'application n'est pas rappel�
 | Liste déroulante | menu natif |
 | `PopupMenu` demandé par le code | feuille d'actions : UIKit n'ouvre un menu que sous le doigt |
 
+## Onglets et bord à bord
+
+`AdaptiveTabs::use_system_bar(&window)` prend `UITabBarController` (`UITab` depuis
+iOS 18, `UITabBarItem` avant). La page est **une** vue : elle passe d'un onglet à
+l'autre, et `StackedWidget` garde l'état de chaque destination. La fenêtre a
+alors la classe native `tabs` : le contenu occupe tout l'écran, les cartes sont
+blanches sur fond groupé, et une `ScrollArea` de classe `edge-to-edge` reçoit
+comme marge ce que la barre du haut et les onglets recouvrent d'elle.
+
+Le verre demande iOS 26 **et** un programme lié avec le SDK d'iOS 26 (Xcode 26) ;
+sinon, le flou du système.
+
 ## Dans un projet Xcode
 
 Compiler le binaire avec `cargo build --release --target aarch64-apple-ios`

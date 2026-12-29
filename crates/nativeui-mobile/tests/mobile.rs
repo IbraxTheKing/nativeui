@@ -387,3 +387,41 @@ fn keyboard_hint_only_where_there_is_a_soft_keyboard() {
     LineEdit::new().set_keyboard(KeyboardInput::Email, ReturnKey::Next);
     assert!(!b.take_log().iter().any(hint));
 }
+
+#[test]
+fn the_system_tab_bar_follows_and_drives_the_tabs() {
+    let b = RecordingBackend::new(presets::ios26());
+    let _app = Application::with_backend("test.mobile", b.clone());
+    let window = MainWindow::new();
+    let info = ScreenInfo::of(&window);
+    let (nav, _log) = navigator();
+    nav.push("liste").unwrap();
+    let tabs = AdaptiveTabs::new(&info);
+    b.take_log();
+    assert!(tabs.use_system_bar(&window));
+    // Aucune barre dessinée, à aucune taille.
+    assert_eq!(visibility(&b.take_log()), [false, false]);
+    let searched = Rc::new(Cell::new(0));
+    let s = searched.clone();
+    tabs.set_search("Rechercher", move || s.set(s.get() + 1));
+    tabs.add_navigator("Notes", StandardIcon::Document, &nav);
+    tabs.add_tab("Réglages", StandardIcon::Settings, &Label::new("b"));
+    let entries = b.take_log().iter().rev().find_map(|m| match m {
+        Mutation::Set { prop: Prop::Navigation { items, footer }, .. } => Some((items.clone(), footer.clone())),
+        _ => None,
+    });
+    let (items, footer) = entries.unwrap();
+    assert_eq!((items.len(), footer.len()), (2, 1));
+    resize(&b, &window, 1000.0);
+    assert!(visibility(&b.take_log()).is_empty());
+
+    let tap = |id: &str| b.fire(UiEvent::NavigationSelected(window.widget_id(), id.into()));
+    tap(&items[1].id);
+    assert_eq!(tabs.current(), Some(1));
+    tap(&footer[0].id);
+    assert_eq!((tabs.current(), searched.get()), (Some(1), 1));
+    tap(&items[0].id);
+    nav.push("note/7").unwrap();
+    tap(&items[0].id); // l'onglet affiché : retour à son premier écran
+    assert_eq!(nav.depth(), 1);
+}

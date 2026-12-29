@@ -42,6 +42,44 @@ pub struct Look {
     pub follow_end: bool,
     pub hint: KeyboardHint,
     pub range: Option<(f64, f64, f64)>,
+    /// Classe `edge-to-edge` : défile sous les barres de la fenêtre.
+    pub edge: bool,
+    /// Classe `cover` : l'image remplit sa place et déborde, sans étirer.
+    pub cover: bool,
+    /// Classes `group-*` : place d'une carte dans une liste groupée.
+    pub group: Option<Place>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Place {
+    First,
+    Middle,
+    Last,
+}
+
+impl Look {
+    /// Classe native ; les autres appartiennent aux feuilles de style.
+    pub fn class(&mut self, c: &str) {
+        match c {
+            "edge-to-edge" => self.edge = true,
+            "cover" => self.cover = true,
+            "group-first" => self.group = Some(Place::First),
+            "group-middle" => self.group = Some(Place::Middle),
+            "group-last" => self.group = Some(Place::Last),
+            _ => {}
+        }
+    }
+}
+
+/// Coins d'un effet : `cornerConfiguration` pour le verre d'iOS 26, dont le
+/// reflet suit la forme ; un rayon ordinaire avant.
+pub fn round(v: &UIVisualEffectView, radius: f64) {
+    if objc2::available!(ios = 26.0) {
+        v.setCornerConfiguration(&UICornerConfiguration::configurationWithRadius(&UICornerRadius::fixedRadius(radius)));
+    } else {
+        v.layer().setCornerRadius(radius);
+        v.setClipsToBounds(true);
+    }
 }
 
 pub enum Parts {
@@ -110,7 +148,7 @@ pub fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind) -> Entry {
         WidgetKind::Card => {
             let v = UIView::new(mtm);
             v.layer().setCornerRadius(16.0);
-            v.setBackgroundColor(Some(&UIColor::secondarySystemBackgroundColor()));
+            v.setBackgroundColor(Some(&style::card()));
             v
         }
         WidgetKind::Separator => {
@@ -449,6 +487,8 @@ pub fn measure(e: &Entry, room: Size) -> Size {
             let side = if e.look.icon.is_some() { icon_side(&e.look) } else { 0.0 };
             Size::new(side, side)
         }
+        // Sa place vient de la mise en page, pas de ses pixels.
+        WidgetKind::Image if e.look.cover => Size::default(),
         WidgetKind::Image => {
             let Some(image) = v.downcast_ref::<UIImageView>().and_then(|i| i.image()) else { return Size::default() };
             // SAFETY : simple lecture.
@@ -537,7 +577,23 @@ pub fn refresh(e: &Entry, id: WidgetId) {
         WidgetKind::Card => {
             let layer = e.view.layer();
             layer.setCornerRadius(l.radius.map_or(16.0, f64::from));
-            let fill = l.background.or(l.tint).map_or_else(UIColor::secondarySystemBackgroundColor, style::color);
+            continuous(&layer);
+            if let Some(p) = l.group {
+                use CACornerMask as M;
+                let (top, bottom) = (M::LayerMinXMinYCorner | M::LayerMaxXMinYCorner, M::LayerMinXMaxYCorner | M::LayerMaxXMaxYCorner);
+                layer.setMaskedCorners(match p {
+                    Place::First => top,
+                    Place::Middle => M::empty(),
+                    Place::Last => bottom,
+                });
+            }
+            // Sur un matériau, la couleur est celle de l'effet.
+            let effect = e.view.subviews().iter().find_map(|v| v.downcast::<UIVisualEffectView>().ok());
+            if let Some(v) = effect {
+                round(&v, layer.cornerRadius());
+                return;
+            }
+            let fill = l.background.or(l.tint).map_or_else(style::card, style::color);
             e.view.setBackgroundColor(Some(&fill));
         }
         _ => {}
@@ -548,7 +604,12 @@ pub fn refresh(e: &Entry, id: WidgetId) {
         }
         if let Some(r) = l.radius {
             e.view.layer().setCornerRadius(r as f64);
+            continuous(&e.view.layer());
         }
+    }
+    if let (WidgetKind::Image, true) = (e.kind, l.cover) {
+        e.view.setContentMode(UIViewContentMode::ScaleAspectFill);
+        e.view.setClipsToBounds(true);
     }
     if let Some((c, w)) = l.border {
         let layer = e.view.layer();
@@ -556,6 +617,12 @@ pub fn refresh(e: &Entry, id: WidgetId) {
         // SAFETY : simple lecture.
         layer.setBorderColor(Some(&*unsafe { style::color(c).CGColor() }));
     }
+}
+
+/// Courbure continue des coins, celle du système.
+fn continuous(layer: &objc2_quartz_core::CALayer) {
+    // SAFETY : constante de QuartzCore.
+    layer.setCornerCurve(unsafe { objc2_quartz_core::kCACornerCurveContinuous });
 }
 
 fn button(e: &Entry, id: WidgetId) {
