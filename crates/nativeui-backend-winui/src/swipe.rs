@@ -121,14 +121,29 @@ fn listen(id: WidgetId, host: &Grid) -> Result<()> {
     ui.AddHandler(&UIElement::PointerReleasedEvent()?, &boxed(released)?, true)
 }
 
-// SAFETY : le délégué ne contient qu'un identifiant de widget, et XAML ne
-// l'appelle que sur le fil de l'interface.
-unsafe impl Send for PointerEventHandler {}
-unsafe impl Sync for PointerEventHandler {}
+/// Délégué tel que WinRT le désigne dans une boîte `IReference<T>` :
+/// `delegate({IID})`. Les liaisons le signent comme une interface ; XAML ne
+/// reconnaît alors pas la boîte, et `AddHandler` n'appelle jamais personne.
+#[repr(transparent)]
+#[derive(Clone)]
+struct Delegate(PointerEventHandler);
+
+// SAFETY : même représentation que le délégué, qui ne contient qu'un
+// identifiant de widget et que XAML n'appelle que sur le fil de l'interface.
+unsafe impl Send for Delegate {}
+unsafe impl Sync for Delegate {}
+unsafe impl Interface for Delegate {
+    type Vtable = <PointerEventHandler as Interface>::Vtable;
+    const IID: windows_core::GUID = <PointerEventHandler as Interface>::IID;
+}
+impl windows_core::RuntimeType for Delegate {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::new().push_slice(b"delegate({a48a71e1-8bb4-5597-9e31-903a3f6a04fb})");
+}
 
 /// `AddHandler` attend un objet WinRT : un délégué seul n'en est pas un.
 fn boxed(h: PointerEventHandler) -> Result<windows_core::IInspectable> {
-    windows_reference::IReference::<PointerEventHandler>::from(h).cast()
+    windows_reference::IReference::<Delegate>::from(Delegate(h)).cast()
 }
 
 /// Widget détruit.
