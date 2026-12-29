@@ -9,7 +9,7 @@ use nativeui::{
     VBoxLayout, Widget, WidgetExt, WidgetId,
 };
 use nativeui_core::Context;
-use nativeui_platform::{AccessibleRole, AccessibleState, Platform};
+use nativeui_platform::{AccessibleRole, AccessibleState, Platform, ScreenMetrics};
 
 use crate::{Navigator, ScreenInfo, SizeClass};
 
@@ -29,8 +29,9 @@ struct TabButton {
 
 impl TabButton {
     fn new(title: &str, icon: StandardIcon) -> Self {
-        let root = VBoxLayout::with_spacing(2);
-        root.set_padding(8);
+        let root = VBoxLayout::with_spacing(4);
+        // Toute la largeur au titre : « Measurements » tient sur cinq onglets.
+        root.set_margins(nativeui::Margins { left: 0, top: 8, right: 0, bottom: 8 });
         root.set_minimum_size(64, 48);
         root.set_accessible_role(AccessibleRole::Tab);
         root.set_accessible_name(title);
@@ -66,15 +67,21 @@ struct TabsState {
     buttons: RefCell<Vec<[TabButton; 2]>>,
     /// Pile d'écrans de chaque onglet qui en a une.
     navigators: RefCell<Vec<Option<Navigator>>>,
+    at_bottom: Cell<Option<bool>>,
     current: Cell<Option<usize>>,
     changed: Signal<usize>,
 }
 
 impl TabsState {
-    fn adapt(&self, class: SizeClass) {
-        let compact = class == SizeClass::Compact;
-        self.bottom.set_visible(compact);
-        self.side.set_visible(!compact);
+    fn adapt(&self, m: &ScreenMetrics) {
+        // Un téléphone en paysage n'a pas la hauteur de cinq destinations
+        // empilées (0 : pas encore mesuré).
+        let low = m.height > 0.0 && m.height < 480.0;
+        let at_bottom = low || SizeClass::from_width(m.width) == SizeClass::Compact;
+        if self.at_bottom.replace(Some(at_bottom)) != Some(at_bottom) {
+            self.bottom.set_visible(at_bottom);
+            self.side.set_visible(!at_bottom);
+        }
     }
 
     fn select(&self, index: usize) {
@@ -99,7 +106,8 @@ impl TabsState {
 }
 
 /// Destinations principales d'une application (deux à cinq) : barre en bas en
-/// `Compact`, colonne sur le côté au-delà. Chaque page garde son état ;
+/// `Compact` ou si l'écran est bas (téléphone en paysage), colonne sur le côté
+/// au-delà. Chaque page garde son état ;
 /// [`add_navigator`](Self::add_navigator) donne une pile d'écrans à un onglet.
 #[derive(Clone)]
 pub struct AdaptiveTabs {
@@ -119,7 +127,10 @@ impl AdaptiveTabs {
         bar.set_homogeneous(true);
         bar.set_accessible_role(AccessibleRole::TabList);
         let bottom = VBoxLayout::with_spacing(0);
-        bottom.add_widget(&Separator::new());
+        // Material 3 détache la barre par sa couleur, pas par un trait.
+        if Context::current().capabilities().platform != Platform::Android {
+            bottom.add_widget(&Separator::new());
+        }
         bottom.add_widget(&bar);
 
         let rail = VBoxLayout::with_spacing(4);
@@ -142,17 +153,18 @@ impl AdaptiveTabs {
             rail,
             buttons: RefCell::default(),
             navigators: RefCell::default(),
+            at_bottom: Cell::new(None),
             current: Cell::new(None),
             changed: Signal::new(),
         });
-        state.adapt(info.size_class());
+        state.adapt(&info.metrics());
         keep(state.grid.widget_id(), &state);
         let weak = Rc::downgrade(&state);
         Context::current().own(
             state.grid.widget_id(),
-            info.size_class_changed().connect(move |class| {
+            info.changed().connect(move |m| {
                 if let Some(s) = weak.upgrade() {
-                    s.adapt(*class);
+                    s.adapt(m);
                 }
             }),
         );

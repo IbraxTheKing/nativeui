@@ -82,7 +82,7 @@ final class WindowView extends LayerPane {
         search.setTextSize(16);
         search.setSingleLine(true);
         search.setPadding(theme.px(16), theme.px(8), theme.px(16), theme.px(8));
-        search.setBackground(theme.shape(theme.field, 24));
+        search.setBackground(theme.shape(theme.high, 24));
         search.setGravity(Gravity.CENTER_VERTICAL);
         search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         search.addTextChangedListener(new android.text.TextWatcher() {
@@ -123,13 +123,18 @@ final class WindowView extends LayerPane {
         addView(column, new Lp());
 
         scrim = new View(c);
-        scrim.setBackgroundColor(0x66000000);
+        scrim.setBackgroundColor(0x52000000);
         scrim.setVisibility(GONE);
         scrim.setOnClickListener(v -> openDrawer(false));
         scrim.setContentDescription(label(c, "Fermer", "Close"));
         addView(scrim, new Lp());
         drawer = new BoxPane(c, false);
-        drawer.setBackgroundColor(theme.surface);
+        GradientDrawable sheet = theme.shape(theme.surface, 0);
+        float round = theme.px(16);
+        // Le côté qui s'ouvre est arrondi.
+        boolean rtl = c.getResources().getConfiguration().getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        sheet.setCornerRadii(rtl ? new float[] {round, round, 0, 0, 0, 0, round, round} : new float[] {0, 0, round, round, round, round, 0, 0});
+        drawer.setBackground(sheet);
         drawer.setClickable(true);
         drawer.setFocusable(false);
         drawer.setVisibility(GONE);
@@ -195,7 +200,7 @@ final class WindowView extends LayerPane {
                 node.host.updateBack();
                 break;
             case "Toast":
-                android.widget.Toast.makeText(getContext(), ((JSONArray) v).getString(0), android.widget.Toast.LENGTH_LONG).show();
+                snackbar(((JSONArray) v).getString(0));
                 return true;
             // L'écran décide de la taille d'une fenêtre mobile.
             case "DefaultSize":
@@ -264,24 +269,24 @@ final class WindowView extends LayerPane {
         bar.removeAllViews();
         Context c = getContext();
         if (searching) {
-            add(iconButton(theme, "back", 22, theme.text, label(c, "Fermer", "Close"), v -> search(false)));
+            add(iconButton(theme, "back", 24, theme.text, label(c, "Fermer", "Close"), v -> search(false)));
             bar.addView(search);
         } else {
             if (Boolean.TRUE.equals(back)) {
-                add(iconButton(theme, "back", 22, theme.text, label(getContext(), "Retour", "Back"), v -> node.emit("BackRequested")));
+                add(iconButton(theme, "back", 24, theme.text, label(getContext(), "Retour", "Back"), v -> node.emit("BackRequested")));
             } else if (hasNavigation()) {
-                add(iconButton(theme, "menu", 22, theme.text, "Menu", v -> toggleSidebar()));
+                add(iconButton(theme, "menu", 24, theme.text, "Menu", v -> toggleSidebar()));
             }
             bar.addView(titles);
             if (searchable) {
-                add(iconButton(theme, "search", 22, theme.text, c.getString(android.R.string.search_go), v -> search(true)));
+                add(iconButton(theme, "search", 24, theme.text, c.getString(android.R.string.search_go), v -> search(true)));
             }
             JSONArray more = new JSONArray();
             int shown = 0;
             for (int i = 0; i < actions.length(); i++) {
                 JSONObject a = actions.optJSONObject(i);
                 if (a.optBoolean("primary") && !a.isNull("icon") && shown < 3) {
-                    ImageButton b = iconButton(theme, a.optString("icon"), 22, theme.text, a.optString("title"), v -> node.emit("ActionTriggered", a.optString("id")));
+                    ImageButton b = iconButton(theme, a.optString("icon"), 24, theme.text, a.optString("title"), v -> node.emit("ActionTriggered", a.optString("id")));
                     b.setEnabled(a.optBoolean("enabled"));
                     add(b);
                     shown++;
@@ -299,7 +304,7 @@ final class WindowView extends LayerPane {
                 } catch (JSONException e) {
                     throw new IllegalStateException(e);
                 }
-                add(iconButton(theme, "more", 22, theme.text, label(getContext(), "Plus d'options", "More options"), v -> Popup.menu(node, v, menu, -1, -1)));
+                add(iconButton(theme, "more", 24, theme.text, label(getContext(), "Plus d'options", "More options"), v -> Popup.menu(node, v, menu, -1, -1)));
             }
         }
         boolean fixed = permanent();
@@ -364,17 +369,17 @@ final class WindowView extends LayerPane {
 
     private View entry(JSONObject o) {
         boolean on = o.optString("id").equals(selected);
-        int color = on ? theme.accent : theme.text;
+        int color = on ? theme.onSecondaryContainer : theme.dim;
         Rows.Row r = new Rows.Row(getContext(), theme);
-        r.setMinimumHeight(theme.px(52));
+        r.setMinimumHeight(theme.px(56));
         r.setPadding(theme.px(16), theme.px(4), theme.px(16), theme.px(4));
         r.title.setText(o.optString("title"));
         r.title.setTextColor(color);
-        r.title.setTextSize(15);
+        Theme.style(r.title, "Strong");
         Rows.Row.show(r.subtitle, o.isNull("subtitle") ? null : o.optString("subtitle"));
         Rows.Row.show(r.badge, o.isNull("badge") ? null : o.optString("badge"));
         Node.badge(theme, r.badge, "Accent");
-        r.icon(o.isNull("icon") ? null : o.optString("icon"), o.isNull("tint") ? color : o.optInt("tint"), 22);
+        r.icon(o.isNull("icon") ? null : o.optString("icon"), o.isNull("tint") ? color : o.optInt("tint"), 24);
         if (!o.isNull("avatar")) {
             TextView a = new TextView(getContext());
             a.setText(o.optString("avatar"));
@@ -388,7 +393,7 @@ final class WindowView extends LayerPane {
             r.addView(a, 0, p);
             r.icon(null, 0, 0);
         }
-        r.setBackground(theme.ripple(theme.shape(on ? Theme.alpha(theme.accent, 36) : Color.TRANSPARENT, 26), 26));
+        r.setBackground(theme.ripple(theme.shape(on ? theme.secondaryContainer : Color.TRANSPARENT, 28), 28));
         r.setLayoutParams(new Lp());
         r.setOnClickListener(v -> {
             if (!o.isNull("menu")) {
@@ -448,6 +453,72 @@ final class WindowView extends LayerPane {
         node.emit("SidebarToggled", on);
     }
 
+    // ── Message bref ────────────────────────────────────────────────────
+
+    private TextView message;
+    /** Barre de navigation affichée, retrouvée à chaque mise en page. */
+    private View tabs;
+
+    /** « Snackbar » : en bas, au-dessus de la barre de navigation. */
+    private void snackbar(String text) {
+        if (message != null) {
+            removeView(message);
+        }
+        TextView t = new TextView(getContext());
+        Theme.style(t, "Body");
+        t.setText(text);
+        t.setTextColor(theme.onInverse);
+        t.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        t.setMinHeight(theme.px(48));
+        t.setPadding(theme.px(16), theme.px(14), theme.px(16), theme.px(14));
+        t.setBackground(theme.shape(theme.inverse, 4));
+        t.setElevation(theme.px(6));
+        t.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        t.setOnClickListener(v -> dismiss(t));
+        Lp p = new Lp().align("Center", "End");
+        p.minWidth = Math.min(getWidth() - safe.left - safe.right - theme.px(32), theme.px(600));
+        p.maxWidth = p.minWidth;
+        p.bottom = theme.px(16) + Math.max(keyboard, safe.bottom + (tabs == null ? 0 : tabs.getHeight()));
+        message = t;
+        addView(t, p);
+        if (!theme.reducedMotion) {
+            t.setAlpha(0);
+            t.setTranslationY(theme.px(16));
+            t.animate().alpha(1).translationY(0).setDuration(200);
+        }
+        // Le temps de lire, plus long si l'utilisateur l'a demandé.
+        android.view.accessibility.AccessibilityManager a = getContext().getSystemService(android.view.accessibility.AccessibilityManager.class);
+        t.postDelayed(() -> dismiss(t), a.getRecommendedTimeoutMillis(4000 + 40 * text.length(), android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT));
+    }
+
+    private void dismiss(TextView t) {
+        if (message == t) {
+            message = null;
+        }
+        if (t.getParent() == this) {
+            removeView(t);
+        }
+    }
+
+    /** La barre de navigation affichée, s'il y en a une. */
+    private static View bottomBar(View v) {
+        if (v.getVisibility() != VISIBLE) {
+            return null;
+        }
+        if (v.getTag() instanceof Node && ((Node) v.getTag()).isNavigationBar()) {
+            return v;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            for (int i = ((android.view.ViewGroup) v).getChildCount() - 1; i >= 0; i--) {
+                View found = bottomBar(((android.view.ViewGroup) v).getChildAt(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
     // ── Retour ──────────────────────────────────────────────────────────
 
     boolean wantsBack() {
@@ -478,7 +549,9 @@ final class WindowView extends LayerPane {
     }
 
     private void applyInsets() {
+        // Barre du haut : 64 dp sous la barre d'état.
         bar.setPadding(safe.left + theme.px(4), safe.top + theme.px(8), safe.right + theme.px(4), theme.px(8));
+        bar.setMinimumHeight(safe.top + theme.px(64));
         int top = barVisible() ? 0 : safe.top;
         side.setPadding(safe.left, top, 0, safe.bottom);
         drawer.setPadding(safe.left, safe.top, 0, safe.bottom);
@@ -502,7 +575,27 @@ final class WindowView extends LayerPane {
         return r == Surface.ROTATION_180 ? 2 : 0;
     }
 
+    /** La barre de navigation descend jusqu'au bord, sous celle du système. */
+    @Override
+    protected void dispatchDraw(android.graphics.Canvas c) {
+        if (tabs != null && tabs.isShown()) {
+            int[] at = new int[2], here = new int[2];
+            tabs.getLocationInWindow(at);
+            getLocationInWindow(here);
+            under.setColor(theme.container);
+            c.drawRect(0, at[1] - here[1] + tabs.getHeight(), getWidth(), getHeight(), under);
+        }
+        super.dispatchDraw(c);
+    }
+
+    private final android.graphics.Paint under = new android.graphics.Paint();
+
     private void reportMetrics() {
+        View bar = bottomBar(content);
+        if (bar != tabs) {
+            tabs = bar;
+            invalidate();
+        }
         if (content.getWidth() == 0 || content.getHeight() == 0) {
             return;
         }

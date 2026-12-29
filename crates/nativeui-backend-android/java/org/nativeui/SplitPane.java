@@ -27,7 +27,7 @@ final class SplitPane extends Pane {
         this.horizontal = horizontal;
         this.moved = moved;
         handle = theme.px(16);
-        line.setColor(theme.outline);
+        line.setColor(theme.divider);
         line.setStrokeWidth(theme.px(1));
         setWillNotDraw(false);
     }

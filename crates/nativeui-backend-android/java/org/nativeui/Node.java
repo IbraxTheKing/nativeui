@@ -269,9 +269,7 @@ final class Node {
             }
             case "Switch": {
                 Switch s = new Switch(c);
-                s.setThumbTintList(theme.checkable(theme.onAccent, theme.dim));
-                s.setTrackTintList(theme.checkable(theme.accent, theme.outline));
-                s.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC_IN);
+                SwitchParts.dress(s, theme);
                 s.setOnCheckedChangeListener(this::toggled);
                 return s;
             }
@@ -285,8 +283,9 @@ final class Node {
             case "ProgressBar": {
                 ProgressBar p = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
                 p.setMax(10000);
-                p.setProgressTintList(ColorStateList.valueOf(theme.accent));
-                p.setProgressBackgroundTintList(ColorStateList.valueOf(theme.outline));
+                p.setProgressDrawable(theme.bar(4));
+                p.setMinHeight(theme.px(4));
+                p.setMaxHeight(theme.px(4));
                 return p;
             }
             case "Spinner": {
@@ -296,9 +295,14 @@ final class Node {
             }
             case "Slider": {
                 SeekBar s = new SeekBar(c);
-                s.setProgressTintList(ColorStateList.valueOf(theme.accent));
-                s.setThumbTintList(ColorStateList.valueOf(theme.accent));
-                s.setProgressBackgroundTintList(ColorStateList.valueOf(theme.outline));
+                // Piste épaisse et poignée en trait : le curseur de Material 3.
+                s.setProgressDrawable(theme.bar(16));
+                s.setMinHeight(theme.px(16));
+                s.setMaxHeight(theme.px(16));
+                GradientDrawable handle = theme.shape(theme.accent, 2);
+                handle.setSize(theme.px(4), theme.px(44));
+                s.setThumb(handle);
+                s.setSplitTrack(false);
                 s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                     @Override
                     public void onProgressChanged(SeekBar bar, int progress, boolean user) {
@@ -328,7 +332,9 @@ final class Node {
             case "Segmented": {
                 BoxPane p = new BoxPane(c, true);
                 p.homogeneous = true;
-                p.setBackground(theme.shape(theme.field, 20));
+                p.setBackground(theme.shape(Color.TRANSPARENT, 20));
+                p.setForeground(theme.outlined(Color.TRANSPARENT, 20, theme.outline, 1));
+                p.setClipToOutline(true);
                 return p;
             }
             case "ItemList": return new ListBox(c, this, theme);
@@ -341,7 +347,7 @@ final class Node {
                         setMeasuredDimension(resolveSize(getSuggestedMinimumWidth(), w), resolveSize(getSuggestedMinimumHeight(), h));
                     }
                 };
-                v.setBackgroundColor(theme.outline);
+                v.setBackgroundColor(theme.divider);
                 v.setMinimumWidth(Math.max(1, theme.px(1)));
                 v.setMinimumHeight(Math.max(1, theme.px(1)));
                 return v;
@@ -392,9 +398,19 @@ final class Node {
     }
 
     static void badge(Theme theme, TextView t, String tone) {
-        int color = theme.tone(tone, theme.text);
+        int color, fill;
+        switch (tone) {
+            case "Error": color = theme.onErrorContainer; fill = theme.errorContainer; break;
+            case "Success":
+            case "Warning":
+                color = theme.tone(tone, theme.text);
+                fill = Theme.alpha(color, 36);
+                break;
+            case "Accent": color = theme.onPrimaryContainer; fill = theme.primaryContainer; break;
+            default: color = theme.onSecondaryContainer; fill = theme.secondaryContainer; break;
+        }
         t.setTextColor(color);
-        t.setBackground(theme.shape(Theme.alpha(color, 30), 12));
+        t.setBackground(theme.shape(fill, 8));
     }
 
     private EditText edit(Context c) {
@@ -405,7 +421,7 @@ final class Node {
         e.setTextColor(theme.enabled(theme.text));
         e.setHintTextColor(theme.dim);
         e.setHighlightColor(Theme.alpha(theme.accent, 80));
-        e.setPadding(theme.px(14), theme.px(10), theme.px(14), theme.px(10));
+        e.setPadding(theme.px(16), theme.px(12), theme.px(16), theme.px(12));
         fieldBackground(e, false);
         Theme.style(e, "Body");
         e.setTextSize(16);
@@ -430,22 +446,21 @@ final class Node {
             e.setBackground(null);
             return;
         }
-        GradientDrawable d = theme.shape(theme.field, 12);
-        if (focused) {
-            d.setStroke(theme.px(2), theme.accent);
-        }
-        e.setBackground(d);
+        // Recherche : une barre pleine et ronde. Ailleurs : un champ à contour.
+        e.setBackground(kind.equals("SearchField")
+                ? theme.shape(theme.high, 28)
+                : theme.outlined(Color.TRANSPARENT, 4, focused ? theme.accent : theme.outline, focused ? 2 : 1));
     }
 
     private EditText field(Context c) {
         EditText e = edit(c);
         e.setSingleLine(true);
-        e.setMinHeight(theme.px(48));
+        e.setMinHeight(theme.px(56));
         e.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         keyboard(e, "Text", "Default");
         if (kind.equals("SearchField")) {
-            e.setCompoundDrawablesRelative(IconDrawable.of(theme, "search", 20, theme.dim), null, null, null);
-            e.setCompoundDrawablePadding(theme.px(10));
+            e.setCompoundDrawablesRelative(IconDrawable.of(theme, "search", 24, theme.dim), null, null, null);
+            e.setCompoundDrawablePadding(theme.px(16));
         }
         e.setOnEditorActionListener((v, action, key) -> {
             // Une touche Entrée physique arrive deux fois (appui, relâchement).
@@ -496,7 +511,17 @@ final class Node {
 
     private Spinner combo(Context c) {
         Spinner s = new Spinner(c, Spinner.MODE_DROPDOWN);
-        s.setMinimumHeight(theme.px(48));
+        s.setMinimumHeight(theme.px(56));
+        android.graphics.drawable.LayerDrawable box = new android.graphics.drawable.LayerDrawable(new Drawable[] {
+            theme.outlined(Color.TRANSPARENT, 4, theme.outline, 1), IconDrawable.of(theme, "chevron-down", 20, theme.dim),
+        });
+        box.setLayerGravity(1, Gravity.END | Gravity.CENTER_VERTICAL);
+        box.setLayerInsetEnd(1, theme.px(14));
+        // La marge de l'icône ne vaut que pour elle.
+        box.setPaddingMode(android.graphics.drawable.LayerDrawable.PADDING_MODE_STACK);
+        s.setBackground(theme.ripple(box, 4));
+        s.setPaddingRelative(theme.px(8), 0, theme.px(44), 0);
+        s.setPopupBackgroundDrawable(theme.shape(theme.container, 4));
         s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> a, View v, int position, long row) {
@@ -687,7 +712,11 @@ final class Node {
                     boolean on = (Boolean) v;
                     view.setOnClickListener(on ? w -> emit("Clicked") : null);
                     view.setClickable(on);
-                    view.setFocusable(on);
+                    if (view instanceof CanvasView) {
+                        ((CanvasView) view).setTile(on);
+                    } else {
+                        view.setFocusable(on);
+                    }
                     view.setForeground(on ? theme.ripple(null, radius()) : null);
                 }
                 return true;
@@ -718,7 +747,8 @@ final class Node {
                 return true;
             // Aucun matériau n'est annoncé : seul `Solid` arrive ici.
             case "Material":
-            case "StyleClass": return true;
+            // « fab » : bouton flottant de Material 3
+            case "StyleClass": if (kind.equals("Button")) button((Button) view); return true;
             case "AccessibleName":
             case "AccessibleDescription":
             case "AccessibleRole":
@@ -750,6 +780,8 @@ final class Node {
         Object tint = props.get("Tint"), color = props.get("Background"), border = props.get("Border");
         Number fill = (Number) (color != null ? color : tint);
         GradientDrawable d = theme.shape(fill != null ? fill.intValue() : kind.equals("Card") ? theme.surface : Color.TRANSPARENT, radius());
+        // Carte « surélevée » : fond à peine teinté et ombre de niveau 1.
+        view.setElevation(kind.equals("Card") && fill == null && border == null ? theme.px(1) : 0);
         if (border instanceof JSONArray) {
             d.setStroke(theme.px(((JSONArray) border).optDouble(1)), ((JSONArray) border).optInt(0));
         }
@@ -787,6 +819,7 @@ final class Node {
     // ── Accessibilité ───────────────────────────────────────────────────
 
     private void accessibility() {
+        navigation();
         String name = str("AccessibleName", null), description = str("AccessibleDescription", null), role = str("AccessibleRole", "");
         JSONObject state = (JSONObject) props.get("AccessibleState");
         boolean hidden = Boolean.TRUE.equals(props.get("AccessibleHidden")) || role.equals("Presentation");
@@ -1146,29 +1179,94 @@ final class Node {
         return false;
     }
 
+    // ── Barre et rail de navigation ─────────────────────────────────────
+
+    private boolean role(String role) {
+        return role.equals(props.get("AccessibleRole"));
+    }
+
+    boolean isNavigationBar() {
+        return kind.equals("Box") && horizontal && role("TabList");
+    }
+
+    /** Dans un bouton de destination : c'est lui qui choisit les couleurs. */
+    private boolean tabbed() {
+        return parent != null && parent.role("Tab") && parent.kind.equals("Box");
+    }
+
+    /**
+     * Une boîte de rôle « liste d'onglets » est la barre de navigation de
+     * Material 3 (80 dp, en bas) ou son rail (sur le côté) ; ses « onglets »,
+     * des destinations : icône dans une pastille, étiquette dessous.
+     */
+    private void navigation() {
+        if (!kind.equals("Box")) {
+            return;
+        }
+        if (role("TabList")) {
+            if (horizontal) {
+                view.setBackgroundColor(theme.container);
+                view.setMinimumHeight(theme.px(80));
+            }
+            return;
+        }
+        if (!role("Tab")) {
+            return;
+        }
+        JSONObject state = (JSONObject) props.get("AccessibleState");
+        boolean on = state != null && state.optBoolean("selected");
+        for (Node n : children) {
+            n.destination(on);
+        }
+    }
+
+    private void destination(boolean on) {
+        if (kind.equals("Icon")) {
+            icon();
+            ImageView i = (ImageView) view;
+            String name = str("Icon", null);
+            i.setImageDrawable(name == null ? null : IconDrawable.of(theme, name, 24, on ? theme.onSecondaryContainer : theme.dim));
+            i.setBackground(theme.shape(on ? theme.secondaryContainer : Color.TRANSPARENT, 16));
+            i.setPadding(theme.px(20), theme.px(4), theme.px(20), theme.px(4));
+        } else if (view instanceof TextView) {
+            Theme.style((TextView) view, "Caption");
+            ((TextView) view).setTypeface(Typeface.create("sans-serif-medium", on ? Typeface.BOLD : Typeface.NORMAL));
+            ((TextView) view).setTextColor(on ? theme.text : theme.dim);
+            // Resserré : cinq titres longs tiennent sur un téléphone de 360 dp.
+            ((TextView) view).setLetterSpacing(0);
+        }
+    }
+
     private void icon() {
         Object own = props.get("Foreground");
         String name = str("Icon", null);
         Integer size = index("IconSize");
-        ((ImageView) view).setImageDrawable(name == null ? null : IconDrawable.of(theme, name, size == null ? 20 : size, own != null ? ((Number) own).intValue() : theme.tone(str("Tone", "Neutral"), theme.text)));
+        ((ImageView) view).setImageDrawable(name == null ? null : IconDrawable.of(theme, name, size == null ? 20 : size, own != null ? ((Number) own).intValue() : tabbed() ? theme.dim : theme.tone(str("Tone", "Neutral"), theme.text)));
     }
 
     private void button(Button b) {
         String style = str("ButtonStyle", "Standard"), icon = str("Icon", null);
         boolean checked = Boolean.TRUE.equals(props.get("Checked")), compact = Boolean.TRUE.equals(props.get("Compact"));
         boolean bare = b.length() == 0;
-        int fill, text;
+        boolean fab = "fab".equals(props.get("StyleClass"));
+        int fill, text, stroke = 0;
         switch (style) {
             case "Accent": fill = theme.accent; text = theme.onAccent; break;
-            case "Destructive": fill = theme.error; text = theme.dark ? 0xFF690005 : Color.WHITE; break;
-            case "Flat": fill = Color.TRANSPARENT; text = theme.text; break;
+            case "Destructive": fill = theme.error; text = theme.onError; break;
+            case "Flat": fill = Color.TRANSPARENT; text = bare ? theme.dim : theme.accent; break;
             case "Link": fill = Color.TRANSPARENT; text = theme.accent; break;
-            case "Tonal": fill = Theme.alpha(theme.accent, 40); text = theme.accent; break;
-            default: fill = theme.field; text = theme.text; break;
+            case "Tonal": fill = theme.secondaryContainer; text = theme.onSecondaryContainer; break;
+            default: fill = Color.TRANSPARENT; text = theme.accent; stroke = theme.outline; break;
         }
         if (checked && !style.equals("Accent")) {
-            fill = Theme.alpha(theme.accent, 50);
-            text = theme.accent;
+            fill = theme.secondaryContainer;
+            text = theme.onSecondaryContainer;
+            stroke = 0;
+        }
+        if (fab) {
+            fill = theme.primaryContainer;
+            text = theme.onPrimaryContainer;
+            stroke = 0;
         }
         if (props.get("Foreground") != null) {
             text = ((Number) props.get("Foreground")).intValue();
@@ -1179,26 +1277,38 @@ final class Node {
         if (own != null) {
             fill = ((Number) own).intValue();
         }
-        double radius = props.get("CornerRadius") != null ? radius() : 24;
+        // Hauteurs de Material : 40 dp (32 serré, 56 flottant), dans une cible
+        // tactile d'au moins 48.
+        int visible = fab ? 56 : compact ? 32 : 40, target = Math.max(visible, compact ? 40 : 48);
+        double radius = props.get("CornerRadius") != null ? radius() : fab ? 16 : visible / 2.0;
         GradientDrawable shape = theme.shape(fill, radius);
-        shape.setColor(theme.enabled(fill));
+        shape.setColor(theme.filled(fill));
+        if (stroke != 0) {
+            shape.setStroke(theme.px(1), theme.filled(stroke));
+        }
         if (props.get("Border") instanceof JSONArray) {
             shape.setStroke(theme.px(((JSONArray) props.get("Border")).optDouble(1)), ((JSONArray) props.get("Border")).optInt(0));
         }
-        b.setBackground(theme.ripple(shape, radius));
+        int inset = theme.px((target - visible) / 2.0);
+        b.setBackground(new android.graphics.drawable.InsetDrawable(theme.ripple(shape, radius), bare ? inset : 0, inset, bare ? inset : 0, inset));
+        b.setElevation(fab ? theme.px(3) : 0);
+        b.setStateListAnimator(null);
         if (props.get("TextStyle") == null) {
             Theme.style(b, "Strong");
         }
-        b.setTextColor(theme.enabled(text));
+        b.setTextColor(theme.label(text));
         Integer size = index("IconSize");
-        Drawable i = icon == null ? null : IconDrawable.of(theme, icon, size == null ? 20 : size, text);
+        Drawable i = icon == null ? null : IconDrawable.of(theme, icon, size == null ? bare ? 24 : 18 : size, text);
         Drawable arrow = props.get("ButtonMenu") instanceof JSONObject && !bare ? IconDrawable.of(theme, "chevron-down", 14, text) : null;
         b.setCompoundDrawablesRelative(i, null, arrow, null);
         b.setCompoundDrawablePadding(bare ? 0 : theme.px(8));
         b.setGravity(style.equals("Flat") && !bare ? Gravity.CENTER_VERTICAL | Gravity.START : Gravity.CENTER);
-        // Une cible tactile fait 48 dp ; 36 pour les boutons serrés.
-        int height = theme.px(compact ? 36 : 48), side = bare ? (height - theme.px(size == null ? 20 : size)) / 2 : theme.px(style.equals("Flat") || style.equals("Link") ? 12 : compact ? 14 : 20);
-        b.setPadding(Math.max(0, side), 0, Math.max(0, side), 0);
+        int height = theme.px(target);
+        boolean plain = style.equals("Flat") || style.equals("Link");
+        int side = bare ? (height - theme.px(size == null ? 24 : size)) / 2 : theme.px(plain ? 12 : compact ? 16 : 24);
+        // Une icône devant le texte rapproche celui-ci du bord.
+        int start = !bare && icon != null && !plain && !compact ? theme.px(16) : side;
+        b.setPaddingRelative(Math.max(0, start), 0, Math.max(0, side), 0);
         b.setMinHeight(height);
         b.setMinimumHeight(height);
         b.setMinWidth(bare ? height : 0);
@@ -1285,7 +1395,9 @@ final class Node {
             t.setText(items.get(i));
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
-            t.setPadding(theme.px(16), theme.px(10), theme.px(16), theme.px(10));
+            t.setPadding(theme.px(12), 0, theme.px(12), 0);
+            t.setMinHeight(theme.px(40));
+            Theme.style(t, "Strong");
             t.setClickable(true);
             t.setFocusable(true);
             t.setAccessibilityDelegate(new View.AccessibilityDelegate() {
@@ -1325,8 +1437,17 @@ final class Node {
             TextView t = (TextView) g.getChildAt(k);
             boolean on = i != null && i == k;
             t.setSelected(on);
-            t.setTextColor(theme.enabled(on ? theme.onAccent : theme.text));
-            t.setBackground(theme.ripple(theme.shape(on ? theme.accent : Color.TRANSPARENT, 20), 20));
+            int color = on ? theme.onSecondaryContainer : theme.text;
+            t.setTextColor(theme.label(color));
+            // Le choix se voit aussi sans la couleur.
+            t.setCompoundDrawablesRelative(on ? IconDrawable.of(theme, "check", 18, color) : null, null, null, null);
+            t.setCompoundDrawablePadding(on ? theme.px(8) : 0);
+            android.graphics.drawable.LayerDrawable part = new android.graphics.drawable.LayerDrawable(new Drawable[] {
+                theme.shape(on ? theme.secondaryContainer : Color.TRANSPARENT, 0), theme.shape(k == 0 ? Color.TRANSPARENT : theme.outline, 0),
+            });
+            part.setLayerGravity(1, Gravity.START | Gravity.FILL_VERTICAL);
+            part.setLayerWidth(1, Math.max(1, theme.px(1)));
+            t.setBackground(theme.ripple(part, 0));
         }
         return true;
     }
@@ -1340,6 +1461,7 @@ final class Node {
         children.add(index, child);
         child.parent = this;
         attach(child, index);
+        navigation();
         child.enable();
     }
 
@@ -1473,6 +1595,7 @@ final class Node {
         if (kind.equals("Stack") && index("CurrentPage") != null) {
             showPage(true);
         }
+        navigation();
         enable();
     }
 

@@ -53,10 +53,13 @@ final class InfoPane extends BoxPane implements Node.NodeView {
     }
 
     private void tone(String tone) {
-        int color = theme.tone(tone, theme.accent);
+        boolean plain = tone.equals("Success") || tone.equals("Warning");
+        int color = tone.equals("Error") ? theme.onErrorContainer : plain ? theme.tone(tone, theme.accent) : theme.onSecondaryContainer;
         String name = tone.equals("Success") ? "success" : tone.equals("Warning") ? "warning" : tone.equals("Error") ? "error" : "info";
-        icon.setImageDrawable(IconDrawable.of(theme, name, 20, color));
-        setBackground(theme.shape(Theme.alpha(color, 32), 12));
+        icon.setImageDrawable(IconDrawable.of(theme, name, 24, color));
+        setBackground(theme.shape(tone.equals("Error") ? theme.errorContainer : plain ? Theme.alpha(color, 32) : theme.secondaryContainer, 12));
+        title.setTextColor(plain ? theme.text : color);
+        text.setTextColor(plain ? theme.text : color);
     }
 
     private static void show(TextView t, String s) {

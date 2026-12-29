@@ -163,7 +163,7 @@ public class CarnetTest {
         assertNotNull(e.arbre(), e.texte("Réponse : Granted"));
     }
 
-    /** Sur un écran large, les onglets passent sur le côté. */
+    /** Un téléphone en paysage garde ses onglets en bas ; une tablette les met sur le côté. */
     @Test
     public void rotation() throws Exception {
         e.bords(80, 48, 0);
@@ -175,6 +175,11 @@ public class CarnetTest {
         champ("Brouillon");
         View onglet = onglet("Réglages");
         int[] at = new int[2];
+        onglet.getLocationInWindow(at);
+        assertTrue("onglets en bas : " + at[1] + "\n" + e.arbre(), at[1] > 500 && at[1] < 780);
+        e.tailler("w900dp-h700dp-land-xhdpi");
+        e.bords(48, 48, 0);
+        onglet = onglet("Réglages");
         onglet.getLocationInWindow(at);
         assertTrue("onglets sur le côté : " + at[0] + "\n" + e.arbre(), at[0] < 300);
     }

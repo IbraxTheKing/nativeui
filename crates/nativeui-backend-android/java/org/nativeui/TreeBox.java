@@ -64,7 +64,7 @@ final class TreeBox extends Rows implements Node.NodeView {
         JSONObject o = l.item;
         r.title.setText(o.optString("title"));
         Row.show(r.subtitle, o.isNull("subtitle") ? null : o.optString("subtitle"));
-        r.icon(o.isNull("icon") ? null : o.optString("icon"), theme.dim, compact ? 18 : 22);
+        r.icon(o.isNull("icon") ? null : o.optString("icon"), theme.dim, compact ? 18 : 24);
         JSONArray badge = o.optJSONArray("badge");
         Row.show(r.badge, badge == null ? null : badge.optString(0));
         if (badge != null) {

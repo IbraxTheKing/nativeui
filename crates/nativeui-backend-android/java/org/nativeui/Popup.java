@@ -39,10 +39,11 @@ final class Popup {
         Context c = theme.context;
         boolean dialog = node.kind.equals("Dialog");
         content = new BoxPane(c, false);
-        content.setPadding(theme.px(dialog ? 24 : 12), theme.px(dialog ? 20 : 12), theme.px(dialog ? 24 : 12), theme.px(12));
+        content.setPadding(theme.px(dialog ? 24 : 12), theme.px(dialog ? 24 : 12), theme.px(dialog ? 24 : 12), theme.px(dialog ? 20 : 12));
         title = new TextView(c);
         title.setTextColor(theme.text);
-        Theme.style(title, "Title");
+        Theme.style(title, dialog ? "Numeric" : "Heading");
+        title.setFontFeatureSettings(null);
         title.setVisibility(View.GONE);
         title.setAccessibilityHeading(true);
         Pane.Lp t = new Pane.Lp();
@@ -54,10 +55,10 @@ final class Popup {
         buttons.spacing = theme.px(8);
         buttons.setVisibility(View.GONE);
         Pane.Lp b = new Pane.Lp().align("End", "End");
-        b.top = theme.px(16);
+        b.top = theme.px(24);
         content.addView(buttons, b);
         root = new LayerPane(c);
-        root.setBackground(theme.shape(theme.surface, dialog ? 28 : 16));
+        root.setBackground(theme.shape(dialog ? theme.high : theme.container, dialog ? 28 : 12));
         root.setClipToOutline(true);
     }
 
@@ -95,17 +96,15 @@ final class Popup {
 
     static Button button(Theme theme, String label, String role) {
         Button b = new Button(theme.context, null, 0, 0);
-        boolean main = role.equals("Default");
         b.setText(label);
         b.setAllCaps(false);
         Theme.style(b, "Strong");
         b.setGravity(android.view.Gravity.CENTER);
         b.setMinHeight(theme.px(48));
-        b.setPadding(theme.px(16), 0, theme.px(16), 0);
-        b.setTextColor(theme.enabled(main ? theme.onAccent : role.equals("Destructive") ? theme.error : theme.accent));
-        android.graphics.drawable.GradientDrawable shape = theme.shape(0, 24);
-        shape.setColor(theme.enabled(main ? theme.accent : Color.TRANSPARENT));
-        b.setBackground(theme.ripple(shape, 24));
+        // Un dialogue de Material n'a que des boutons de texte.
+        b.setTextColor(theme.label(role.equals("Destructive") ? theme.error : theme.accent));
+        b.setBackground(new android.graphics.drawable.InsetDrawable(theme.ripple(theme.shape(Color.TRANSPARENT, 20), 20), 0, theme.px(4), 0, theme.px(4)));
+        b.setPadding(theme.px(12), 0, theme.px(12), 0);
         return b;
     }
 

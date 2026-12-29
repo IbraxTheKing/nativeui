@@ -306,7 +306,11 @@ fn tabs_move_from_the_bottom_to_the_side() {
     resize(&b, &window, 700.0);
     assert_eq!(visibility(&b.take_log()), [false, true]);
     resize(&b, &window, 1000.0); // Medium → Expanded : déjà sur le côté.
-    assert_eq!(visibility(&b.take_log()), [false, true]);
+    assert!(visibility(&b.take_log()).is_empty());
+    // Téléphone en paysage : large, mais trop bas pour la colonne.
+    let low = ScreenMetrics { width: 900.0, height: 411.0, ..Default::default() };
+    b.fire(UiEvent::ScreenChanged { window: window.widget_id(), metrics: low });
+    assert_eq!(visibility(&b.take_log()), [true, false]);
 
     let seen = Rc::new(Cell::new(None));
     let s = seen.clone();

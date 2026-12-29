@@ -320,6 +320,8 @@ public final class Host {
         activity.getWindow().getDecorView().setBackgroundColor(theme.background);
         activity.getWindow().setStatusBarColor(0);
         activity.getWindow().setNavigationBarColor(0);
+        // La barre de navigation de l'application se prolonge dessous : pas de voile gris.
+        activity.getWindow().setNavigationBarContrastEnforced(false);
         WindowInsetsController c = activity.getWindow().getInsetsController();
         if (c != null) {
             int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;

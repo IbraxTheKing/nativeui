@@ -31,7 +31,7 @@ final class TabsPane extends BoxPane implements Node.NodeView {
         bar.addView(strip, new HorizontalScrollView.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         addView(bar, new Lp());
         View line = new View(c);
-        line.setBackgroundColor(theme.outline);
+        line.setBackgroundColor(theme.divider);
         Lp p = new Lp();
         p.minHeight = Math.max(1, theme.px(1));
         addView(line, p);
