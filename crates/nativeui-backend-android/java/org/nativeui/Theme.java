@@ -27,6 +27,12 @@ final class Theme {
      */
     static boolean expressive;
 
+    /** En mode expressif, le bas d'une zone qui défile s'efface au lieu d'être coupé. */
+    static void fade(android.view.View v) {
+        v.setVerticalFadingEdgeEnabled(expressive);
+        v.setFadingEdgeLength(Math.round(24 * v.getResources().getDisplayMetrics().density));
+    }
+
     /** Contexte des vues : clair ou sombre selon le choix de l'application. */
     final Context context;
     final boolean dark;

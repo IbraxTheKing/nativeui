@@ -1283,7 +1283,7 @@ final class Node {
                 ((BoxPane) view).homogeneous = false;
                 ((BoxPane) view).spacing = theme.px(4);
                 lp.margins(theme.px(16), 0);
-                lp.top = theme.px(8);
+                lp.top = 0;
                 lp.bottom = theme.px(16);
             } else if (horizontal) {
                 view.setBackgroundColor(theme.container);
@@ -1622,6 +1622,7 @@ final class Node {
         child.parent = this;
         attach(child, index);
         navigation();
+        child.navigation();
         child.enable();
     }
 

@@ -17,6 +17,8 @@ Les règles de version sont dans
 ### Corrigé
 
 - Android : `on_click` d'un `Canvas` n'était jamais appelé au toucher.
+- Android : un `Canvas` prenait toute la place restante d'un dialogue ou d'une
+  zone défilante courte, au lieu de sa taille minimale.
 - `AdaptiveTabs` reste en bas sur un téléphone en paysage : la colonne y cachait
   les dernières destinations.
 

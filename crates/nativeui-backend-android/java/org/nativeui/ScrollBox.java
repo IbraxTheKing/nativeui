@@ -24,7 +24,14 @@ final class ScrollBox extends ScrollView {
         // Sans quoi la première touche d'un clavier physique grise toute la page.
         setDefaultFocusHighlightEnabled(false);
         setFillViewport(true);
+        Theme.fade(this);
         addView(slot, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    }
+
+    /** Material 3 Expressive : le contenu s'efface avant la barre flottante. */
+    @Override
+    protected float getTopFadingEdgeStrength() {
+        return 0;
     }
 
     void report(Viewport v) {

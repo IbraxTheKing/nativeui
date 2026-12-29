@@ -54,6 +54,7 @@ abstract class Rows extends ListView {
             // Lignes groupées : un vide entre elles, pas un trait.
             setDividerHeight(theme.px(3));
         }
+        Theme.fade(this);
         setSelector(new android.graphics.drawable.ColorDrawable(0));
         setCacheColorHint(0);
         setAdapter(adapter);
@@ -63,6 +64,12 @@ abstract class Rows extends ListView {
             node.contextMenu(touchX, touchY, i);
             return true;
         });
+    }
+
+    /** Material 3 Expressive : le contenu s'efface avant la barre flottante. */
+    @Override
+    protected float getTopFadingEdgeStrength() {
+        return 0;
     }
 
     abstract int count();
