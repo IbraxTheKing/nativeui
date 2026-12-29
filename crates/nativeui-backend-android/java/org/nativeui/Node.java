@@ -71,6 +71,8 @@ final class Node {
 
     private final Map<String, Object> props = new LinkedHashMap<>();
     private final Map<String, byte[]> blobs = new LinkedHashMap<>();
+    /** Classes natives : « fab », « medium », « headline », « shape-… », « group-… ». */
+    private final Set<String> classes = new HashSet<>();
     /** Modification venue de l'application : ne pas la renvoyer. */
     private boolean quiet;
     private Theme theme;
@@ -167,6 +169,10 @@ final class Node {
             background();
         }
         lpDefaults();
+        if (classes.contains("headline")) {
+            Theme.style((TextView) view, "LargeTitle");
+            view.setAccessibilityHeading(true);
+        }
     }
 
     private void lpDefaults() {
@@ -710,14 +716,22 @@ final class Node {
             case "Clickable":
                 if (!kind.equals("Button")) {
                     boolean on = (Boolean) v;
-                    view.setOnClickListener(on ? w -> emit("Clicked") : null);
+                    view.setOnClickListener(on ? w -> {
+                        host.touched(new Motion.Origin(this, (float) (radius() * theme.density), fill()));
+                        emit("Clicked");
+                    } : null);
                     view.setClickable(on);
                     if (view instanceof CanvasView) {
                         ((CanvasView) view).setTile(on);
                     } else {
                         view.setFocusable(on);
                     }
-                    view.setForeground(on ? theme.ripple(null, radius()) : null);
+                    if (on || view.getForeground() != null) {
+                        foreground();
+                    }
+                    if (props.get("Background") != null || kind.equals("Card")) {
+                        background();
+                    }
                 }
                 return true;
             case "ReportTouch":
@@ -746,9 +760,8 @@ final class Node {
                 });
                 return true;
             // Aucun matériau n'est annoncé : seul `Solid` arrive ici.
-            case "Material":
-            // « fab » : bouton flottant de Material 3
-            case "StyleClass": if (kind.equals("Button")) button((Button) view); return true;
+            case "Material": return true;
+            case "StyleClass": styleClass((String) v); return true;
             case "AccessibleName":
             case "AccessibleDescription":
             case "AccessibleRole":
@@ -767,7 +780,65 @@ final class Node {
 
     private double radius() {
         Object r = props.get("CornerRadius");
-        return r != null ? num(r) : kind.equals("Card") ? 12 : 8;
+        return r != null ? num(r) : kind.equals("Card") ? Theme.expressive ? 28 : 12 : 8;
+    }
+
+    private void styleClass(String name) {
+        classes.add(name);
+        if (window != null) {
+            if (name.equals("expressive")) {
+                host.setExpressive();
+            }
+        } else if (kind.equals("Button")) {
+            button((Button) view);
+        } else if (name.equals("headline") && view instanceof TextView) {
+            host.headlines.add(this);
+            Theme.style((TextView) view, "LargeTitle");
+            view.setAccessibilityHeading(true);
+        } else if (name.startsWith("shape-") || name.startsWith("group-")) {
+            background();
+            if (view.isClickable()) {
+                foreground();
+            }
+        }
+    }
+
+    /** Coins d'une boîte : un seul marqué (« shape-bl »), ou sa place dans un groupe. */
+    private float[] radii() {
+        double r = radius();
+        if (classes.contains("group-first") || classes.contains("group-middle") || classes.contains("group-last")) {
+            return theme.grouped(classes.contains("group-first"), classes.contains("group-last"));
+        }
+        return theme.radii(classes.contains("shape-tl") ? 8 : r, classes.contains("shape-tr") ? 8 : r, classes.contains("shape-br") ? 8 : r, classes.contains("shape-bl") ? 8 : r);
+    }
+
+    /** Les coins se resserrent sous le doigt : seulement ce qui se touche. */
+    private float held() {
+        return Theme.expressive && view.isClickable() ? theme.px(12) : -1;
+    }
+
+    /** Couleur d'un élément touché, d'où part la page qu'il ouvre. */
+    private int fill() {
+        for (Node n = this; n != null; n = n.parent) {
+            Object c = n.props.get("Background") != null ? n.props.get("Background") : n.props.get("Tint");
+            if (c != null) {
+                return ((Number) c).intValue() | 0xFF000000;
+            }
+            if (n.kind.equals("Card")) {
+                return Theme.expressive ? theme.container : theme.surface;
+            }
+        }
+        return theme.background;
+    }
+
+    /** Onde et couche d'état d'un élément qui se touche. */
+    private void foreground() {
+        if (!view.isClickable()) {
+            view.setForeground(null);
+            return;
+        }
+        float[] r = kind.equals("Box") && role("Tab") ? theme.radii(Theme.expressive ? 24 : 16) : radii();
+        view.setForeground(theme.ripple(null, r, held(), theme.text));
     }
 
     private void background() {
@@ -779,9 +850,9 @@ final class Node {
         }
         Object tint = props.get("Tint"), color = props.get("Background"), border = props.get("Border");
         Number fill = (Number) (color != null ? color : tint);
-        GradientDrawable d = theme.shape(fill != null ? fill.intValue() : kind.equals("Card") ? theme.surface : Color.TRANSPARENT, radius());
+        GradientDrawable d = new Shape(theme, fill != null ? fill.intValue() : kind.equals("Card") ? Theme.expressive ? theme.container : theme.surface : Color.TRANSPARENT, radii(), held());
         // Carte « surélevée » : fond à peine teinté et ombre de niveau 1.
-        view.setElevation(kind.equals("Card") && fill == null && border == null ? theme.px(1) : 0);
+        view.setElevation(kind.equals("Card") && fill == null && border == null && !Theme.expressive ? theme.px(1) : 0);
         if (border instanceof JSONArray) {
             d.setStroke(theme.px(((JSONArray) border).optDouble(1)), ((JSONArray) border).optInt(0));
         }
@@ -1204,7 +1275,17 @@ final class Node {
             return;
         }
         if (role("TabList")) {
-            if (horizontal) {
+            if (horizontal && Theme.expressive) {
+                // Barre courte et flottante : le titre n'est que sur la page affichée.
+                view.setBackground(theme.shape(theme.high, 32));
+                view.setPadding(theme.px(8), theme.px(8), theme.px(8), theme.px(8));
+                view.setMinimumHeight(theme.px(64));
+                ((BoxPane) view).homogeneous = false;
+                ((BoxPane) view).spacing = theme.px(4);
+                lp.margins(theme.px(16), 0);
+                lp.top = 0;
+                lp.bottom = theme.px(16);
+            } else if (horizontal) {
                 view.setBackgroundColor(theme.container);
                 view.setMinimumHeight(theme.px(80));
             }
@@ -1215,9 +1296,56 @@ final class Node {
         }
         JSONObject state = (JSONObject) props.get("AccessibleState");
         boolean on = state != null && state.optBoolean("selected");
+        if (Theme.expressive && parent != null) {
+            pill(on);
+            return;
+        }
         for (Node n : children) {
             n.destination(on);
         }
+    }
+
+    /** Destination de Material 3 Expressive : une pastille, icône et titre côte à côte. */
+    private void pill(boolean on) {
+        boolean bar = parent.horizontal;
+        if (view.isLaidOut() && !theme.reducedMotion && view.isShown()) {
+            android.transition.TransitionSet t = new android.transition.TransitionSet()
+                    .addTransition(new android.transition.ChangeBounds())
+                    .addTransition(new android.transition.Fade(android.transition.Fade.IN));
+            t.setOrdering(android.transition.TransitionSet.ORDERING_TOGETHER);
+            t.setDuration(Motion.MEDIUM);
+            t.setInterpolator(Motion.EMPHASIZED);
+            android.transition.TransitionManager.beginDelayedTransition((ViewGroup) parent.view, t);
+        }
+        BoxPane p = (BoxPane) view;
+        p.horizontal = true;
+        p.centered = bar;
+        p.spacing = theme.px(8);
+        p.setPadding(theme.px(bar ? 8 : 20), 0, theme.px(bar ? 8 : 20), 0);
+        lp.margins(0, 0);
+        lp.minWidth = theme.px(bar ? 48 : 168);
+        lp.minHeight = theme.px(bar ? 48 : 56);
+        lp.hexpand = bar;
+        p.setBackground(theme.shape(on ? theme.accent : Color.TRANSPARENT, bar ? 24 : 28));
+        if (p.isClickable()) {
+            foreground();
+        }
+        int color = on ? theme.onAccent : theme.dim;
+        for (Node n : children) {
+            if (n.kind.equals("Icon")) {
+                String name = n.str("Icon", null);
+                ((ImageView) n.view).setImageDrawable(name == null ? null : IconDrawable.of(theme, name, 24, color));
+                // La pastille d'une destination ordinaire, posée avant que le parent soit connu.
+                n.view.setBackground(null);
+                n.view.setPadding(0, 0, 0, 0);
+            } else if (n.view instanceof TextView) {
+                TextView t = (TextView) n.view;
+                Theme.style(t, "Strong");
+                t.setTextColor(color);
+                t.setVisibility(on || !bar ? View.VISIBLE : View.GONE);
+            }
+        }
+        p.requestLayout();
     }
 
     private void destination(boolean on) {
@@ -1248,7 +1376,7 @@ final class Node {
         String style = str("ButtonStyle", "Standard"), icon = str("Icon", null);
         boolean checked = Boolean.TRUE.equals(props.get("Checked")), compact = Boolean.TRUE.equals(props.get("Compact"));
         boolean bare = b.length() == 0;
-        boolean fab = "fab".equals(props.get("StyleClass"));
+        boolean fab = classes.contains("fab"), medium = classes.contains("medium");
         int fill, text, stroke = 0;
         switch (style) {
             case "Accent": fill = theme.accent; text = theme.onAccent; break;
@@ -1279,9 +1407,11 @@ final class Node {
         }
         // Hauteurs de Material : 40 dp (32 serré, 56 flottant), dans une cible
         // tactile d'au moins 48.
-        int visible = fab ? 56 : compact ? 32 : 40, target = Math.max(visible, compact ? 40 : 48);
+        int visible = fab || medium ? 56 : compact ? 32 : 40, target = Math.max(visible, compact ? 40 : 48);
         double radius = props.get("CornerRadius") != null ? radius() : fab ? 16 : visible / 2.0;
-        GradientDrawable shape = theme.shape(fill, radius);
+        float[] radii = theme.radii(radius);
+        float held = Theme.expressive ? theme.px(medium ? 14 : 10) : -1;
+        GradientDrawable shape = new Shape(theme, fill, radii, held);
         shape.setColor(theme.filled(fill));
         if (stroke != 0) {
             shape.setStroke(theme.px(1), theme.filled(stroke));
@@ -1290,11 +1420,11 @@ final class Node {
             shape.setStroke(theme.px(((JSONArray) props.get("Border")).optDouble(1)), ((JSONArray) props.get("Border")).optInt(0));
         }
         int inset = theme.px((target - visible) / 2.0);
-        b.setBackground(new android.graphics.drawable.InsetDrawable(theme.ripple(shape, radius), bare ? inset : 0, inset, bare ? inset : 0, inset));
+        b.setBackground(new android.graphics.drawable.InsetDrawable(theme.ripple(shape, radii, held, text), bare ? inset : 0, inset, bare ? inset : 0, inset));
         b.setElevation(fab ? theme.px(3) : 0);
         b.setStateListAnimator(null);
         if (props.get("TextStyle") == null) {
-            Theme.style(b, "Strong");
+            Theme.style(b, medium ? "Heading" : "Strong");
         }
         b.setTextColor(theme.label(text));
         Integer size = index("IconSize");
@@ -1433,6 +1563,10 @@ final class Node {
             return false;
         }
         ViewGroup g = (ViewGroup) view;
+        if (Theme.expressive) {
+            connected((BoxPane) view, i == null ? -1 : i);
+            return true;
+        }
         for (int k = 0; k < g.getChildCount(); k++) {
             TextView t = (TextView) g.getChildAt(k);
             boolean on = i != null && i == k;
@@ -1452,6 +1586,35 @@ final class Node {
         return true;
     }
 
+    /** Groupe de boutons liés de Material 3 Expressive : le choix devient une pastille. */
+    private void connected(BoxPane g, int selected) {
+        g.setForeground(null);
+        g.setBackground(null);
+        g.setClipToOutline(false);
+        g.spacing = theme.px(2);
+        int n = g.getChildCount();
+        for (int k = 0; k < n; k++) {
+            TextView t = (TextView) g.getChildAt(k);
+            boolean on = k == selected;
+            float[] r = theme.radii(on || k == 0 ? 20 : 8, on || k == n - 1 ? 20 : 8, on || k == n - 1 ? 20 : 8, on || k == 0 ? 20 : 8);
+            int fill = on ? theme.accent : theme.high, color = on ? theme.onAccent : theme.dim;
+            t.setSelected(on);
+            t.setTextColor(theme.label(color));
+            Object old = t.getTag();
+            if (old instanceof Shape[]) {
+                for (Shape s : (Shape[]) old) {
+                    s.round(r);
+                }
+                ((Shape[]) old)[0].setColor(theme.filled(fill));
+                continue;
+            }
+            Shape shape = new Shape(theme, fill, r, theme.px(6)), mask = new Shape(theme, Color.WHITE, r, theme.px(6));
+            shape.setColor(theme.filled(fill));
+            t.setTag(new Shape[] {shape, mask});
+            t.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(Theme.alpha(theme.text, 26)), shape, mask));
+        }
+    }
+
     // ── Arbre ───────────────────────────────────────────────────────────
 
     private String transition = "Platform";
@@ -1462,6 +1625,7 @@ final class Node {
         child.parent = this;
         attach(child, index);
         navigation();
+        child.navigation();
         child.enable();
     }
 
@@ -1503,6 +1667,9 @@ final class Node {
     }
 
     void remove(Node child) {
+        if (motion != null) {
+            motion.end();
+        }
         children.remove(child);
         child.parent = null;
         View v = child.view;
@@ -1519,6 +1686,10 @@ final class Node {
     }
 
     private Node shownPage;
+    /** Passage en cours d'une page à l'autre. */
+    private android.animation.Animator motion;
+    /** Pour une page : l'élément dont elle est sortie, où elle rentrera. */
+    private Motion.Origin origin;
 
     /** Une seule page est visible ; les autres gardent leur état. */
     private void showPage(boolean animate) {
@@ -1535,6 +1706,9 @@ final class Node {
         }
         Node old = shownPage;
         shownPage = page;
+        if (motion != null) {
+            motion.end();
+        }
         for (Node c : children) {
             boolean on = c == page && !Boolean.FALSE.equals(c.props.get("Visible"));
             c.settle();
@@ -1543,18 +1717,38 @@ final class Node {
         if (!animate || old == page || old == null || !view.isLaidOut() || transition.equals("None") || theme.reducedMotion) {
             return;
         }
-        View v = page.view;
-        boolean slide = transition.startsWith("Slide");
-        float from = transition.equals("SlideForward") ? view.getWidth() * 0.25f : -view.getWidth() * 0.25f;
-        if (view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) {
-            from = -from;
+        View v = page.view, before = old.view;
+        boolean slide = transition.startsWith("Slide"), forward = transition.equals("SlideForward");
+        Motion.Origin from = !slide ? null : forward ? host.origin(old) : old.origin;
+        if (forward) {
+            page.origin = from;
         }
-        v.setAlpha(0);
-        v.setTranslationX(slide ? from : 0);
-        v.animate().alpha(1).translationX(0).setDuration(slide ? 250 : 200).withEndAction(() -> {
-            v.setAlpha(1);
-            v.setTranslationX(0);
-        });
+        // Les deux pages sont visibles le temps du passage.
+        if (before.getParent() == view) {
+            before.setVisibility(View.VISIBLE);
+        }
+        Node shown = page;
+        Runnable end = () -> {
+            motion = null;
+            Motion.reset(before);
+            Motion.reset(v);
+            old.settle();
+            shown.settle();
+            if (shownPage != old && before.getParent() == view) {
+                before.setVisibility(View.GONE);
+            }
+            WindowView w = WindowView.of(view);
+            if (w != null) {
+                w.headline();
+            }
+        };
+        if (from != null) {
+            motion = Motion.container(theme, view, forward ? v : before, from, forward, end);
+        } else if (slide) {
+            motion = Motion.sharedAxis(theme, before, v, forward, end);
+        } else {
+            motion = Motion.fadeThrough(before, v, end);
+        }
     }
 
     /** Annulée en cours de route, une transition laisserait la page à demi visible. */

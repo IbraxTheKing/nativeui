@@ -504,6 +504,12 @@ impl MainWindow {
         self.push_actions();
     }
 
+    /// Remplace les actions de la barre d'outils : celles de l'écran affiché.
+    pub fn set_actions(&self, actions: &[Action]) {
+        self.state.borrow_mut().actions = actions.to_vec();
+        self.push_actions();
+    }
+
     /// Active ou grise une action, dans la barre d'outils comme dans les
     /// menus.
     pub fn set_action_enabled(&self, id: &str, enabled: bool) {
@@ -563,6 +569,11 @@ impl MainWindow {
     /// Active la recherche native de la fenêtre.
     pub fn enable_search(&self, placeholder: &str) {
         ctx().set(self.id, Prop::Search(Some(placeholder.into())));
+    }
+
+    /// Retire la recherche (un écran où il n'y a rien à chercher).
+    pub fn disable_search(&self) {
+        ctx().set(self.id, Prop::Search(None));
     }
 
     /// Texte du champ de recherche.

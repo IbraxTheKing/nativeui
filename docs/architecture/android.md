@@ -28,6 +28,13 @@ activité ou une connexion au clavier (`InputConnection`) sont des
 Material Components : aucune dépendance. Les règles de **Material 3** (rôles de
 couleur, texte, formes, mesures) sont dans `Theme.java` et `Palette.java`.
 
+**Material 3 Expressive** se demande avec
+`window.add_native_class("expressive")`, avant de créer les widgets : coins qui
+se resserrent sous le doigt, listes et boutons groupés, grands titres, barre de
+navigation flottante (`Theme.java`, `Shape.java`). Des classes précisent un
+widget : `headline`, `fab`, `medium`, `shape-tl|tr|bl|br`. Les autres systèmes
+les ignorent. Les mouvements (`Motion.java`) valent dans les deux modes.
+
 ## Boucle et cycle de vie
 
 - Le *main looper* appartient à Android : `Backend::has_external_loop()` vaut

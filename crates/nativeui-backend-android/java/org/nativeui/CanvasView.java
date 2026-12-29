@@ -54,6 +54,16 @@ final class CanvasView extends View implements DrawOps.Fonts {
         setFont("", 14);
     }
 
+    /** Une surface n'a pas de taille à elle : celle demandée par l'application, ou celle donnée. */
+    @Override
+    protected void onMeasure(int ws, int hs) {
+        setMeasuredDimension(own(ws, getSuggestedMinimumWidth()), own(hs, getSuggestedMinimumHeight()));
+    }
+
+    private static int own(int spec, int minimum) {
+        return MeasureSpec.getMode(spec) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(spec) : minimum;
+    }
+
     void setOps(DrawOps ops) {
         this.ops = ops;
         invalidate();

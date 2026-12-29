@@ -29,7 +29,7 @@ final class WindowView extends LayerPane {
     private static final int WIDE = 840;
 
     final LayerPane content;
-    private final Node node;
+    final Node node;
     private final Theme theme;
     private final BoxPane bar, side, drawer;
     private final BoxPane row;
@@ -106,6 +106,7 @@ final class WindowView extends LayerPane {
                 // Une seule fois par mise en page, et jamais pendant.
                 removeCallbacks(report);
                 post(report);
+                post(WindowView.this::headline);
             }
         };
         content.setLayoutParams(new Lp().expand(true, true));
@@ -145,6 +146,31 @@ final class WindowView extends LayerPane {
     }
 
     private final View titles;
+
+    static WindowView of(View v) {
+        for (android.view.ViewParent p = v.getParent(); p != null; p = p.getParent()) {
+            if (p instanceof WindowView) {
+                return (WindowView) p;
+            }
+        }
+        return null;
+    }
+
+    private boolean headlined;
+
+    /** Un grand titre visible dans la page efface celui de la barre du haut. */
+    void headline() {
+        boolean seen = false;
+        android.graphics.Rect r = new android.graphics.Rect();
+        for (Node n : node.host.headlines) {
+            seen |= n.view.isShown() && of(n.view) == this && n.view.getLocalVisibleRect(r) && r.height() > n.view.getHeight() / 3;
+        }
+        if (seen != headlined) {
+            headlined = seen;
+            titles.animate().alpha(seen ? 0 : 1).setDuration(theme.reducedMotion ? 0 : Motion.FAST);
+            titles.setImportantForAccessibility(seen ? IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        }
+    }
     private final Runnable report = this::reportMetrics;
 
     static ImageButton iconButton(Theme theme, String icon, double size, int color, CharSequence label, OnClickListener click) {
@@ -323,7 +349,14 @@ final class WindowView extends LayerPane {
     }
 
     private void add(View v) {
-        bar.addView(v, new Lp().align("Center", "Center"));
+        Lp p = new Lp().align("Center", "Center");
+        if (Theme.expressive) {
+            // Boutons tonals, détachés du titre.
+            float[] round = theme.radii(24);
+            v.setBackground(theme.ripple(new Shape(theme, theme.high, round, theme.px(12)), round, theme.px(12), theme.text));
+            p.margins(theme.px(4), 0);
+        }
+        bar.addView(v, p);
     }
 
     private void search(boolean on) {
@@ -442,7 +475,7 @@ final class WindowView extends LayerPane {
         if (on && !theme.reducedMotion) {
             int side = getLayoutDirection() == LAYOUT_DIRECTION_RTL ? 1 : -1;
             drawer.setTranslationX(side * theme.px(300));
-            drawer.animate().translationX(0).setDuration(220);
+            drawer.animate().translationX(0).setDuration(Motion.MEDIUM).setInterpolator(Motion.EMPHASIZED);
             scrim.setAlpha(0);
             scrim.animate().alpha(1).setDuration(220);
         } else {
@@ -478,13 +511,13 @@ final class WindowView extends LayerPane {
         Lp p = new Lp().align("Center", "End");
         p.minWidth = Math.min(getWidth() - safe.left - safe.right - theme.px(32), theme.px(600));
         p.maxWidth = p.minWidth;
-        p.bottom = theme.px(16) + Math.max(keyboard, safe.bottom + (tabs == null ? 0 : tabs.getHeight()));
+        p.bottom = theme.px(16) + Math.max(keyboard, safe.bottom + (tabs == null ? 0 : tabs.getHeight() + (Theme.expressive ? theme.px(16) : 0)));
         message = t;
         addView(t, p);
         if (!theme.reducedMotion) {
             t.setAlpha(0);
             t.setTranslationY(theme.px(16));
-            t.animate().alpha(1).translationY(0).setDuration(200);
+            t.animate().alpha(1).translationY(0).setDuration(Motion.FAST).setInterpolator(Motion.ENTER);
         }
         // Le temps de lire, plus long si l'utilisateur l'a demandé.
         android.view.accessibility.AccessibilityManager a = getContext().getSystemService(android.view.accessibility.AccessibilityManager.class);
@@ -550,7 +583,8 @@ final class WindowView extends LayerPane {
 
     private void applyInsets() {
         // Barre du haut : 64 dp sous la barre d'état.
-        bar.setPadding(safe.left + theme.px(4), safe.top + theme.px(8), safe.right + theme.px(4), theme.px(8));
+        int edge = theme.px(Theme.expressive ? 12 : 4);
+        bar.setPadding(safe.left + edge, safe.top + theme.px(8), safe.right + edge, theme.px(8));
         bar.setMinimumHeight(safe.top + theme.px(64));
         int top = barVisible() ? 0 : safe.top;
         side.setPadding(safe.left, top, 0, safe.bottom);
@@ -578,7 +612,7 @@ final class WindowView extends LayerPane {
     /** La barre de navigation descend jusqu'au bord, sous celle du système. */
     @Override
     protected void dispatchDraw(android.graphics.Canvas c) {
-        if (tabs != null && tabs.isShown()) {
+        if (tabs != null && tabs.isShown() && !Theme.expressive) {
             int[] at = new int[2], here = new int[2];
             tabs.getLocationInWindow(at);
             getLocationInWindow(here);

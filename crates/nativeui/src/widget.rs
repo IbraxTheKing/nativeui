@@ -211,6 +211,10 @@ pub trait WidgetExt: Widget {
     fn set_foreground(&self, c: Option<Color>) {
         ctx().set(self.widget_id(), Prop::Foreground(c));
     }
+    /// Couleur du fond ; `None` rend celle du système.
+    fn set_background(&self, c: Option<Color>) {
+        ctx().set(self.widget_id(), Prop::Background(c));
+    }
     /// Bordure : couleur et épaisseur.
     fn set_border(&self, b: Option<(Color, i32)>) {
         ctx().set(self.widget_id(), Prop::Border(b));

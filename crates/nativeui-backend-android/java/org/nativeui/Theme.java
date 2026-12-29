@@ -21,6 +21,18 @@ import android.widget.TextView;
  * ou si l'application a son accent : palette calculée depuis cette couleur.
  */
 final class Theme {
+    /**
+     * Material 3 Expressive, demandé par la fenêtre (classe native
+     * « expressive ») : formes marquées, titres gras, barre flottante.
+     */
+    static boolean expressive;
+
+    /** En mode expressif, le bas d'une zone qui défile s'efface au lieu d'être coupé. */
+    static void fade(android.view.View v) {
+        v.setVerticalFadingEdgeEnabled(expressive);
+        v.setFadingEdgeLength(Math.round(24 * v.getResources().getDisplayMetrics().density));
+    }
+
     /** Contexte des vues : clair ou sombre selon le choix de l'application. */
     final Context context;
     final boolean dark;
@@ -141,6 +153,26 @@ final class Theme {
         return new RippleDrawable(ColorStateList.valueOf(alpha(text, 26)), shape, shape(Color.WHITE, radius));
     }
 
+    /** Onde d'une forme qui se resserre sous le doigt. */
+    Drawable ripple(Drawable shape, float[] radii, float held, int ink) {
+        return new RippleDrawable(ColorStateList.valueOf(alpha(ink, 26)), shape, new Shape(this, Color.WHITE, radii, held));
+    }
+
+    /** Les huit rayons d'une forme, en pixels, depuis ceux de ses coins en dp. */
+    float[] radii(double topLeft, double topRight, double bottomRight, double bottomLeft) {
+        float a = (float) topLeft * density, b = (float) topRight * density, c = (float) bottomRight * density, d = (float) bottomLeft * density;
+        return new float[] {a, a, b, b, c, c, d, d};
+    }
+
+    float[] radii(double all) {
+        return radii(all, all, all, all);
+    }
+
+    /** Élément d'une liste groupée : coins ronds aux bouts, serrés entre deux voisins. */
+    float[] grouped(boolean first, boolean last) {
+        return radii(first ? 24 : 6, first ? 24 : 6, last ? 24 : 6, last ? 24 : 6);
+    }
+
     ColorStateList enabled(int color) {
         return new ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {alpha(color, 97), color});
     }
@@ -183,6 +215,16 @@ final class Theme {
             case "Caption": size = 12; line = 16; spacing = 0.4f; break;
             case "Monospace": size = 14; line = 20; face = Typeface.MONOSPACE; break;
             default: size = 14; line = 20; spacing = 0.25f; break;
+        }
+        if (expressive) {
+            Typeface bold = Typeface.create("sans-serif", Typeface.BOLD);
+            switch (style) {
+                case "Display": size = 64; line = 68; spacing = -1.5f; face = bold; break;
+                case "LargeTitle": size = 40; line = 44; spacing = -0.5f; face = bold; break;
+                case "Numeric": size = 28; line = 34; face = bold; break;
+                case "Title": size = 20; line = 26; face = bold; break;
+                default:
+            }
         }
         v.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         v.setTypeface(face);

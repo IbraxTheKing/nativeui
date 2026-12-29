@@ -5,7 +5,10 @@ import android.view.View;
 
 /** Boîte horizontale ou verticale. */
 class BoxPane extends Pane {
-    final boolean horizontal;
+    /** Une destination change de sens entre la barre et le rail. */
+    boolean horizontal;
+    /** Contenu groupé au milieu, au lieu du début. */
+    boolean centered;
     int spacing;
     boolean homogeneous;
 
@@ -86,7 +89,7 @@ class BoxPane extends Pane {
     void arrange(int w, int h) {
         View[] c = shown();
         int[] sizes = mains(c, horizontal ? w : h, horizontal ? h : w, true, true);
-        int at = 0;
+        int at = centered ? Math.max(0, ((horizontal ? w : h) - sum(sizes) - spacing * Math.max(0, c.length - 1)) / 2) : 0;
         for (int i = 0; i < c.length; i++) {
             if (horizontal) {
                 place(c[i], at, 0, sizes[i], h);

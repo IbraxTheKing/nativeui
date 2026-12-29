@@ -17,11 +17,27 @@ Les règles de version sont dans
 ### Corrigé
 
 - Android : `on_click` d'un `Canvas` n'était jamais appelé au toucher.
+- Android : un `Canvas` prenait toute la place restante d'un dialogue ou d'une
+  zone défilante courte, au lieu de sa taille minimale.
 - `AdaptiveTabs` reste en bas sur un téléphone en paysage : la colonne y cachait
   les dernières destinations.
 
 ### Ajouté
 
+- `WidgetExt::set_background` : la couleur du fond d'un widget, comme
+  `set_foreground` pour le texte.
+- Android : les mouvements de Material 3. Une carte ou une ligne touchée
+  s'agrandit jusqu'à devenir la page qu'elle ouvre, et y rentre au retour ;
+  sinon axe partagé, et fondu entre onglets. Rien ne bouge si l'utilisateur a
+  coupé les animations.
+- Android : **Material 3 Expressive**, avec
+  `window.add_native_class("expressive")` : coins qui se resserrent sous le
+  doigt, titres gras, groupes de boutons liés, listes groupées, barre de
+  navigation flottante. Classes `medium` (bouton de 56 dp), `headline` (grand
+  titre qui défile, repris par la barre du haut), `shape-tl|tr|bl|br` et
+  `group-first|middle|last` (coins d'une boîte).
+- `MainWindow::set_actions` et `disable_search` : barre d'outils propre à
+  chaque écran.
 - Android : la classe native `fab` fait d'un `PushButton` un bouton flottant.
 
 ## 1.0.0-rc.1
