@@ -39,6 +39,10 @@ fn main() {
     let spin = |ms: u64| {
         let end = Instant::now() + Duration::from_millis(ms);
         while Instant::now() < end {
+            // Sans `NSApplication::run`, la mise en page se demande.
+            if let Some(w) = backend.native_window(window) {
+                w.layoutIfNeeded();
+            }
             NSRunLoop::currentRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.01));
         }
     };
@@ -48,7 +52,7 @@ fn main() {
     let shown = || pages.iter().map(|p| !p.isHidden()).collect::<Vec<_>>();
     let x = |i: usize| pages[i].frame().origin.x;
     spin(300);
-    assert!(host.bounds().size.width > 100.0, "la pile n'a pas de taille");
+    assert!(host.bounds().size.width > 100.0, "taille de la pile : {:?}, fenêtre {:?}", host.frame(), backend.native_window(window).map(|w| w.frame()));
     assert_eq!(shown(), [true, false, false]);
 
     // Une section s'affiche aussitôt ; une page de détail glisse.
