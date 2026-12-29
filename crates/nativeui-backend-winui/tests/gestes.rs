@@ -34,10 +34,6 @@ mod essai {
         fn FindWindowW(class: *const u16, title: *const u16) -> isize;
         fn SetForegroundWindow(hwnd: isize) -> i32;
         fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
-        fn WindowFromPoint(point: i64) -> isize;
-        fn GetAncestor(hwnd: isize, flags: u32) -> isize;
-        fn GetClassNameW(hwnd: isize, text: *mut u16, max: i32) -> i32;
-        fn GetCursorPos(point: *mut [i32; 2]) -> i32;
     }
 
     const HWHEEL: u32 = 0x1000;
@@ -115,33 +111,12 @@ mod essai {
                 SetCursorPos((r[0] + r[2]) / 2, (r[1] + r[3]) / 2);
             }
             println!("fenêtre : {r:?}");
-            // SAFETY : tampons à nous.
-            unsafe {
-                let mut at = [0i32; 2];
-                GetCursorPos(&mut at);
-                let under = WindowFromPoint((at[0] as u32 as i64) | ((at[1] as i64) << 32));
-                for h in [under, GetAncestor(under, 2), GetForegroundWindow()] {
-                    let mut c = [0u16; 64];
-                    let n = GetClassNameW(h, c.as_mut_ptr(), 64);
-                    println!("curseur {at:?}, fenêtre {h:#x} {}", String::from_utf16_lossy(&c[..n.max(0) as usize]));
-                }
-            }
             // Un vrai déplacement, relatif : le pointeur entre dans la page.
             let i = Input { kind: 0, _pad: 0, dx: 7, dy: 7, data: 0, flags: 1, time: 0, _pad2: 0, extra: 0 };
             // SAFETY : voir `send`.
-            println!("déplacement : {}", unsafe { SendInput(1, &i, std::mem::size_of::<Input>() as i32) });
+            unsafe { SendInput(1, &i, std::mem::size_of::<Input>() as i32) };
             assert_eq!(shown(b), [false, true, false]);
         })));
-        for (f, d) in [(0x800u32, -120), (0x800, -45), (HWHEEL, -120), (HWHEEL, 120), (HWHEEL, -45)] {
-            steps.push((10, Box::new(move |_, _| {
-                println!("diag {f:#x} {d}");
-                let i = Input { kind: 0, _pad: 0, dx: 3, dy: 3, data: 0, flags: 1, time: 0, _pad2: 0, extra: 0 };
-                // SAFETY : voir `send`.
-                unsafe { SendInput(1, &i, std::mem::size_of::<Input>() as i32) };
-                send(f, d);
-            })));
-        }
-        steps.push((20, Box::new(|_, _| {})));
         // Trop court : rien.
         steps.push((10, Box::new(|_, _| wheel(-45))));
         steps.push((1, Box::new(|_, _| wheel(-45))));
