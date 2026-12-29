@@ -411,9 +411,12 @@ impl Window {
                 if c != "tabs" {
                     return true;
                 }
-                d.tabs = true;
-                style::set_grouped();
-                self.root().setBackgroundColor(Some(&UIColor::systemGroupedBackgroundColor()));
+                // Déjà là : ne pas effacer le fond choisi par l'application.
+                if !d.tabs {
+                    d.tabs = true;
+                    style::set_grouped();
+                    self.root().setBackgroundColor(Some(&UIColor::systemGroupedBackgroundColor()));
+                }
             }
             Prop::Navigation { items, footer } => d.items = items.iter().chain(footer).cloned().collect(),
             Prop::SelectedNavigation(s) => d.selected = s.clone(),

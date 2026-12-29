@@ -609,6 +609,10 @@ pub fn refresh(e: &Entry, id: WidgetId) {
         if let Some(r) = l.radius {
             e.view.layer().setCornerRadius(r as f64);
             continuous(&e.view.layer());
+            // Un canvas se dessine lui-même : ses coins se découpent.
+            if e.kind == WidgetKind::Canvas {
+                e.view.setClipsToBounds(true);
+            }
         }
     }
     if let (WidgetKind::Image, true) = (e.kind, l.cover) {
@@ -646,7 +650,11 @@ fn button(e: &Entry, id: WidgetId) {
         _ => UIButtonConfiguration::grayButtonConfiguration(mtm),
     };
     match style {
-        ButtonStyle::Accent | ButtonStyle::Tonal => c.setBaseBackgroundColor(Some(&style::accent())),
+        ButtonStyle::Accent => {
+            c.setBaseBackgroundColor(Some(&style::accent()));
+            c.setBaseForegroundColor(Some(&style::on_accent()));
+        }
+        ButtonStyle::Tonal => c.setBaseBackgroundColor(Some(&style::accent())),
         ButtonStyle::Destructive => c.setBaseBackgroundColor(Some(&UIColor::systemRedColor())),
         ButtonStyle::Flat | ButtonStyle::Standard => c.setBaseForegroundColor(Some(&UIColor::labelColor())),
         _ => {}

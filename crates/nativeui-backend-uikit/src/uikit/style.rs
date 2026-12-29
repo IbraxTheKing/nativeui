@@ -46,6 +46,11 @@ pub fn accent() -> Retained<UIColor> {
     ACCENT.get().map_or_else(UIColor::systemBlueColor, color)
 }
 
+/// Texte posé sur l'accent : foncé sur un accent clair (thème sombre).
+pub fn on_accent() -> Retained<UIColor> {
+    if ACCENT.get().is_some_and(|c| c.luminance() > 0.45) { UIColor::colorWithWhite_alpha(0.07, 1.0) } else { UIColor::whiteColor() }
+}
+
 /// Couleur du système résolue en RVB, dans l'apparence du moment.
 pub fn resolve(c: &UIColor) -> Option<Color> {
     let (mut r, mut g, mut b, mut a) = (0.0, 0.0, 0.0, 0.0);
