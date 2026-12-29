@@ -29,20 +29,13 @@ pub fn encode(m: &Mutation) -> Encoded {
             blob = b;
             json!(["set", id.0, prop_key(prop), value])
         }
-        Mutation::Insert {
-            parent,
-            child,
-            index,
-        } => json!(["insert", parent.0, child.0, index]),
+        Mutation::Insert { parent, child, index } => json!(["insert", parent.0, child.0, index]),
         Mutation::Remove { parent, child } => json!(["remove", parent.0, child.0]),
         Mutation::Destroy { id } => json!(["destroy", id.0]),
         Mutation::Present { window } => json!(["present", window.0]),
         Mutation::Close { window } => json!(["close", window.0]),
     };
-    Encoded {
-        json: v.to_string(),
-        blob,
-    }
+    Encoded { json: v.to_string(), blob }
 }
 
 /// Type de widget et sens (les seuls types paramétrés le sont par leur
@@ -133,18 +126,7 @@ fn nav_item(i: &NavItem) -> Value {
 }
 
 fn list_items(items: &[ListItem]) -> Value {
-    items
-        .iter()
-        .map(|i| {
-            json!([
-                i.title,
-                i.subtitle,
-                icon(&i.icon),
-                i.indent,
-                opt_color(&i.tint)
-            ])
-        })
-        .collect()
+    items.iter().map(|i| json!([i.title, i.subtitle, icon(&i.icon), i.indent, opt_color(&i.tint)])).collect()
 }
 
 fn tree_item(t: &TreeItem) -> Value {
@@ -277,9 +259,7 @@ fn premultiply(rgba: &[u8]) -> Vec<u8> {
     for p in out.chunks_exact_mut(4) {
         let a = p[3] as u16;
         if a != 255 {
-            p[..3]
-                .iter_mut()
-                .for_each(|c| *c = ((*c as u16 * a + 127) / 255) as u8);
+            p[..3].iter_mut().for_each(|c| *c = ((*c as u16 * a + 127) / 255) as u8);
         }
     }
     out
@@ -341,9 +321,7 @@ impl Writer {
                     self.i32(color(*c));
                 }
             }
-            other => {
-                nativeui_platform::report_unhandled(nativeui_platform::Platform::Android, other)
-            }
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Android, other),
         }
     }
 }
@@ -353,25 +331,12 @@ pub fn draw_ops(ops: &[DrawOp]) -> Vec<u8> {
     let mut w = Writer(Vec::with_capacity(ops.len() * 32));
     for op in ops {
         match op {
-            DrawOp::Rect {
-                x,
-                y,
-                width,
-                height,
-                color: c,
-            } => {
+            DrawOp::Rect { x, y, width, height, color: c } => {
                 w.u8(1);
                 w.floats(&[*x as f64, *y as f64, *width as f64, *height as f64]);
                 w.i32(color(*c));
             }
-            DrawOp::Text {
-                x,
-                y,
-                text,
-                color: c,
-                bold,
-                italic,
-            } => {
+            DrawOp::Text { x, y, text, color: c, bold, italic } => {
                 w.u8(2);
                 w.floats(&[*x as f64, *y as f64]);
                 w.i32(color(*c));
@@ -395,17 +360,7 @@ pub fn draw_ops(ops: &[DrawOp]) -> Vec<u8> {
                     w.floats(&s.dash);
                 }
             }
-            DrawOp::TextAt {
-                x,
-                y,
-                text,
-                size,
-                weight,
-                color: c,
-                align,
-                baseline,
-                tabular,
-            } => {
+            DrawOp::TextAt { x, y, text, size, weight, color: c, align, baseline, tabular } => {
                 w.u8(4);
                 w.floats(&[*x, *y, *size]);
                 w.i32(color(*c));
@@ -417,9 +372,7 @@ pub fn draw_ops(ops: &[DrawOp]) -> Vec<u8> {
                 w.floats(&[r.x, r.y, r.width, r.height]);
             }
             DrawOp::PopClip => w.u8(6),
-            other => {
-                nativeui_platform::report_unhandled(nativeui_platform::Platform::Android, other)
-            }
+            other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Android, other),
         }
     }
     w.0
@@ -461,28 +414,15 @@ impl Args<'_> {
 
 fn key(name: &str) -> Option<Key> {
     // `+` sépare les parties d'un raccourci : illisible par `parse`.
-    if name == "+" {
-        Some(Key::Char('+'))
-    } else {
-        Shortcut::parse(name).map(|s| s.key)
-    }
+    if name == "+" { Some(Key::Char('+')) } else { Shortcut::parse(name).map(|s| s.key) }
 }
 
 fn modifiers(bits: u64) -> Modifiers {
-    Modifiers {
-        primary: bits & 1 != 0,
-        shift: bits & 2 != 0,
-        alt: bits & 4 != 0,
-    }
+    Modifiers { primary: bits & 1 != 0, shift: bits & 2 != 0, alt: bits & 4 != 0 }
 }
 
 fn insets(a: &Args, at: usize) -> Option<Insets> {
-    Some(Insets::new(
-        a.f32(at)?,
-        a.f32(at + 1)?,
-        a.f32(at + 2)?,
-        a.f32(at + 3)?,
-    ))
+    Some(Insets::new(a.f32(at)?, a.f32(at + 1)?, a.f32(at + 2)?, a.f32(at + 3)?))
 }
 
 /// Événement envoyé par Java : `["Nom", widget, arguments…]`. `None` si le
@@ -497,11 +437,7 @@ pub fn decode_event(json: &str) -> Option<UiEvent> {
         "Activated" => UiEvent::Activated(id),
         "Toggled" => UiEvent::Toggled(id, a.b(2)?),
         "CloseRequested" => UiEvent::CloseRequested(id),
-        "Resized" => UiEvent::Resized {
-            window: id,
-            width: a.f(2)?.round() as i32,
-            height: a.f(3)?.round() as i32,
-        },
+        "Resized" => UiEvent::Resized { window: id, width: a.f(2)?.round() as i32, height: a.f(3)?.round() as i32 },
         "NavigationSelected" => UiEvent::NavigationSelected(id, a.s(2)?.into()),
         "SidebarToggled" => UiEvent::SidebarToggled(id, a.b(2)?),
         "ActionTriggered" => UiEvent::ActionTriggered(id, a.s(2)?.into()),
@@ -509,28 +445,10 @@ pub fn decode_event(json: &str) -> Option<UiEvent> {
         "SelectionChanged" => UiEvent::SelectionChanged(id, a.index(2)),
         "SplitMoved" => UiEvent::SplitMoved(id, a.f(2)?.round() as i32),
         "TabCloseRequested" => UiEvent::TabCloseRequested(id, a.index(2)?),
-        "ContextMenuRequested" => UiEvent::ContextMenuRequested {
-            id,
-            row: a.index(2),
-            x: a.f32(3)?,
-            y: a.f32(4)?,
-        },
+        "ContextMenuRequested" => UiEvent::ContextMenuRequested { id, row: a.index(2), x: a.f32(3)?, y: a.f32(4)? },
         "CanvasResized" => UiEvent::CanvasResized(id, a.f32(2)?, a.f32(3)?),
-        "CanvasMetrics" => UiEvent::CanvasMetrics(
-            id,
-            CanvasMetrics {
-                char_width: a.f32(2)?,
-                line_height: a.f32(3)?,
-                ascent: a.f32(4)?,
-            },
-        ),
-        "CanvasAppearance" => UiEvent::CanvasAppearance(
-            id,
-            CanvasAppearance {
-                dark: a.b(2)?,
-                accent: argb(a.f(3)? as i32),
-            },
-        ),
+        "CanvasMetrics" => UiEvent::CanvasMetrics(id, CanvasMetrics { char_width: a.f32(2)?, line_height: a.f32(3)?, ascent: a.f32(4)? }),
+        "CanvasAppearance" => UiEvent::CanvasAppearance(id, CanvasAppearance { dark: a.b(2)?, accent: argb(a.f(3)? as i32) }),
         "Pointer" => UiEvent::Pointer(
             id,
             PointerEvent {
@@ -556,44 +474,23 @@ pub fn decode_event(json: &str) -> Option<UiEvent> {
             },
         ),
         "Scroll" => UiEvent::Scroll(id, a.f32(2)?, a.f32(3)?),
-        "KeyPressed" => UiEvent::KeyPressed(
-            id,
-            KeyEvent {
-                key: key(a.s(2)?)?,
-                modifiers: modifiers(a.u(3)?),
-            },
-        ),
+        "KeyPressed" => UiEvent::KeyPressed(id, KeyEvent { key: key(a.s(2)?)?, modifiers: modifiers(a.u(3)?) }),
         "TextInput" => UiEvent::TextInput(id, a.s(2)?.into()),
         "TextPreedit" => {
             let text = a.s(2)?.to_string();
-            let cursor = text
-                .char_indices()
-                .nth(a.index(3)?)
-                .map_or(text.len(), |(i, _)| i);
+            let cursor = text.char_indices().nth(a.index(3)?).map_or(text.len(), |(i, _)| i);
             UiEvent::TextPreedit(id, Preedit { text, cursor })
         }
         "FocusChanged" => UiEvent::FocusChanged(id, a.b(2)?),
         "ValueChanged" => UiEvent::ValueChanged(id, a.f(2)?),
-        "DateChanged" => UiEvent::DateChanged(
-            id,
-            a.f(2)
-                .and_then(|y| Some((y as i32, a.u(3)? as u32, a.u(4)? as u32))),
-        ),
+        "DateChanged" => UiEvent::DateChanged(id, a.f(2).and_then(|y| Some((y as i32, a.u(3)? as u32, a.u(4)? as u32)))),
         "BackRequested" => UiEvent::BackRequested(id),
         "DialogResponse" => UiEvent::DialogResponse(id, a.s(2)?.into()),
         "TreeSelected" => UiEvent::TreeSelected(id, a.u(2)),
         "TreeActivated" => UiEvent::TreeActivated(id, a.u(2)?),
-        "TreeExpanded" => UiEvent::TreeExpanded {
-            id,
-            item: a.u(2)?,
-            expanded: a.b(3)?,
-        },
+        "TreeExpanded" => UiEvent::TreeExpanded { id, item: a.u(2)?, expanded: a.b(3)? },
         "Appearance" => UiEvent::Appearance(appearance(&v.as_array()?[2..])?),
-        "ViewportChanged" => UiEvent::ViewportChanged {
-            id,
-            offset: a.f(2)?,
-            height: a.f(3)?,
-        },
+        "ViewportChanged" => UiEvent::ViewportChanged { id, offset: a.f(2)?, height: a.f(3)? },
         "Suspended" => UiEvent::Lifecycle(LifecycleEvent::ApplicationSuspended),
         "Resumed" => UiEvent::Lifecycle(LifecycleEvent::ApplicationResumed),
         "Closing" => UiEvent::Lifecycle(LifecycleEvent::ApplicationClosing),
@@ -640,12 +537,7 @@ pub fn argb(v: i32) -> Color {
 /// `[sombre, accent, animations réduites, contraste élevé]`.
 pub fn appearance(v: &[Value]) -> Option<Appearance> {
     let a = Args(v);
-    Some(Appearance {
-        dark: a.b(0)?,
-        accent: a.f(1).map(|c| argb(c as i32)),
-        reduced_motion: a.b(2)?,
-        high_contrast: a.b(3)?,
-    })
+    Some(Appearance { dark: a.b(0)?, accent: a.f(1).map(|c| argb(c as i32)), reduced_motion: a.b(2)?, high_contrast: a.b(3)? })
 }
 
 // ── Services ────────────────────────────────────────────────────────────
@@ -659,19 +551,11 @@ pub fn dialog(d: &Dialog) -> Value {
 }
 
 pub fn dialog_response(v: &Value) -> DialogResponse {
-    DialogResponse {
-        button: v[0].as_u64().map(|b| b as usize),
-        text: v[1].as_str().unwrap_or_default().into(),
-    }
+    DialogResponse { button: v[0].as_u64().map(|b| b as usize), text: v[1].as_str().unwrap_or_default().into() }
 }
 
 pub fn paths(v: &Value) -> Vec<PathBuf> {
-    v.as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|p| p.as_str())
-        .map(PathBuf::from)
-        .collect()
+    v.as_array().into_iter().flatten().filter_map(|p| p.as_str()).map(PathBuf::from).collect()
 }
 
 pub fn permission_status(v: &Value) -> PermissionStatus {

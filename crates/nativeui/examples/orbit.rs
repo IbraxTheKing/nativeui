@@ -71,9 +71,7 @@ impl Device {
     }
 
     fn matches(&self, q: &str) -> bool {
-        q.is_empty()
-            || self.name.to_lowercase().contains(q)
-            || self.address.to_lowercase().contains(q)
+        q.is_empty() || self.name.to_lowercase().contains(q) || self.address.to_lowercase().contains(q)
     }
 }
 
@@ -99,11 +97,7 @@ impl Rng {
 }
 
 fn clock() -> String {
-    let s = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
-        + 3600;
+    let s = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() + 3600;
     format!("{:02}:{:02}:{:02}", (s / 3600) % 24, (s / 60) % 60, s % 60)
 }
 
@@ -143,15 +137,7 @@ fn stat_card(
     bar.bind_value(value);
     let hi = range.0 + (range.1 - range.0) * 0.8;
     let mid = range.0 + (range.1 - range.0) * 0.6;
-    bar.bind_tone(value, move |v| {
-        if v >= hi {
-            Tone::Error
-        } else if v >= mid {
-            Tone::Warning
-        } else {
-            Tone::Accent
-        }
-    });
+    bar.bind_tone(value, move |v| if v >= hi { Tone::Error } else if v >= mid { Tone::Warning } else { Tone::Accent });
     col.add_widget(&bar);
     col.add_widget(&dim(caption, TextStyle::Caption));
 
@@ -306,49 +292,23 @@ fn main() {
     app.set_color_scheme(ColorScheme::Dark);
     app.set_accent_color(Some(Color::hex("#3584e4")));
     let caps = app.capabilities();
-    eprintln!(
-        "[orbit] {} — repli barre latérale : {:?}",
-        caps.toolkit, caps.sidebar_collapse
-    );
+    eprintln!("[orbit] {} — repli barre latérale : {:?}", caps.toolkit, caps.sidebar_collapse);
 
     let window = MainWindow::new();
     window.set_window_title("Orbit");
     window.resize(1280, 800);
     window.set_minimum_window_size(420, 480);
-    eprintln!(
-        "[orbit] Material::Surface → {:?}",
-        window.set_material(Material::Surface)
-    );
+    eprintln!("[orbit] Material::Surface → {:?}", window.set_material(Material::Surface));
 
     // ── Données ──
     let rng = Rc::new(Rng(Cell::new(0x9E37_79B9_7F4A_7C15)));
     let devices = ListModel::from_vec(vec![
-        Device::new(
-            "srv-core-01",
-            "10.0.0.10 · Proxmox VE",
-            StandardIcon::Server,
-            2.0,
-        ),
-        Device::new(
-            "srv-backup",
-            "10.0.0.12 · TrueNAS",
-            StandardIcon::Storage,
-            3.0,
-        ),
+        Device::new("srv-core-01", "10.0.0.10 · Proxmox VE", StandardIcon::Server, 2.0),
+        Device::new("srv-backup", "10.0.0.12 · TrueNAS", StandardIcon::Storage, 3.0),
         Device::new("fw-edge", "10.0.0.1 · pfSense", StandardIcon::Shield, 1.0),
-        Device::new(
-            "sw-etage-2",
-            "10.0.2.2 · Cisco C9200",
-            StandardIcon::Network,
-            1.0,
-        ),
+        Device::new("sw-etage-2", "10.0.2.2 · Cisco C9200", StandardIcon::Network, 1.0),
         Device::new("ap-cdi", "10.0.3.21 · UniFi U6", StandardIcon::Wifi, 6.0),
-        Device::new(
-            "poste-accueil",
-            "10.0.5.40 · Windows 11",
-            StandardIcon::Computer,
-            4.0,
-        ),
+        Device::new("poste-accueil", "10.0.5.40 · Windows 11", StandardIcon::Computer, 4.0),
     ]);
     let events: ListModel<Event> = ListModel::new();
     let alerts: ListModel<Event> = ListModel::new();
@@ -370,38 +330,10 @@ fn main() {
     stats.set_spacing(16);
     stats.set_homogeneous(true);
     let stat_cards = [
-        stat_card(
-            StandardIcon::Performance,
-            "Processeur",
-            &cpu,
-            (0.0, 100.0),
-            |v| format!("{v:.0} %"),
-            "6 hôtes · 48 cœurs",
-        ),
-        stat_card(
-            StandardIcon::Memory,
-            "Mémoire",
-            &mem,
-            (0.0, 64.0),
-            |v| format!("{v:.1} Go"),
-            "sur 64 Go",
-        ),
-        stat_card(
-            StandardIcon::Network,
-            "Débit WAN",
-            &wan,
-            (0.0, 1000.0),
-            |v| format!("{v:.0} Mb/s"),
-            "Fibre 1 Gb/s",
-        ),
-        stat_card(
-            StandardIcon::Warning,
-            "Alertes",
-            &alert_count,
-            (0.0, 6.0),
-            |v| format!("{v:.0}"),
-            "dernières 24 h",
-        ),
+        stat_card(StandardIcon::Performance, "Processeur", &cpu, (0.0, 100.0), |v| format!("{v:.0} %"), "6 hôtes · 48 cœurs"),
+        stat_card(StandardIcon::Memory, "Mémoire", &mem, (0.0, 64.0), |v| format!("{v:.1} Go"), "sur 64 Go"),
+        stat_card(StandardIcon::Network, "Débit WAN", &wan, (0.0, 1000.0), |v| format!("{v:.0} Mb/s"), "Fibre 1 Gb/s"),
+        stat_card(StandardIcon::Warning, "Alertes", &alert_count, (0.0, 6.0), |v| format!("{v:.0}"), "dernières 24 h"),
     ];
     for (i, c) in stat_cards.iter().enumerate() {
         stats.add_widget(c, 0, i as i32);
@@ -471,50 +403,24 @@ fn main() {
     settings.set_contents_margins(24, 20, 24, 24);
     let sc = Card::new();
     let sl = VBoxLayout::new();
-    sl.add_widget(&settings_row(
-        "Notifications",
-        "Prévenir lors d'un incident",
-        true,
-    ));
+    sl.add_widget(&settings_row("Notifications", "Prévenir lors d'un incident", true));
     sl.add_widget(&settings_row("Sondes ICMP", "Toutes les 5 secondes", true));
-    sl.add_widget(&settings_row(
-        "Rapport hebdomadaire",
-        "Envoyé le lundi à 8 h",
-        false,
-    ));
+    sl.add_widget(&settings_row("Rapport hebdomadaire", "Envoyé le lundi à 8 h", false));
     sc.set_layout(&sl);
     settings.add_widget(&sc);
 
-    window.add_page(
-        NavItem::new("overview", "Vue d'ensemble", StandardIcon::Dashboard),
-        &page(&overview),
-    );
-    window.add_page(
-        NavItem::new("devices", "Équipements", StandardIcon::Server),
-        &page(&dev_page),
-    );
-    window.add_page(
-        NavItem::new("alerts", "Alertes", StandardIcon::Bell),
-        &page(&alert_page),
-    );
+    window.add_page(NavItem::new("overview", "Vue d'ensemble", StandardIcon::Dashboard), &page(&overview));
+    window.add_page(NavItem::new("devices", "Équipements", StandardIcon::Server), &page(&dev_page));
+    window.add_page(NavItem::new("alerts", "Alertes", StandardIcon::Bell), &page(&alert_page));
     window.add_page(
         NavItem::new("topology", "Topologie", StandardIcon::Network),
-        &empty_state(
-            StandardIcon::Network,
-            "Topologie indisponible",
-            "La découverte LLDP est en cours…",
-        ),
+        &empty_state(StandardIcon::Network, "Topologie indisponible", "La découverte LLDP est en cours…"),
     );
-    window.add_footer_page(
-        NavItem::new("settings", "Paramètres", StandardIcon::Settings),
-        &page(&settings),
-    );
+    window.add_footer_page(NavItem::new("settings", "Paramètres", StandardIcon::Settings), &page(&settings));
 
     // ── Barre d'outils native ──
     let add = Action::new("add", "Ajouter un équipement").with_icon(StandardIcon::Add);
-    let refresh = Action::new("refresh", "Actualiser")
-        .with_icon(StandardIcon::Refresh)
-        .secondary();
+    let refresh = Action::new("refresh", "Actualiser").with_icon(StandardIcon::Refresh).secondary();
     window.add_action(&add);
     window.add_action(&refresh);
     window.enable_search("Rechercher un équipement…");
@@ -528,12 +434,7 @@ fn main() {
         add.triggered().connect(move |_| {
             let i = n.get();
             n.set(i + 1);
-            devices.push(Device::new(
-                &format!("nouveau-{i:02}"),
-                &format!("10.0.9.{} · découverte", 10 + i),
-                StandardIcon::Computer,
-                5.0,
-            ));
+            devices.push(Device::new(&format!("nouveau-{i:02}"), &format!("10.0.9.{} · découverte", 10 + i), StandardIcon::Computer, 5.0));
         });
     }
 
@@ -549,9 +450,7 @@ fn main() {
     std::thread::spawn(move || {
         let (mut x, mut seed) = (420.0_f64, 7_u64);
         loop {
-            seed = seed
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
             x = (x + (((seed >> 33) % 1000) as f64 / 1000.0 - 0.45) * 120.0).clamp(80.0, 940.0);
             if tx.send(x).is_err() {
                 break;
@@ -564,13 +463,7 @@ fn main() {
     let push_event = {
         let (events, alerts) = (events.clone(), alerts.clone());
         move |icon, tone: Tone, title: &str, detail: String| {
-            let e = Event {
-                icon,
-                tone,
-                title: title.into(),
-                detail,
-                time: clock(),
-            };
+            let e = Event { icon, tone, title: title.into(), detail, time: clock() };
             if matches!(tone, Tone::Warning | Tone::Error) {
                 alerts.insert(0, e.clone());
             }
@@ -578,32 +471,14 @@ fn main() {
             events.truncate(6);
         }
     };
-    push_event(
-        StandardIcon::Success,
-        Tone::Success,
-        "Sauvegarde terminée",
-        "srv-backup · 1,8 To vérifiés".into(),
-    );
-    push_event(
-        StandardIcon::Shield,
-        Tone::Accent,
-        "Règle pare-feu appliquée",
-        "fw-edge · VLAN 30 isolé".into(),
-    );
+    push_event(StandardIcon::Success, Tone::Success, "Sauvegarde terminée", "srv-backup · 1,8 To vérifiés".into());
+    push_event(StandardIcon::Shield, Tone::Accent, "Règle pare-feu appliquée", "fw-edge · VLAN 30 isolé".into());
 
     let refresh_counts = {
-        let (devices, online, alert_count, w) = (
-            devices.clone(),
-            online.clone(),
-            alert_count.clone(),
-            window.clone(),
-        );
+        let (devices, online, alert_count, w) = (devices.clone(), online.clone(), alert_count.clone(), window.clone());
         move || {
             let all = devices.to_vec();
-            let bad = all
-                .iter()
-                .filter(|d| d.status.get() != Status::Online)
-                .count();
+            let bad = all.iter().filter(|d| d.status.get() != Status::Online).count();
             online.set(all.len() - bad);
             alert_count.set(bad as f64);
             let badge = (bad > 0).then(|| bad.to_string());
@@ -632,11 +507,7 @@ fn main() {
             mem.update(|v| *v = (*v + (rng.next() - 0.5) * 1.6).clamp(28.0, 58.0));
             for d in devices.to_vec() {
                 if d.status.get() != Status::Degraded {
-                    let base = if d.icon == StandardIcon::Wifi {
-                        6.0
-                    } else {
-                        2.0
-                    };
+                    let base = if d.icon == StandardIcon::Wifi { 6.0 } else { 2.0 };
                     d.latency_ms.set((base + rng.next() * 6.0).round());
                 }
             }
@@ -645,31 +516,16 @@ fn main() {
                     if let Some(d) = devices.get(4) {
                         d.status.set(Status::Degraded);
                         d.latency_ms.set(86.0);
-                        push_event(
-                            StandardIcon::Warning,
-                            Tone::Warning,
-                            "Latence élevée",
-                            format!("{} · 86 ms (seuil 50 ms)", d.name),
-                        );
+                        push_event(StandardIcon::Warning, Tone::Warning, "Latence élevée", format!("{} · 86 ms (seuil 50 ms)", d.name));
                     }
                 }
                 4 => {
                     if let Some(d) = devices.get(5) {
                         d.status.set(Status::Offline);
-                        push_event(
-                            StandardIcon::Error,
-                            Tone::Error,
-                            "Équipement injoignable",
-                            format!("{} · 3 sondes ICMP perdues", d.name),
-                        );
+                        push_event(StandardIcon::Error, Tone::Error, "Équipement injoignable", format!("{} · 3 sondes ICMP perdues", d.name));
                     }
                 }
-                6 => push_event(
-                    StandardIcon::Info,
-                    Tone::Accent,
-                    "Mise à jour disponible",
-                    "sw-etage-2 · IOS-XE 17.12.4".into(),
-                ),
+                6 => push_event(StandardIcon::Info, Tone::Accent, "Mise à jour disponible", "sw-etage-2 · IOS-XE 17.12.4".into()),
                 _ => {}
             }
             refresh_counts();
@@ -685,10 +541,7 @@ fn main() {
         window.set_sidebar_visible(false);
     }
     if let Ok(path) = std::env::var("NATIVEUI_SCREENSHOT") {
-        let delay = std::env::var("NATIVEUI_SCREENSHOT_DELAY")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(5000);
+        let delay = std::env::var("NATIVEUI_SCREENSHOT_DELAY").ok().and_then(|v| v.parse().ok()).unwrap_or(5000);
         let (w, a) = (window.clone(), app.clone());
         Timer::single_shot(delay, move || {
             match w.grab(&path) {

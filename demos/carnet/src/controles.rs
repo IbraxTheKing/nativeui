@@ -57,9 +57,7 @@ pub fn page() -> ScrollArea {
     let inside = VBoxLayout::with_spacing(4);
     let strong = Label::new("Une carte");
     strong.set_text_style(TextStyle::Strong);
-    let text = Label::new(
-        "Un texte assez long pour passer à la ligne sur un téléphone, mais pas sur une tablette.",
-    );
+    let text = Label::new("Un texte assez long pour passer à la ligne sur un téléphone, mais pas sur une tablette.");
     text.set_word_wrap(true);
     inside.add_widget(&strong);
     inside.add_widget(&text);

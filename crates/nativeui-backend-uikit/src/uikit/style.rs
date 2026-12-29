@@ -8,10 +8,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{AnyThread, Message};
 use objc2_core_foundation::{CGPoint, CGSize};
-use objc2_foundation::{
-    NSAttributedString, NSDictionary, NSInteger, NSMutableAttributedString, NSNumber, NSString,
-    NSURL,
-};
+use objc2_foundation::{NSAttributedString, NSDictionary, NSInteger, NSMutableAttributedString, NSNumber, NSString, NSURL};
 use objc2_ui_kit::*;
 
 use nativeui_platform::{Color, IconSet, Path, PathSeg, StandardIcon, TextSpan, TextStyle, Tone};
@@ -80,12 +77,8 @@ pub fn font(s: TextStyle) -> Retained<UIFont> {
             TextStyle::Strong => (UIFontTextStyleBody, true),
             TextStyle::Numeric | TextStyle::Display | TextStyle::Monospace => {
                 let base = match s {
-                    TextStyle::Numeric => {
-                        UIFont::monospacedDigitSystemFontOfSize_weight(26.0, UIFontWeightSemibold)
-                    }
-                    TextStyle::Display => {
-                        UIFont::systemFontOfSize_weight(40.0, UIFontWeightSemibold)
-                    }
+                    TextStyle::Numeric => UIFont::monospacedDigitSystemFontOfSize_weight(26.0, UIFontWeightSemibold),
+                    TextStyle::Display => UIFont::systemFontOfSize_weight(40.0, UIFontWeightSemibold),
                     _ => mono(14.0),
                 };
                 return UIFontMetrics::defaultMetrics().scaledFontForFont(&base);
@@ -96,18 +89,10 @@ pub fn font(s: TextStyle) -> Retained<UIFont> {
         // Police de l'application : mêmes tailles que les styles du système.
         if let Some((family, _)) = nativeui_platform::look().ui_font {
             if let Some(f) = UIFont::fontWithName_size(&ns(&family), base.pointSize()) {
-                return if bold {
-                    with_traits(&f, UIFontDescriptorSymbolicTraits::TraitBold)
-                } else {
-                    f
-                };
+                return if bold { with_traits(&f, UIFontDescriptorSymbolicTraits::TraitBold) } else { f };
             }
         }
-        if bold {
-            with_traits(&base, UIFontDescriptorSymbolicTraits::TraitBold)
-        } else {
-            base
-        }
+        if bold { with_traits(&base, UIFontDescriptorSymbolicTraits::TraitBold) } else { base }
     }
 }
 
@@ -115,9 +100,7 @@ pub fn mono(size: f64) -> Retained<UIFont> {
     nativeui_platform::look()
         .mono_font
         .and_then(|f| UIFont::fontWithName_size(&ns(&f), size))
-        .unwrap_or_else(|| {
-            UIFont::monospacedSystemFontOfSize_weight(size, unsafe { UIFontWeightRegular })
-        })
+        .unwrap_or_else(|| UIFont::monospacedSystemFontOfSize_weight(size, unsafe { UIFontWeightRegular }))
 }
 
 pub fn with_traits(f: &UIFont, traits: UIFontDescriptorSymbolicTraits) -> Retained<UIFont> {
@@ -131,19 +114,11 @@ pub fn with_traits(f: &UIFont, traits: UIFontDescriptorSymbolicTraits) -> Retain
 }
 
 pub fn attributed(text: &str, font: &UIFont, c: &UIColor) -> Retained<NSAttributedString> {
-    let keys = [unsafe { NSFontAttributeName }, unsafe {
-        NSForegroundColorAttributeName
-    }];
+    let keys = [unsafe { NSFontAttributeName }, unsafe { NSForegroundColorAttributeName }];
     let values: [&AnyObject; 2] = [font.as_ref(), c.as_ref()];
     let attrs = NSDictionary::from_slices(&keys, &values);
     // SAFETY : les valeurs ont le type attendu par chaque attribut.
-    unsafe {
-        NSAttributedString::initWithString_attributes(
-            NSAttributedString::alloc(),
-            &ns(text),
-            Some(&attrs),
-        )
-    }
+    unsafe { NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &ns(text), Some(&attrs)) }
 }
 
 /// Texte riche : gras, italique, code, barré, liens.
@@ -152,11 +127,7 @@ pub fn rich(spans: &[TextSpan], base: &UIFont, c: &UIColor) -> Retained<NSAttrib
     // SAFETY : simple lecture.
     let size = unsafe { base.pointSize() };
     for s in spans {
-        let mut font = if s.code {
-            mono(size * 0.95)
-        } else {
-            base.retain()
-        };
+        let mut font = if s.code { mono(size * 0.95) } else { base.retain() };
         if s.bold {
             font = with_traits(&font, UIFontDescriptorSymbolicTraits::TraitBold);
         }
@@ -168,8 +139,7 @@ pub fn rich(spans: &[TextSpan], base: &UIFont, c: &UIColor) -> Retained<NSAttrib
         let url = s.link.as_deref().and_then(|h| NSURL::URLWithString(&ns(h)));
         // SAFETY : constantes d'UIKit, valeurs du type attendu.
         unsafe {
-            let mut keys: Vec<&NSString> =
-                vec![NSFontAttributeName, NSForegroundColorAttributeName];
+            let mut keys: Vec<&NSString> = vec![NSFontAttributeName, NSForegroundColorAttributeName];
             let mut values: Vec<&AnyObject> = vec![&font, c];
             if let Some(b) = &background {
                 keys.push(NSBackgroundColorAttributeName);
@@ -184,11 +154,7 @@ pub fn rich(spans: &[TextSpan], base: &UIFont, c: &UIColor) -> Retained<NSAttrib
                 values.push(u);
             }
             let attrs = NSDictionary::from_slices(&keys, &values);
-            out.appendAttributedString(&NSAttributedString::initWithString_attributes(
-                NSAttributedString::alloc(),
-                &ns(&s.text),
-                Some(&attrs),
-            ));
+            out.appendAttributedString(&NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &ns(&s.text), Some(&attrs)));
         }
     }
     Retained::into_super(out)
@@ -201,32 +167,28 @@ pub fn rich(spans: &[TextSpan], base: &UIFont, c: &UIColor) -> Retained<NSAttrib
 pub fn icon(i: StandardIcon, size: f64) -> Option<Retained<UIImage>> {
     if nativeui_platform::icon_set() == IconSet::System {
         let config = UIImageSymbolConfiguration::configurationWithPointSize(size);
-        if let Some(image) =
-            UIImage::systemImageNamed_withConfiguration(&ns(i.sf_symbol()), Some(&config))
-        {
+        if let Some(image) = UIImage::systemImageNamed_withConfiguration(&ns(i.sf_symbol()), Some(&config)) {
             return Some(image);
         }
     }
-    Some(
-        draw(CGSize::new(size, size), move || {
-            let mut shape = i.bundled_shape();
-            for s in &mut shape.segs {
-                let k = size / 256.0;
-                let f = |p: &mut nativeui_platform::Point| {
-                    p.x *= k;
-                    p.y *= k;
-                };
-                match s {
-                    PathSeg::MoveTo(a) | PathSeg::LineTo(a) => f(a),
-                    PathSeg::CubicTo(a, b, c) => [a, b, c].into_iter().for_each(f),
-                    PathSeg::Close => {}
-                }
+    Some(draw(CGSize::new(size, size), move || {
+        let mut shape = i.bundled_shape();
+        for s in &mut shape.segs {
+            let k = size / 256.0;
+            let f = |p: &mut nativeui_platform::Point| {
+                p.x *= k;
+                p.y *= k;
+            };
+            match s {
+                PathSeg::MoveTo(a) | PathSeg::LineTo(a) => f(a),
+                PathSeg::CubicTo(a, b, c) => [a, b, c].into_iter().for_each(f),
+                PathSeg::Close => {}
             }
-            UIColor::blackColor().setFill();
-            bezier(&shape).fill();
-        })
-        .imageWithRenderingMode(UIImageRenderingMode::AlwaysTemplate),
-    )
+        }
+        UIColor::blackColor().setFill();
+        bezier(&shape).fill();
+    })
+    .imageWithRenderingMode(UIImageRenderingMode::AlwaysTemplate))
 }
 
 /// Icône tenant dans un carré de côté `side`. À corps égal, les SF Symbols
@@ -236,11 +198,7 @@ pub fn boxed_icon(i: StandardIcon, side: f64) -> Option<Retained<UIImage>> {
     // SAFETY : simple lecture.
     let s = unsafe { image.size() };
     let longest = s.width.max(s.height);
-    if longest <= side {
-        Some(image)
-    } else {
-        icon(i, side * side / longest)
-    }
+    if longest <= side { Some(image) } else { icon(i, side * side / longest) }
 }
 
 pub fn symbol(name: &str) -> Option<Retained<UIImage>> {
@@ -261,9 +219,7 @@ pub fn bezier(p: &Path) -> Retained<UIBezierPath> {
         match s {
             PathSeg::MoveTo(a) => b.moveToPoint(at(a)),
             PathSeg::LineTo(a) => b.addLineToPoint(at(a)),
-            PathSeg::CubicTo(c1, c2, a) => {
-                b.addCurveToPoint_controlPoint1_controlPoint2(at(a), at(c1), at(c2))
-            }
+            PathSeg::CubicTo(c1, c2, a) => b.addCurveToPoint_controlPoint1_controlPoint2(at(a), at(c1), at(c2)),
             PathSeg::Close => b.closePath(),
         }
     }

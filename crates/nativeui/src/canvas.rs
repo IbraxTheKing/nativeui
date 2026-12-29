@@ -7,8 +7,7 @@ use std::sync::Arc;
 
 use nativeui_core::Signal;
 use nativeui_platform::{
-    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, Drawing, KeyEvent,
-    PointerEvent, Preedit, Prop, Shortcut, UiEvent, WidgetId, WidgetKind,
+    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, Drawing, KeyEvent, PointerEvent, Preedit, Prop, Shortcut, UiEvent, WidgetId, WidgetKind,
 };
 
 use crate::widget::{ctx, impl_widget};

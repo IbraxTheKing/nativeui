@@ -21,8 +21,8 @@ use std::sync::{Arc, Mutex};
 use windows_core::{EventRevoker, Interface, Result};
 
 use nativeui_platform::{
-    CanvasAppearance, CanvasFont, CanvasMetrics, Color, CursorShape, DrawOp, FontFamily, Key,
-    KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase, Shortcut, UiEvent, WidgetId,
+    CanvasAppearance, CanvasFont, CanvasMetrics, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent, Modifiers,
+    MouseButton, PointerEvent, PointerPhase, Shortcut, UiEvent, WidgetId,
 };
 
 use crate::bindings::*;
@@ -75,11 +75,7 @@ fn key_down(vk: i32) -> bool {
 }
 
 fn current_modifiers() -> Modifiers {
-    Modifiers {
-        primary: key_down(VK_CONTROL),
-        shift: key_down(VK_SHIFT),
-        alt: key_down(VK_MENU),
-    }
+    Modifiers { primary: key_down(VK_CONTROL), shift: key_down(VK_SHIFT), alt: key_down(VK_MENU) }
 }
 
 fn map_key(vk: VirtualKey) -> Option<Key> {
@@ -102,9 +98,7 @@ fn map_key(vk: VirtualKey) -> Option<Key> {
         VirtualKey::Space => Key::Space,
         _ if (0x41..=0x5A).contains(&v) => Key::Char((v as u8 as char).to_ascii_lowercase()),
         _ if (0x30..=0x39).contains(&v) => Key::Char(v as u8 as char),
-        _ if (VirtualKey::F1.0..=VirtualKey::F24.0).contains(&v) => {
-            Key::F((v - VirtualKey::F1.0 + 1) as u8)
-        }
+        _ if (VirtualKey::F1.0..=VirtualKey::F24.0).contains(&v) => Key::F((v - VirtualKey::F1.0 + 1) as u8),
         _ => return None,
     })
 }
@@ -122,9 +116,7 @@ impl WinCanvas {
     pub fn new(id: WidgetId) -> Result<(std::rc::Rc<Self>, Vec<EventRevoker>)> {
         let control = UserControl::new()?;
         let panel = Canvas::new()?;
-        panel
-            .cast::<IPanel>()?
-            .SetBackground(&xaml::transparent()?)?;
+        panel.cast::<IPanel>()?.SetBackground(&xaml::transparent()?)?;
         control.cast::<IUserControl>()?.SetContent(&panel)?;
         let c = control.cast::<IControl>()?;
         c.SetBackground(&xaml::transparent()?)?;
@@ -180,23 +172,15 @@ impl WinCanvas {
         tb.SetIsTextScaleFactorEnabled(false)?;
         tb.SetText(&"M".repeat(64))?;
         let ui = xaml::ui(&probe)?;
-        ui.Measure(Size {
-            width: f32::INFINITY,
-            height: f32::INFINITY,
-        })?;
+        ui.Measure(Size { width: f32::INFINITY, height: f32::INFINITY })?;
         let s = ui.DesiredSize()?;
         let metrics = CanvasMetrics {
             char_width: s.width / 64.0,
             line_height: s.height.ceil(),
             ascent: (s.height * 0.78).round(),
         };
-        self.shared
-            .line_height
-            .store(metrics.line_height.to_bits(), Ordering::Relaxed);
-        *self.family.borrow_mut() = Some(XamlFont {
-            family,
-            size: font.size as f64,
-        });
+        self.shared.line_height.store(metrics.line_height.to_bits(), Ordering::Relaxed);
+        *self.family.borrow_mut() = Some(XamlFont { family, size: font.size as f64 });
         *self.font.borrow_mut() = font;
         // Les textes existants doivent reprendre la nouvelle police.
         for (_, last) in self.slots.borrow_mut().iter_mut() {
@@ -225,13 +209,7 @@ impl WinCanvas {
             }
             let family = font_name(&self.font.borrow().family);
             let size = self.font.borrow().size as f64;
-            let xml = crate::vector::to_xaml(
-                ops,
-                &crate::vector::LegacyFont {
-                    family: &family,
-                    size,
-                },
-            );
+            let xml = crate::vector::to_xaml(ops, &crate::vector::LegacyFont { family: &family, size });
             let el: UIElement = XamlReader::Load(&xml)?.cast()?;
             let old = self.vector.borrow_mut().take();
             match old {
@@ -287,16 +265,7 @@ impl WinCanvas {
                 continue;
             }
             match (slot, op) {
-                (
-                    Slot::Rect(r),
-                    DrawOp::Rect {
-                        x,
-                        y,
-                        width,
-                        height,
-                        color,
-                    },
-                ) => {
+                (Slot::Rect(r), DrawOp::Rect { x, y, width, height, color }) => {
                     let f = xaml::fe(r)?;
                     f.SetWidth(width.max(0.0) as f64)?;
                     f.SetHeight(height.max(0.0) as f64)?;
@@ -305,17 +274,7 @@ impl WinCanvas {
                     Canvas::SetTop(&*r, *y as f64)?;
                     xaml::ui(r)?.SetVisibility(Visibility::Visible)?;
                 }
-                (
-                    Slot::Text(t),
-                    DrawOp::Text {
-                        x,
-                        y,
-                        text,
-                        color,
-                        bold,
-                        italic,
-                    },
-                ) => {
+                (Slot::Text(t), DrawOp::Text { x, y, text, color, bold, italic }) => {
                     let tb = t.cast::<ITextBlock>()?;
                     let restyle = !matches!(last, Some(DrawOp::Text { .. }));
                     if restyle {
@@ -328,14 +287,8 @@ impl WinCanvas {
                         tb.SetText(text)?;
                     }
                     tb.SetForeground(&self.brush(*color)?)?;
-                    tb.SetFontWeight(FontWeight {
-                        weight: if *bold { 700 } else { 400 },
-                    })?;
-                    tb.SetFontStyle(if *italic {
-                        FontStyle::Italic
-                    } else {
-                        FontStyle::Normal
-                    })?;
+                    tb.SetFontWeight(FontWeight { weight: if *bold { 700 } else { 400 } })?;
+                    tb.SetFontStyle(if *italic { FontStyle::Italic } else { FontStyle::Normal })?;
                     Canvas::SetLeft(&*t, *x as f64)?;
                     Canvas::SetTop(&*t, *y as f64)?;
                     xaml::ui(t)?.SetVisibility(Visibility::Visible)?;
@@ -364,10 +317,7 @@ impl WinCanvas {
             CursorShape::Pointer => InputSystemCursorShape::Hand,
             _ => InputSystemCursorShape::Arrow,
         };
-        if let (Ok(p), Ok(c)) = (
-            self.control.cast::<IUIElementProtected>(),
-            InputSystemCursor::Create(s),
-        ) {
+        if let (Ok(p), Ok(c)) = (self.control.cast::<IUIElementProtected>(), InputSystemCursor::Create(s)) {
             let _ = p.SetProtectedCursor(&c);
         }
     }
@@ -385,10 +335,7 @@ impl WinCanvas {
 }
 
 fn appearance(el: &FrameworkElement) -> CanvasAppearance {
-    let dark = xaml::fe(el)
-        .and_then(|f| f.ActualTheme())
-        .map(|t| t == ElementTheme::Dark)
-        .unwrap_or(false);
+    let dark = xaml::fe(el).and_then(|f| f.ActualTheme()).map(|t| t == ElementTheme::Dark).unwrap_or(false);
     let accent = xaml::brush("AccentFillColorDefaultBrush")
         .and_then(|b| b.cast::<ISolidColorBrush>().ok())
         .and_then(|b| b.Color().ok())
@@ -405,23 +352,13 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
     // Taille (et apparence au premier affichage), découpe du dessin.
     rv.push(fe.SizeChanged(move |sender, args| {
         let Some(a) = args.ok().ok() else { return };
-        let Ok(s) = a.cast::<ISizeChangedEventArgs>().and_then(|a| a.NewSize()) else {
-            return;
-        };
+        let Ok(s) = a.cast::<ISizeChangedEventArgs>().and_then(|a| a.NewSize()) else { return };
         let sender = sender.ok().ok();
         // Découpe : UserControl → Canvas → RectangleGeometry.
         let _ = (|| -> Result<()> {
-            let panel = sender
-                .ok_or_else(windows_core::Error::empty)?
-                .cast::<IUserControl>()?
-                .Content()?;
+            let panel = sender.ok_or_else(windows_core::Error::empty)?.cast::<IUserControl>()?.Content()?;
             let clip = xaml::ui(&panel)?.Clip()?;
-            clip.cast::<IRectangleGeometry>()?.SetRect(Rect {
-                x: 0.0,
-                y: 0.0,
-                width: s.width,
-                height: s.height,
-            })
+            clip.cast::<IRectangleGeometry>()?.SetRect(Rect { x: 0.0, y: 0.0, width: s.width, height: s.height })
         })();
         if let Some(el) = sender.and_then(|s| s.cast::<FrameworkElement>().ok()) {
             emit(UiEvent::CanvasAppearance(id, appearance(&el)));
@@ -441,21 +378,13 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
     // Clavier : touches et raccourcis.
     let sh = shared.clone();
     rv.push(ui.KeyDown(move |_, args| {
-        let Some(a) = args
-            .ok()
-            .ok()
-            .and_then(|a| a.cast::<IKeyRoutedEventArgs>().ok())
-        else {
-            return;
-        };
+        let Some(a) = args.ok().ok().and_then(|a| a.cast::<IKeyRoutedEventArgs>().ok()) else { return };
         let Ok(vk) = a.Key() else { return };
         let Some(key) = map_key(vk) else { return };
         let mut modifiers = current_modifiers();
         // AltGr = Ctrl+Alt sous Windows : c'est du texte, pas un raccourci.
         let altgr = modifiers.primary && modifiers.alt;
-        if matches!(key, Key::Char(_) | Key::Space)
-            && (altgr || !(modifiers.primary || modifiers.alt))
-        {
+        if matches!(key, Key::Char(_) | Key::Space) && (altgr || !(modifiers.primary || modifiers.alt)) {
             return;
         }
         if altgr {
@@ -464,12 +393,7 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
         }
         if modifiers.primary || modifiers.alt {
             let captured = sh.captured.lock().is_ok_and(|c| {
-                c.iter().any(|s| {
-                    s.key == key
-                        && s.primary == modifiers.primary
-                        && s.alt == modifiers.alt
-                        && s.shift == modifiers.shift
-                })
+                c.iter().any(|s| s.key == key && s.primary == modifiers.primary && s.alt == modifiers.alt && s.shift == modifiers.shift)
             });
             if !captured {
                 return; // raccourci de menu
@@ -482,13 +406,7 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
     // Texte tapé (UTF-16, paires de substitution recomposées).
     let sh = shared.clone();
     rv.push(ui.CharacterReceived(move |_, args| {
-        let Some(a) = args
-            .ok()
-            .ok()
-            .and_then(|a| a.cast::<ICharacterReceivedRoutedEventArgs>().ok())
-        else {
-            return;
-        };
+        let Some(a) = args.ok().ok().and_then(|a| a.cast::<ICharacterReceivedRoutedEventArgs>().ok()) else { return };
         let Ok(unit) = a.Character() else { return };
         let m = current_modifiers();
         if m.alt && !m.primary {
@@ -513,26 +431,16 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
     })?);
 
     // Souris.
-    let point = |sender: &windows_core::IInspectable,
-                 a: &IPointerRoutedEventArgs|
-     -> Option<(f32, f32, IPointerPointProperties, u64)> {
+    let point = |sender: &windows_core::IInspectable, a: &IPointerRoutedEventArgs| -> Option<(f32, f32, IPointerPointProperties, u64)> {
         let rel = sender.cast::<UIElement>().ok()?;
         let p = a.GetCurrentPoint(&rel).ok()?.cast::<IPointerPoint>().ok()?;
         let pos = p.Position().ok()?;
-        let props = p
-            .Properties()
-            .ok()?
-            .cast::<IPointerPointProperties>()
-            .ok()?;
+        let props = p.Properties().ok()?.cast::<IPointerPointProperties>().ok()?;
         Some((pos.x, pos.y, props, p.Timestamp().unwrap_or(0)))
     };
     let mods = |a: &IPointerRoutedEventArgs| {
         let m = a.KeyModifiers().map(|m| m.0).unwrap_or(0);
-        Modifiers {
-            primary: m & 1 != 0,
-            alt: m & 2 != 0,
-            shift: m & 4 != 0,
-        }
+        Modifiers { primary: m & 1 != 0, alt: m & 2 != 0, shift: m & 4 != 0 }
     };
     let button_code = |b: MouseButton| match b {
         MouseButton::None => 0,
@@ -550,17 +458,8 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
 
     let sh = shared.clone();
     rv.push(ui.PointerPressed(move |sender, args| {
-        let (Some(s), Some(a)) = (
-            sender.ok().ok(),
-            args.ok()
-                .ok()
-                .and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok()),
-        ) else {
-            return;
-        };
-        let Some((x, y, props, ts)) = point(s, &a) else {
-            return;
-        };
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok().and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok())) else { return };
+        let Some((x, y, props, ts)) = point(s, &a) else { return };
         let button = if props.IsLeftButtonPressed().unwrap_or(false) {
             MouseButton::Primary
         } else if props.IsRightButtonPressed().unwrap_or(false) {
@@ -577,170 +476,57 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
             }
         }
         // SAFETY: lectures de réglages système sans effet de bord.
-        let (delay_us, dist) = unsafe {
-            (
-                GetDoubleClickTime() as u64 * 1000,
-                GetSystemMetrics(SM_CXDOUBLECLK) as f32 / 2.0,
-            )
-        };
+        let (delay_us, dist) = unsafe { (GetDoubleClickTime() as u64 * 1000, GetSystemMetrics(SM_CXDOUBLECLK) as f32 / 2.0) };
         let clicks = {
             let mut last = sh.last_click.lock().unwrap_or_else(|e| e.into_inner());
             let (t, lx, ly, n) = *last;
-            let c = if ts.saturating_sub(t) <= delay_us
-                && (x - lx).abs() <= dist
-                && (y - ly).abs() <= dist
-                && n < 3
-            {
-                n + 1
-            } else {
-                1
-            };
+            let c = if ts.saturating_sub(t) <= delay_us && (x - lx).abs() <= dist && (y - ly).abs() <= dist && n < 3 { n + 1 } else { 1 };
             *last = (ts, x, y, c);
             c
         };
         sh.pressed.store(button_code(button), Ordering::Relaxed);
-        emit(UiEvent::Pointer(
-            id,
-            PointerEvent {
-                phase: PointerPhase::Down,
-                x,
-                y,
-                button,
-                clicks,
-                modifiers: mods(&a),
-            },
-        ));
+        emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Down, x, y, button, clicks, modifiers: mods(&a) }));
         if button == MouseButton::Secondary {
-            emit(UiEvent::ContextMenuRequested {
-                id,
-                row: None,
-                x,
-                y,
-            });
+            emit(UiEvent::ContextMenuRequested { id, row: None, x, y });
             crate::backend::post(Box::new(move || crate::backend::canvas_context(id, x, y)));
         }
         let _ = a.SetHandled(true);
     })?);
     let sh = shared.clone();
     rv.push(ui.PointerMoved(move |sender, args| {
-        let (Some(s), Some(a)) = (
-            sender.ok().ok(),
-            args.ok()
-                .ok()
-                .and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok()),
-        ) else {
-            return;
-        };
-        let Some((x, y, _, _)) = point(s, &a) else {
-            return;
-        };
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok().and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok())) else { return };
+        let Some((x, y, _, _)) = point(s, &a) else { return };
         let button = code_button(sh.pressed.load(Ordering::Relaxed));
-        emit(UiEvent::Pointer(
-            id,
-            PointerEvent {
-                phase: PointerPhase::Move,
-                x,
-                y,
-                button,
-                clicks: 0,
-                modifiers: mods(&a),
-            },
-        ));
+        emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Move, x, y, button, clicks: 0, modifiers: mods(&a) }));
     })?);
     let sh = shared.clone();
     rv.push(ui.PointerReleased(move |sender, args| {
-        let (Some(s), Some(a)) = (
-            sender.ok().ok(),
-            args.ok()
-                .ok()
-                .and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok()),
-        ) else {
-            return;
-        };
-        let Some((x, y, _, _)) = point(s, &a) else {
-            return;
-        };
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok().and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok())) else { return };
+        let Some((x, y, _, _)) = point(s, &a) else { return };
         let button = code_button(sh.pressed.swap(0, Ordering::Relaxed));
         if let Ok(ui) = s.cast::<IUIElement>() {
             let _ = ui.ReleasePointerCaptures();
         }
-        emit(UiEvent::Pointer(
-            id,
-            PointerEvent {
-                phase: PointerPhase::Up,
-                x,
-                y,
-                button,
-                clicks: 1,
-                modifiers: mods(&a),
-            },
-        ));
+        emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Up, x, y, button, clicks: 1, modifiers: mods(&a) }));
         let _ = a.SetHandled(true);
     })?);
     rv.push(ui.PointerEntered(move |sender, args| {
-        let (Some(s), Some(a)) = (
-            sender.ok().ok(),
-            args.ok()
-                .ok()
-                .and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok()),
-        ) else {
-            return;
-        };
-        let Some((x, y, _, _)) = point(s, &a) else {
-            return;
-        };
-        emit(UiEvent::Pointer(
-            id,
-            PointerEvent {
-                phase: PointerPhase::Enter,
-                x,
-                y,
-                button: MouseButton::None,
-                clicks: 0,
-                modifiers: mods(&a),
-            },
-        ));
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok().and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok())) else { return };
+        let Some((x, y, _, _)) = point(s, &a) else { return };
+        emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Enter, x, y, button: MouseButton::None, clicks: 0, modifiers: mods(&a) }));
     })?);
     rv.push(ui.PointerExited(move |sender, args| {
-        let (Some(s), Some(a)) = (
-            sender.ok().ok(),
-            args.ok()
-                .ok()
-                .and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok()),
-        ) else {
-            return;
-        };
-        let Some((x, y, _, _)) = point(s, &a) else {
-            return;
-        };
-        emit(UiEvent::Pointer(
-            id,
-            PointerEvent {
-                phase: PointerPhase::Leave,
-                x,
-                y,
-                button: MouseButton::None,
-                clicks: 0,
-                modifiers: mods(&a),
-            },
-        ));
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok().and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok())) else { return };
+        let Some((x, y, _, _)) = point(s, &a) else { return };
+        emit(UiEvent::Pointer(id, PointerEvent { phase: PointerPhase::Leave, x, y, button: MouseButton::None, clicks: 0, modifiers: mods(&a) }));
     })?);
     let sh = shared;
     rv.push(ui.PointerWheelChanged(move |sender, args| {
         if sh.vector.load(Ordering::Relaxed) {
             return;
         }
-        let (Some(s), Some(a)) = (
-            sender.ok().ok(),
-            args.ok()
-                .ok()
-                .and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok()),
-        ) else {
-            return;
-        };
-        let Some((_, _, props, _)) = point(s, &a) else {
-            return;
-        };
+        let (Some(s), Some(a)) = (sender.ok().ok(), args.ok().ok().and_then(|a| a.cast::<IPointerRoutedEventArgs>().ok())) else { return };
+        let Some((_, _, props, _)) = point(s, &a) else { return };
         let delta = props.MouseWheelDelta().unwrap_or(0) as f32 / 120.0;
         let lh = f32::from_bits(sh.line_height.load(Ordering::Relaxed)).max(16.0);
         let px = -delta * 3.0 * lh;

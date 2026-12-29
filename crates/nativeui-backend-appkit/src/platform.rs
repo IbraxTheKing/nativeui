@@ -20,12 +20,7 @@ impl Backend for AppKitBackend {
         Ok(more::notify(title, body)?)
     }
 
-    fn announce(
-        &self,
-        source: Option<WidgetId>,
-        text: &str,
-        politeness: nativeui_platform::Politeness,
-    ) -> PlatformResult<()> {
+    fn announce(&self, source: Option<WidgetId>, text: &str, politeness: nativeui_platform::Politeness) -> PlatformResult<()> {
         let view = source.and_then(|id| self.entries.borrow().get(&id).map(|e| e.view.clone()));
         accessibility::announce(self.mtm, view.as_deref(), text, politeness);
         Ok(())
@@ -40,10 +35,7 @@ impl Backend for AppKitBackend {
         Ok(())
     }
 
-    fn request_clipboard_text(
-        &self,
-        callback: Box<dyn FnOnce(Option<String>)>,
-    ) -> PlatformResult<()> {
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
         callback(canvas::clipboard_get());
         Ok(())
     }
@@ -115,24 +107,16 @@ impl Backend for AppKitBackend {
         match mutation {
             Mutation::Create { id, kind } => self.create(id, kind),
             Mutation::Set { id, prop } => self.set_prop(id, prop),
-            Mutation::Insert {
-                parent,
-                child,
-                index,
-            } => self.insert(parent, child, index),
+            Mutation::Insert { parent, child, index } => self.insert(parent, child, index),
             Mutation::Remove { parent, child } => self.remove(parent, child),
             Mutation::Destroy { id } => self.destroy(id),
             Mutation::Present { window } if self.is_popup(window) => {
                 let entries = self.entries.borrow();
-                let Some(e) = entries.get(&window) else {
-                    return;
-                };
+                let Some(e) = entries.get(&window) else { return };
                 let owner = more::owner(e);
                 let anchor = owner.and_then(|o| entries.get(&o)).map(|o| o.view.clone());
                 let owner_window = anchor.as_ref().and_then(|a| a.window()).or_else(|| {
-                    entries
-                        .values()
-                        .find_map(|x| x.window.as_ref().map(|w| w.window.clone()))
+                    entries.values().find_map(|x| x.window.as_ref().map(|w| w.window.clone()))
                 });
                 more::present(e, owner_window, anchor);
             }
@@ -142,22 +126,14 @@ impl Backend for AppKitBackend {
                 }
             }
             Mutation::Present { window } => {
-                let w = self
-                    .entries
-                    .borrow()
-                    .get(&window)
-                    .and_then(|e| e.window.clone());
+                let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
                 if let Some(w) = w {
                     w.present();
                     self.place_pending_splits(&w);
                 }
             }
             Mutation::Close { window } => {
-                let w = self
-                    .entries
-                    .borrow()
-                    .get(&window)
-                    .and_then(|e| e.window.clone());
+                let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone());
                 if let Some(w) = w {
                     w.window.orderOut(None);
                 }
@@ -205,22 +181,12 @@ impl Backend for AppKitBackend {
         }
     }
 
-    fn show_dialog(
-        &self,
-        parent: Option<WidgetId>,
-        dialog: Dialog,
-        done: Box<dyn FnOnce(DialogResponse)>,
-    ) -> PlatformResult<()> {
+    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
         system::show_dialog(self.mtm, self.parent_window(parent), dialog, done);
         Ok(())
     }
 
-    fn show_file_dialog(
-        &self,
-        parent: Option<WidgetId>,
-        dialog: FileDialog,
-        done: Box<dyn FnOnce(Vec<PathBuf>)>,
-    ) -> PlatformResult<()> {
+    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         system::show_file_dialog(self.mtm, self.parent_window(parent), dialog, done);
         Ok(())
     }
@@ -228,9 +194,7 @@ impl Backend for AppKitBackend {
     fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {
         let v = {
             let entries = self.entries.borrow();
-            let Some(e) = entries.get(&id) else {
-                return Ok(None);
-            };
+            let Some(e) = entries.get(&id) else { return Ok(None) };
             // Une fenêtre : la zone de son contenu.
             match &e.window {
                 Some(w) => w.window.contentView(),
@@ -238,9 +202,7 @@ impl Backend for AppKitBackend {
             }
         };
         let Some(v) = v else { return Ok(None) };
-        let Some(content) = v.window().and_then(|w| w.contentView()) else {
-            return Ok(None);
-        };
+        let Some(content) = v.window().and_then(|w| w.contentView()) else { return Ok(None) };
         if v.isHiddenOrHasHiddenAncestor() {
             return Ok(None);
         }
@@ -249,11 +211,7 @@ impl Backend for AppKitBackend {
         content.layoutSubtreeIfNeeded();
         let r = v.convertRect_toView(v.bounds(), Some(&content));
         // Origine en haut à gauche, comme sur les autres systèmes.
-        let y = if content.isFlipped() {
-            r.origin.y
-        } else {
-            content.bounds().size.height - r.origin.y - r.size.height
-        };
+        let y = if content.isFlipped() { r.origin.y } else { content.bounds().size.height - r.origin.y - r.size.height };
         Ok(Some(Rect::new(r.origin.x, y, r.size.width, r.size.height)))
     }
 
@@ -278,11 +236,7 @@ impl Backend for AppKitBackend {
             }
         });
         let timer = unsafe {
-            NSTimer::scheduledTimerWithTimeInterval_repeats_block(
-                interval_ms.max(1) as f64 / 1000.0,
-                true,
-                &block,
-            )
+            NSTimer::scheduledTimerWithTimeInterval_repeats_block(interval_ms.max(1) as f64 / 1000.0, true, &block)
         };
         self.timers.borrow_mut().insert(key, timer);
         TimerToken(key)
@@ -299,24 +253,15 @@ impl Backend for AppKitBackend {
     }
 
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {
-        let w = self
-            .entries
-            .borrow()
-            .get(&window)
-            .and_then(|e| e.window.clone())
-            .ok_or("fenêtre inconnue")?;
+        let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone()).ok_or("fenêtre inconnue")?;
         let content = w.window.contentView().ok_or("pas de contenu")?;
         // La vue de cadre inclut la barre de titre et la toolbar.
         let frame = unsafe { content.superview() }.unwrap_or(content);
         let bounds = frame.bounds();
-        let rep = frame
-            .bitmapImageRepForCachingDisplayInRect(bounds)
-            .ok_or("rendu impossible")?;
+        let rep = frame.bitmapImageRepForCachingDisplayInRect(bounds).ok_or("rendu impossible")?;
         frame.cacheDisplayInRect_toBitmapImageRep(bounds, &rep);
-        let data = unsafe {
-            rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
-        }
-        .ok_or("encodage PNG impossible")?;
+        let data = unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) }
+            .ok_or("encodage PNG impossible")?;
         Ok(std::fs::write(path, data.to_vec())?)
     }
 }

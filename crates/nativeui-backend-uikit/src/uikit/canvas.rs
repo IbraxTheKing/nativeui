@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::NSObjectProtocol;
+use objc2::runtime::{NSObjectProtocol};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGColorSpace, CGContext, CGGradient, CGGradientDrawingOptions};
@@ -187,17 +187,9 @@ impl Canvas {
         // SAFETY : les méthodes visées sont définies ci-dessus ; UIKit ne
         // retient pas la cible.
         unsafe {
-            let tap = UITapGestureRecognizer::initWithTarget_action(
-                UITapGestureRecognizer::alloc(mtm),
-                Some(&this),
-                Some(sel!(nuiTap:)),
-            );
+            let tap = UITapGestureRecognizer::initWithTarget_action(UITapGestureRecognizer::alloc(mtm), Some(&this), Some(sel!(nuiTap:)));
             this.addGestureRecognizer(&tap);
-            let pan = UIPanGestureRecognizer::initWithTarget_action(
-                UIPanGestureRecognizer::alloc(mtm),
-                Some(&this),
-                Some(sel!(nuiPan:)),
-            );
+            let pan = UIPanGestureRecognizer::initWithTarget_action(UIPanGestureRecognizer::alloc(mtm), Some(&this), Some(sel!(nuiPan:)));
             pan.setMaximumNumberOfTouches(1);
             this.addGestureRecognizer(&pan);
         }
@@ -212,31 +204,20 @@ impl Canvas {
 
     fn send_metrics(&self) {
         let f = self.ivars().font.borrow().clone();
-        let width = style::attributed(&"0".repeat(64), &f, &UIColor::labelColor())
-            .size()
-            .width
-            / 64.0;
+        let width = style::attributed(&"0".repeat(64), &f, &UIColor::labelColor()).size().width / 64.0;
         // SAFETY : simples lectures.
         let (line, ascent) = unsafe { (f.lineHeight(), f.ascender()) };
         emit(UiEvent::CanvasMetrics(
             self.ivars().id,
-            CanvasMetrics {
-                char_width: width as f32,
-                line_height: line.ceil() as f32,
-                ascent: ascent as f32,
-            },
+            CanvasMetrics { char_width: width as f32, line_height: line.ceil() as f32, ascent: ascent as f32 },
         ));
     }
 
     fn send_appearance(&self) {
         let traits = self.traitCollection();
-        let accent = style::resolve(&style::accent().resolvedColorWithTraitCollection(&traits))
-            .unwrap_or(CanvasAppearance::default().accent);
+        let accent = style::resolve(&style::accent().resolvedColorWithTraitCollection(&traits)).unwrap_or(CanvasAppearance::default().accent);
         let dark = style::dark(&traits);
-        emit(UiEvent::CanvasAppearance(
-            self.ivars().id,
-            CanvasAppearance { dark, accent },
-        ));
+        emit(UiEvent::CanvasAppearance(self.ivars().id, CanvasAppearance { dark, accent }));
     }
 
     pub fn set_font(&self, f: &CanvasFont) {
@@ -244,9 +225,7 @@ impl Canvas {
         *self.ivars().font.borrow_mut() = match &f.family {
             FontFamily::Monospace => style::mono(size),
             FontFamily::Ui => UIFont::systemFontOfSize(size),
-            FontFamily::Named(n) => {
-                UIFont::fontWithName_size(&ns(n), size).unwrap_or_else(|| style::mono(size))
-            }
+            FontFamily::Named(n) => UIFont::fontWithName_size(&ns(n), size).unwrap_or_else(|| style::mono(size)),
             _ => style::mono(size),
         };
         self.send_metrics();
@@ -272,9 +251,7 @@ impl Canvas {
     pub fn set_raw_touch(&self, on: bool) {
         self.ivars().raw_touch.set(on);
         for g in self.gestureRecognizers().iter().flat_map(|l| l.iter()) {
-            if g.downcast_ref::<UITapGestureRecognizer>().is_some()
-                || g.downcast_ref::<UIPanGestureRecognizer>().is_some()
-            {
+            if g.downcast_ref::<UITapGestureRecognizer>().is_some() || g.downcast_ref::<UIPanGestureRecognizer>().is_some() {
                 g.setEnabled(!on);
             }
         }
@@ -327,12 +304,7 @@ impl Canvas {
         }) else {
             return false;
         };
-        let kept = |s: &Shortcut| {
-            s.key == key
-                && s.primary == modifiers.primary
-                && s.shift == modifiers.shift
-                && s.alt == modifiers.alt
-        };
+        let kept = |s: &Shortcut| s.key == key && s.primary == modifiers.primary && s.shift == modifiers.shift && s.alt == modifiers.alt;
         if modifiers.primary && !self.ivars().captured.borrow().iter().any(kept) {
             return false;
         }
@@ -340,70 +312,32 @@ impl Canvas {
         if !modifiers.primary && matches!(key, Key::Backspace | Key::Enter | Key::Space) {
             return false;
         }
-        emit(UiEvent::KeyPressed(
-            self.ivars().id,
-            KeyEvent { key, modifiers },
-        ));
+        emit(UiEvent::KeyPressed(self.ivars().id, KeyEvent { key, modifiers }));
         true
     }
 
     // ── Dessin ──────────────────────────────────────────────────────────
 
     fn draw(&self) {
-        let Some(ctx) = UIGraphicsGetCurrentContext() else {
-            return;
-        };
+        let Some(ctx) = UIGraphicsGetCurrentContext() else { return };
         let ops = self.ivars().ops.borrow().clone();
         let font = self.ivars().font.borrow().clone();
         let mut clips = 0;
         for op in ops.iter() {
             match op {
-                DrawOp::Rect {
-                    x,
-                    y,
-                    width,
-                    height,
-                    color,
-                } => {
+                DrawOp::Rect { x, y, width, height, color } => {
                     style::color(*color).setFill();
-                    UIRectFill(CGRect::new(
-                        CGPoint::new(*x as f64, *y as f64),
-                        CGSize::new(*width as f64, *height as f64),
-                    ));
+                    UIRectFill(CGRect::new(CGPoint::new(*x as f64, *y as f64), CGSize::new(*width as f64, *height as f64)));
                 }
-                DrawOp::Text {
-                    x,
-                    y,
-                    text,
-                    color,
-                    bold,
-                    italic,
-                } => {
+                DrawOp::Text { x, y, text, color, bold, italic } => {
                     let mut traits = UIFontDescriptorSymbolicTraits::empty();
                     traits.set(UIFontDescriptorSymbolicTraits::TraitBold, *bold);
                     traits.set(UIFontDescriptorSymbolicTraits::TraitItalic, *italic);
-                    let font = if traits.is_empty() {
-                        font.clone()
-                    } else {
-                        style::with_traits(&font, traits)
-                    };
-                    style::attributed(text, &font, &style::color(*color))
-                        .drawAtPoint(CGPoint::new(*x as f64, *y as f64));
+                    let font = if traits.is_empty() { font.clone() } else { style::with_traits(&font, traits) };
+                    style::attributed(text, &font, &style::color(*color)).drawAtPoint(CGPoint::new(*x as f64, *y as f64));
                 }
-                DrawOp::Path { path, fill, stroke } => {
-                    draw_path(&ctx, path, fill.as_ref(), stroke.as_ref())
-                }
-                DrawOp::TextAt {
-                    x,
-                    y,
-                    text,
-                    size,
-                    weight,
-                    color,
-                    align,
-                    baseline,
-                    tabular,
-                } => {
+                DrawOp::Path { path, fill, stroke } => draw_path(&ctx, path, fill.as_ref(), stroke.as_ref()),
+                DrawOp::TextAt { x, y, text, size, weight, color, align, baseline, tabular } => {
                     // SAFETY : constantes d'UIKit.
                     let weight = unsafe {
                         match weight {
@@ -413,11 +347,7 @@ impl Canvas {
                             _ => UIFontWeightRegular,
                         }
                     };
-                    let font = if *tabular {
-                        UIFont::monospacedDigitSystemFontOfSize_weight(*size, weight)
-                    } else {
-                        UIFont::systemFontOfSize_weight(*size, weight)
-                    };
+                    let font = if *tabular { UIFont::monospacedDigitSystemFontOfSize_weight(*size, weight) } else { UIFont::systemFontOfSize_weight(*size, weight) };
                     let s = style::attributed(text, &font, &style::color(*color));
                     let CGSize { width, height } = s.size();
                     let left = match align {
@@ -434,13 +364,7 @@ impl Canvas {
                 }
                 DrawOp::PushClip(r) => {
                     CGContext::save_g_state(Some(&ctx));
-                    CGContext::clip_to_rect(
-                        Some(&ctx),
-                        CGRect::new(
-                            CGPoint::new(r.x, r.y),
-                            CGSize::new(r.width.max(0.0), r.height.max(0.0)),
-                        ),
-                    );
+                    CGContext::clip_to_rect(Some(&ctx), CGRect::new(CGPoint::new(r.x, r.y), CGSize::new(r.width.max(0.0), r.height.max(0.0))));
                     clips += 1;
                 }
                 DrawOp::PopClip if clips > 0 => {
@@ -448,9 +372,7 @@ impl Canvas {
                     CGContext::restore_g_state(Some(&ctx));
                 }
                 DrawOp::PopClip => {}
-                other => {
-                    nativeui_platform::report_unhandled(nativeui_platform::Platform::IOS, other)
-                }
+                other => nativeui_platform::report_unhandled(nativeui_platform::Platform::IOS, other),
             }
         }
         for _ in 0..clips {
@@ -512,30 +434,20 @@ fn draw_path(ctx: &CGContext, path: &Path, fill: Option<&Paint>, stroke: Option<
 }
 
 fn draw_gradient(ctx: &CGContext, paint: &Paint) {
-    let Paint::Linear { from, to, stops } = paint else {
-        return;
-    };
+    let Paint::Linear { from, to, stops } = paint else { return };
     let mut components = Vec::with_capacity(stops.len() * 4);
     for (_, c) in stops {
         components.extend([c.r, c.g, c.b, c.a].map(|v| v as f64 / 255.0));
     }
     let locations: Vec<f64> = stops.iter().map(|(o, _)| *o as f64).collect();
     // SAFETY : quatre composantes par couleur, une position par couleur.
-    let gradient = unsafe {
-        CGGradient::with_color_components(
-            CGColorSpace::new_device_rgb().as_deref(),
-            components.as_ptr(),
-            locations.as_ptr(),
-            stops.len(),
-        )
-    };
+    let gradient = unsafe { CGGradient::with_color_components(CGColorSpace::new_device_rgb().as_deref(), components.as_ptr(), locations.as_ptr(), stops.len()) };
     CGContext::draw_linear_gradient(
         Some(ctx),
         gradient.as_deref(),
         CGPoint::new(from.x, from.y),
         CGPoint::new(to.x, to.y),
-        CGGradientDrawingOptions::DrawsBeforeStartLocation
-            | CGGradientDrawingOptions::DrawsAfterEndLocation,
+        CGGradientDrawingOptions::DrawsBeforeStartLocation | CGGradientDrawingOptions::DrawsAfterEndLocation,
     );
 }
 
@@ -587,9 +499,7 @@ impl Touches {
     pub fn new(mtm: MainThreadMarker, id: WidgetId) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars((id, Cell::new(0)));
         // SAFETY : une cible nulle est permise.
-        let this: Retained<Self> = unsafe {
-            msg_send![super(this), initWithTarget: None::<&objc2::runtime::AnyObject>, action: None::<objc2::runtime::Sel>]
-        };
+        let this: Retained<Self> = unsafe { msg_send![super(this), initWithTarget: None::<&objc2::runtime::AnyObject>, action: None::<objc2::runtime::Sel>] };
         this.setCancelsTouchesInView(false);
         this
     }
@@ -612,16 +522,7 @@ impl Touches {
             // Un même `UITouch` suit son doigt du contact au relâchement.
             let finger = Retained::as_ptr(&t) as usize as u64;
             let time_ms = (t.timestamp() * 1000.0) as u64;
-            emit(UiEvent::Touch(
-                self.ivars().0,
-                TouchEvent {
-                    finger,
-                    phase,
-                    x: p.x as f32,
-                    y: p.y as f32,
-                    time_ms,
-                },
-            ));
+            emit(UiEvent::Touch(self.ivars().0, TouchEvent { finger, phase, x: p.x as f32, y: p.y as f32, time_ms }));
         }
     }
 }

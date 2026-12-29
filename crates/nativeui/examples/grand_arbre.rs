@@ -28,9 +28,7 @@ impl Widget for Row {
 }
 
 fn key(n: &Node) -> u64 {
-    n.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| {
-        (h ^ x as u64).wrapping_mul(0x100_0000_01b3)
-    })
+    n.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| (h ^ x as u64).wrapping_mul(0x100_0000_01b3))
 }
 
 fn main() {
@@ -50,16 +48,11 @@ fn main() {
             ld.set(ld.get() + 1);
             match parent {
                 None => (0..100_000).map(|i| vec![i]).collect(),
-                Some(p) => (0..6)
-                    .map(|i| p.iter().copied().chain([i]).collect())
-                    .collect(),
+                Some(p) => (0..6).map(|i| p.iter().copied().chain([i]).collect()).collect(),
             }
         },
         move || {
-            let row = Row {
-                button: PushButton::new(""),
-                index: Rc::default(),
-            };
+            let row = Row { button: PushButton::new(""), index: Rc::default() };
             row.button.set_style(ButtonStyle::Flat);
             let (h, i) = (h.clone(), row.index.clone());
             row.button.clicked().connect(move |_| {
@@ -72,29 +65,9 @@ fn main() {
         },
         |row: &Row, n: &Node, st| {
             row.index.set(st.index);
-            let chevron = if !st.has_children {
-                "   "
-            } else if st.expanded {
-                "▾ "
-            } else {
-                "▸ "
-            };
-            let name = if n.len() == 1 {
-                format!("dossier {}", n[0])
-            } else {
-                format!(
-                    "élément {}",
-                    n.iter()
-                        .map(|x| x.to_string())
-                        .collect::<Vec<_>>()
-                        .join(".")
-                )
-            };
-            row.button.set_text(format!(
-                "{}{chevron}{name}{}",
-                "      ".repeat(st.depth),
-                if st.selected { "  ●" } else { "" }
-            ));
+            let chevron = if !st.has_children { "   " } else if st.expanded { "▾ " } else { "▸ " };
+            let name = if n.len() == 1 { format!("dossier {}", n[0]) } else { format!("élément {}", n.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(".")) };
+            row.button.set_text(format!("{}{chevron}{name}{}", "      ".repeat(st.depth), if st.selected { "  ●" } else { "" }));
         },
     );
     tree.set_vexpand(true);
@@ -106,12 +79,7 @@ fn main() {
     let tick = Timer::new();
     tick.set_interval(500);
     tick.timeout().connect(move |_| {
-        s.set_text(format!(
-            "{} lignes visibles · {} widgets de ligne · {} chargements d'enfants",
-            t.rows().len(),
-            t.list().active_rows(),
-            ld.get()
-        ));
+        s.set_text(format!("{} lignes visibles · {} widgets de ligne · {} chargements d'enfants", t.rows().len(), t.list().active_rows(), ld.get()));
     });
     tick.start();
 

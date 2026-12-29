@@ -96,24 +96,11 @@ impl Window {
         });
         // SAFETY : les cibles sont retenues par `_targets`.
         let edge = unsafe {
-            let tap = UITapGestureRecognizer::initWithTarget_action(
-                UITapGestureRecognizer::alloc(mtm),
-                Some(&tapped),
-                Some(Target::action()),
-            );
+            let tap = UITapGestureRecognizer::initWithTarget_action(UITapGestureRecognizer::alloc(mtm), Some(&tapped), Some(Target::action()));
             scrim.addGestureRecognizer(&tap);
-            let edge = UIScreenEdgePanGestureRecognizer::initWithTarget_action(
-                UIScreenEdgePanGestureRecognizer::alloc(mtm),
-                Some(&swiped),
-                Some(Target::action()),
-            );
-            let rtl = root.effectiveUserInterfaceLayoutDirection()
-                == UIUserInterfaceLayoutDirection::RightToLeft;
-            edge.setEdges(if rtl {
-                UIRectEdge::Right
-            } else {
-                UIRectEdge::Left
-            });
+            let edge = UIScreenEdgePanGestureRecognizer::initWithTarget_action(UIScreenEdgePanGestureRecognizer::alloc(mtm), Some(&swiped), Some(Target::action()));
+            let rtl = root.effectiveUserInterfaceLayoutDirection() == UIUserInterfaceLayoutDirection::RightToLeft;
+            edge.setEdges(if rtl { UIRectEdge::Right } else { UIRectEdge::Left });
             edge.setEnabled(false);
             root.addGestureRecognizer(&edge);
             edge
@@ -131,10 +118,7 @@ impl Window {
             _targets: [tapped, swiped],
             delegate: Delegate::new(mtm, id),
             search: RefCell::default(),
-            data: RefCell::new(Data {
-                sidebar: true,
-                ..Data::default()
-            }),
+            data: RefCell::new(Data { sidebar: true, ..Data::default() }),
             wide: Cell::new(false),
             drawer: Cell::new(false),
             over: Cell::new(false),
@@ -175,37 +159,23 @@ impl Window {
         self.wide.set(size.width >= WIDE);
         let top = if bar { safe.top } else { 0.0 };
         let permanent = self.permanent();
-        let rtl = root.effectiveUserInterfaceLayoutDirection()
-            == UIUserInterfaceLayoutDirection::RightToLeft;
+        let rtl = root.effectiveUserInterfaceLayoutDirection() == UIUserInterfaceLayoutDirection::RightToLeft;
         let shown = permanent || self.drawer.get();
         self.side.setHidden(!shown);
         self.scrim.setHidden(permanent || !self.drawer.get());
         self.scrim.setFrame(CGRect::new(CGPoint::ZERO, size));
         let width = SIDE + if rtl { safe.right } else { safe.left };
         let side_x = if rtl { size.width - width } else { 0.0 };
-        self.side.setFrame(CGRect::new(
-            CGPoint::new(side_x, 0.0),
-            CGSize::new(width, size.height),
-        ));
+        self.side.setFrame(CGRect::new(CGPoint::new(side_x, 0.0), CGSize::new(width, size.height)));
         let taken = if permanent { width } else { 0.0 };
-        let frame = CGRect::new(
-            CGPoint::new(if rtl { 0.0 } else { taken }, top),
-            CGSize::new(size.width - taken, (size.height - top).max(0.0)),
-        );
+        let frame = CGRect::new(CGPoint::new(if rtl { 0.0 } else { taken }, top), CGSize::new(size.width - taken, (size.height - top).max(0.0)));
         self.content.setFrame(frame);
 
         // Le clavier peut flotter ou n'occuper qu'une partie de l'écran (iPad).
         let covered = if keyboard.size.height > 0.0 {
-            let k = root.convertRect_fromView(
-                self.window.convertRect_fromWindow(keyboard, None),
-                Some(&self.window),
-            );
+            let k = root.convertRect_fromView(self.window.convertRect_fromWindow(keyboard, None), Some(&self.window));
             let bottom = k.origin.y + k.size.height;
-            if bottom >= size.height - 1.0 {
-                (size.height - k.origin.y).max(0.0)
-            } else {
-                0.0
-            }
+            if bottom >= size.height - 1.0 { (size.height - k.origin.y).max(0.0) } else { 0.0 }
         } else {
             0.0
         };
@@ -215,33 +185,18 @@ impl Window {
             orientation: orientation(self.window.windowScene().as_deref()),
             safe_area: Insets::new(
                 if bar { 0.0 } else { safe.top as f32 },
-                if permanent && rtl {
-                    0.0
-                } else {
-                    safe.right as f32
-                },
+                if permanent && rtl { 0.0 } else { safe.right as f32 },
                 safe.bottom as f32,
-                if permanent && !rtl {
-                    0.0
-                } else {
-                    safe.left as f32
-                },
+                if permanent && !rtl { 0.0 } else { safe.left as f32 },
             ),
             keyboard: covered as f32,
         };
         let old = self.reported.replace(Some(metrics));
         if old.is_none_or(|o| (o.width, o.height) != (metrics.width, metrics.height)) {
-            emit(UiEvent::Resized {
-                window: id,
-                width: metrics.width.round() as i32,
-                height: metrics.height.round() as i32,
-            });
+            emit(UiEvent::Resized { window: id, width: metrics.width.round() as i32, height: metrics.height.round() as i32 });
         }
         if old != Some(metrics) {
-            emit(UiEvent::ScreenChanged {
-                window: id,
-                metrics,
-            });
+            emit(UiEvent::ScreenChanged { window: id, metrics });
         }
         Size::new(frame.size.width, frame.size.height)
     }
@@ -263,9 +218,7 @@ impl Window {
                 return true;
             }
             Prop::SidebarTitle(t) => d.sidebar_title = t.clone(),
-            Prop::Navigation { items, footer } => {
-                d.items = items.iter().chain(footer).cloned().collect()
-            }
+            Prop::Navigation { items, footer } => d.items = items.iter().chain(footer).cloned().collect(),
             Prop::SelectedNavigation(s) => d.selected = s.clone(),
             Prop::SidebarVisible(on) => {
                 d.sidebar = *on;
@@ -284,9 +237,7 @@ impl Window {
             Prop::BackEnabled(on) => d.back = Some(*on),
             Prop::Background(c) => {
                 let root = self.page.view().expect("vue du contrôleur");
-                root.setBackgroundColor(Some(
-                    &c.map_or_else(UIColor::systemBackgroundColor, style::color),
-                ));
+                root.setBackgroundColor(Some(&c.map_or_else(UIColor::systemBackgroundColor, style::color)));
                 return true;
             }
             Prop::Toast { text, tone } => {
@@ -307,36 +258,17 @@ impl Window {
         let mtm = self.window.mtm();
         let d = self.data.borrow();
         let item = self.page.navigationItem();
-        let heading = if d.page_title.is_empty() {
-            &d.title
-        } else {
-            &d.page_title
-        };
+        let heading = if d.page_title.is_empty() { &d.title } else { &d.page_title };
         item.setTitle(Some(&ns(heading)));
         let id = self.id;
 
         let mut left = Vec::new();
         if d.back == Some(true) {
-            left.push(bar_item(
-                mtm,
-                &label("Retour", "Back"),
-                symbol("chevron.backward"),
-                move || emit(UiEvent::BackRequested(id)),
-            ));
+            left.push(bar_item(mtm, &label("Retour", "Back"), symbol("chevron.backward"), move || emit(UiEvent::BackRequested(id))));
         } else if self.over.get() {
-            left.push(bar_item(
-                mtm,
-                &label("Fermer", "Close"),
-                symbol("xmark"),
-                move || emit(UiEvent::CloseRequested(id)),
-            ));
+            left.push(bar_item(mtm, &label("Fermer", "Close"), symbol("xmark"), move || emit(UiEvent::CloseRequested(id))));
         } else if !d.items.is_empty() {
-            left.push(bar_item(
-                mtm,
-                "Menu",
-                symbol("sidebar.leading"),
-                move || Self::with(id, |w| w.toggle_sidebar()),
-            ));
+            left.push(bar_item(mtm, "Menu", symbol("sidebar.leading"), move || Self::with(id, |w| w.toggle_sidebar())));
         }
         self.edge.setEnabled(d.back == Some(true));
         item.setLeftBarButtonItems(Some(&NSArray::from_retained_slice(&left)));
@@ -347,12 +279,7 @@ impl Window {
         for a in &d.actions {
             let name = a.id.clone();
             if a.role == ActionRole::Primary && right.len() < 3 {
-                let b = bar_item(
-                    mtm,
-                    &a.title,
-                    a.icon.and_then(|i| icon(i, 18.0)),
-                    move || emit(UiEvent::ActionTriggered(id, name.clone())),
-                );
+                let b = bar_item(mtm, &a.title, a.icon.and_then(|i| icon(i, 18.0)), move || emit(UiEvent::ActionTriggered(id, name.clone())));
                 b.setEnabled(a.enabled);
                 right.push(b);
             } else {
@@ -366,11 +293,7 @@ impl Window {
             more = more.submenu(m.clone());
         }
         if !more.entries.is_empty() {
-            let b = UIBarButtonItem::initWithImage_menu(
-                UIBarButtonItem::alloc(mtm),
-                symbol("ellipsis").as_deref(),
-                Some(&menus::native(mtm, id, &more)),
-            );
+            let b = UIBarButtonItem::initWithImage_menu(UIBarButtonItem::alloc(mtm), symbol("ellipsis").as_deref(), Some(&menus::native(mtm, id, &more)));
             b.setAccessibilityLabel(Some(&ns(&label("Plus d'options", "More options"))), mtm);
             // `rightBarButtonItems` part du bord : le menu en premier.
             right.insert(0, b);
@@ -381,10 +304,7 @@ impl Window {
         match (&d.search, search.is_some()) {
             (Some(hint), _) => {
                 let c = search.get_or_insert_with(|| {
-                    let c = UISearchController::initWithSearchResultsController(
-                        UISearchController::alloc(mtm),
-                        None,
-                    );
+                    let c = UISearchController::initWithSearchResultsController(UISearchController::alloc(mtm), None);
                     c.setSearchResultsUpdater(Some(ProtocolObject::from_ref(&*self.delegate)));
                     c.setObscuresBackgroundDuringPresentation(false);
                     item.setSearchController(Some(&c));
@@ -400,39 +320,25 @@ impl Window {
             (None, false) => {}
         }
 
-        let bar =
-            !heading.is_empty() || !left.is_empty() || !right.is_empty() || d.search.is_some();
+        let bar = !heading.is_empty() || !left.is_empty() || !right.is_empty() || d.search.is_some();
         self.nav.setNavigationBarHidden(!bar);
 
-        let rows = std::iter::once(Row {
-            title: d.sidebar_title.clone(),
-            ..Row::default()
-        })
-        .filter(|r| !r.title.is_empty())
-        .chain(d.items.iter().map(|n| Row {
-            title: n.title.clone(),
-            subtitle: n.subtitle.clone(),
-            icon: n.icon,
-            icon_color: n.tint,
-            badge: n.badge.clone().map(|b| (b, Tone::Dim)),
-            ..Row::default()
-        }));
+        let rows = std::iter::once(Row { title: d.sidebar_title.clone(), ..Row::default() })
+            .filter(|r| !r.title.is_empty())
+            .chain(d.items.iter().map(|n| Row {
+                title: n.title.clone(),
+                subtitle: n.subtitle.clone(),
+                icon: n.icon,
+                icon_color: n.tint,
+                badge: n.badge.clone().map(|b| (b, Tone::Dim)),
+                ..Row::default()
+            }));
         self.side_rows.set_rows(&self.side, rows.collect());
-        let at = d
-            .items
-            .iter()
-            .position(|n| n.id == d.selected)
-            .map(|i| i + usize::from(!d.sidebar_title.is_empty()));
+        let at = d.items.iter().position(|n| n.id == d.selected).map(|i| i + usize::from(!d.sidebar_title.is_empty()));
         self.side_rows.select(&self.side, at);
 
         let mut shortcuts = d.shortcuts.clone();
-        shortcuts.extend(
-            d.menus
-                .iter()
-                .flat_map(|m| m.items())
-                .filter(|i| i.enabled)
-                .filter_map(|i| Some((i.shortcut?, i.id.clone()))),
-        );
+        shortcuts.extend(d.menus.iter().flat_map(|m| m.items()).filter(|i| i.enabled).filter_map(|i| Some((i.shortcut?, i.id.clone()))));
         self.page.set_shortcuts(shortcuts);
     }
 
@@ -477,15 +383,7 @@ impl Window {
         let root = self.page.view().expect("vue du contrôleur");
         let l = UILabel::new(mtm);
         l.setText(Some(&ns(text)));
-        style::ink(
-            &l,
-            &style::font(TextStyle::Body),
-            &*if tone == Tone::Neutral {
-                UIColor::labelColor()
-            } else {
-                style::tone(tone)
-            },
-        );
+        style::ink(&l, &style::font(TextStyle::Body), &*if tone == Tone::Neutral { UIColor::labelColor() } else { style::tone(tone) });
         l.setTextAlignment(NSTextAlignment::Center);
         l.setNumberOfLines(0);
         l.setBackgroundColor(Some(&UIColor::tertiarySystemBackgroundColor()));
@@ -494,18 +392,10 @@ impl Window {
         let fit = l.sizeThatFits(CGSize::new((size.width - 80.0).min(480.0), f64::MAX));
         let (w, h) = (fit.width + 40.0, fit.height + 24.0);
         l.layer().setCornerRadius(h.min(48.0) / 2.0);
-        l.setFrame(CGRect::new(
-            CGPoint::new((size.width - w) / 2.0, size.height - safe.bottom - h - 24.0),
-            CGSize::new(w, h),
-        ));
+        l.setFrame(CGRect::new(CGPoint::new((size.width - w) / 2.0, size.height - safe.bottom - h - 24.0), CGSize::new(w, h)));
         root.addSubview(&l);
         // SAFETY : une chaîne est l'argument attendu par cette annonce.
-        unsafe {
-            UIAccessibilityPostNotification(
-                UIAccessibilityAnnouncementNotification,
-                Some(&ns(text)),
-            )
-        };
+        unsafe { UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, Some(&ns(text))) };
         let (shown, gone) = (l.clone(), l);
         UIView::animateWithDuration_delay_options_animations_completion(
             0.3,
@@ -518,18 +408,8 @@ impl Window {
     }
 }
 
-fn bar_item(
-    mtm: MainThreadMarker,
-    title: &str,
-    image: Option<Retained<UIImage>>,
-    f: impl Fn() + 'static,
-) -> Retained<UIBarButtonItem> {
-    let action = menus::plain(
-        mtm,
-        if image.is_some() { "" } else { title },
-        image.as_deref(),
-        f,
-    );
+fn bar_item(mtm: MainThreadMarker, title: &str, image: Option<Retained<UIImage>>, f: impl Fn() + 'static) -> Retained<UIBarButtonItem> {
+    let action = menus::plain(mtm, if image.is_some() { "" } else { title }, image.as_deref(), f);
     let b = UIBarButtonItem::initWithPrimaryAction(UIBarButtonItem::alloc(mtm), Some(&action));
     b.setAccessibilityLabel(Some(&ns(title)), mtm);
     b
@@ -568,28 +448,11 @@ impl Popup {
         root.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
         let content = UIView::new(mtm);
         root.addSubview(&content);
-        let controller: Retained<UIViewController> = if dialog {
-            Retained::into_super(Retained::into_super(Navigation::new(mtm, &page)))
-        } else {
-            Retained::into_super(page.clone())
-        };
-        controller.setModalPresentationStyle(if dialog {
-            UIModalPresentationStyle::PageSheet
-        } else {
-            UIModalPresentationStyle::Popover
-        });
+        let controller: Retained<UIViewController> = if dialog { Retained::into_super(Retained::into_super(Navigation::new(mtm, &page))) } else { Retained::into_super(page.clone()) };
+        controller.setModalPresentationStyle(if dialog { UIModalPresentationStyle::PageSheet } else { UIModalPresentationStyle::Popover });
         // La couche métier décide de la fermeture d'un dialogue.
         controller.setModalInPresentation(dialog);
-        Self {
-            id,
-            dialog,
-            page,
-            controller,
-            content,
-            delegate: Delegate::new(mtm, id),
-            owner: Cell::new(None),
-            size: Cell::new(None),
-        }
+        Self { id, dialog, page, controller, content, delegate: Delegate::new(mtm, id), owner: Cell::new(None), size: Cell::new(None) }
     }
 
     pub fn set(&self, prop: &Prop) -> bool {
@@ -597,17 +460,13 @@ impl Popup {
         match prop {
             Prop::Title(t) => self.page.navigationItem().setTitle(Some(&ns(t))),
             Prop::Owner(o) => self.owner.set(Some(*o)),
-            Prop::DefaultSize { width, height } => {
-                self.size.set(Some((*width as f64, *height as f64)))
-            }
+            Prop::DefaultSize { width, height } => self.size.set(Some((*width as f64, *height as f64))),
             Prop::ContentButtons(list) => {
                 // Convention d'iOS : Annuler à gauche, l'action à droite.
                 let (mut left, mut right) = (Vec::new(), Vec::new());
                 for b in list {
                     let (id, name) = (self.id, b.id.clone());
-                    let item = bar_item(mtm, &b.label, None, move || {
-                        emit(UiEvent::DialogResponse(id, name.clone()))
-                    });
+                    let item = bar_item(mtm, &b.label, None, move || emit(UiEvent::DialogResponse(id, name.clone())));
                     item.setEnabled(b.enabled);
                     match b.role {
                         ButtonRole::Cancel => left.push(item),
@@ -638,10 +497,7 @@ impl Popup {
         if self.dialog {
             if let Some(s) = self.controller.sheetPresentationController() {
                 let mtm = self.content.mtm();
-                let detents = [
-                    UISheetPresentationControllerDetent::mediumDetent(mtm),
-                    UISheetPresentationControllerDetent::largeDetent(mtm),
-                ];
+                let detents = [UISheetPresentationControllerDetent::mediumDetent(mtm), UISheetPresentationControllerDetent::largeDetent(mtm)];
                 s.setDetents(&NSArray::from_retained_slice(&detents));
             }
         } else if let Some(p) = self.controller.popoverPresentationController() {
@@ -682,12 +538,8 @@ impl Popup {
     pub fn arrange(&self) -> Size {
         let root = self.page.view().expect("vue du contrôleur");
         let (b, safe) = (root.bounds().size, root.safeAreaInsets());
-        let size = CGSize::new(
-            (b.width - safe.left - safe.right).max(0.0),
-            (b.height - safe.top - safe.bottom).max(0.0),
-        );
-        self.content
-            .setFrame(CGRect::new(CGPoint::new(safe.left, safe.top), size));
+        let size = CGSize::new((b.width - safe.left - safe.right).max(0.0), (b.height - safe.top - safe.bottom).max(0.0));
+        self.content.setFrame(CGRect::new(CGPoint::new(safe.left, safe.top), size));
         Size::new(size.width, size.height)
     }
 }

@@ -6,8 +6,7 @@ use std::rc::Rc;
 
 use nativeui_core::Signal;
 use nativeui_platform::{
-    MenuEntry, MenuItem, Orientation, Prop, SplitPane, StandardIcon, TabItem, UiEvent, WidgetId,
-    WidgetKind,
+    MenuEntry, MenuItem, Orientation, Prop, SplitPane, StandardIcon, TabItem, UiEvent, WidgetId, WidgetKind,
 };
 
 use crate::containers::Action;
@@ -48,11 +47,7 @@ impl Splitter {
                 }
             }),
         );
-        Self {
-            id,
-            position,
-            moved,
-        }
+        Self { id, position, moved }
     }
 
     fn set_slot(&self, w: &impl Widget, index: usize) {
@@ -144,15 +139,7 @@ impl TabWidget {
 
     /// Ajoute un onglet fermable à la fin ; renvoie son index.
     pub fn add_tab(&self, page: &impl Widget, title: &str) -> usize {
-        self.insert_tab(
-            usize::MAX,
-            page,
-            TabItem {
-                title: title.into(),
-                closable: true,
-                ..Default::default()
-            },
-        )
+        self.insert_tab(usize::MAX, page, TabItem { title: title.into(), closable: true, ..Default::default() })
     }
 
     /// Ajoute un onglet décrit par `item` à `index` (borné) ; renvoie son
@@ -235,9 +222,7 @@ impl TabWidget {
     pub fn update_tab(&self, i: usize, f: impl FnOnce(&mut TabItem)) {
         let changed = {
             let mut tabs = self.tabs.borrow_mut();
-            let Some((_, t)) = tabs.get_mut(i) else {
-                return;
-            };
+            let Some((_, t)) = tabs.get_mut(i) else { return };
             let before = t.clone();
             f(t);
             *t != before
@@ -313,10 +298,7 @@ pub struct Menu {
 impl Menu {
     /// Menu vide.
     pub fn new(title: &str) -> Self {
-        Self {
-            title: title.into(),
-            entries: Vec::new(),
-        }
+        Self { title: title.into(), entries: Vec::new() }
     }
 
     /// Ajoute une action, avec son icône et son raccourci.
@@ -357,12 +339,7 @@ impl Menu {
                 .map(|e| match e {
                     Entry::Action(a) => {
                         let d = a.definition();
-                        MenuEntry::Item(MenuItem {
-                            shortcut: a.shortcut(),
-                            enabled: d.enabled,
-                            icon: d.icon,
-                            ..MenuItem::new(&d.id, &d.title)
-                        })
+                        MenuEntry::Item(MenuItem { shortcut: a.shortcut(), enabled: d.enabled, icon: d.icon, ..MenuItem::new(&d.id, &d.title) })
                     }
                     Entry::Separator => MenuEntry::Separator,
                     Entry::Submenu(m) => MenuEntry::Submenu(m.to_platform()),

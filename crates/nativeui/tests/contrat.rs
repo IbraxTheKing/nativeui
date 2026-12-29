@@ -21,8 +21,7 @@ impl Dispatcher for NoDispatch {
 
 impl Backend for Minimal {
     fn capabilities(&self) -> Capabilities {
-        Capabilities::new(Platform::Headless, OsVersion::default(), "minimal")
-            .with_supported(&[Capability::Widgets, Capability::Timers])
+        Capabilities::new(Platform::Headless, OsVersion::default(), "minimal").with_supported(&[Capability::Widgets, Capability::Timers])
     }
     fn set_event_sink(&self, _: EventSink) {}
     fn apply(&self, _: Mutation) {}
@@ -53,54 +52,16 @@ fn unsupported_capability<T: std::fmt::Debug>(r: PlatformResult<T>) -> Capabilit
 fn default_methods_report_unsupported_instead_of_succeeding() {
     let b = Minimal;
     let p = Path::new("/tmp/x");
-    assert_eq!(
-        unsupported_capability(b.set_clipboard_text("x")),
-        Capability::ClipboardWrite
-    );
-    assert_eq!(
-        unsupported_capability(b.request_clipboard_text(Box::new(|_| panic!("jamais appelé")))),
-        Capability::ClipboardRead
-    );
-    assert_eq!(
-        unsupported_capability(b.show_dialog(
-            None,
-            Default::default(),
-            Box::new(|_| panic!("jamais appelé"))
-        )),
-        Capability::MessageDialogs
-    );
-    assert_eq!(
-        unsupported_capability(b.show_file_dialog(
-            None,
-            Default::default(),
-            Box::new(|_| panic!("jamais appelé"))
-        )),
-        Capability::FileDialogs
-    );
-    assert_eq!(
-        unsupported_capability(b.move_to_trash(p)),
-        Capability::Trash
-    );
-    assert_eq!(
-        unsupported_capability(b.reveal_in_file_manager(p)),
-        Capability::RevealInFileManager
-    );
-    assert_eq!(
-        unsupported_capability(b.bounds(WidgetId(1))),
-        Capability::WidgetBounds
-    );
-    assert_eq!(
-        unsupported_capability(b.open_uri("https://example.org")),
-        Capability::OpenUri
-    );
-    assert_eq!(
-        unsupported_capability(b.notify("t", "b")),
-        Capability::SystemNotifications
-    );
-    assert_eq!(
-        unsupported_capability(b.grab_to_png(WidgetId(1), p)),
-        Capability::WindowCapture
-    );
+    assert_eq!(unsupported_capability(b.set_clipboard_text("x")), Capability::ClipboardWrite);
+    assert_eq!(unsupported_capability(b.request_clipboard_text(Box::new(|_| panic!("jamais appelé")))), Capability::ClipboardRead);
+    assert_eq!(unsupported_capability(b.show_dialog(None, Default::default(), Box::new(|_| panic!("jamais appelé")))), Capability::MessageDialogs);
+    assert_eq!(unsupported_capability(b.show_file_dialog(None, Default::default(), Box::new(|_| panic!("jamais appelé")))), Capability::FileDialogs);
+    assert_eq!(unsupported_capability(b.move_to_trash(p)), Capability::Trash);
+    assert_eq!(unsupported_capability(b.reveal_in_file_manager(p)), Capability::RevealInFileManager);
+    assert_eq!(unsupported_capability(b.bounds(WidgetId(1))), Capability::WidgetBounds);
+    assert_eq!(unsupported_capability(b.open_uri("https://example.org")), Capability::OpenUri);
+    assert_eq!(unsupported_capability(b.notify("t", "b")), Capability::SystemNotifications);
+    assert_eq!(unsupported_capability(b.grab_to_png(WidgetId(1), p)), Capability::WindowCapture);
 }
 
 #[test]
@@ -108,10 +69,7 @@ fn undeclared_capabilities_are_explicitly_unsupported() {
     let caps = Minimal.capabilities();
     assert!(caps.supports(Capability::Widgets));
     assert!(!caps.supports(Capability::NativeBlur));
-    assert!(matches!(
-        caps.support(Capability::Trash),
-        Support::Unsupported { .. }
-    ));
+    assert!(matches!(caps.support(Capability::Trash), Support::Unsupported { .. }));
     let err = caps.require(Capability::Trash, "test").unwrap_err();
     assert_eq!(err.capability, Some(Capability::Trash));
     assert!(caps.missing_core().contains(&Capability::MessageDialogs));
@@ -140,12 +98,8 @@ fn native_blur_follows_materials_when_not_declared() {
 #[test]
 fn public_api_propagates_unsupported() {
     let _app = Application::with_backend("test.contrat", Rc::new(Minimal));
-    assert!(nativeui::system::move_to_trash(Path::new("/nonexistent"))
-        .unwrap_err()
-        .is_unsupported());
-    assert!(nativeui::clipboard::set_text("x")
-        .unwrap_err()
-        .is_unsupported());
+    assert!(nativeui::system::move_to_trash(Path::new("/nonexistent")).unwrap_err().is_unsupported());
+    assert!(nativeui::clipboard::set_text("x").unwrap_err().is_unsupported());
     let label = Label::new("x");
     assert!(label.bounds().unwrap_err().is_unsupported());
 }
@@ -161,10 +115,7 @@ fn lifecycle_closing_follows_run() {
     assert_eq!(*seen.borrow(), vec![LifecycleEvent::ApplicationClosing]);
     // `ApplicationStarted` passe par un minuteur du backend (premier tour de boucle).
     b.fire(UiEvent::Lifecycle(LifecycleEvent::ApplicationStarted));
-    assert_eq!(
-        seen.borrow().last(),
-        Some(&LifecycleEvent::ApplicationStarted)
-    );
+    assert_eq!(seen.borrow().last(), Some(&LifecycleEvent::ApplicationStarted));
 }
 
 #[test]

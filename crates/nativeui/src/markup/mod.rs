@@ -29,9 +29,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use nativeui_core::{InlineStyle, Signal, StyleError, StyleSheet};
-use nativeui_platform::{
-    Orientation, Prop, SplitPane, StandardIcon, TabItem, Tone, WidgetId, WidgetKind,
-};
+use nativeui_platform::{Orientation, Prop, SplitPane, StandardIcon, TabItem, Tone, WidgetId, WidgetKind};
 
 pub use parse::{parse as parse_view, Attr, Element};
 
@@ -276,12 +274,8 @@ impl View {
     /// Construit une vue depuis un fichier.
     pub fn load(path: impl Into<PathBuf>) -> Result<View, StyleError> {
         let path = path.into();
-        let text = std::fs::read_to_string(&path).map_err(|e| StyleError {
-            file: Some(path.clone()),
-            line: 0,
-            col: 0,
-            message: format!("lecture impossible : {e}"),
-        })?;
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| StyleError { file: Some(path.clone()), line: 0, col: 0, message: format!("lecture impossible : {e}") })?;
         Self::build(&text, Some(path))
     }
 
@@ -311,15 +305,7 @@ impl View {
             actions: HashMap::new(),
             file: file.clone(),
         }));
-        let mut b = Builder {
-            order: Vec::new(),
-            by_id: HashMap::new(),
-            slots: HashMap::new(),
-            actions: HashMap::new(),
-            signal: action_triggered.clone(),
-            view: Rc::downgrade(&inner),
-            created: Vec::new(),
-        };
+        let mut b = Builder { order: Vec::new(), by_id: HashMap::new(), slots: HashMap::new(), actions: HashMap::new(), signal: action_triggered.clone(), view: Rc::downgrade(&inner), created: Vec::new() };
         let root = match b.element(&doc, None) {
             Ok(r) => r,
             Err(e) => {
@@ -340,10 +326,7 @@ impl View {
             i.slots = b.slots;
             i.actions = b.actions;
         }
-        Ok(View {
-            inner,
-            action_triggered,
-        })
+        Ok(View { inner, action_triggered })
     }
 
     /// Widget `id` de la vue, du type demandé. Panique si l'id n'existe pas
@@ -354,17 +337,9 @@ impl View {
             Some(w) => w,
             None => {
                 let i = self.inner.borrow();
-                let file = i
-                    .file
-                    .as_ref()
-                    .map(|f| f.display().to_string())
-                    .unwrap_or_else(|| "vue".into());
+                let file = i.file.as_ref().map(|f| f.display().to_string()).unwrap_or_else(|| "vue".into());
                 match i.by_id.get(id) {
-                    Some(w) => panic!(
-                        "{file} : « {id} » est un {}, pas un {}",
-                        w.type_name(),
-                        std::any::type_name::<T>()
-                    ),
+                    Some(w) => panic!("{file} : « {id} » est un {}, pas un {}", w.type_name(), std::any::type_name::<T>()),
                     None => panic!("{file} : aucun élément id=\"{id}\""),
                 }
             }
@@ -392,11 +367,7 @@ impl View {
         let mut inner = self.inner.borrow_mut();
         let file = inner.file.clone();
         let Some(info) = inner.slots.get_mut(slot) else {
-            panic!(
-                "{} : aucun <Slot id=\"{slot}\"/>",
-                file.map(|f| f.display().to_string())
-                    .unwrap_or_else(|| "vue".into())
-            );
+            panic!("{} : aucun <Slot id=\"{slot}\"/>", file.map(|f| f.display().to_string()).unwrap_or_else(|| "vue".into()));
         };
         let w = widget.widget_id();
         let current = info.filled.unwrap_or(info.placeholder);
@@ -419,11 +390,7 @@ impl View {
                 }
             }
         } else if let Some(parent) = c.parent(current) {
-            let index = c
-                .children(parent)
-                .iter()
-                .position(|x| *x == current)
-                .unwrap_or(0);
+            let index = c.children(parent).iter().position(|x| *x == current).unwrap_or(0);
             c.remove(parent, current);
             if let Some(cell) = &info.cell {
                 c.set(w, cell.clone());
@@ -456,20 +423,12 @@ impl View {
         ctx().start_timer(
             WATCH_MS,
             Box::new(move || {
-                let Some(inner) = weak.upgrade() else {
-                    return false;
-                };
+                let Some(inner) = weak.upgrade() else { return false };
                 let now = stamp(&path);
                 if now != last {
                     last = now;
-                    let mut v = View {
-                        inner,
-                        action_triggered: Signal::new(),
-                    };
-                    match std::fs::read_to_string(&path)
-                        .map_err(|e| e.to_string())
-                        .and_then(|t| v.reload(&t).map_err(|e| e.to_string()))
-                    {
+                    let mut v = View { inner, action_triggered: Signal::new() };
+                    match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|t| v.reload(&t).map_err(|e| e.to_string())) {
                         Ok(()) => eprintln!("nuiv : {} rechargé", path.display()),
                         Err(e) => eprintln!("nuiv : {}:{e}", path.display()),
                     }
@@ -488,11 +447,7 @@ impl View {
             (i.doc.shape(), i.order.clone())
         };
         if doc.shape() != old_shape {
-            return Err(parse::error(
-                doc.line,
-                doc.col,
-                "la structure de la vue a changé : relancez l'application pour l'appliquer",
-            ));
+            return Err(parse::error(doc.line, doc.col, "la structure de la vue a changé : relancez l'application pour l'appliquer"));
         }
         let mut els = Vec::new();
         flatten(&doc, &mut els);
@@ -551,12 +506,7 @@ fn attr_err(a: &Attr, m: impl Into<String>) -> StyleError {
 fn num(el: &Element, name: &str) -> Result<Option<f64>, StyleError> {
     match el.attr_full(name) {
         None => Ok(None),
-        Some(a) => a
-            .value
-            .trim()
-            .parse()
-            .map(Some)
-            .map_err(|_| attr_err(a, format!("{name} : nombre attendu"))),
+        Some(a) => a.value.trim().parse().map(Some).map_err(|_| attr_err(a, format!("{name} : nombre attendu"))),
     }
 }
 
@@ -576,23 +526,13 @@ fn icon(el: &Element, name: &str) -> Result<Option<StandardIcon>, StyleError> {
         None => Ok(None),
         Some(a) => StandardIcon::from_name(a.value.trim())
             .map(Some)
-            .ok_or_else(|| {
-                attr_err(
-                    a,
-                    format!(
-                        "icône « {} » inconnue (noms : folder, play, branch…)",
-                        a.value
-                    ),
-                )
-            }),
+            .ok_or_else(|| attr_err(a, format!("icône « {} » inconnue (noms : folder, play, branch…)", a.value))),
     }
 }
 
 /// Texte d'un élément : attribut `text` ou contenu.
 fn text_of(el: &Element) -> Option<String> {
-    el.attr("text")
-        .map(String::from)
-        .or_else(|| (!el.text.is_empty()).then(|| el.text.clone()))
+    el.attr("text").map(String::from).or_else(|| (!el.text.is_empty()).then(|| el.text.clone()))
 }
 
 /// Attributs propres à chaque élément (en plus des attributs communs et
@@ -635,10 +575,7 @@ impl Builder {
                 || nativeui_core::style::known_property(&a.name) && !a.name.starts_with("--")
                 || in_grid && GRID_CELL.contains(&a.name.as_str());
             if !ok {
-                return Err(attr_err(
-                    a,
-                    format!("attribut « {} » inconnu sur <{}>", a.name, el.name),
-                ));
+                return Err(attr_err(a, format!("attribut « {} » inconnu sur <{}>", a.name, el.name)));
             }
         }
         let text = text_of(el).unwrap_or_default();
@@ -648,11 +585,7 @@ impl Builder {
             "Grid" => AnyWidget::Grid(GridLayout::new()),
             "Flow" => AnyWidget::Flow(FlowLayout::new()),
             "Overlay" => AnyWidget::Overlay(Overlay::new()),
-            "Card" => AnyWidget::Card(if flag(el, "glass")? == Some(true) {
-                Card::glass()
-            } else {
-                Card::new()
-            }),
+            "Card" => AnyWidget::Card(if flag(el, "glass")? == Some(true) { Card::glass() } else { Card::new() }),
             "ScrollArea" => AnyWidget::Scroll(ScrollArea::new()),
             "Stack" => AnyWidget::Stack(StackedWidget::new()),
             "Splitter" | "HSplitter" | "VSplitter" => {
@@ -677,10 +610,7 @@ impl Builder {
             "CheckBox" => AnyWidget::CheckBox(CheckBox::new(&text, false)),
             "ProgressBar" => AnyWidget::Progress(ProgressBar::new()),
             "Slider" | "NumberField" => {
-                let (min, max) = (
-                    num(el, "min")?.unwrap_or(0.0),
-                    num(el, "max")?.unwrap_or(100.0),
-                );
+                let (min, max) = (num(el, "min")?.unwrap_or(0.0), num(el, "max")?.unwrap_or(100.0));
                 let step = num(el, "step")?.unwrap_or(1.0);
                 if el.name == "Slider" {
                     AnyWidget::Slider(Slider::new(min, max, step))
@@ -689,17 +619,10 @@ impl Builder {
                 }
             }
             "Icon" => AnyWidget::Icon(Icon::new(icon(el, "icon")?.unwrap_or(StandardIcon::Info))),
-            "TextEdit" => AnyWidget::TextEdit(if flag(el, "code")? == Some(true) {
-                TextEdit::code()
-            } else {
-                TextEdit::new()
-            }),
+            "TextEdit" => AnyWidget::TextEdit(if flag(el, "code")? == Some(true) { TextEdit::code() } else { TextEdit::new() }),
             "Image" => AnyWidget::Image(ImageView::new()),
             "ComboBox" | "Segmented" => {
-                let mut items: Vec<String> = el
-                    .attr("items")
-                    .map(|s| s.split(';').map(|x| x.trim().to_string()).collect())
-                    .unwrap_or_default();
+                let mut items: Vec<String> = el.attr("items").map(|s| s.split(';').map(|x| x.trim().to_string()).collect()).unwrap_or_default();
                 for c in &el.children {
                     if c.name != "Item" {
                         return Err(err_at(c, format!("<{}> n'accepte que des <Item>", el.name)));
@@ -718,32 +641,11 @@ impl Builder {
             "DatePicker" => AnyWidget::Date(DatePicker::new()),
             "Canvas" => AnyWidget::Canvas(Canvas::new()),
             "Separator" => AnyWidget::Separator(Separator::new()),
-            "InfoBar" => AnyWidget::InfoBar(InfoBar::new(
-                el.attr("title").unwrap_or(""),
-                &text,
-                Tone::Neutral,
-            )),
+            "InfoBar" => AnyWidget::InfoBar(InfoBar::new(el.attr("title").unwrap_or(""), &text, Tone::Neutral)),
             "Spinner" => AnyWidget::Spinner(Spinner::new()),
-            "Spacer" => AnyWidget::Spacer(Spacer {
-                id: ctx().create(WidgetKind::Spacer),
-            }),
-            "Slot" => AnyWidget::Slot(Slot {
-                id: ctx().create(WidgetKind::Box(Orientation::Vertical)),
-            }),
-            "Tab" | "Item" => {
-                return Err(err_at(
-                    el,
-                    format!(
-                        "<{}> n'est permis que dans <{}>",
-                        el.name,
-                        if el.name == "Tab" {
-                            "Tabs"
-                        } else {
-                            "ComboBox> ou <Segmented"
-                        }
-                    ),
-                ))
-            }
+            "Spacer" => AnyWidget::Spacer(Spacer { id: ctx().create(WidgetKind::Spacer) }),
+            "Slot" => AnyWidget::Slot(Slot { id: ctx().create(WidgetKind::Box(Orientation::Vertical)) }),
+            "Tab" | "Item" => return Err(err_at(el, format!("<{}> n'est permis que dans <{}>", el.name, if el.name == "Tab" { "Tabs" } else { "ComboBox> ou <Segmented" }))),
             o => return Err(err_at(el, format!("élément <{o}> inconnu"))),
         };
         let id = w.widget_id();
@@ -762,35 +664,19 @@ impl Builder {
             let (sig, view) = (self.signal.clone(), self.view.clone());
             let bid = b.widget_id();
             b.clicked().connect(move |_| {
-                let action = view
-                    .upgrade()
-                    .and_then(|v| v.borrow().actions.get(&bid).cloned());
+                let action = view.upgrade().and_then(|v| v.borrow().actions.get(&bid).cloned());
                 if let Some(a) = action {
                     sig.emit(&a);
                 }
             });
         }
         if let AnyWidget::Slot(s) = &w {
-            let Some(name) = el.attr("id") else {
-                return Err(err_at(el, "un <Slot> doit avoir un id"));
-            };
+            let Some(name) = el.attr("id") else { return Err(err_at(el, "un <Slot> doit avoir un id")) };
             if !el.children.is_empty() {
                 return Err(err_at(el, "un <Slot> est vide : il est rempli depuis Rust"));
             }
-            let classes = el
-                .attr("class")
-                .map(|c| c.split_whitespace().map(String::from).collect())
-                .unwrap_or_default();
-            self.slots.insert(
-                name.to_string(),
-                SlotInfo {
-                    placeholder: s.id,
-                    tab: None,
-                    classes,
-                    cell: None,
-                    filled: None,
-                },
-            );
+            let classes = el.attr("class").map(|c| c.split_whitespace().map(String::from).collect()).unwrap_or_default();
+            self.slots.insert(name.to_string(), SlotInfo { placeholder: s.id, tab: None, classes, cell: None, filled: None });
         }
         self.children(el, &w)?;
         Ok(w)
@@ -800,37 +686,22 @@ impl Builder {
         let kids = &el.children;
         let single = |what: &str| -> Result<(), StyleError> {
             if kids.len() > 1 {
-                Err(err_at(
-                    &kids[1],
-                    format!("<{}> n'a qu'un enfant ({what})", el.name),
-                ))
+                Err(err_at(&kids[1], format!("<{}> n'a qu'un enfant ({what})", el.name)))
             } else {
                 Ok(())
             }
         };
         match w {
             AnyWidget::Combo(_) | AnyWidget::Segmented(_) => return Ok(()),
-            AnyWidget::VBox(_)
-            | AnyWidget::HBox(_)
-            | AnyWidget::Flow(_)
-            | AnyWidget::Overlay(_)
-            | AnyWidget::Stack(_)
-            | AnyWidget::Grid(_) => {}
-            AnyWidget::Card(_) | AnyWidget::Scroll(_) | AnyWidget::Expander(_) => {
-                single("mettez-y une VBox")?
-            }
+            AnyWidget::VBox(_) | AnyWidget::HBox(_) | AnyWidget::Flow(_) | AnyWidget::Overlay(_) | AnyWidget::Stack(_) | AnyWidget::Grid(_) => {}
+            AnyWidget::Card(_) | AnyWidget::Scroll(_) | AnyWidget::Expander(_) => single("mettez-y une VBox")?,
             AnyWidget::Splitter(_) => {
                 if kids.len() != 2 {
-                    return Err(err_at(
-                        el,
-                        format!("<{}> attend exactement deux enfants (début, fin)", el.name),
-                    ));
+                    return Err(err_at(el, format!("<{}> attend exactement deux enfants (début, fin)", el.name)));
                 }
             }
             AnyWidget::Tabs(_) => {}
-            _ if !kids.is_empty() => {
-                return Err(err_at(&kids[0], format!("<{}> n'a pas d'enfants", el.name)))
-            }
+            _ if !kids.is_empty() => return Err(err_at(&kids[0], format!("<{}> n'a pas d'enfants", el.name))),
             _ => return Ok(()),
         }
         for (i, k) in kids.iter().enumerate() {
@@ -840,10 +711,7 @@ impl Builder {
                 }
                 for a in &k.attrs {
                     if !TAB.contains(&a.name.as_str()) {
-                        return Err(attr_err(
-                            a,
-                            format!("attribut « {} » inconnu sur <Tab>", a.name),
-                        ));
+                        return Err(attr_err(a, format!("attribut « {} » inconnu sur <Tab>", a.name)));
                     }
                 }
                 if k.children.len() != 1 {
@@ -881,21 +749,11 @@ impl Builder {
                 AnyWidget::Splitter(s) => s.set_end(&child),
                 AnyWidget::Grid(g) => {
                     let n = |a: &str, d: i32| num(k, a).map(|v| v.map(|x| x as i32).unwrap_or(d));
-                    let (row, column, row_span, column_span) = (
-                        n("row", 0)?,
-                        n("column", 0)?,
-                        n("row-span", 1)?,
-                        n("column-span", 1)?,
-                    );
+                    let (row, column, row_span, column_span) = (n("row", 0)?, n("column", 0)?, n("row-span", 1)?, n("column-span", 1)?);
                     g.add_widget_span(&child, row, column, row_span, column_span);
                     if let (AnyWidget::Slot(_), Some(name)) = (&child, k.attr("id")) {
                         if let Some(info) = self.slots.get_mut(name) {
-                            info.cell = Some(Prop::GridCell {
-                                row,
-                                column,
-                                row_span,
-                                column_span,
-                            });
+                            info.cell = Some(Prop::GridCell { row, column, row_span, column_span });
                         }
                     }
                 }
@@ -922,18 +780,11 @@ impl Builder {
 
 /// Applique les attributs (non structurels) d'un élément à son widget :
 /// à la construction et au rechargement à chaud.
-fn apply_attrs(
-    el: &Element,
-    w: &AnyWidget,
-    actions: &mut HashMap<WidgetId, String>,
-) -> Result<(), StyleError> {
+fn apply_attrs(el: &Element, w: &AnyWidget, actions: &mut HashMap<WidgetId, String>) -> Result<(), StyleError> {
     let c = ctx();
     let id = w.widget_id();
     c.set_style_name(id, el.attr("id"));
-    let classes: Vec<&str> = el
-        .attr("class")
-        .map(|s| s.split_whitespace().collect())
-        .unwrap_or_default();
+    let classes: Vec<&str> = el.attr("class").map(|s| s.split_whitespace().collect()).unwrap_or_default();
     for old in c.style_classes(id) {
         if !classes.contains(&old.as_str()) {
             c.set_style_class(id, &old, false);
@@ -945,10 +796,7 @@ fn apply_attrs(
     // Propriétés de style en attributs + attribut style : style en ligne.
     let mut inline = String::new();
     for a in &el.attrs {
-        if nativeui_core::style::known_property(&a.name)
-            && !a.name.starts_with("--")
-            && !allowed(&el.name).contains(&a.name.as_str())
-        {
+        if nativeui_core::style::known_property(&a.name) && !a.name.starts_with("--") && !allowed(&el.name).contains(&a.name.as_str()) {
             inline.push_str(&format!("{}: {};\n", a.name, a.value));
         }
     }
@@ -1008,30 +856,19 @@ fn apply_attrs(
             cb.set_checked(flag(el, "checked")?.unwrap_or(false));
         }
         AnyWidget::Progress(p) => {
-            p.set_range(
-                num(el, "min")?.unwrap_or(0.0),
-                num(el, "max")?.unwrap_or(1.0),
-            );
+            p.set_range(num(el, "min")?.unwrap_or(0.0), num(el, "max")?.unwrap_or(1.0));
             if let Some(v) = num(el, "value")? {
                 p.set_value(v);
             }
         }
         AnyWidget::Slider(s) => {
-            s.set_range(
-                num(el, "min")?.unwrap_or(0.0),
-                num(el, "max")?.unwrap_or(100.0),
-                num(el, "step")?.unwrap_or(1.0),
-            );
+            s.set_range(num(el, "min")?.unwrap_or(0.0), num(el, "max")?.unwrap_or(100.0), num(el, "step")?.unwrap_or(1.0));
             if let Some(v) = num(el, "value")? {
                 s.set_value(v);
             }
         }
         AnyWidget::Number(s) => {
-            s.set_range(
-                num(el, "min")?.unwrap_or(0.0),
-                num(el, "max")?.unwrap_or(100.0),
-                num(el, "step")?.unwrap_or(1.0),
-            );
+            s.set_range(num(el, "min")?.unwrap_or(0.0), num(el, "max")?.unwrap_or(100.0), num(el, "step")?.unwrap_or(1.0));
             if let Some(v) = num(el, "value")? {
                 s.set_value(v);
             }
@@ -1062,12 +899,14 @@ fn apply_attrs(
                 cb.set_current_index(Some(i as usize));
             }
         }
-        AnyWidget::Splitter(s) => match el.attr("keep") {
-            None => {}
-            Some("start") => s.set_keep(SplitPane::Start),
-            Some("end") => s.set_keep(SplitPane::End),
-            Some(_) => return Err(err_at(el, "keep : start ou end")),
-        },
+        AnyWidget::Splitter(s) => {
+            match el.attr("keep") {
+                None => {}
+                Some("start") => s.set_keep(SplitPane::Start),
+                Some("end") => s.set_keep(SplitPane::End),
+                Some(_) => return Err(err_at(el, "keep : start ou end")),
+            }
+        }
         AnyWidget::Expander(e) => {
             e.set_title(el.attr("title").unwrap_or(""));
             if let Some(s) = el.attr("subtitle") {
@@ -1093,13 +932,7 @@ fn apply_attrs(
         AnyWidget::Spacer(s) => {
             if let Some(px) = num(el, "size")? {
                 let px = px as i32;
-                c.set(
-                    s.id,
-                    Prop::MinSize {
-                        width: px,
-                        height: px,
-                    },
-                );
+                c.set(s.id, Prop::MinSize { width: px, height: px });
                 c.set(s.id, Prop::HExpand(false));
                 c.set(s.id, Prop::VExpand(false));
             }

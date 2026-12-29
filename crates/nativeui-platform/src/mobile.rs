@@ -19,12 +19,7 @@ pub struct Insets {
 impl Insets {
     /// Construit des marges.
     pub const fn new(top: f32, right: f32, bottom: f32, left: f32) -> Self {
-        Self {
-            top,
-            right,
-            bottom,
-            left,
-        }
+        Self { top, right, bottom, left }
     }
 }
 
@@ -85,10 +80,7 @@ pub struct ScreenMetrics {
 impl ScreenMetrics {
     /// Bords à laisser libres, clavier compris.
     pub fn insets(&self) -> Insets {
-        Insets {
-            bottom: self.safe_area.bottom.max(self.keyboard),
-            ..self.safe_area
-        }
+        Insets { bottom: self.safe_area.bottom.max(self.keyboard), ..self.safe_area }
     }
 }
 

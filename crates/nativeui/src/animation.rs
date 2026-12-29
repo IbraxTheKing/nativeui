@@ -133,8 +133,7 @@ impl Animation {
             tracks: Vec::new(),
             done: None,
         };
-        a.tracks
-            .push(Track::Custom(Box::new(move |t| f(from + (to - from) * t))));
+        a.tracks.push(Track::Custom(Box::new(move |t| f(from + (to - from) * t))));
         a
     }
 
@@ -183,9 +182,7 @@ impl Animation {
     pub fn start(self) -> AnimationHandle {
         let c = ctx();
         let stopped = Rc::new(Cell::new(false));
-        let handle = AnimationHandle {
-            stopped: stopped.clone(),
-        };
+        let handle = AnimationHandle { stopped: stopped.clone() };
         let target = self.target;
         let custom_key = next_generation();
         // Prend les canaux : une animation plus ancienne des mêmes canaux s'arrête.
@@ -214,20 +211,12 @@ impl Animation {
                 }
                 match tr {
                     Track::Opacity(a, b) => c.set(target, Prop::Opacity(*a + (*b - *a) * v)),
-                    Track::Translation(a, b) => c.set(
-                        target,
-                        Prop::Translation {
-                            x: a.0 + (b.0 - a.0) * v,
-                            y: a.1 + (b.1 - a.1) * v,
-                        },
-                    ),
-                    Track::Scale(a, b) => c.set(
-                        target,
-                        Prop::Scale {
-                            x: a.0 + (b.0 - a.0) * v,
-                            y: a.1 + (b.1 - a.1) * v,
-                        },
-                    ),
+                    Track::Translation(a, b) => {
+                        c.set(target, Prop::Translation { x: a.0 + (b.0 - a.0) * v, y: a.1 + (b.1 - a.1) * v })
+                    }
+                    Track::Scale(a, b) => {
+                        c.set(target, Prop::Scale { x: a.0 + (b.0 - a.0) * v, y: a.1 + (b.1 - a.1) * v })
+                    }
                     Track::Custom(f) => f(v),
                 }
             }

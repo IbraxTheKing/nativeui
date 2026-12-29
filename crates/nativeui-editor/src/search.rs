@@ -18,10 +18,7 @@ pub struct SearchQuery {
 impl SearchQuery {
     /// Recherche qui ignore la casse.
     pub fn new(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            ..Self::default()
-        }
+        Self { text: text.into(), ..Self::default() }
     }
 }
 
@@ -84,11 +81,7 @@ struct Finder<'a> {
 
 impl<'a> Finder<'a> {
     fn new(query: &'a SearchQuery) -> Self {
-        let folded = if query.case_sensitive {
-            Vec::new()
-        } else {
-            query.text.chars().flat_map(char::to_lowercase).collect()
-        };
+        let folded = if query.case_sensitive { Vec::new() } else { query.text.chars().flat_map(char::to_lowercase).collect() };
         Self { query, folded }
     }
 
@@ -108,19 +101,13 @@ impl<'a> Finder<'a> {
     fn next(&self, text: &str, from: usize) -> Option<(usize, usize)> {
         let needle = &self.query.text;
         if self.query.case_sensitive {
-            return text[from..]
-                .find(needle.as_str())
-                .map(|i| (from + i, from + i + needle.len()));
+            return text[from..].find(needle.as_str()).map(|i| (from + i, from + i + needle.len()));
         }
         if needle.is_ascii() && text.is_ascii() {
-            let i = text.as_bytes()[from..]
-                .windows(needle.len())
-                .position(|w| w.eq_ignore_ascii_case(needle.as_bytes()))?;
+            let i = text.as_bytes()[from..].windows(needle.len()).position(|w| w.eq_ignore_ascii_case(needle.as_bytes()))?;
             return Some((from + i, from + i + needle.len()));
         }
-        text[from..]
-            .char_indices()
-            .find_map(|(i, _)| Some((from + i, self.folded_end(text, from + i)?)))
+        text[from..].char_indices().find_map(|(i, _)| Some((from + i, self.folded_end(text, from + i)?)))
     }
 
     /// Fin de l'occurrence qui commence en `at`, casse ignorée. La mise en
@@ -143,11 +130,6 @@ impl<'a> Finder<'a> {
 
 fn is_word(text: &str, a: usize, b: usize) -> bool {
     let word = |c: Option<char>| c.is_some_and(|c| class(c) == Class::Word);
-    let (inside, before, after) = (
-        &text[a..b],
-        text[..a].chars().next_back(),
-        text[b..].chars().next(),
-    );
-    !(word(before) && word(inside.chars().next()))
-        && !(word(after) && word(inside.chars().next_back()))
+    let (inside, before, after) = (&text[a..b], text[..a].chars().next_back(), text[b..].chars().next());
+    !(word(before) && word(inside.chars().next())) && !(word(after) && word(inside.chars().next_back()))
 }

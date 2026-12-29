@@ -16,20 +16,12 @@ pub struct Selection {
 impl Selection {
     /// Curseur sans sélection.
     pub const fn caret(at: Position) -> Self {
-        Self {
-            anchor: at,
-            head: at,
-            goal: None,
-        }
+        Self { anchor: at, head: at, goal: None }
     }
 
     /// Sélection de `anchor` (fixe) à `head` (le curseur).
     pub const fn new(anchor: Position, head: Position) -> Self {
-        Self {
-            anchor,
-            head,
-            goal: None,
-        }
+        Self { anchor, head, goal: None }
     }
 
     /// Plage couverte.
@@ -43,16 +35,8 @@ impl Selection {
     }
 
     fn with_range(self, r: Range) -> Self {
-        let (anchor, head) = if self.head < self.anchor {
-            (r.end, r.start)
-        } else {
-            (r.start, r.end)
-        };
-        Self {
-            anchor,
-            head,
-            goal: self.goal,
-        }
+        let (anchor, head) = if self.head < self.anchor { (r.end, r.start) } else { (r.start, r.end) };
+        Self { anchor, head, goal: self.goal }
     }
 }
 
@@ -66,10 +50,7 @@ pub struct Selections {
 
 impl Default for Selections {
     fn default() -> Self {
-        Self {
-            list: vec![Selection::default()],
-            primary: 0,
-        }
+        Self { list: vec![Selection::default()], primary: 0 }
     }
 }
 
@@ -98,24 +79,14 @@ impl Selections {
         }
         let primary = merged
             .iter()
-            .position(|s| {
-                s.range().start <= main.head
-                    && main.head <= s.range().end
-                    && (*s == main || !s.is_empty() || s.head == main.head)
-            })
+            .position(|s| s.range().start <= main.head && main.head <= s.range().end && (*s == main || !s.is_empty() || s.head == main.head))
             .unwrap_or(0);
-        Self {
-            list: merged,
-            primary,
-        }
+        Self { list: merged, primary }
     }
 
     /// Une seule sélection.
     pub fn single(s: Selection) -> Self {
-        Self {
-            list: vec![s],
-            primary: 0,
-        }
+        Self { list: vec![s], primary: 0 }
     }
 
     /// Toutes les sélections, dans l'ordre du texte.

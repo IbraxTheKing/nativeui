@@ -9,7 +9,8 @@ windows_core::imp::define_winrt_interface!(
     0xf7418ecf_7c35_5216_8bf1_d82d47cce5df
 );
 impl ISlider {
-    pub fn SetStepFrequency(&self, a0: f64) -> windows_core::Result<()> {
+    pub fn SetStepFrequency(&self, a0: f64) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetStepFrequency)(
                 windows_core::Interface::as_raw(self),
@@ -18,7 +19,8 @@ impl ISlider {
             .ok()
         }
     }
-    pub fn SetIsThumbToolTipEnabled(&self, a0: bool) -> windows_core::Result<()> {
+    pub fn SetIsThumbToolTipEnabled(&self, a0: bool) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetIsThumbToolTipEnabled)(
                 windows_core::Interface::as_raw(self),
@@ -34,8 +36,7 @@ pub struct ISlider_Vtbl {
     IntermediateValue: usize,
     SetIntermediateValue: usize,
     StepFrequency: usize,
-    pub SetStepFrequency:
-        unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub SetStepFrequency: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
     SnapsTo: usize,
     SetSnapsTo: usize,
     TickFrequency: usize,
@@ -47,8 +48,7 @@ pub struct ISlider_Vtbl {
     IsDirectionReversed: usize,
     SetIsDirectionReversed: usize,
     IsThumbToolTipEnabled: usize,
-    pub SetIsThumbToolTipEnabled:
-        unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    pub SetIsThumbToolTipEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
     ThumbToolTipValueConverter: usize,
     SetThumbToolTipValueConverter: usize,
     Header: usize,
@@ -62,7 +62,8 @@ windows_core::imp::define_winrt_interface!(
     0xc18eb0e9_29fb_525d_abbc_d6b2110f542e
 );
 impl INumberBox {
-    pub fn SetMinimum(&self, a0: f64) -> windows_core::Result<()> {
+    pub fn SetMinimum(&self, a0: f64) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetMinimum)(
                 windows_core::Interface::as_raw(self),
@@ -71,7 +72,8 @@ impl INumberBox {
             .ok()
         }
     }
-    pub fn SetMaximum(&self, a0: f64) -> windows_core::Result<()> {
+    pub fn SetMaximum(&self, a0: f64) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetMaximum)(
                 windows_core::Interface::as_raw(self),
@@ -80,7 +82,8 @@ impl INumberBox {
             .ok()
         }
     }
-    pub fn Value(&self) -> windows_core::Result<f64> {
+    pub fn Value(&self) -> windows_core::Result<f64>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).Value)(
@@ -90,7 +93,8 @@ impl INumberBox {
             .map(|| result__)
         }
     }
-    pub fn SetValue(&self, a0: f64) -> windows_core::Result<()> {
+    pub fn SetValue(&self, a0: f64) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetValue)(
                 windows_core::Interface::as_raw(self),
@@ -99,7 +103,8 @@ impl INumberBox {
             .ok()
         }
     }
-    pub fn SetSmallChange(&self, a0: f64) -> windows_core::Result<()> {
+    pub fn SetSmallChange(&self, a0: f64) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetSmallChange)(
                 windows_core::Interface::as_raw(self),
@@ -108,7 +113,8 @@ impl INumberBox {
             .ok()
         }
     }
-    pub fn SetLargeChange(&self, a0: f64) -> windows_core::Result<()> {
+    pub fn SetLargeChange(&self, a0: f64) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetLargeChange)(
                 windows_core::Interface::as_raw(self),
@@ -117,7 +123,8 @@ impl INumberBox {
             .ok()
         }
     }
-    pub fn SetPlaceholderText(&self, a0: &str) -> windows_core::Result<()> {
+    pub fn SetPlaceholderText(&self, a0: &str) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetPlaceholderText)(
                 windows_core::Interface::as_raw(self),
@@ -126,7 +133,8 @@ impl INumberBox {
             .ok()
         }
     }
-    pub fn SetSpinButtonPlacementMode(&self, a0: i32) -> windows_core::Result<()> {
+    pub fn SetSpinButtonPlacementMode(&self, a0: i32) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetSpinButtonPlacementMode)(
                 windows_core::Interface::as_raw(self),
@@ -146,11 +154,9 @@ pub struct INumberBox_Vtbl {
     pub Value: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
     pub SetValue: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
     SmallChange: usize,
-    pub SetSmallChange:
-        unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub SetSmallChange: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
     LargeChange: usize,
-    pub SetLargeChange:
-        unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub SetLargeChange: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
     Text: usize,
     SetText: usize,
     Header: usize,
@@ -158,10 +164,7 @@ pub struct INumberBox_Vtbl {
     HeaderTemplate: usize,
     SetHeaderTemplate: usize,
     PlaceholderText: usize,
-    pub SetPlaceholderText: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub SetPlaceholderText: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     SelectionFlyout: usize,
     SetSelectionFlyout: usize,
     SelectionHighlightColor: usize,
@@ -175,8 +178,7 @@ pub struct INumberBox_Vtbl {
     ValidationMode: usize,
     SetValidationMode: usize,
     SpinButtonPlacementMode: usize,
-    pub SetSpinButtonPlacementMode:
-        unsafe extern "system" fn(*mut core::ffi::c_void, i32) -> windows_core::HRESULT,
+    pub SetSpinButtonPlacementMode: unsafe extern "system" fn(*mut core::ffi::c_void, i32) -> windows_core::HRESULT,
     IsWrapEnabled: usize,
     SetIsWrapEnabled: usize,
     AcceptsExpression: usize,
@@ -192,7 +194,8 @@ windows_core::imp::define_winrt_interface!(
     0x251ec05c_a77c_5540_be39_6053f797cde7
 );
 impl INumberBoxStatics {
-    pub fn ValueProperty(&self) -> windows_core::Result<DependencyProperty> {
+    pub fn ValueProperty(&self) -> windows_core::Result<DependencyProperty>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).ValueProperty)(
@@ -208,10 +211,7 @@ pub struct INumberBoxStatics_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     MinimumProperty: usize,
     MaximumProperty: usize,
-    pub ValueProperty: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub ValueProperty: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     SmallChangeProperty: usize,
     LargeChangeProperty: usize,
     TextProperty: usize,
@@ -235,7 +235,8 @@ windows_core::imp::define_winrt_interface!(
     0x686fbaa4_c866_568b_8f75_481d8d545291
 );
 impl IToggleButton {
-    pub fn IsChecked(&self) -> windows_core::Result<windows_reference::IReference<bool>> {
+    pub fn IsChecked(&self) -> windows_core::Result<windows_reference::IReference<bool>>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).IsChecked)(
@@ -261,14 +262,8 @@ impl IToggleButton {
 #[repr(C)]
 pub struct IToggleButton_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    pub IsChecked: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-    pub SetIsChecked: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub IsChecked: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetIsChecked: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     IsThreeState: usize,
     SetIsThreeState: usize,
     Checked: usize,
@@ -284,9 +279,8 @@ windows_core::imp::define_winrt_interface!(
     0xe3d9faa1_0fd0_5932_a6db_ff00c003ac21
 );
 impl ICalendarDatePicker {
-    pub fn Date(
-        &self,
-    ) -> windows_core::Result<windows_reference::IReference<windows_time::DateTime>> {
+    pub fn Date(&self) -> windows_core::Result<windows_reference::IReference<windows_time::DateTime>>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).Date)(
@@ -308,7 +302,8 @@ impl ICalendarDatePicker {
             .ok()
         }
     }
-    pub fn SetPlaceholderText(&self, a0: &str) -> windows_core::Result<()> {
+    pub fn SetPlaceholderText(&self, a0: &str) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetPlaceholderText)(
                 windows_core::Interface::as_raw(self),
@@ -321,23 +316,14 @@ impl ICalendarDatePicker {
 #[repr(C)]
 pub struct ICalendarDatePicker_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    pub Date: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
-    pub SetDate: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub Date: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetDate: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     IsCalendarOpen: usize,
     SetIsCalendarOpen: usize,
     DateFormat: usize,
     SetDateFormat: usize,
     PlaceholderText: usize,
-    pub SetPlaceholderText: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub SetPlaceholderText: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     Header: usize,
     SetHeader: usize,
     HeaderTemplate: usize,
@@ -383,7 +369,8 @@ windows_core::imp::define_winrt_interface!(
     0xe74eb740_1aeb_591f_b84a_ef881c3b527e
 );
 impl ICalendarDatePickerStatics {
-    pub fn DateProperty(&self) -> windows_core::Result<DependencyProperty> {
+    pub fn DateProperty(&self) -> windows_core::Result<DependencyProperty>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).DateProperty)(
@@ -397,10 +384,7 @@ impl ICalendarDatePickerStatics {
 #[repr(C)]
 pub struct ICalendarDatePickerStatics_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    pub DateProperty: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub DateProperty: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     IsCalendarOpenProperty: usize,
     DateFormatProperty: usize,
     PlaceholderTextProperty: usize,
@@ -437,7 +421,8 @@ impl IExpander {
             .ok()
         }
     }
-    pub fn IsExpanded(&self) -> windows_core::Result<bool> {
+    pub fn IsExpanded(&self) -> windows_core::Result<bool>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).IsExpanded)(
@@ -447,7 +432,8 @@ impl IExpander {
             .map(|| result__)
         }
     }
-    pub fn SetIsExpanded(&self, a0: bool) -> windows_core::Result<()> {
+    pub fn SetIsExpanded(&self, a0: bool) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetIsExpanded)(
                 windows_core::Interface::as_raw(self),
@@ -461,18 +447,13 @@ impl IExpander {
 pub struct IExpander_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     Header: usize,
-    pub SetHeader: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub SetHeader: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     HeaderTemplate: usize,
     SetHeaderTemplate: usize,
     HeaderTemplateSelector: usize,
     SetHeaderTemplateSelector: usize,
-    pub IsExpanded:
-        unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
-    pub SetIsExpanded:
-        unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    pub IsExpanded: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsExpanded: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
     ExpandDirection: usize,
     SetExpandDirection: usize,
     Expanding: usize,
@@ -487,7 +468,8 @@ windows_core::imp::define_winrt_interface!(
     0xb742c27b_c023_5096_8c2a_717d324afb7e
 );
 impl IExpanderStatics {
-    pub fn IsExpandedProperty(&self) -> windows_core::Result<DependencyProperty> {
+    pub fn IsExpandedProperty(&self) -> windows_core::Result<DependencyProperty>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).IsExpandedProperty)(
@@ -504,10 +486,7 @@ pub struct IExpanderStatics_Vtbl {
     HeaderProperty: usize,
     HeaderTemplateProperty: usize,
     HeaderTemplateSelectorProperty: usize,
-    pub IsExpandedProperty: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub IsExpandedProperty: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     ExpandDirectionProperty: usize,
 }
 windows_core::imp::define_winrt_interface!(
@@ -516,7 +495,8 @@ windows_core::imp::define_winrt_interface!(
     0xc1c3a438_dd79_5d22_9e42_5a3cdf8113a9
 );
 impl IInfoBar {
-    pub fn IsOpen(&self) -> windows_core::Result<bool> {
+    pub fn IsOpen(&self) -> windows_core::Result<bool>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).IsOpen)(
@@ -526,7 +506,8 @@ impl IInfoBar {
             .map(|| result__)
         }
     }
-    pub fn SetIsOpen(&self, a0: bool) -> windows_core::Result<()> {
+    pub fn SetIsOpen(&self, a0: bool) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetIsOpen)(
                 windows_core::Interface::as_raw(self),
@@ -535,7 +516,8 @@ impl IInfoBar {
             .ok()
         }
     }
-    pub fn SetTitle(&self, a0: &str) -> windows_core::Result<()> {
+    pub fn SetTitle(&self, a0: &str) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetTitle)(
                 windows_core::Interface::as_raw(self),
@@ -544,7 +526,8 @@ impl IInfoBar {
             .ok()
         }
     }
-    pub fn SetMessage(&self, a0: &str) -> windows_core::Result<()> {
+    pub fn SetMessage(&self, a0: &str) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetMessage)(
                 windows_core::Interface::as_raw(self),
@@ -553,7 +536,8 @@ impl IInfoBar {
             .ok()
         }
     }
-    pub fn SetSeverity(&self, a0: i32) -> windows_core::Result<()> {
+    pub fn SetSeverity(&self, a0: i32) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetSeverity)(
                 windows_core::Interface::as_raw(self),
@@ -562,7 +546,8 @@ impl IInfoBar {
             .ok()
         }
     }
-    pub fn SetIsClosable(&self, a0: bool) -> windows_core::Result<()> {
+    pub fn SetIsClosable(&self, a0: bool) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetIsClosable)(
                 windows_core::Interface::as_raw(self),
@@ -587,29 +572,20 @@ impl IInfoBar {
 #[repr(C)]
 pub struct IInfoBar_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    pub IsOpen:
-        unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub IsOpen: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
     pub SetIsOpen: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
     Title: usize,
-    pub SetTitle: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub SetTitle: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     Message: usize,
-    pub SetMessage: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub SetMessage: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     Severity: usize,
-    pub SetSeverity:
-        unsafe extern "system" fn(*mut core::ffi::c_void, i32) -> windows_core::HRESULT,
+    pub SetSeverity: unsafe extern "system" fn(*mut core::ffi::c_void, i32) -> windows_core::HRESULT,
     IconSource: usize,
     SetIconSource: usize,
     IsIconVisible: usize,
     SetIsIconVisible: usize,
     IsClosable: usize,
-    pub SetIsClosable:
-        unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    pub SetIsClosable: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
     CloseButtonStyle: usize,
     SetCloseButtonStyle: usize,
     CloseButtonCommand: usize,
@@ -617,10 +593,7 @@ pub struct IInfoBar_Vtbl {
     CloseButtonCommandParameter: usize,
     SetCloseButtonCommandParameter: usize,
     ActionButton: usize,
-    pub SetActionButton: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub SetActionButton: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     Content: usize,
     SetContent: usize,
     ContentTemplate: usize,
@@ -639,7 +612,8 @@ windows_core::imp::define_winrt_interface!(
     0x5fb1e80d_ea5d_57ba_9915_b6782b982aca
 );
 impl IInfoBarStatics {
-    pub fn IsOpenProperty(&self) -> windows_core::Result<DependencyProperty> {
+    pub fn IsOpenProperty(&self) -> windows_core::Result<DependencyProperty>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).IsOpenProperty)(
@@ -653,10 +627,7 @@ impl IInfoBarStatics {
 #[repr(C)]
 pub struct IInfoBarStatics_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    pub IsOpenProperty: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub IsOpenProperty: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     TitleProperty: usize,
     MessageProperty: usize,
     SeverityProperty: usize,
@@ -694,10 +665,7 @@ impl IFlyout {
 pub struct IFlyout_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     Content: usize,
-    pub SetContent: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub SetContent: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     FlyoutPresenterStyle: usize,
     SetFlyoutPresenterStyle: usize,
 }
@@ -707,7 +675,8 @@ windows_core::imp::define_winrt_interface!(
     0x12782103_3b80_511c_9128_12cb8cdac444
 );
 impl IContentDialogClosingEventArgsExt {
-    pub fn Result(&self) -> windows_core::Result<i32> {
+    pub fn Result(&self) -> windows_core::Result<i32>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).Result)(
@@ -717,7 +686,8 @@ impl IContentDialogClosingEventArgsExt {
             .map(|| result__)
         }
     }
-    pub fn SetCancel(&self, a0: bool) -> windows_core::Result<()> {
+    pub fn SetCancel(&self, a0: bool) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).SetCancel)(
                 windows_core::Interface::as_raw(self),
@@ -730,8 +700,7 @@ impl IContentDialogClosingEventArgsExt {
 #[repr(C)]
 pub struct IContentDialogClosingEventArgsExt_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    pub Result:
-        unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    pub Result: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
     Cancel: usize,
     pub SetCancel: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
     GetDeferral: usize,
@@ -742,7 +711,8 @@ windows_core::imp::define_winrt_interface!(
     0x629bdbc8_d932_4ff4_96b9_8d96c5c1e858
 );
 impl IPropertyValueStaticsExt {
-    pub fn CreateDouble(&self, a0: f64) -> windows_core::Result<windows_core::IInspectable> {
+    pub fn CreateDouble(&self, a0: f64) -> windows_core::Result<windows_core::IInspectable>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).CreateDouble)(
@@ -753,7 +723,8 @@ impl IPropertyValueStaticsExt {
             .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
-    pub fn CreateBoolean(&self, a0: bool) -> windows_core::Result<windows_core::IInspectable> {
+    pub fn CreateBoolean(&self, a0: bool) -> windows_core::Result<windows_core::IInspectable>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).CreateBoolean)(
@@ -777,17 +748,9 @@ pub struct IPropertyValueStaticsExt_Vtbl {
     CreateInt64: usize,
     CreateUInt64: usize,
     CreateSingle: usize,
-    pub CreateDouble: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        f64,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub CreateDouble: unsafe extern "system" fn(*mut core::ffi::c_void, f64, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     CreateChar16: usize,
-    pub CreateBoolean: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        bool,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub CreateBoolean: unsafe extern "system" fn(*mut core::ffi::c_void, bool, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     CreateString: usize,
     CreateInspectable: usize,
     CreateGuid: usize,
@@ -801,7 +764,8 @@ windows_core::imp::define_winrt_interface!(
     0x50ac103f_d235_4598_bbef_98fe4d1a3ad4
 );
 impl IToastNotificationManagerStatics {
-    pub fn CreateToastNotifierWithId(&self, a0: &str) -> windows_core::Result<IToastNotifier> {
+    pub fn CreateToastNotifierWithId(&self, a0: &str) -> windows_core::Result<IToastNotifier>
+    {
         unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(self).CreateToastNotifierWithId)(
@@ -817,11 +781,7 @@ impl IToastNotificationManagerStatics {
 pub struct IToastNotificationManagerStatics_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     CreateToastNotifier: usize,
-    pub CreateToastNotifierWithId: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub CreateToastNotifierWithId: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     GetTemplateContent: usize,
 }
 windows_core::imp::define_winrt_interface!(
@@ -846,10 +806,7 @@ impl IToastNotifier {
 #[repr(C)]
 pub struct IToastNotifier_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    pub Show: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub Show: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     Hide: usize,
     Setting: usize,
     AddToSchedule: usize,
@@ -862,10 +819,7 @@ windows_core::imp::define_winrt_interface!(
     0x04124b20_82c6_4229_b109_fd9ed4662b53
 );
 impl IToastNotificationFactory {
-    pub fn CreateToastNotification<P0>(
-        &self,
-        a0: P0,
-    ) -> windows_core::Result<windows_core::IInspectable>
+    pub fn CreateToastNotification<P0>(&self, a0: P0) -> windows_core::Result<windows_core::IInspectable>
     where
         P0: windows_core::Param<windows_core::IInspectable>,
     {
@@ -883,11 +837,7 @@ impl IToastNotificationFactory {
 #[repr(C)]
 pub struct IToastNotificationFactory_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    pub CreateToastNotification: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-        *mut *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub CreateToastNotification: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IXmlDocumentIO,
@@ -895,7 +845,8 @@ windows_core::imp::define_winrt_interface!(
     0x6cd0e74e_ee65_4489_9ebf_ca43e87ba637
 );
 impl IXmlDocumentIO {
-    pub fn LoadXml(&self, a0: &str) -> windows_core::Result<()> {
+    pub fn LoadXml(&self, a0: &str) -> windows_core::Result<()>
+    {
         unsafe {
             (windows_core::Interface::vtable(self).LoadXml)(
                 windows_core::Interface::as_raw(self),
@@ -908,10 +859,7 @@ impl IXmlDocumentIO {
 #[repr(C)]
 pub struct IXmlDocumentIO_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    pub LoadXml: unsafe extern "system" fn(
-        *mut core::ffi::c_void,
-        *mut core::ffi::c_void,
-    ) -> windows_core::HRESULT,
+    pub LoadXml: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     LoadXmlWithSettings: usize,
     SaveToFileAsync: usize,
 }
@@ -945,13 +893,11 @@ impl windows_core::RuntimeName for XmlDocumentClass {
 }
 
 /// Statiques d'une classe (fabrique d'activation mise en cache par Windows).
-pub fn statics<C: windows_core::RuntimeName, I: windows_core::Interface>() -> windows_core::Result<I>
-{
+pub fn statics<C: windows_core::RuntimeName, I: windows_core::Interface>() -> windows_core::Result<I> {
     windows_core::factory::<C, I>()
 }
 
 /// Instance d'une classe activable sans argument, vue par l'interface `I`.
-pub fn activate<C: windows_core::RuntimeName, I: windows_core::Interface>(
-) -> windows_core::Result<I> {
+pub fn activate<C: windows_core::RuntimeName, I: windows_core::Interface>() -> windows_core::Result<I> {
     windows_core::factory::<C, windows_core::imp::IGenericFactory>()?.ActivateInstance::<I>()
 }

@@ -43,19 +43,13 @@ pub struct ListView<T: Clone + 'static> {
 
 impl<T: Clone + 'static> Clone for ListView<T> {
     fn clone(&self) -> Self {
-        Self {
-            id: self.id,
-            state: self.state.clone(),
-        }
+        Self { id: self.id, state: self.state.clone() }
     }
 }
 
 impl<T: Clone + 'static> ListView<T> {
     /// `delegate` construit la ligne d'un élément.
-    pub fn new<W: Widget + 'static>(
-        model: &ListModel<T>,
-        delegate: impl Fn(&T) -> W + 'static,
-    ) -> Self {
+    pub fn new<W: Widget + 'static>(model: &ListModel<T>, delegate: impl Fn(&T) -> W + 'static) -> Self {
         let delegate: Delegate<T> = Rc::new(move |item| delegate(item).widget_id());
         Self::build(model, delegate, None)
     }
@@ -63,11 +57,7 @@ impl<T: Clone + 'static> ListView<T> {
     /// Comme [`ListView::new`], avec un délégué en deux temps : `create`
     /// construit une ligne vide, `bind` la remplit. Les modifications et les
     /// `Reset` du modèle relient les lignes existantes au lieu de les recréer.
-    pub fn with_binder<W: Widget + Clone + 'static>(
-        model: &ListModel<T>,
-        create: impl Fn() -> W + 'static,
-        bind: impl Fn(&W, &T) + 'static,
-    ) -> Self {
+    pub fn with_binder<W: Widget + Clone + 'static>(model: &ListModel<T>, create: impl Fn() -> W + 'static, bind: impl Fn(&W, &T) + 'static) -> Self {
         let rows: Rc<RefCell<std::collections::HashMap<WidgetId, W>>> = Rc::default();
         let bind = Rc::new(bind);
         let (r, b) = (rows.clone(), bind.clone());
@@ -97,18 +87,8 @@ impl<T: Clone + 'static> ListView<T> {
         let id = c.create(WidgetKind::Box(Orientation::Vertical));
         c.set(id, Prop::Spacing(8));
         c.set(id, Prop::AnimatedChildren(true));
-        let state = Rc::new(RefCell::new(State {
-            model: model.clone(),
-            delegate,
-            rows: Vec::new(),
-            filter: None,
-            rebind,
-            forget: None,
-        }));
-        let view = Self {
-            id,
-            state: state.clone(),
-        };
+        let state = Rc::new(RefCell::new(State { model: model.clone(), delegate, rows: Vec::new(), filter: None, rebind, forget: None }));
+        let view = Self { id, state: state.clone() };
 
         for i in 0..model.len() {
             view.insert_row(i);
@@ -168,16 +148,9 @@ impl<T: Clone + 'static> ListView<T> {
     fn rebind_row(&self, index: usize) -> bool {
         let (rebind, row, item, filter) = {
             let s = self.state.borrow();
-            (
-                s.rebind.clone(),
-                s.rows.get(index).copied(),
-                s.model.get(index),
-                s.filter.clone(),
-            )
+            (s.rebind.clone(), s.rows.get(index).copied(), s.model.get(index), s.filter.clone())
         };
-        let (Some(rebind), Some(row), Some(item)) = (rebind, row, item) else {
-            return false;
-        };
+        let (Some(rebind), Some(row), Some(item)) = (rebind, row, item) else { return false };
         rebind(row, &item);
         if let Some(f) = filter {
             ctx().set(row, Prop::Visible(f(&item)));

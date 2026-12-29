@@ -31,31 +31,16 @@ pub fn scene() -> Option<Retained<UIWindowScene>> {
 /// Lance l'application : à appeler dans `main`. `app` est exécutée quand la
 /// scène est prête et doit rendre la main (`Application::exec` le fait).
 pub fn launch(app: fn()) -> ! {
-    assert!(
-        MainThreadMarker::new().is_some(),
-        "NativeUI : launch doit être appelée sur le thread principal"
-    );
+    assert!(MainThreadMarker::new().is_some(), "NativeUI : launch doit être appelée sur le thread principal");
     APP.set(Some(app));
     // La classe n'existe pour UIKit qu'une fois enregistrée.
     let _ = (AppDelegate::class(), SceneDelegate::class());
     let mut argv: [*mut c_char; 2] = [c"nativeui".as_ptr().cast_mut(), std::ptr::null_mut()];
     extern "C-unwind" {
-        fn UIApplicationMain(
-            argc: c_int,
-            argv: NonNull<*mut c_char>,
-            principal: Option<&NSString>,
-            delegate: Option<&NSString>,
-        ) -> c_int;
+        fn UIApplicationMain(argc: c_int, argv: NonNull<*mut c_char>, principal: Option<&NSString>, delegate: Option<&NSString>) -> c_int;
     }
     // SAFETY : `argv` compte un argument et finit par un pointeur nul.
-    let code = unsafe {
-        UIApplicationMain(
-            1,
-            NonNull::from(&mut argv).cast(),
-            None,
-            Some(&NSString::from_class(AppDelegate::class())),
-        )
-    };
+    let code = unsafe { UIApplicationMain(1, NonNull::from(&mut argv).cast(), None, Some(&NSString::from_class(AppDelegate::class()))) };
     std::process::exit(code)
 }
 
@@ -69,17 +54,8 @@ define_class!(
 
     unsafe impl UIApplicationDelegate for AppDelegate {
         #[unsafe(method_id(application:configurationForConnectingSceneSession:options:))]
-        fn configuration(
-            &self,
-            _app: &UIApplication,
-            session: &UISceneSession,
-            _options: &UISceneConnectionOptions,
-        ) -> Retained<UISceneConfiguration> {
-            let c = UISceneConfiguration::initWithName_sessionRole(
-                UISceneConfiguration::alloc(self.mtm()),
-                None,
-                &session.role(),
-            );
+        fn configuration(&self, _app: &UIApplication, session: &UISceneSession, _options: &UISceneConnectionOptions) -> Retained<UISceneConfiguration> {
+            let c = UISceneConfiguration::initWithName_sessionRole(UISceneConfiguration::alloc(self.mtm()), None, &session.role());
             // SAFETY : `SceneDelegate` suit `UIWindowSceneDelegate`.
             unsafe { c.setDelegateClass(Some(SceneDelegate::class())) };
             c
@@ -102,15 +78,8 @@ define_class!(
 
     unsafe impl UISceneDelegate for SceneDelegate {
         #[unsafe(method(scene:willConnectToSession:options:))]
-        fn will_connect(
-            &self,
-            scene: &UIScene,
-            _session: &UISceneSession,
-            _options: &UISceneConnectionOptions,
-        ) {
-            let Some(s) = scene.downcast_ref::<UIWindowScene>() else {
-                return;
-            };
+        fn will_connect(&self, scene: &UIScene, _session: &UISceneSession, _options: &UISceneConnectionOptions) {
+            let Some(s) = scene.downcast_ref::<UIWindowScene>() else { return };
             SCENE.set(Some(super::retain(s)));
             match APP.take() {
                 Some(app) => {
@@ -167,9 +136,7 @@ fn observe_keyboard() {
         let frame = unsafe {
             let info = n.as_ref().userInfo();
             let value = info.and_then(|i| i.objectForKey(UIKeyboardFrameEndUserInfoKey));
-            value
-                .and_then(|v| v.downcast::<NSValue>().ok())
-                .and_then(|v| v.get_rect())
+            value.and_then(|v| v.downcast::<NSValue>().ok()).and_then(|v| v.get_rect())
         };
         with(|b| b.keyboard_moved(frame.unwrap_or(CGRect::ZERO)));
     });
@@ -180,18 +147,8 @@ fn observe_keyboard() {
     // SAFETY : constantes d'UIKit ; sans file, le bloc s'exécute sur le thread
     // qui publie, le principal. L'observation dure autant que le processus.
     unsafe {
-        let a = center.addObserverForName_object_queue_usingBlock(
-            Some(UIKeyboardWillChangeFrameNotification),
-            None,
-            None,
-            &changed,
-        );
-        let b = center.addObserverForName_object_queue_usingBlock(
-            Some(UIKeyboardWillHideNotification),
-            None,
-            None,
-            &hidden,
-        );
+        let a = center.addObserverForName_object_queue_usingBlock(Some(UIKeyboardWillChangeFrameNotification), None, None, &changed);
+        let b = center.addObserverForName_object_queue_usingBlock(Some(UIKeyboardWillHideNotification), None, None, &hidden);
         std::mem::forget((a, b));
     }
 }
@@ -200,18 +157,12 @@ fn observe_keyboard() {
 pub fn register_fonts() {
     #[link(name = "CoreText", kind = "framework")]
     extern "C" {
-        fn CTFontManagerRegisterFontsForURL(
-            url: *const std::ffi::c_void,
-            scope: u32,
-            error: *mut *mut std::ffi::c_void,
-        ) -> bool;
+        fn CTFontManagerRegisterFontsForURL(url: *const std::ffi::c_void, scope: u32, error: *mut *mut std::ffi::c_void) -> bool;
     }
     for file in nativeui_platform::look().font_files {
         let url = objc2_foundation::NSURL::fileURLWithPath(&ns(&file.to_string_lossy()));
         // SAFETY : `NSURL` est interchangeable avec `CFURLRef` ; portée 1 : processus.
-        if !unsafe {
-            CTFontManagerRegisterFontsForURL(Retained::as_ptr(&url).cast(), 1, std::ptr::null_mut())
-        } {
+        if !unsafe { CTFontManagerRegisterFontsForURL(Retained::as_ptr(&url).cast(), 1, std::ptr::null_mut()) } {
             eprintln!("nativeui : police non chargée : {}", file.display());
         }
     }

@@ -26,9 +26,7 @@ pub struct Signal<T: 'static> {
 
 impl<T: 'static> Clone for Signal<T> {
     fn clone(&self) -> Self {
-        Self {
-            inner: self.inner.clone(),
-        }
+        Self { inner: self.inner.clone() }
     }
 }
 
@@ -41,12 +39,7 @@ impl<T: 'static> Default for Signal<T> {
 impl<T: 'static> Signal<T> {
     /// Signal sans abonné.
     pub fn new() -> Self {
-        Self {
-            inner: Rc::new(Inner {
-                slots: RefCell::new(Vec::new()),
-                next_id: Cell::new(1),
-            }),
-        }
+        Self { inner: Rc::new(Inner { slots: RefCell::new(Vec::new()), next_id: Cell::new(1) }) }
     }
 
     /// Connecte un slot. Comme dans Qt, la connexion reste active tant
@@ -55,10 +48,7 @@ impl<T: 'static> Signal<T> {
     pub fn connect(&self, slot: impl FnMut(&T) + 'static) -> Connection {
         let id = self.inner.next_id.get();
         self.inner.next_id.set(id + 1);
-        self.inner
-            .slots
-            .borrow_mut()
-            .push((id, Rc::new(RefCell::new(slot))));
+        self.inner.slots.borrow_mut().push((id, Rc::new(RefCell::new(slot))));
         let weak: Weak<Inner<T>> = Rc::downgrade(&self.inner);
         Connection::new(move || {
             if let Some(inner) = weak.upgrade() {
@@ -71,13 +61,7 @@ impl<T: 'static> Signal<T> {
     /// l'émission ; un slot ré-entrant (qui ré-émet ce même signal) est ignoré
     /// pour la ré-entrée afin d'éviter les boucles infinies.
     pub fn emit(&self, value: &T) {
-        let slots: Vec<Slot<T>> = self
-            .inner
-            .slots
-            .borrow()
-            .iter()
-            .map(|(_, s)| s.clone())
-            .collect();
+        let slots: Vec<Slot<T>> = self.inner.slots.borrow().iter().map(|(_, s)| s.clone()).collect();
         for slot in slots {
             if let Ok(mut f) = slot.try_borrow_mut() {
                 f(value);
@@ -98,9 +82,7 @@ pub struct Connection {
 
 impl Connection {
     pub(crate) fn new(f: impl FnOnce() + 'static) -> Self {
-        Self {
-            disconnect: Some(Box::new(f)),
-        }
+        Self { disconnect: Some(Box::new(f)) }
     }
 
     /// Retire l'abonné.

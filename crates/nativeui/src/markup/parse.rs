@@ -38,10 +38,7 @@ pub struct Attr {
 impl Element {
     /// Valeur d'un attribut.
     pub fn attr(&self, name: &str) -> Option<&str> {
-        self.attrs
-            .iter()
-            .find(|a| a.name == name)
-            .map(|a| a.value.as_str())
+        self.attrs.iter().find(|a| a.name == name).map(|a| a.value.as_str())
     }
 
     pub(crate) fn attr_full(&self, name: &str) -> Option<&Attr> {
@@ -61,12 +58,7 @@ impl Element {
 }
 
 pub(crate) fn error(line: u32, col: u32, message: impl Into<String>) -> StyleError {
-    StyleError {
-        file: None,
-        line,
-        col,
-        message: message.into(),
-    }
+    StyleError { file: None, line, col, message: message.into() }
 }
 
 struct Reader<'a> {
@@ -144,9 +136,7 @@ impl<'a> Reader<'a> {
 
     fn name(&mut self) -> Result<String, StyleError> {
         let start = self.i;
-        while self.peek().is_some_and(|c| {
-            c.is_ascii_alphanumeric() || c == b'-' || c == b'_' || c == b'.' || c == b':'
-        }) {
+        while self.peek().is_some_and(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_' || c == b'.' || c == b':') {
             self.bump();
         }
         if start == self.i {
@@ -162,14 +152,7 @@ impl<'a> Reader<'a> {
         }
         self.bump();
         let name = self.name()?;
-        let mut el = Element {
-            name,
-            attrs: Vec::new(),
-            children: Vec::new(),
-            text: String::new(),
-            line,
-            col,
-        };
+        let mut el = Element { name, attrs: Vec::new(), children: Vec::new(), text: String::new(), line, col };
         loop {
             self.ws();
             match self.peek() {
@@ -211,12 +194,7 @@ impl<'a> Reader<'a> {
                     if el.attrs.iter().any(|a| a.name == an) {
                         return Err(error(al, ac, format!("attribut « {an} » en double")));
                     }
-                    el.attrs.push(Attr {
-                        name: an,
-                        value: unescape(raw).map_err(|m| error(al, ac, m))?,
-                        line: al,
-                        col: ac,
-                    });
+                    el.attrs.push(Attr { name: an, value: unescape(raw).map_err(|m| error(al, ac, m))?, line: al, col: ac });
                 }
                 None => return Err(self.err(format!("élément <{}> non fermé", el.name))),
             }
@@ -237,11 +215,7 @@ impl<'a> Reader<'a> {
                 }
                 self.bump();
                 if close != el.name {
-                    return Err(error(
-                        line,
-                        col,
-                        format!("<{}> fermé par </{close}>", el.name),
-                    ));
+                    return Err(error(line, col, format!("<{}> fermé par </{close}>", el.name)));
                 }
                 break;
             }
@@ -281,15 +255,8 @@ fn unescape(s: &str) -> Result<String, String> {
             "amp" => '&',
             "quot" => '"',
             "apos" => '\'',
-            e if e.starts_with("#x") => u32::from_str_radix(&e[2..], 16)
-                .ok()
-                .and_then(char::from_u32)
-                .ok_or("entité invalide")?,
-            e if e.starts_with('#') => e[1..]
-                .parse()
-                .ok()
-                .and_then(char::from_u32)
-                .ok_or("entité invalide")?,
+            e if e.starts_with("#x") => u32::from_str_radix(&e[2..], 16).ok().and_then(char::from_u32).ok_or("entité invalide")?,
+            e if e.starts_with('#') => e[1..].parse().ok().and_then(char::from_u32).ok_or("entité invalide")?,
             e => return Err(format!("entité « &{e}; » inconnue")),
         });
         rest = &after[end + 1..];
@@ -300,13 +267,7 @@ fn unescape(s: &str) -> Result<String, String> {
 
 /// Analyse une vue : un seul élément racine.
 pub fn parse(src: &str) -> Result<Element, StyleError> {
-    let mut r = Reader {
-        s: src.as_bytes(),
-        src,
-        i: 0,
-        line: 1,
-        col: 1,
-    };
+    let mut r = Reader { s: src.as_bytes(), src, i: 0, line: 1, col: 1 };
     r.misc()?;
     let root = r.element()?;
     r.misc()?;

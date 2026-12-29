@@ -155,14 +155,8 @@ pub struct Sender<T: Send + 'static> {
 
 impl<T: Send + 'static> Clone for Sender<T> {
     fn clone(&self) -> Self {
-        self.shared
-            .state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .senders += 1;
-        Self {
-            shared: self.shared.clone(),
-        }
+        self.shared.state.lock().unwrap_or_else(|e| e.into_inner()).senders += 1;
+        Self { shared: self.shared.clone() }
     }
 }
 
@@ -191,11 +185,7 @@ impl<T: Send + 'static> Sender<T> {
             }
             match self.shared.mode {
                 Mode::Bounded(cap) if st.items.len() >= cap => {
-                    st = self
-                        .shared
-                        .not_full
-                        .wait(st)
-                        .unwrap_or_else(|e| e.into_inner());
+                    st = self.shared.not_full.wait(st).unwrap_or_else(|e| e.into_inner());
                 }
                 _ => break,
             }
@@ -221,12 +211,7 @@ impl<T: Send + 'static> Sender<T> {
 
     /// Valeurs en attente de livraison (mesure de saturation).
     pub fn pending(&self) -> usize {
-        self.shared
-            .state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .items
-            .len()
+        self.shared.state.lock().unwrap_or_else(|e| e.into_inner()).items.len()
     }
 
     /// Capacité du canal (`None` : illimitée).
@@ -257,11 +242,7 @@ pub struct Receiver<T: Send + 'static> {
 impl<T: Send + 'static> Drop for Receiver<T> {
     fn drop(&mut self) {
         if !self.attached {
-            self.shared
-                .state
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .receiver_alive = false;
+            self.shared.state.lock().unwrap_or_else(|e| e.into_inner()).receiver_alive = false;
             self.shared.not_full.notify_all();
         }
     }
@@ -319,26 +300,14 @@ fn make<T: Send + 'static>(mode: Mode) -> (Sender<T>, Receiver<T>) {
     });
     let shared = Arc::new(Shared {
         mode,
-        state: Mutex::new(State {
-            items: VecDeque::new(),
-            senders: 1,
-            receiver_alive: true,
-        }),
+        state: Mutex::new(State { items: VecDeque::new(), senders: 1, receiver_alive: true }),
         not_full: Condvar::new(),
         dispatcher,
         key,
         // Pas de réveil avant `attach` : les valeurs attendent dans la file.
         wake_pending: AtomicBool::new(true),
     });
-    (
-        Sender {
-            shared: shared.clone(),
-        },
-        Receiver {
-            shared,
-            attached: false,
-        },
-    )
+    (Sender { shared: shared.clone() }, Receiver { shared, attached: false })
 }
 
 /// Canal non borné (*UnboundedChannel*) ; à créer sur le thread UI (après

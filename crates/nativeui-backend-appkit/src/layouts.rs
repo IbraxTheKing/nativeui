@@ -4,6 +4,7 @@
 use super::*;
 
 impl AppKitBackend {
+
     // ── Mise en page ─────────────────────────────────────────────────────
 
     pub(crate) fn refill(&self, child: WidgetId) {
@@ -16,16 +17,10 @@ impl AppKitBackend {
     /// Traduit remplir/étendre/aligner en contraintes Auto Layout.
     pub(crate) fn apply_fill(&self, parent: WidgetId, child: WidgetId) {
         let mut entries = self.entries.borrow_mut();
-        let Some(p) = entries.get(&parent) else {
-            return;
-        };
-        let Some(stack) = p.stack().map(|s| s.retain()) else {
-            return;
-        };
+        let Some(p) = entries.get(&parent) else { return };
+        let Some(stack) = p.stack().map(|s| s.retain()) else { return };
         let ins = p.insets;
-        let Some(c) = entries.get_mut(&child) else {
-            return;
-        };
+        let Some(c) = entries.get_mut(&child) else { return };
         deactivate(&c.parent_constraints);
         let v = c.view.clone();
         let h = c.hints;
@@ -34,58 +29,22 @@ impl AppKitBackend {
         let mut cons = Vec::new();
         if stack.orientation() == NSUserInterfaceLayoutOrientation::Vertical {
             match h.halign {
-                Align::Fill => cons.push(v.widthAnchor().constraintEqualToAnchor_constant(
-                    &stack.widthAnchor(),
-                    -((ins.left + ins.right) as f64),
-                )),
-                Align::Start => cons.push(
-                    v.leadingAnchor()
-                        .constraintEqualToAnchor_constant(&stack.leadingAnchor(), ins.left as f64),
-                ),
-                Align::End => cons.push(v.trailingAnchor().constraintEqualToAnchor_constant(
-                    &stack.trailingAnchor(),
-                    -(ins.right as f64),
-                )),
+                Align::Fill => cons.push(v.widthAnchor().constraintEqualToAnchor_constant(&stack.widthAnchor(), -((ins.left + ins.right) as f64))),
+                Align::Start => cons.push(v.leadingAnchor().constraintEqualToAnchor_constant(&stack.leadingAnchor(), ins.left as f64)),
+                Align::End => cons.push(v.trailingAnchor().constraintEqualToAnchor_constant(&stack.trailingAnchor(), -(ins.right as f64))),
                 Align::Center => {}
             }
-            let hug = if h.vexpand || spacer {
-                HUG_LOW
-            } else {
-                HUG_HIGH
-            };
-            v.setContentHuggingPriority_forOrientation(
-                hug,
-                NSLayoutConstraintOrientation::Vertical,
-            );
+            let hug = if h.vexpand || spacer { HUG_LOW } else { HUG_HIGH };
+            v.setContentHuggingPriority_forOrientation(hug, NSLayoutConstraintOrientation::Vertical);
         } else {
             match h.valign {
-                Align::Fill if container => {
-                    cons.push(v.heightAnchor().constraintEqualToAnchor_constant(
-                        &stack.heightAnchor(),
-                        -((ins.top + ins.bottom) as f64),
-                    ))
-                }
-                Align::Start => cons.push(
-                    v.topAnchor()
-                        .constraintEqualToAnchor_constant(&stack.topAnchor(), ins.top as f64),
-                ),
-                Align::End => {
-                    cons.push(v.bottomAnchor().constraintEqualToAnchor_constant(
-                        &stack.bottomAnchor(),
-                        -(ins.bottom as f64),
-                    ))
-                }
+                Align::Fill if container => cons.push(v.heightAnchor().constraintEqualToAnchor_constant(&stack.heightAnchor(), -((ins.top + ins.bottom) as f64))),
+                Align::Start => cons.push(v.topAnchor().constraintEqualToAnchor_constant(&stack.topAnchor(), ins.top as f64)),
+                Align::End => cons.push(v.bottomAnchor().constraintEqualToAnchor_constant(&stack.bottomAnchor(), -(ins.bottom as f64))),
                 _ => {}
             }
-            let hug = if h.hexpand || spacer {
-                HUG_LOW
-            } else {
-                HUG_HIGH
-            };
-            v.setContentHuggingPriority_forOrientation(
-                hug,
-                NSLayoutConstraintOrientation::Horizontal,
-            );
+            let hug = if h.hexpand || spacer { HUG_LOW } else { HUG_HIGH };
+            v.setContentHuggingPriority_forOrientation(hug, NSLayoutConstraintOrientation::Horizontal);
         }
         c.parent_constraints = activate(cons);
     }
@@ -93,16 +52,8 @@ impl AppKitBackend {
     pub(crate) fn insert(&self, parent: WidgetId, child: WidgetId, index: usize) {
         let (pkind, host, win, cview, cell) = {
             let entries = self.entries.borrow();
-            let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else {
-                return;
-            };
-            (
-                p.kind,
-                p.host.clone(),
-                p.window.clone(),
-                c.view.clone(),
-                c.hints.cell,
-            )
+            let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else { return };
+            (p.kind, p.host.clone(), p.window.clone(), c.view.clone(), c.hints.cell)
         };
         {
             let mut entries = self.entries.borrow_mut();
@@ -125,11 +76,7 @@ impl AppKitBackend {
             return;
         }
         if pkind == WidgetKind::TabView {
-            let tv = self
-                .entries
-                .borrow()
-                .get(&parent)
-                .and_then(|p| p.tabs.as_ref().map(|t| t.view.clone()));
+            let tv = self.entries.borrow().get(&parent).and_then(|p| p.tabs.as_ref().map(|t| t.view.clone()));
             if let Some(tv) = tv {
                 workbench::insert_tab(&tv, &cview, index);
             }
@@ -144,21 +91,12 @@ impl AppKitBackend {
                     e.parent_constraints = c;
                 }
             }
-            WidgetKind::Box(_)
-            | WidgetKind::Card
-            | WidgetKind::Expander
-            | WidgetKind::Dialog
-            | WidgetKind::Popover => {
+            WidgetKind::Box(_) | WidgetKind::Card | WidgetKind::Expander | WidgetKind::Dialog | WidgetKind::Popover => {
                 if let Some(s) = host.downcast_ref::<NSStackView>() {
                     s.insertArrangedSubview_atIndex(&cview, index as _);
                 }
                 self.apply_fill(parent, child);
-                let animated = self
-                    .entries
-                    .borrow()
-                    .get(&parent)
-                    .map(|p| p.animated)
-                    .unwrap_or(false);
+                let animated = self.entries.borrow().get(&parent).map(|p| p.animated).unwrap_or(false);
                 if animated && host.window().is_some() {
                     appear(&cview, &host);
                 }
@@ -182,18 +120,8 @@ impl AppKitBackend {
             WidgetKind::Stack => {
                 host.addSubview(&cview);
                 let c = pin_edges(&cview, &host);
-                let current = self
-                    .entries
-                    .borrow()
-                    .get(&parent)
-                    .map(|p| p.current_page)
-                    .unwrap_or(0);
-                let n = self
-                    .entries
-                    .borrow()
-                    .get(&parent)
-                    .map(|p| p.children.iter().position(|x| *x == child).unwrap_or(0))
-                    .unwrap_or(0);
+                let current = self.entries.borrow().get(&parent).map(|p| p.current_page).unwrap_or(0);
+                let n = self.entries.borrow().get(&parent).map(|p| p.children.iter().position(|x| *x == child).unwrap_or(0)).unwrap_or(0);
                 cview.setHidden(n != current);
                 if let Some(e) = self.entries.borrow_mut().get_mut(&child) {
                     e.parent_constraints = c;
@@ -218,8 +146,7 @@ impl AppKitBackend {
                     while g.numberOfColumns() <= (col + cs - 1) as isize {
                         g.addColumnWithViews(&objc2_foundation::NSArray::new());
                     }
-                    g.cellAtColumnIndex_rowIndex(col as isize, row as isize)
-                        .setContentView(Some(&cview));
+                    g.cellAtColumnIndex_rowIndex(col as isize, row as isize).setContentView(Some(&cview));
                     if cs > 1 || rs > 1 {
                         g.mergeCellsInHorizontalRange_verticalRange(
                             objc2_foundation::NSRange::new(col as usize, cs as usize),
@@ -255,15 +182,11 @@ impl AppKitBackend {
         }
         let mut entries = self.entries.borrow_mut();
         let pwin = entries.get(&parent).and_then(|p| p.window.clone());
-        let ptabs = entries
-            .get(&parent)
-            .and_then(|p| p.tabs.as_ref().map(|t| t.view.clone()));
+        let ptabs = entries.get(&parent).and_then(|p| p.tabs.as_ref().map(|t| t.view.clone()));
         if let Some(p) = entries.get_mut(&parent) {
             p.children.retain(|c| *c != child);
         }
-        let Some(c) = entries.get_mut(&child) else {
-            return;
-        };
+        let Some(c) = entries.get_mut(&child) else { return };
         deactivate(&c.parent_constraints);
         c.parent_constraints.clear();
         c.parent = None;
@@ -273,9 +196,7 @@ impl AppKitBackend {
             w.set_content(None);
         } else if let Some(tv) = ptabs {
             workbench::remove_tab(self.mtm, &tv, &v);
-        } else if let Some(g) =
-            unsafe { v.superview() }.and_then(|s| s.downcast::<NSGridView>().ok())
-        {
+        } else if let Some(g) = unsafe { v.superview() }.and_then(|s| s.downcast::<NSGridView>().ok()) {
             if let Some(cell) = g.cellForView(&v) {
                 cell.setContentView(None);
             }
@@ -293,4 +214,5 @@ impl AppKitBackend {
             }
         }
     }
+
 }

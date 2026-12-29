@@ -108,14 +108,8 @@ pub(crate) fn emit_now(e: UiEvent) {
 
 /// Cette bibliothèque n'a pas de ressources traduites.
 pub(crate) fn label(french: &str, english: &str) -> String {
-    let fr = NSLocale::preferredLanguages()
-        .firstObject()
-        .is_some_and(|l| l.to_string().starts_with("fr"));
-    if fr {
-        french.into()
-    } else {
-        english.into()
-    }
+    let fr = NSLocale::preferredLanguages().firstObject().is_some_and(|l| l.to_string().starts_with("fr"));
+    if fr { french.into() } else { english.into() }
 }
 
 /// Le backend travaille : voir l'en-tête du module.
@@ -136,8 +130,7 @@ impl Drop for Busy<'_> {
 impl UiKitBackend {
     /// À appeler dans la fonction donnée à [`launch`].
     pub fn new() -> Result<Rc<Self>, String> {
-        let mtm = MainThreadMarker::new()
-            .ok_or("NativeUI doit être initialisé sur le thread principal")?;
+        let mtm = MainThreadMarker::new().ok_or("NativeUI doit être initialisé sur le thread principal")?;
         if app::scene().is_none() {
             return Err("aucune scène iOS : l'application doit être lancée par nativeui_mobile::launch, et son Info.plist déclarer \
                         UIApplicationSceneManifest (voir docs/architecture/ios.md)"
@@ -164,9 +157,7 @@ impl UiKitBackend {
             picker: RefCell::default(),
             location: RefCell::default(),
         });
-        b.tree.borrow_mut().rtl = UIApplication::sharedApplication(mtm)
-            .userInterfaceLayoutDirection()
-            == UIUserInterfaceLayoutDirection::RightToLeft;
+        b.tree.borrow_mut().rtl = UIApplication::sharedApplication(mtm).userInterfaceLayoutDirection() == UIUserInterfaceLayoutDirection::RightToLeft;
         BACKEND.set(Rc::downgrade(&b));
         Ok(b)
     }
@@ -185,9 +176,7 @@ impl UiKitBackend {
 
     fn flush(&self) {
         while self.busy.get() == 0 {
-            let Some(e) = self.waiting.borrow_mut().pop_front() else {
-                return;
-            };
+            let Some(e) = self.waiting.borrow_mut().pop_front() else { return };
             self.send(e);
         }
     }
@@ -211,10 +200,7 @@ impl UiKitBackend {
     /// Contrôleur au premier plan, d'où présenter un autre contrôleur.
     pub fn top_controller(&self) -> Option<Retained<UIViewController>> {
         let mut c = self.window(None)?.rootViewController()?;
-        while let Some(next) = c
-            .presentedViewController()
-            .filter(|n| !n.isBeingDismissed())
-        {
+        while let Some(next) = c.presentedViewController().filter(|n| !n.isBeingDismissed()) {
             c = next;
         }
         Some(c)
@@ -227,10 +213,7 @@ impl UiKitBackend {
     }
 
     pub(crate) fn context_menu(&self, id: WidgetId) -> Option<Menu> {
-        self.entries
-            .borrow()
-            .get(&id)
-            .and_then(|e| e.context_menu.clone())
+        self.entries.borrow().get(&id).and_then(|e| e.context_menu.clone())
     }
 
     pub(crate) fn forget_picker(&self) {
@@ -272,16 +255,10 @@ impl UiKitBackend {
         self.layout_asked.set(false);
         let entries = self.entries.borrow();
         let tree = self.tree.borrow();
-        let measure = |id: u64, room: Size| {
-            entries
-                .get(&WidgetId(id))
-                .map_or(Size::default(), |e| widgets::measure(e, room))
-        };
+        let measure = |id: u64, room: Size| entries.get(&WidgetId(id)).map_or(Size::default(), |e| widgets::measure(e, room));
         for (id, e) in entries.iter() {
             let size = match &e.parts {
-                Parts::Window(w) if self.windows.borrow().contains(id) => {
-                    w.arrange(*id, self.keyboard.get())
-                }
+                Parts::Window(w) if self.windows.borrow().contains(id) => w.arrange(*id, self.keyboard.get()),
                 Parts::Popup(p) => {
                     p.fit(|room| tree.natural(id.0, room, &measure));
                     p.arrange()
@@ -308,23 +285,15 @@ impl UiKitBackend {
     }
 
     fn put_handle(&self, e: &Entry, tree: &Tree, p: &Placed, measure: crate::layout::Measure) {
-        let Parts::Split { handle, horizontal } = &e.parts else {
-            return;
-        };
+        let Parts::Split { handle, horizontal } = &e.parts else { return };
         let middle = tree.handle_middle(p.id, Size::new(p.w, p.h), measure);
         handle.setHidden(middle.is_none());
         let Some(m) = middle else { return };
         let frame = if *horizontal {
             let m = if tree.rtl { p.w - m } else { m };
-            CGRect::new(
-                CGPoint::new(m - HANDLE / 2.0, 0.0),
-                CGSize::new(HANDLE, p.h),
-            )
+            CGRect::new(CGPoint::new(m - HANDLE / 2.0, 0.0), CGSize::new(HANDLE, p.h))
         } else {
-            CGRect::new(
-                CGPoint::new(0.0, m - HANDLE / 2.0),
-                CGSize::new(p.w, HANDLE),
-            )
+            CGRect::new(CGPoint::new(0.0, m - HANDLE / 2.0), CGSize::new(p.w, HANDLE))
         };
         handle.setFrame(frame);
         if let Some(line) = handle.subviews().firstObject() {
@@ -340,24 +309,14 @@ impl UiKitBackend {
 
     /// Fait défiler jusqu'au champ que le clavier cacherait.
     fn reveal_focus(&self, entries: &HashMap<WidgetId, Entry>) {
-        let Some((id, e)) = entries
-            .iter()
-            .find(|(_, e)| widgets::focus_view(e).isFirstResponder())
-        else {
-            return;
-        };
+        let Some((id, e)) = entries.iter().find(|(_, e)| widgets::focus_view(e).isFirstResponder()) else { return };
         let mut at = entries.get(id).and_then(|e| e.parent);
         while let Some(p) = at.and_then(|p| entries.get(&p)) {
-            if let (WidgetKind::ScrollArea, Some(s)) =
-                (p.kind, p.view.downcast_ref::<UIScrollView>())
-            {
+            if let (WidgetKind::ScrollArea, Some(s)) = (p.kind, p.view.downcast_ref::<UIScrollView>()) {
                 let r = e.view.convertRect_toView(e.view.bounds(), Some(s));
                 // Un éditeur plus haut que la place : son début.
                 let height = r.size.height.min(UIView::bounds(s).size.height);
-                s.scrollRectToVisible_animated(
-                    CGRect::new(r.origin, CGSize::new(r.size.width, height)),
-                    true,
-                );
+                s.scrollRectToVisible_animated(CGRect::new(r.origin, CGSize::new(r.size.width, height)), true);
                 return;
             }
             at = p.parent;
@@ -368,27 +327,14 @@ impl UiKitBackend {
         let moved = {
             let entries = self.entries.borrow();
             let Some(e) = entries.get(&id) else { return };
-            let Parts::Split { horizontal, .. } = &e.parts else {
-                return;
-            };
+            let Parts::Split { horizontal, .. } = &e.parts else { return };
             let mut tree = self.tree.borrow_mut();
             let rtl = tree.rtl;
-            let Some(n) = tree.nodes.get_mut(&id.0) else {
-                return;
-            };
+            let Some(n) = tree.nodes.get_mut(&id.0) else { return };
             let (p, size) = (g.locationInView(Some(&e.view)), e.view.bounds().size);
-            let (at, main) = if *horizontal {
-                (if rtl { size.width - p.x } else { p.x }, size.width)
-            } else {
-                (p.y, size.height)
-            };
+            let (at, main) = if *horizontal { (if rtl { size.width - p.x } else { p.x }, size.width) } else { (p.y, size.height) };
             let first = at - HANDLE / 2.0;
-            let kept = if n.keep_end {
-                main - HANDLE - first
-            } else {
-                first
-            }
-            .clamp(0.0, (main - HANDLE).max(0.0));
+            let kept = if n.keep_end { main - HANDLE - first } else { first }.clamp(0.0, (main - HANDLE).max(0.0));
             n.split = Some(kept);
             kept
         };
@@ -402,11 +348,7 @@ impl UiKitBackend {
     pub(crate) fn traits_changed(&self) {
         self.invalidate();
         let now = self.current_appearance();
-        if self
-            .last_appearance
-            .replace(Some(now))
-            .is_some_and(|old| old != now)
-        {
+        if self.last_appearance.replace(Some(now)).is_some_and(|old| old != now) {
             emit(UiEvent::Appearance(now));
         }
     }
@@ -415,10 +357,7 @@ impl UiKitBackend {
         let traits = match self.window(None) {
             Some(w) => w.traitCollection(),
             // SAFETY : lu sur le thread principal.
-            None => app::scene().map_or_else(
-                || unsafe { UITraitCollection::currentTraitCollection() },
-                |s| s.traitCollection(),
-            ),
+            None => app::scene().map_or_else(|| unsafe { UITraitCollection::currentTraitCollection() }, |s| s.traitCollection()),
         };
         let dark = match self.scheme.get() {
             ColorScheme::Dark => true,
@@ -456,9 +395,7 @@ fn put(e: &Entry, p: &Placed) {
         let at_end = s.contentOffset().y >= end(s.contentSize().height) - 2.0;
         let grown = content > s.contentSize().height;
         s.setContentSize(CGSize::new(p.w, content));
-        if (e.look.follow_end && at_end && grown)
-            || (s.contentOffset().y > end(content) && !s.isTracking() && !s.isDecelerating())
-        {
+        if (e.look.follow_end && at_end && grown) || (s.contentOffset().y > end(content) && !s.isTracking() && !s.isDecelerating()) {
             s.setContentOffset(CGPoint::new(0.0, end(content)));
         }
     }

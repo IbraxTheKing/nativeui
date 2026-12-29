@@ -5763,13 +5763,11 @@ struct ContextMenuOpeningEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<ContextMenuEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > ContextMenuOpeningEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<ContextMenuEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> ContextMenuOpeningEventHandlerBox<F>
 {
     const VTABLE: ContextMenuOpeningEventHandler_Vtbl = ContextMenuOpeningEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -7068,11 +7066,11 @@ struct DependencyPropertyChangedCallbackBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(windows_core::Ref<DependencyObject>, windows_core::Ref<DependencyProperty>)
-            + Send
-            + Sync
-            + 'static,
-    > DependencyPropertyChangedCallbackBox<F>
+    F: Fn(windows_core::Ref<DependencyObject>, windows_core::Ref<DependencyProperty>)
+        + Send
+        + Sync
+        + 'static,
+> DependencyPropertyChangedCallbackBox<F>
 {
     const VTABLE: DependencyPropertyChangedCallback_Vtbl = DependencyPropertyChangedCallback_Vtbl {
         base__:
@@ -7160,13 +7158,13 @@ struct DependencyPropertyChangedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<DependencyPropertyChangedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > DependencyPropertyChangedEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<DependencyPropertyChangedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> DependencyPropertyChangedEventHandlerBox<F>
 {
     const VTABLE: DependencyPropertyChangedEventHandler_Vtbl =
         DependencyPropertyChangedEventHandler_Vtbl {
@@ -7613,13 +7611,13 @@ struct DoubleTappedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<DoubleTappedRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > DoubleTappedEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<DoubleTappedRoutedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> DoubleTappedEventHandlerBox<F>
 {
     const VTABLE: DoubleTappedEventHandler_Vtbl = DoubleTappedEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -7801,11 +7799,11 @@ struct DragEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<DragEventArgs>)
-            + Send
-            + Sync
-            + 'static,
-    > DragEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<DragEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> DragEventHandlerBox<F>
 {
     const VTABLE: DragEventHandler_Vtbl = DragEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -7949,13 +7947,13 @@ struct DragItemsStartingEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<DragItemsStartingEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > DragItemsStartingEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<DragItemsStartingEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> DragItemsStartingEventHandlerBox<F>
 {
     const VTABLE: DragItemsStartingEventHandler_Vtbl = DragItemsStartingEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -8295,12 +8293,9 @@ struct EventHandlerBox<
 where
     T: windows_core::RuntimeType + 'static;
 impl<
-        T: windows_core::RuntimeType + 'static,
-        F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<T>)
-            + Send
-            + Sync
-            + 'static,
-    > EventHandlerBox<T, F>
+    T: windows_core::RuntimeType + 'static,
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<T>) + Send + Sync + 'static,
+> EventHandlerBox<T, F>
 {
     const VTABLE: EventHandler_Vtbl<T> = EventHandler_Vtbl::<T> {
         base__: windows_core::IUnknown_Vtbl {
@@ -8383,13 +8378,13 @@ struct ExceptionRoutedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<ExceptionRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > ExceptionRoutedEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<ExceptionRoutedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> ExceptionRoutedEventHandlerBox<F>
 {
     const VTABLE: ExceptionRoutedEventHandler_Vtbl = ExceptionRoutedEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -10411,13 +10406,11 @@ struct HoldingEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<HoldingRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > HoldingEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<HoldingRoutedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> HoldingEventHandlerBox<F>
 {
     const VTABLE: HoldingEventHandler_Vtbl = HoldingEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -50975,11 +50968,11 @@ struct ItemClickEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<ItemClickEventArgs>)
-            + Send
-            + Sync
-            + 'static,
-    > ItemClickEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<ItemClickEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> ItemClickEventHandlerBox<F>
 {
     const VTABLE: ItemClickEventHandler_Vtbl = ItemClickEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -51403,11 +51396,11 @@ struct KeyEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<KeyRoutedEventArgs>)
-            + Send
-            + Sync
-            + 'static,
-    > KeyEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<KeyRoutedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> KeyEventHandlerBox<F>
 {
     const VTABLE: KeyEventHandler_Vtbl = KeyEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -52249,13 +52242,13 @@ struct ManipulationCompletedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<ManipulationCompletedRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > ManipulationCompletedEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<ManipulationCompletedRoutedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> ManipulationCompletedEventHandlerBox<F>
 {
     const VTABLE: ManipulationCompletedEventHandler_Vtbl = ManipulationCompletedEventHandler_Vtbl {
         base__:
@@ -52344,13 +52337,13 @@ struct ManipulationDeltaEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<ManipulationDeltaRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > ManipulationDeltaEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<ManipulationDeltaRoutedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> ManipulationDeltaEventHandlerBox<F>
 {
     const VTABLE: ManipulationDeltaEventHandler_Vtbl = ManipulationDeltaEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -52434,13 +52427,13 @@ struct ManipulationInertiaStartingEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<ManipulationInertiaStartingRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > ManipulationInertiaStartingEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<ManipulationInertiaStartingRoutedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> ManipulationInertiaStartingEventHandlerBox<F>
 {
     const VTABLE: ManipulationInertiaStartingEventHandler_Vtbl =
         ManipulationInertiaStartingEventHandler_Vtbl {
@@ -52596,13 +52589,13 @@ struct ManipulationStartedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<ManipulationStartedRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > ManipulationStartedEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<ManipulationStartedRoutedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> ManipulationStartedEventHandlerBox<F>
 {
     const VTABLE: ManipulationStartedEventHandler_Vtbl = ManipulationStartedEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -52686,13 +52679,13 @@ struct ManipulationStartingEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<ManipulationStartingRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > ManipulationStartingEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<ManipulationStartingRoutedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> ManipulationStartingEventHandlerBox<F>
 {
     const VTABLE : ManipulationStartingEventHandler_Vtbl < > = ManipulationStartingEventHandler_Vtbl::< > { base__ : windows_core::IUnknown_Vtbl { QueryInterface : windows_core::imp::DelegateBox::< ManipulationStartingEventHandler , F >::QueryInterface , AddRef : windows_core::imp::DelegateBox::< ManipulationStartingEventHandler , F >::AddRef , Release : windows_core::imp::DelegateBox::< ManipulationStartingEventHandler , F >::Release , } , Invoke : Self::Invoke , } ;
     unsafe extern "system" fn Invoke(
@@ -54923,8 +54916,8 @@ impl PasswordBox {
             .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
-    pub fn PreventKeyboardDisplayOnProgrammaticFocusProperty(
-    ) -> windows_core::Result<DependencyProperty> {
+    pub fn PreventKeyboardDisplayOnProgrammaticFocusProperty()
+    -> windows_core::Result<DependencyProperty> {
         Self::IPasswordBoxStatics(|this| unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this)
@@ -55297,13 +55290,11 @@ struct PointerEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<PointerRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > PointerEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<PointerRoutedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> PointerEventHandlerBox<F>
 {
     const VTABLE: PointerEventHandler_Vtbl = PointerEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -55866,13 +55857,13 @@ struct RangeBaseValueChangedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<RangeBaseValueChangedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > RangeBaseValueChangedEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<RangeBaseValueChangedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> RangeBaseValueChangedEventHandlerBox<F>
 {
     const VTABLE: RangeBaseValueChangedEventHandler_Vtbl = RangeBaseValueChangedEventHandler_Vtbl {
         base__:
@@ -56303,13 +56294,13 @@ struct RightTappedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<RightTappedRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > RightTappedEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<RightTappedRoutedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> RightTappedEventHandlerBox<F>
 {
     const VTABLE: RightTappedEventHandler_Vtbl = RightTappedEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -56486,11 +56477,11 @@ struct RoutedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<RoutedEventArgs>)
-            + Send
-            + Sync
-            + 'static,
-    > RoutedEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<RoutedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> RoutedEventHandlerBox<F>
 {
     const VTABLE: RoutedEventHandler_Vtbl = RoutedEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -56889,8 +56880,8 @@ impl ScrollViewer {
             .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
-    pub fn ComputedHorizontalScrollBarVisibilityProperty(
-    ) -> windows_core::Result<DependencyProperty> {
+    pub fn ComputedHorizontalScrollBarVisibilityProperty()
+    -> windows_core::Result<DependencyProperty> {
         Self::IScrollViewerStatics(|this| unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).ComputedHorizontalScrollBarVisibilityProperty)(
@@ -57031,8 +57022,8 @@ impl ScrollViewer {
             .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
-    pub fn ReduceViewportForCoreInputViewOcclusionsProperty(
-    ) -> windows_core::Result<DependencyProperty> {
+    pub fn ReduceViewportForCoreInputViewOcclusionsProperty()
+    -> windows_core::Result<DependencyProperty> {
         Self::IScrollViewerStatics(|this| unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable (this) . ReduceViewportForCoreInputViewOcclusionsProperty) (windows_core::Interface::as_raw (this) , & mut result__) . and_then (|| windows_core::imp::from_abi (result__))
@@ -57854,13 +57845,13 @@ struct SelectionChangedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<SelectionChangedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > SelectionChangedEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<SelectionChangedEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> SelectionChangedEventHandlerBox<F>
 {
     const VTABLE: SelectionChangedEventHandler_Vtbl = SelectionChangedEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -58649,13 +58640,11 @@ struct SizeChangedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<SizeChangedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > SizeChangedEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<SizeChangedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> SizeChangedEventHandlerBox<F>
 {
     const VTABLE: SizeChangedEventHandler_Vtbl = SizeChangedEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -60655,13 +60644,11 @@ struct TappedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<TappedRoutedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > TappedEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<TappedRoutedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> TappedEventHandlerBox<F>
 {
     const VTABLE: TappedEventHandler_Vtbl = TappedEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -61229,8 +61216,8 @@ impl TextBox {
             .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
-    pub fn PreventKeyboardDisplayOnProgrammaticFocusProperty(
-    ) -> windows_core::Result<DependencyProperty> {
+    pub fn PreventKeyboardDisplayOnProgrammaticFocusProperty()
+    -> windows_core::Result<DependencyProperty> {
         Self::ITextBoxStatics(|this| unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this)
@@ -61251,8 +61238,8 @@ impl TextBox {
             .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
-    pub fn SelectionHighlightColorWhenNotFocusedProperty(
-    ) -> windows_core::Result<DependencyProperty> {
+    pub fn SelectionHighlightColorWhenNotFocusedProperty()
+    -> windows_core::Result<DependencyProperty> {
         Self::ITextBoxStatics(|this| unsafe {
             let mut result__ = core::mem::zeroed();
             (windows_core::Interface::vtable(this).SelectionHighlightColorWhenNotFocusedProperty)(
@@ -61565,13 +61552,11 @@ struct TextChangedEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<TextChangedEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > TextChangedEventHandlerBox<F>
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<TextChangedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> TextChangedEventHandlerBox<F>
 {
     const VTABLE: TextChangedEventHandler_Vtbl = TextChangedEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -61800,13 +61785,13 @@ struct TextControlPasteEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<TextControlPasteEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > TextControlPasteEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<TextControlPasteEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> TextControlPasteEventHandlerBox<F>
 {
     const VTABLE: TextControlPasteEventHandler_Vtbl = TextControlPasteEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {
@@ -62861,18 +62846,16 @@ where
     TSender: windows_core::RuntimeType + 'static,
     TResult: windows_core::RuntimeType + 'static;
 unsafe impl<
-        TSender: windows_core::RuntimeType + 'static,
-        TResult: windows_core::RuntimeType + 'static,
-    > windows_core::Interface for TypedEventHandler<TSender, TResult>
+    TSender: windows_core::RuntimeType + 'static,
+    TResult: windows_core::RuntimeType + 'static,
+> windows_core::Interface for TypedEventHandler<TSender, TResult>
 {
     type Vtable = TypedEventHandler_Vtbl<TSender, TResult>;
     const IID: windows_core::GUID =
         windows_core::GUID::from_signature(<Self as windows_core::RuntimeType>::SIGNATURE);
 }
-impl<
-        TSender: windows_core::RuntimeType + 'static,
-        TResult: windows_core::RuntimeType + 'static,
-    > windows_core::RuntimeType for TypedEventHandler<TSender, TResult>
+impl<TSender: windows_core::RuntimeType + 'static, TResult: windows_core::RuntimeType + 'static>
+    windows_core::RuntimeType for TypedEventHandler<TSender, TResult>
 {
     const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::new()
         .push_slice(b"pinterface({9de1c534-6ae1-11e0-84e1-18a905bcc53f}")
@@ -62882,10 +62865,8 @@ impl<
         .push_other(TResult::SIGNATURE)
         .push_slice(b")");
 }
-impl<
-        TSender: windows_core::RuntimeType + 'static,
-        TResult: windows_core::RuntimeType + 'static,
-    > TypedEventHandler<TSender, TResult>
+impl<TSender: windows_core::RuntimeType + 'static, TResult: windows_core::RuntimeType + 'static>
+    TypedEventHandler<TSender, TResult>
 {
     pub fn new<
         F: Fn(windows_core::Ref<TSender>, windows_core::Ref<TResult>) + Send + Sync + 'static,
@@ -62923,10 +62904,10 @@ where
     TSender: windows_core::RuntimeType + 'static,
     TResult: windows_core::RuntimeType + 'static;
 impl<
-        TSender: windows_core::RuntimeType + 'static,
-        TResult: windows_core::RuntimeType + 'static,
-        F: Fn(windows_core::Ref<TSender>, windows_core::Ref<TResult>) + Send + Sync + 'static,
-    > TypedEventHandlerBox<TSender, TResult, F>
+    TSender: windows_core::RuntimeType + 'static,
+    TResult: windows_core::RuntimeType + 'static,
+    F: Fn(windows_core::Ref<TSender>, windows_core::Ref<TResult>) + Send + Sync + 'static,
+> TypedEventHandlerBox<TSender, TResult, F>
 {
     const VTABLE : TypedEventHandler_Vtbl < TSender , TResult , > = TypedEventHandler_Vtbl::< TSender , TResult , > { base__ : windows_core::IUnknown_Vtbl { QueryInterface : windows_core::imp::DelegateBox::< TypedEventHandler < TSender , TResult > , F >::QueryInterface , AddRef : windows_core::imp::DelegateBox::< TypedEventHandler < TSender , TResult > , F >::AddRef , Release : windows_core::imp::DelegateBox::< TypedEventHandler < TSender , TResult > , F >::Release , } , Invoke : Self::Invoke , TSender : core::marker::PhantomData::< TSender > , TResult : core::marker::PhantomData::< TResult > } ;
     unsafe extern "system" fn Invoke(
@@ -63907,13 +63888,13 @@ struct UnhandledExceptionEventHandlerBox<
         + 'static,
 >(core::marker::PhantomData<(fn() -> F,)>);
 impl<
-        F: Fn(
-                windows_core::Ref<windows_core::IInspectable>,
-                windows_core::Ref<UnhandledExceptionEventArgs>,
-            ) + Send
-            + Sync
-            + 'static,
-    > UnhandledExceptionEventHandlerBox<F>
+    F: Fn(
+            windows_core::Ref<windows_core::IInspectable>,
+            windows_core::Ref<UnhandledExceptionEventArgs>,
+        ) + Send
+        + Sync
+        + 'static,
+> UnhandledExceptionEventHandlerBox<F>
 {
     const VTABLE: UnhandledExceptionEventHandler_Vtbl = UnhandledExceptionEventHandler_Vtbl {
         base__: windows_core::IUnknown_Vtbl {

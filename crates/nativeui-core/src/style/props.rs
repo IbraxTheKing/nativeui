@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use nativeui_platform::{
-    Align, ButtonStyle, CanvasFont, Capabilities, Color, CursorShape, FontFamily, Margins, Prop,
-    StackTransition, TextStyle, Tone, WidgetKind,
+    Align, ButtonStyle, CanvasFont, Capabilities, Color, CursorShape, FontFamily, Margins, Prop, StackTransition, TextStyle, Tone,
+    WidgetKind,
 };
 
 use super::{Decl, Env, StyleValue, Token};
@@ -78,11 +78,7 @@ pub(crate) struct Eval<'a> {
 
 impl<'a> Eval<'a> {
     pub fn new(vars: &'a HashMap<&'a str, &'a [Token]>, env: &'a Env) -> Self {
-        Self {
-            vars,
-            env,
-            depth: 0,
-        }
+        Self { vars, env, depth: 0 }
     }
 
     pub fn eval(&mut self, toks: &[Token]) -> Result<Vec<StyleValue>, String> {
@@ -108,11 +104,7 @@ impl<'a> Eval<'a> {
                 Token::Number(n, unit) => out.push(StyleValue::Number(match unit.as_str() {
                     "" | "px" => *n,
                     "%" => n / 100.0,
-                    u => {
-                        return Err(format!(
-                            "unité « {u} » inconnue (pixels logiques sans unité, ou %)"
-                        ))
-                    }
+                    u => return Err(format!("unité « {u} » inconnue (pixels logiques sans unité, ou %)")),
                 })),
                 Token::Func(name, args) => out.push(self.func(name, args)?),
             }
@@ -129,17 +121,9 @@ impl<'a> Eval<'a> {
             }
             vals.push(v.into_iter().next().unwrap());
         }
-        let num = |i: usize| {
-            vals.get(i)
-                .and_then(|v| v.as_number())
-                .ok_or_else(|| format!("{name}() : nombre attendu en argument {}", i + 1))
-        };
+        let num = |i: usize| vals.get(i).and_then(|v| v.as_number()).ok_or_else(|| format!("{name}() : nombre attendu en argument {}", i + 1));
         let env = self.env;
-        let col = |i: usize| {
-            vals.get(i)
-                .and_then(|v| as_color(v, env))
-                .ok_or_else(|| format!("{name}() : couleur attendue en argument {}", i + 1))
-        };
+        let col = |i: usize| vals.get(i).and_then(|v| as_color(v, env)).ok_or_else(|| format!("{name}() : couleur attendue en argument {}", i + 1));
         let byte = |v: f64| v.round().clamp(0.0, 255.0) as u8;
         let alpha = |v: f64| if v <= 1.0 { byte(v * 255.0) } else { byte(v) };
         Ok(StyleValue::Color(match (name, vals.len()) {
@@ -161,9 +145,7 @@ fn hex(h: &str) -> Result<Color, String> {
             Ok(Color::hex(&d))
         }
         6 | 8 if ok => Ok(Color::hex(h)),
-        _ => Err(format!(
-            "couleur « #{h} » invalide (#rgb, #rrggbb ou #rrggbbaa)"
-        )),
+        _ => Err(format!("couleur « #{h} » invalide (#rgb, #rrggbb ou #rrggbbaa)")),
     }
 }
 
@@ -216,9 +198,7 @@ impl Acc {
 }
 
 fn int(v: &StyleValue) -> Result<i32, String> {
-    v.as_number()
-        .map(|n| n.round() as i32)
-        .ok_or_else(|| "nombre attendu".to_string())
+    v.as_number().map(|n| n.round() as i32).ok_or_else(|| "nombre attendu".to_string())
 }
 
 fn one(vals: &[StyleValue]) -> Result<&StyleValue, String> {
@@ -229,9 +209,7 @@ fn one(vals: &[StyleValue]) -> Result<&StyleValue, String> {
 }
 
 fn ident(vals: &[StyleValue]) -> Result<&str, String> {
-    one(vals)?
-        .as_str()
-        .ok_or_else(|| "mot-clé attendu".to_string())
+    one(vals)?.as_str().ok_or_else(|| "mot-clé attendu".to_string())
 }
 
 fn boolean(vals: &[StyleValue]) -> Result<bool, String> {
@@ -245,9 +223,7 @@ fn boolean(vals: &[StyleValue]) -> Result<bool, String> {
 fn color_opt(vals: &[StyleValue], env: &Env) -> Result<Option<Color>, String> {
     match one(vals)? {
         StyleValue::Ident(i) if i == "none" => Ok(None),
-        v => as_color(v, env)
-            .map(Some)
-            .ok_or_else(|| "couleur ou none attendu".into()),
+        v => as_color(v, env).map(Some).ok_or_else(|| "couleur ou none attendu".into()),
     }
 }
 
@@ -273,10 +249,7 @@ fn align(s: &str) -> Result<Align, String> {
 }
 
 fn pair(vals: &[StyleValue], default_second: Option<f64>) -> Result<(f64, f64), String> {
-    let n: Vec<f64> = vals
-        .iter()
-        .map(|v| v.as_number().ok_or("nombre attendu"))
-        .collect::<Result<_, _>>()?;
+    let n: Vec<f64> = vals.iter().map(|v| v.as_number().ok_or("nombre attendu")).collect::<Result<_, _>>()?;
     match (n.as_slice(), default_second) {
         ([a, b], _) => Ok((*a, *b)),
         ([a], Some(_)) => Ok((*a, *a)),
@@ -284,14 +257,7 @@ fn pair(vals: &[StyleValue], default_second: Option<f64>) -> Result<(f64, f64), 
     }
 }
 
-fn apply_one(
-    acc: &mut Acc,
-    name: &str,
-    vals: &[StyleValue],
-    kind: WidgetKind,
-    caps: &Capabilities,
-    env: &Env,
-) -> Result<(), String> {
+fn apply_one(acc: &mut Acc, name: &str, vals: &[StyleValue], kind: WidgetKind, caps: &Capabilities, env: &Env) -> Result<(), String> {
     let side = |acc: &mut Option<Margins>, which: &str, v: i32| {
         let m = acc.get_or_insert(Margins::default());
         match which {
@@ -330,10 +296,7 @@ fn apply_one(
         "h-expand" => acc.put(Prop::HExpand(boolean(vals)?)),
         "v-expand" => acc.put(Prop::VExpand(boolean(vals)?)),
         "align" => {
-            let words: Vec<&str> = vals
-                .iter()
-                .map(|v| v.as_str().ok_or("mot-clé attendu"))
-                .collect::<Result<_, _>>()?;
+            let words: Vec<&str> = vals.iter().map(|v| v.as_str().ok_or("mot-clé attendu")).collect::<Result<_, _>>()?;
             let (h, v) = match words.as_slice() {
                 [a] => (align(a)?, align(a)?),
                 [a, b] => (align(a)?, align(b)?),
@@ -381,11 +344,7 @@ fn apply_one(
                 "sidebar" => Material::Sidebar,
                 o => return Err(format!("matériau « {o} » inconnu")),
             };
-            let target = if kind == WidgetKind::Window {
-                MaterialTarget::Window
-            } else {
-                MaterialTarget::Surface
-            };
+            let target = if kind == WidgetKind::Window { MaterialTarget::Window } else { MaterialTarget::Surface };
             acc.put(Prop::Material(m.resolve(caps, target)));
         }
         "tint" => acc.put(Prop::Tint(color_opt(vals, env)?)),
@@ -395,20 +354,13 @@ fn apply_one(
             let bad = || "none ou <épaisseur> <couleur> attendu".to_string();
             acc.put(Prop::Border(match vals {
                 [StyleValue::Ident(i)] if i == "none" => None,
-                [StyleValue::Number(w), c] | [c, StyleValue::Number(w)] => {
-                    Some((as_color(c, env).ok_or_else(bad)?, w.round() as i32))
-                }
+                [StyleValue::Number(w), c] | [c, StyleValue::Number(w)] => Some((as_color(c, env).ok_or_else(bad)?, w.round() as i32)),
                 [c] => Some((as_color(c, env).ok_or_else(bad)?, 1)),
                 _ => return Err(bad()),
             }))
         }
         "corner-radius" => acc.put(Prop::CornerRadius(int(one(vals)?)?)),
-        "opacity" => acc.put(Prop::Opacity(
-            one(vals)?
-                .as_number()
-                .ok_or("nombre attendu")?
-                .clamp(0.0, 1.0),
-        )),
+        "opacity" => acc.put(Prop::Opacity(one(vals)?.as_number().ok_or("nombre attendu")?.clamp(0.0, 1.0))),
         "translate" => {
             let (x, y) = pair(vals, None)?;
             acc.put(Prop::Translation { x, y });
@@ -426,15 +378,9 @@ fn apply_one(
             for v in vals {
                 match v {
                     StyleValue::Number(n) if name != "font-family" => f.size = *n as f32,
-                    StyleValue::Ident(i) if i == "monospace" && name != "font-size" => {
-                        f.family = FontFamily::Monospace
-                    }
-                    StyleValue::Ident(i) if i == "ui" && name != "font-size" => {
-                        f.family = FontFamily::Ui
-                    }
-                    StyleValue::Str(s) if name != "font-size" => {
-                        f.family = FontFamily::Named(s.clone())
-                    }
+                    StyleValue::Ident(i) if i == "monospace" && name != "font-size" => f.family = FontFamily::Monospace,
+                    StyleValue::Ident(i) if i == "ui" && name != "font-size" => f.family = FontFamily::Ui,
+                    StyleValue::Str(s) if name != "font-size" => f.family = FontFamily::Named(s.clone()),
                     _ => return Err("police : monospace, ui ou \"Nom\", puis une taille".into()),
                 }
             }
@@ -457,9 +403,7 @@ fn apply_one(
         })),
         "native-class" => {
             for v in vals {
-                acc.props.push(Prop::StyleClass(
-                    v.as_str().ok_or("nom de classe attendu")?.to_string(),
-                ));
+                acc.props.push(Prop::StyleClass(v.as_str().ok_or("nom de classe attendu")?.to_string()));
             }
         }
         o => return Err(format!("propriété inconnue « {o} »")),
@@ -481,34 +425,24 @@ pub(crate) fn tone(s: &str) -> Result<Tone, String> {
 
 /// Calcule les propriétés natives d'un widget à partir de ses déclarations
 /// (dans l'ordre de la cascade : la dernière l'emporte).
-pub(crate) fn compute_props(
-    decls: &[&Decl],
-    ev: &mut Eval,
-    kind: WidgetKind,
-    caps: &Capabilities,
-) -> Computed {
+pub(crate) fn compute_props(decls: &[&Decl], ev: &mut Eval, kind: WidgetKind, caps: &Capabilities) -> Computed {
     let mut out = Computed::default();
     let mut acc = Acc::default();
     for d in decls {
         let vals = match ev.eval(&d.value) {
             Ok(v) => v,
             Err(e) => {
-                out.errors
-                    .push((d.line, d.col, format!("{} : {e}", d.name)));
+                out.errors.push((d.line, d.col, format!("{} : {e}", d.name)));
                 continue;
             }
         };
         if d.name.starts_with("--") {
-            let vals = vals
-                .into_iter()
-                .map(|v| as_color(&v, ev.env).map(StyleValue::Color).unwrap_or(v))
-                .collect();
+            let vals = vals.into_iter().map(|v| as_color(&v, ev.env).map(StyleValue::Color).unwrap_or(v)).collect();
             out.vars.insert(d.name.clone(), vals);
             continue;
         }
         if let Err(e) = apply_one(&mut acc, &d.name, &vals, kind, caps, ev.env) {
-            out.errors
-                .push((d.line, d.col, format!("{} : {e}", d.name)));
+            out.errors.push((d.line, d.col, format!("{} : {e}", d.name)));
         }
     }
     if let Some(m) = acc.margin {
@@ -542,10 +476,7 @@ pub(crate) fn neutral(p: &Prop) -> Option<Prop> {
         Prop::Translation { .. } => Prop::Translation { x: 0.0, y: 0.0 },
         Prop::Scale { .. } => Prop::Scale { x: 1.0, y: 1.0 },
         Prop::Visible(_) => Prop::Visible(true),
-        Prop::MinSize { .. } => Prop::MinSize {
-            width: -1,
-            height: -1,
-        },
+        Prop::MinSize { .. } => Prop::MinSize { width: -1, height: -1 },
         Prop::MaxWidth(_) => Prop::MaxWidth(-1),
         Prop::TextStyle(_) => Prop::TextStyle(TextStyle::Body),
         Prop::Tone(_) => Prop::Tone(Tone::Neutral),

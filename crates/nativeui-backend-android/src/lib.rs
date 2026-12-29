@@ -53,10 +53,7 @@ impl Dispatcher for Queue {
         };
         // Un seul réveil par lot : `drain` vide toute la file.
         if first {
-            let woken = self
-                .vm
-                .attach_current_thread_as_daemon()
-                .and_then(|mut env| env.call_method(&self.host, "wake", "()V", &[]).map(|_| ()));
+            let woken = self.vm.attach_current_thread_as_daemon().and_then(|mut env| env.call_method(&self.host, "wake", "()V", &[]).map(|_| ()));
             if let Err(e) = woken {
                 eprintln!("NativeUI (Android) : réveil du thread UI impossible : {e}");
             }
@@ -131,19 +128,11 @@ impl AndroidBackend {
 
     pub(crate) fn with_bridge(bridge: bridge::Bridge) -> Rc<Self> {
         let info = bridge.call("info", Value::Null).unwrap_or_default();
-        let caps = capabilities(
-            info[0].as_u64().unwrap_or(0) as u32,
-            info[1].as_str().unwrap_or_default(),
-        );
+        let caps = capabilities(info[0].as_u64().unwrap_or(0) as u32, info[1].as_str().unwrap_or_default());
         // SAFETY : même machine virtuelle, dont le pointeur vit autant que le
         // processus (`JavaVM` ne possède rien).
-        let vm = unsafe { JavaVM::from_raw(bridge.vm.get_java_vm_pointer()) }
-            .expect("pointeur de JVM valide");
-        let queue = Arc::new(Queue {
-            jobs: Mutex::default(),
-            vm,
-            host: bridge.host.clone(),
-        });
+        let vm = unsafe { JavaVM::from_raw(bridge.vm.get_java_vm_pointer()) }.expect("pointeur de JVM valide");
+        let queue = Arc::new(Queue { jobs: Mutex::default(), vm, host: bridge.host.clone() });
         Rc::new(Self {
             bridge,
             caps,
@@ -207,53 +196,28 @@ impl AndroidBackend {
     fn service_async(&self, name: &str, args: Value, done: Reply) -> PlatformResult<()> {
         let token = self.token();
         self.replies.borrow_mut().insert(token, done);
-        self.service(name, json!([token, args]))
-            .map(|_| ())
-            .inspect_err(|_| {
-                self.replies.borrow_mut().remove(&token);
-            })
+        self.service(name, json!([token, args])).map(|_| ()).inspect_err(|_| {
+            self.replies.borrow_mut().remove(&token);
+        })
     }
 
     // ── Extensions natives (`nativeui::native::android`) ──────────────
 
     /// Appelle `f` avec l'environnement JNI et l'activité.
-    pub fn with_activity<R>(
-        &self,
-        f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>,
-    ) -> jni::errors::Result<R> {
-        self.with_object("activity", "()Landroid/app/Activity;", &[], f)
-            .map(|r| r.expect("activité présente"))
+    pub fn with_activity<R>(&self, f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) -> jni::errors::Result<R> {
+        self.with_object("activity", "()Landroid/app/Activity;", &[], f).map(|r| r.expect("activité présente"))
     }
 
     /// Appelle `f` avec la vue native d'un widget ; `None` s'il n'existe pas.
-    pub fn with_view<R>(
-        &self,
-        id: WidgetId,
-        f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>,
-    ) -> jni::errors::Result<Option<R>> {
-        self.with_object(
-            "view",
-            "(J)Landroid/view/View;",
-            &[JValue::Long(id.0 as i64)],
-            f,
-        )
+    pub fn with_view<R>(&self, id: WidgetId, f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) -> jni::errors::Result<Option<R>> {
+        self.with_object("view", "(J)Landroid/view/View;", &[JValue::Long(id.0 as i64)], f)
     }
 
-    fn with_object<R>(
-        &self,
-        method: &str,
-        sig: &str,
-        args: &[JValue],
-        f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>,
-    ) -> jni::errors::Result<Option<R>> {
+    fn with_object<R>(&self, method: &str, sig: &str, args: &[JValue], f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) -> jni::errors::Result<Option<R>> {
         let mut env = self.bridge.vm.get_env()?;
         env.with_local_frame(16, |env| {
             let o = env.call_method(&self.bridge.host, method, sig, args)?.l()?;
-            if o.is_null() {
-                Ok(None)
-            } else {
-                f(env, &o).map(Some)
-            }
+            if o.is_null() { Ok(None) } else { f(env, &o).map(Some) }
         })
     }
 }
@@ -312,9 +276,7 @@ impl Backend for AndroidBackend {
 
     fn start_timer(&self, interval_ms: u64, callback: Box<dyn FnMut() -> bool>) -> TimerToken {
         let token = self.token();
-        self.timers
-            .borrow_mut()
-            .insert(token, Rc::new(RefCell::new(callback)));
+        self.timers.borrow_mut().insert(token, Rc::new(RefCell::new(callback)));
         let _ = self.service("startTimer", json!([token, interval_ms]));
         TimerToken(token)
     }
@@ -330,52 +292,29 @@ impl Backend for AndroidBackend {
     }
 
     fn appearance(&self) -> Appearance {
-        let v = self
-            .bridge
-            .call("appearance", Value::Null)
-            .unwrap_or_default();
-        v.as_array()
-            .and_then(|v| protocol::appearance(v))
-            .unwrap_or_default()
+        let v = self.bridge.call("appearance", Value::Null).unwrap_or_default();
+        v.as_array().and_then(|v| protocol::appearance(v)).unwrap_or_default()
     }
 
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {
-        self.service("grab", json!([window.0, path.to_string_lossy()]))
-            .map(|_| ())
+        self.service("grab", json!([window.0, path.to_string_lossy()])).map(|_| ())
     }
 
     fn set_clipboard_text(&self, text: &str) -> PlatformResult<()> {
         self.service("setClipboard", json!(text)).map(|_| ())
     }
 
-    fn request_clipboard_text(
-        &self,
-        callback: Box<dyn FnOnce(Option<String>)>,
-    ) -> PlatformResult<()> {
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
         let v = self.service("getClipboard", Value::Null)?;
         callback(v.as_str().map(str::to_string));
         Ok(())
     }
 
-    fn show_dialog(
-        &self,
-        _parent: Option<WidgetId>,
-        dialog: Dialog,
-        done: Box<dyn FnOnce(DialogResponse)>,
-    ) -> PlatformResult<()> {
-        self.service_async(
-            "dialog",
-            protocol::dialog(&dialog),
-            Box::new(move |v| done(protocol::dialog_response(&v))),
-        )
+    fn show_dialog(&self, _parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
+        self.service_async("dialog", protocol::dialog(&dialog), Box::new(move |v| done(protocol::dialog_response(&v))))
     }
 
-    fn show_file_dialog(
-        &self,
-        _parent: Option<WidgetId>,
-        dialog: FileDialog,
-        done: Box<dyn FnOnce(Vec<PathBuf>)>,
-    ) -> PlatformResult<()> {
+    fn show_file_dialog(&self, _parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         let multiple = match dialog.mode {
             FileDialogMode::OpenFile => false,
             FileDialogMode::OpenFiles => true,
@@ -387,11 +326,7 @@ impl Backend for AndroidBackend {
             }
         };
         let extensions: Vec<&String> = dialog.filters.iter().flat_map(|f| &f.extensions).collect();
-        self.service_async(
-            "openFiles",
-            json!([multiple, extensions]),
-            Box::new(move |v| done(protocol::paths(&v))),
-        )
+        self.service_async("openFiles", json!([multiple, extensions]), Box::new(move |v| done(protocol::paths(&v))))
     }
 
     fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {
@@ -408,50 +343,23 @@ impl Backend for AndroidBackend {
         self.service("notify", json!([title, body])).map(|_| ())
     }
 
-    fn announce(
-        &self,
-        source: Option<WidgetId>,
-        text: &str,
-        politeness: Politeness,
-    ) -> PlatformResult<()> {
-        self.service(
-            "announce",
-            json!([
-                source.map(|s| s.0),
-                text,
-                politeness == Politeness::Assertive
-            ]),
-        )
-        .map(|_| ())
+    fn announce(&self, source: Option<WidgetId>, text: &str, politeness: Politeness) -> PlatformResult<()> {
+        self.service("announce", json!([source.map(|s| s.0), text, politeness == Politeness::Assertive])).map(|_| ())
     }
 
     fn set_soft_keyboard(&self, window: WidgetId, visible: bool) -> PlatformResult<()> {
-        self.service("softKeyboard", json!([window.0, visible]))
-            .map(|_| ())
+        self.service("softKeyboard", json!([window.0, visible])).map(|_| ())
     }
 
     fn set_orientation_lock(&self, _window: WidgetId, lock: OrientationLock) -> PlatformResult<()> {
-        self.service("orientationLock", json!(format!("{lock:?}")))
-            .map(|_| ())
+        self.service("orientationLock", json!(format!("{lock:?}"))).map(|_| ())
     }
 
-    fn request_permission(
-        &self,
-        permission: Permission,
-        done: Box<dyn FnOnce(PermissionStatus)>,
-    ) -> PlatformResult<()> {
-        self.service_async(
-            "permission",
-            json!(format!("{permission:?}")),
-            Box::new(move |v| done(protocol::permission_status(&v))),
-        )
+    fn request_permission(&self, permission: Permission, done: Box<dyn FnOnce(PermissionStatus)>) -> PlatformResult<()> {
+        self.service_async("permission", json!(format!("{permission:?}")), Box::new(move |v| done(protocol::permission_status(&v))))
     }
 
     fn locale(&self) -> String {
-        self.bridge
-            .call("locale", Value::Null)
-            .ok()
-            .and_then(|v| v.as_str().map(str::to_string))
-            .unwrap_or_else(|| "en".into())
+        self.bridge.call("locale", Value::Null).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| "en".into())
     }
 }

@@ -56,11 +56,7 @@ impl TextEdit {
                 }
             }),
         );
-        Self {
-            id,
-            text,
-            text_changed,
-        }
+        Self { id, text, text_changed }
     }
 
     /// Éditeur de code : police à chasse fixe.
@@ -116,21 +112,12 @@ pub struct ImageView {
 impl ImageView {
     /// Image vide.
     pub fn new() -> Self {
-        Self {
-            id: ctx().create(WidgetKind::Image),
-        }
+        Self { id: ctx().create(WidgetKind::Image) }
     }
 
     /// `rgba` : `width * height * 4` octets.
     pub fn set_rgba(&self, width: u32, height: u32, rgba: Vec<u8>) {
-        ctx().set(
-            self.id,
-            Prop::ImageData(Some(ImageData {
-                width,
-                height,
-                rgba: Arc::new(rgba),
-            })),
-        );
+        ctx().set(self.id, Prop::ImageData(Some(ImageData { width, height, rgba: Arc::new(rgba) })));
     }
 
     /// Retire l'image.
@@ -162,12 +149,7 @@ macro_rules! choice_widget {
             /// Choix proposés.
             pub fn new(items: &[&str]) -> Self {
                 let (id, current, changed) = selection_widget($kind);
-                let w = Self {
-                    id,
-                    current,
-                    changed,
-                    items: Rc::new(RefCell::new(Vec::new())),
-                };
+                let w = Self { id, current, changed, items: Rc::new(RefCell::new(Vec::new())) };
                 w.set_items(items);
                 w
             }
@@ -192,8 +174,7 @@ macro_rules! choice_widget {
 
             /// Texte du choix courant.
             pub fn current_text(&self) -> Option<String> {
-                self.current_index()
-                    .and_then(|i| self.items.borrow().get(i).cloned())
+                self.current_index().and_then(|i| self.items.borrow().get(i).cloned())
             }
 
             /// Émis quand l'utilisateur change la sélection.
@@ -204,11 +185,7 @@ macro_rules! choice_widget {
     };
 }
 
-choice_widget!(
-    ComboBox,
-    WidgetKind::ComboBox,
-    "Liste déroulante (`QComboBox`)."
-);
+choice_widget!(ComboBox, WidgetKind::ComboBox, "Liste déroulante (`QComboBox`).");
 choice_widget!(
     SegmentedControl,
     WidgetKind::Segmented,
@@ -243,12 +220,7 @@ impl ListWidget {
         let context_menu = Signal::new();
         let popup = crate::system::PopupActions::default();
         let (rows_dropped, files_dropped) = (Signal::new(), Signal::new());
-        let (cur, sig, menu, pop) = (
-            current.clone(),
-            changed.clone(),
-            context_menu.clone(),
-            popup.clone(),
-        );
+        let (cur, sig, menu, pop) = (current.clone(), changed.clone(), context_menu.clone(), popup.clone());
         let (rd, fd) = (rows_dropped.clone(), files_dropped.clone());
         c.on_event(
             id,
@@ -266,16 +238,7 @@ impl ListWidget {
                 _ => {}
             }),
         );
-        Self {
-            id,
-            current,
-            changed,
-            context_menu,
-            popup,
-            rows_dropped,
-            files_dropped,
-            items: Rc::default(),
-        }
+        Self { id, current, changed, context_menu, popup, rows_dropped, files_dropped, items: Rc::default() }
     }
 
     /// Glisser-déposer : les lignes peuvent être glissées sur une autre
@@ -320,10 +283,7 @@ impl ListWidget {
     pub fn set_items(&self, items: Vec<ListItem>) {
         let old = self.items.replace(Vec::new());
         let diff = nativeui_platform::Splice::between(&old, &items);
-        let insert = diff
-            .as_ref()
-            .map(|d| items[d.insert.clone()].to_vec())
-            .unwrap_or_default();
+        let insert = diff.as_ref().map(|d| items[d.insert.clone()].to_vec()).unwrap_or_default();
         *self.items.borrow_mut() = items;
         if let Some(d) = diff {
             self.splice(old.len(), d.index, d.remove, insert);
@@ -334,9 +294,7 @@ impl ListWidget {
     pub fn insert_items(&self, index: usize, insert: Vec<ListItem>) {
         let len = self.items.borrow().len();
         let index = index.min(len);
-        self.items
-            .borrow_mut()
-            .splice(index..index, insert.iter().cloned());
+        self.items.borrow_mut().splice(index..index, insert.iter().cloned());
         self.splice(len, index, 0, insert);
     }
 
@@ -384,22 +342,10 @@ impl ListWidget {
             return;
         }
         let c = ctx();
-        if (remove == old_len && old_len > 0)
-            || old_len == 0
-            || !c
-                .capabilities()
-                .supports(nativeui_platform::Capability::IncrementalLists)
-        {
+        if (remove == old_len && old_len > 0) || old_len == 0 || !c.capabilities().supports(nativeui_platform::Capability::IncrementalLists) {
             c.set(self.id, Prop::ListItems(self.items.borrow().clone()));
         } else {
-            c.set(
-                self.id,
-                Prop::ListItemsSplice {
-                    index,
-                    remove,
-                    insert,
-                },
-            );
+            c.set(self.id, Prop::ListItemsSplice { index, remove, insert });
         }
     }
 

@@ -22,9 +22,7 @@ impl AppKitBackend {
             return;
         }
         let mut entries = self.entries.borrow_mut();
-        let Some(e) = entries.get_mut(&id) else {
-            return;
-        };
+        let Some(e) = entries.get_mut(&id) else { return };
         let prop = if e.more.is_some() {
             match more::set_prop(self.mtm, e, id, prop, &self.emitter()) {
                 Ok(()) => return,
@@ -45,9 +43,7 @@ impl AppKitBackend {
                     deactivate(&[c]);
                 }
                 if px > 0 {
-                    let c = v
-                        .widthAnchor()
-                        .constraintLessThanOrEqualToConstant(px as f64);
+                    let c = v.widthAnchor().constraintLessThanOrEqualToConstant(px as f64);
                     e.max_width = activate(vec![c]).pop();
                 }
             }
@@ -163,19 +159,11 @@ impl AppKitBackend {
                 e.tab_items = items;
                 if let Some(t) = &e.tabs {
                     let emit = self.emitter();
-                    e.tab_targets = workbench::fill_strip(
-                        self.mtm,
-                        &t.strip,
-                        &e.tab_items,
-                        e.current_page,
-                        id,
-                        &emit,
-                    );
+                    e.tab_targets = workbench::fill_strip(self.mtm, &t.strip, &e.tab_items, e.current_page, id, &emit);
                 }
             }
             Prop::SplitKeep(keep) => {
-                if let (Some((k, size)), Some(sv)) = (&mut e.split, v.downcast_ref::<NSSplitView>())
-                {
+                if let (Some((k, size)), Some(sv)) = (&mut e.split, v.downcast_ref::<NSSplitView>()) {
                     *k = keep;
                     workbench::set_keep(sv, keep);
                     if let Some(px) = *size {
@@ -186,9 +174,7 @@ impl AppKitBackend {
                 }
             }
             Prop::SplitPosition(px) => {
-                if let (Some((keep, size)), Some(sv)) =
-                    (&mut e.split, v.downcast_ref::<NSSplitView>())
-                {
+                if let (Some((keep, size)), Some(sv)) = (&mut e.split, v.downcast_ref::<NSSplitView>()) {
                     *size = (!workbench::place(sv, *keep, px)).then_some(px);
                 }
             }
@@ -198,22 +184,12 @@ impl AppKitBackend {
                 self.install_menu();
             }
             Prop::Framed(f) => {
-                if let (WidgetKind::TextEdit, Some(sc)) = (e.kind, v.downcast_ref::<NSScrollView>())
-                {
-                    sc.setBorderType(if f {
-                        NSBorderType::BezelBorder
-                    } else {
-                        NSBorderType::NoBorder
-                    });
+                if let (WidgetKind::TextEdit, Some(sc)) = (e.kind, v.downcast_ref::<NSScrollView>()) {
+                    sc.setBorderType(if f { NSBorderType::BezelBorder } else { NSBorderType::NoBorder });
                 }
             }
             Prop::Wrap(w) if e.kind == WidgetKind::TextEdit => {
-                if let (Some(sc), Some(tv)) = (
-                    v.downcast_ref::<NSScrollView>(),
-                    e.inner
-                        .as_ref()
-                        .and_then(|i| i.downcast_ref::<NSTextView>()),
-                ) {
+                if let (Some(sc), Some(tv)) = (v.downcast_ref::<NSScrollView>(), e.inner.as_ref().and_then(|i| i.downcast_ref::<NSTextView>())) {
                     extra::set_text_wrap(sc, tv, w);
                 }
             }
@@ -247,10 +223,7 @@ impl AppKitBackend {
                 }
             }
             Prop::IconSize(px) => {
-                let cfg = NSImageSymbolConfiguration::configurationWithPointSize_weight(
-                    px as f64 * 0.8,
-                    unsafe { NSFontWeightRegular },
-                );
+                let cfg = NSImageSymbolConfiguration::configurationWithPointSize_weight(px as f64 * 0.8, unsafe { NSFontWeightRegular });
                 if let Some(iv) = v.downcast_ref::<NSImageView>() {
                     iv.setSymbolConfiguration(Some(&cfg));
                     deactivate(&e.size_constraints);
@@ -268,11 +241,7 @@ impl AppKitBackend {
                 }
             }
             Prop::Checked(c) => {
-                let state = if c {
-                    NSControlStateValueOn
-                } else {
-                    NSControlStateValueOff
-                };
+                let state = if c { NSControlStateValueOn } else { NSControlStateValueOff };
                 if let Some(s) = v.downcast_ref::<NSSwitch>() {
                     s.setState(state);
                 } else if let Some(b) = v.downcast_ref::<NSButton>() {
@@ -306,22 +275,13 @@ impl AppKitBackend {
             Prop::AnimatedChildren(a) => e.animated = a,
             Prop::Homogeneous(h) => {
                 if let Some(st) = e.stack() {
-                    st.setDistribution(if h {
-                        NSStackViewDistribution::FillEqually
-                    } else {
-                        NSStackViewDistribution::Fill
-                    });
+                    st.setDistribution(if h { NSStackViewDistribution::FillEqually } else { NSStackViewDistribution::Fill });
                 }
             }
             // Les marges d'un layout deviennent ses `edgeInsets`.
             Prop::Margins(m) | Prop::Padding(m) => {
                 if let Some(st) = e.stack() {
-                    st.setEdgeInsets(NSEdgeInsets {
-                        top: m.top as f64,
-                        left: m.left as f64,
-                        bottom: m.bottom as f64,
-                        right: m.right as f64,
-                    });
+                    st.setEdgeInsets(NSEdgeInsets { top: m.top as f64, left: m.left as f64, bottom: m.bottom as f64, right: m.right as f64 });
                     e.insets = m;
                     let children = e.children.clone();
                     drop(entries);
@@ -361,19 +321,13 @@ impl AppKitBackend {
                 deactivate(&e.size_constraints);
                 let mut c = Vec::new();
                 if width > 0 {
-                    c.push(
-                        v.widthAnchor()
-                            .constraintGreaterThanOrEqualToConstant(width as f64),
-                    );
+                    c.push(v.widthAnchor().constraintGreaterThanOrEqualToConstant(width as f64));
                     let pref = v.widthAnchor().constraintEqualToConstant(width as f64);
                     pref.setPriority(500.0);
                     c.push(pref);
                 }
                 if height > 0 {
-                    c.push(
-                        v.heightAnchor()
-                            .constraintGreaterThanOrEqualToConstant(height as f64),
-                    );
+                    c.push(v.heightAnchor().constraintGreaterThanOrEqualToConstant(height as f64));
                 }
                 if let Some(w) = &win {
                     w.set_min_size(width as f64, height as f64);
@@ -386,12 +340,7 @@ impl AppKitBackend {
                     w.set_default_size(width as f64, height as f64);
                 }
             }
-            Prop::GridCell {
-                row,
-                column,
-                row_span,
-                column_span,
-            } => {
+            Prop::GridCell { row, column, row_span, column_span } => {
                 e.hints.cell = (column, row, column_span.max(1), row_span.max(1));
             }
             Prop::TextStyle(TextStyle::Monospace) if e.kind == WidgetKind::TextEdit => {
@@ -427,17 +376,13 @@ impl AppKitBackend {
                 if let Some(b) = v.downcast_ref::<NSButton>() {
                     match s {
                         ButtonStyle::Standard => {}
-                        ButtonStyle::Accent => {
-                            b.setBezelColor(Some(&NSColor::controlAccentColor()))
-                        }
+                        ButtonStyle::Accent => b.setBezelColor(Some(&NSColor::controlAccentColor())),
                         ButtonStyle::Flat => b.setBordered(false),
                         ButtonStyle::Link => {
                             b.setBordered(false);
                             b.setContentTintColor(Some(&NSColor::linkColor()));
                         }
-                        ButtonStyle::Tonal => b.setBezelColor(Some(
-                            &NSColor::controlAccentColor().colorWithAlphaComponent(0.25),
-                        )),
+                        ButtonStyle::Tonal => b.setBezelColor(Some(&NSColor::controlAccentColor().colorWithAlphaComponent(0.25))),
                         ButtonStyle::Destructive => b.setHasDestructiveAction(true),
                         ButtonStyle::Glass => {
                             if self.major >= 26 {
@@ -472,10 +417,7 @@ impl AppKitBackend {
                         l.setLineBreakMode(NSLineBreakMode::ByWordWrapping);
                         l.setUsesSingleLineMode(false);
                         l.setMaximumNumberOfLines(0);
-                        l.setContentCompressionResistancePriority_forOrientation(
-                            250.0,
-                            NSLayoutConstraintOrientation::Horizontal,
-                        );
+                        l.setContentCompressionResistancePriority_forOrientation(250.0, NSLayoutConstraintOrientation::Horizontal);
                     } else {
                         l.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
                         l.setMaximumNumberOfLines(1);
@@ -485,35 +427,20 @@ impl AppKitBackend {
             Prop::StyleClass(_) => {}
             // Traitées en tête de `set_prop` (accessibility.rs).
             // Contrat mobile : `Touch` et `SoftKeyboard` ne sont pas déclarées ici.
-            Prop::ReportTouch(_) | Prop::Keyboard(_) => nativeui_platform::report_unsupported_prop(
-                nativeui_platform::Platform::MacOS,
-                e.kind,
-                &prop,
-            ),
-            Prop::AccessibleName(_)
-            | Prop::AccessibleDescription(_)
-            | Prop::AccessibleRole(_)
-            | Prop::AccessibleLabelledBy(_)
-            | Prop::AccessibleHidden(_)
-            | Prop::AccessibleState(_) => {}
+            Prop::ReportTouch(_) | Prop::Keyboard(_) => nativeui_platform::report_unsupported_prop(nativeui_platform::Platform::MacOS, e.kind, &prop),
+            Prop::AccessibleName(_) | Prop::AccessibleDescription(_) | Prop::AccessibleRole(_) | Prop::AccessibleLabelledBy(_) | Prop::AccessibleHidden(_) | Prop::AccessibleState(_) => {}
             Prop::Items(items) => extra::set_items(&v, &items),
             Prop::ListItems(items) => {
                 if let (Some(inner), Some(src)) = (&e.inner, &e.source) {
                     extra::set_list_items(inner, src, &items);
                 }
             }
-            Prop::ListItemsSplice {
-                index,
-                remove,
-                insert,
-            } => {
+            Prop::ListItemsSplice { index, remove, insert } => {
                 if let (Some(inner), Some(src)) = (&e.inner, &e.source) {
                     extra::splice_list_items(inner, src, index, remove, &insert);
                 }
             }
-            Prop::SelectedIndex(i) => {
-                extra::set_selected(&v, e.inner.as_deref(), e.source.as_deref(), i)
-            }
+            Prop::SelectedIndex(i) => extra::set_selected(&v, e.inner.as_deref(), e.source.as_deref(), i),
             Prop::ImageData(img) => extra::set_image(self.mtm, &v, img.as_ref()),
             Prop::DrawOps(ops) => {
                 if let Some(c) = &e.canvas {
@@ -549,37 +476,15 @@ impl AppKitBackend {
             Prop::AcceptDrops(true) => {
                 let emit = self.emitter();
                 if let Some(w) = &win {
-                    w.accept_file_drops(Box::new(move |paths| {
-                        emit(UiEvent::FilesDropped {
-                            id,
-                            row: None,
-                            paths,
-                        })
+                    w.accept_file_drops(Box::new(move |paths| emit(UiEvent::FilesDropped { id, row: None, paths })));
+                } else if let (Some(src), Some(t)) = (&e.source, e.inner.as_deref().and_then(|i| i.downcast_ref::<NSTableView>())) {
+                    *objc2::DefinedClass::ivars(&**src).on_drop.borrow_mut() = Some(Box::new(move |d| match d {
+                        classes::Dropped::Row { from, to } => emit(UiEvent::RowDropped { id, from, to }),
+                        classes::Dropped::Files { row, paths } => emit(UiEvent::FilesDropped { id, row, paths }),
                     }));
-                } else if let (Some(src), Some(t)) = (
-                    &e.source,
-                    e.inner
-                        .as_deref()
-                        .and_then(|i| i.downcast_ref::<NSTableView>()),
-                ) {
-                    *objc2::DefinedClass::ivars(&**src).on_drop.borrow_mut() =
-                        Some(Box::new(move |d| match d {
-                            classes::Dropped::Row { from, to } => {
-                                emit(UiEvent::RowDropped { id, from, to })
-                            }
-                            classes::Dropped::Files { row, paths } => {
-                                emit(UiEvent::FilesDropped { id, row, paths })
-                            }
-                        }));
-                    let types = objc2_foundation::NSArray::from_slice(&[
-                        unsafe { objc2_app_kit::NSPasteboardTypeFileURL },
-                        unsafe { objc2_app_kit::NSPasteboardTypeString },
-                    ]);
+                    let types = objc2_foundation::NSArray::from_slice(&[unsafe { objc2_app_kit::NSPasteboardTypeFileURL }, unsafe { objc2_app_kit::NSPasteboardTypeString }]);
                     t.registerForDraggedTypes(&types);
-                    t.setDraggingSourceOperationMask_forLocal(
-                        objc2_app_kit::NSDragOperation::Move,
-                        true,
-                    );
+                    t.setDraggingSourceOperationMask_forLocal(objc2_app_kit::NSDragOperation::Move, true);
                 }
             }
             Prop::AcceptDrops(false) | Prop::FollowEnd(false) | Prop::ReportViewport(false) => {}
@@ -602,11 +507,7 @@ impl AppKitBackend {
                 }
             }
             Prop::Compact(on) => {
-                if let Some(t) = e
-                    .inner
-                    .as_deref()
-                    .and_then(|i| i.downcast_ref::<NSTableView>())
-                {
+                if let Some(t) = e.inner.as_deref().and_then(|i| i.downcast_ref::<NSTableView>()) {
                     t.setRowHeight(if on { 22.0 } else { 26.0 });
                 }
             }

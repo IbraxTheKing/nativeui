@@ -21,8 +21,8 @@ use std::rc::Rc;
 
 use nativeui_platform::{Appearance, Color, Orientation, Platform, WidgetKind};
 
-pub(crate) use props::{compute_props, neutral, Eval};
 pub use props::{known_property, PROPERTIES};
+pub(crate) use props::{compute_props, neutral, Eval};
 
 /// Erreur de lecture d'une feuille de style ou d'une vue.
 #[derive(Clone, Debug, PartialEq)]
@@ -40,14 +40,7 @@ pub struct StyleError {
 impl fmt::Display for StyleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.file {
-            Some(p) => write!(
-                f,
-                "{}:{}:{}: {}",
-                p.display(),
-                self.line,
-                self.col,
-                self.message
-            ),
+            Some(p) => write!(f, "{}:{}:{}: {}", p.display(), self.line, self.col, self.message),
             None => write!(f, "{}:{}: {}", self.line, self.col, self.message),
         }
     }
@@ -349,9 +342,7 @@ impl Selector {
     }
 
     fn match_from(parts: &[(Combinator, Compound)], t: &dyn StyleTree, id: u64) -> bool {
-        let Some(((comb, last), rest)) = parts.split_last() else {
-            return true;
-        };
+        let Some(((comb, last), rest)) = parts.split_last() else { return true };
         if !last.matches(t, id) {
             return false;
         }
@@ -400,12 +391,7 @@ pub(crate) fn cascade<'a>(
             if !conds_hold(&r.conds, env) {
                 continue;
             }
-            let best = r
-                .selectors
-                .iter()
-                .filter(|s| s.matches(t, id))
-                .map(|s| s.specificity())
-                .max();
+            let best = r.selectors.iter().filter(|s| s.matches(t, id)).map(|s| s.specificity()).max();
             if let Some(spec) = best {
                 hits.push((spec, layer, r.order, r));
             }
@@ -421,10 +407,7 @@ pub(crate) fn cascade<'a>(
 
 /// Variables visibles (`$nom`) : la dernière définition dont les
 /// conditions sont remplies l'emporte, toutes couches confondues.
-pub(crate) fn variables<'a>(
-    sheets: &'a [(String, Rc<StyleSheet>)],
-    env: &Env,
-) -> HashMap<&'a str, &'a [Token]> {
+pub(crate) fn variables<'a>(sheets: &'a [(String, Rc<StyleSheet>)], env: &Env) -> HashMap<&'a str, &'a [Token]> {
     let mut m = HashMap::new();
     for (_, s) in sheets {
         for v in &s.vars {

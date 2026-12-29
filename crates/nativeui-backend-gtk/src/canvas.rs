@@ -16,8 +16,8 @@ use gtk::subclass::prelude::*;
 use gtk::{gdk, glib, graphene, pango};
 
 use nativeui_platform::{
-    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, Key, KeyEvent,
-    Modifiers, MouseButton, PointerEvent, PointerPhase, Shortcut, UiEvent, WidgetId,
+    CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, Key, KeyEvent, Modifiers, MouseButton, PointerEvent,
+    PointerPhase, Shortcut, UiEvent, WidgetId,
 };
 
 use crate::extra::Emit;
@@ -69,38 +69,19 @@ mod imp {
                     while i < ops.len() && crate::vector::is_vector(&ops[i]) {
                         i += 1;
                     }
-                    let cr =
-                        snapshot.append_cairo(&graphene::Rect::new(0.0, 0.0, w as f32, h as f32));
+                    let cr = snapshot.append_cairo(&graphene::Rect::new(0.0, 0.0, w as f32, h as f32));
                     crate::vector::render(widget.upcast_ref(), &cr, &ops[start..i]);
                     continue;
                 }
                 let op = &ops[i];
                 i += 1;
                 match op {
-                    DrawOp::Rect {
-                        x,
-                        y,
-                        width,
-                        height,
-                        color,
-                    } => {
-                        snapshot.append_color(
-                            &rgba(*color),
-                            &graphene::Rect::new(*x, *y, *width, *height),
-                        );
+                    DrawOp::Rect { x, y, width, height, color } => {
+                        snapshot.append_color(&rgba(*color), &graphene::Rect::new(*x, *y, *width, *height));
                     }
-                    DrawOp::Text {
-                        x,
-                        y,
-                        text,
-                        color,
-                        bold,
-                        italic,
-                    } => {
+                    DrawOp::Text { x, y, text, color, bold, italic } => {
                         let layout = widget.create_pango_layout(Some(text));
-                        let mut desc = font
-                            .clone()
-                            .unwrap_or_else(|| pango::FontDescription::from_string("Monospace 11"));
+                        let mut desc = font.clone().unwrap_or_else(|| pango::FontDescription::from_string("Monospace 11"));
                         if *bold {
                             desc.set_weight(pango::Weight::Bold);
                         }
@@ -126,12 +107,7 @@ glib::wrapper! {
 }
 
 fn rgba(c: nativeui_platform::Color) -> gdk::RGBA {
-    gdk::RGBA::new(
-        c.r as f32 / 255.0,
-        c.g as f32 / 255.0,
-        c.b as f32 / 255.0,
-        c.a as f32 / 255.0,
-    )
+    gdk::RGBA::new(c.r as f32 / 255.0, c.g as f32 / 255.0, c.b as f32 / 255.0, c.a as f32 / 255.0)
 }
 
 /// État côté backend d'un canvas.
@@ -163,11 +139,7 @@ impl CanvasState {
         layout.set_text(&"M".repeat(64));
         let (_, logical) = layout.extents();
         let char_width = logical.width() as f32 / s / 64.0;
-        let metrics = CanvasMetrics {
-            char_width,
-            line_height: height.ceil(),
-            ascent,
-        };
+        let metrics = CanvasMetrics { char_width, line_height: height.ceil(), ascent };
         *self.widget.imp().font.borrow_mut() = Some(desc);
         if metrics != self.metrics.get() {
             self.metrics.set(metrics);
@@ -181,12 +153,7 @@ fn font_description(font: &CanvasFont) -> pango::FontDescription {
         FontFamily::Monospace => "Monospace".to_string(),
         FontFamily::Ui => gtk::Settings::default()
             .and_then(|s| s.gtk_font_name())
-            .map(|n| {
-                pango::FontDescription::from_string(&n)
-                    .family()
-                    .map(|f| f.to_string())
-                    .unwrap_or_default()
-            })
+            .map(|n| pango::FontDescription::from_string(&n).family().map(|f| f.to_string()).unwrap_or_default())
             .filter(|f| !f.is_empty())
             .unwrap_or_else(|| "Sans".into()),
         FontFamily::Named(n) => format!("{n},Monospace"),
@@ -261,9 +228,7 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
 
     {
         let e = emit.clone();
-        *widget.imp().on_resize.borrow_mut() = Some(Box::new(move |w, h| {
-            e(UiEvent::CanvasResized(id, w as f32, h as f32))
-        }));
+        *widget.imp().on_resize.borrow_mut() = Some(Box::new(move |w, h| e(UiEvent::CanvasResized(id, w as f32, h as f32))));
     }
     // L'échelle ou la police système peuvent changer les mesures.
     {
@@ -279,13 +244,7 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
     {
         let e = emit.clone();
         let send = move |sm: &adw::StyleManager| {
-            e(UiEvent::CanvasAppearance(
-                id,
-                CanvasAppearance {
-                    dark: sm.is_dark(),
-                    ..Default::default()
-                },
-            ));
+            e(UiEvent::CanvasAppearance(id, CanvasAppearance { dark: sm.is_dark(), ..Default::default() }));
         };
         let sm = adw::StyleManager::default();
         let s2 = send.clone();
@@ -308,40 +267,24 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
         im.connect_preedit_changed(move |im| {
             let (text, _attrs, cursor_chars) = im.preedit_string();
             let text = text.to_string();
-            let cursor = text
-                .char_indices()
-                .nth(cursor_chars.max(0) as usize)
-                .map_or(text.len(), |(i, _)| i);
-            e(UiEvent::TextPreedit(
-                id,
-                nativeui_platform::Preedit { text, cursor },
-            ));
+            let cursor = text.char_indices().nth(cursor_chars.max(0) as usize).map_or(text.len(), |(i, _)| i);
+            e(UiEvent::TextPreedit(id, nativeui_platform::Preedit { text, cursor }));
         });
         let e = emit.clone();
-        im.connect_preedit_end(move |_| {
-            e(UiEvent::TextPreedit(
-                id,
-                nativeui_platform::Preedit::default(),
-            ))
-        });
+        im.connect_preedit_end(move |_| e(UiEvent::TextPreedit(id, nativeui_platform::Preedit::default())));
     }
     let keys = gtk::EventControllerKey::new();
     keys.set_im_context(Some(&im));
     {
         let (e, st) = (emit.clone(), Rc::downgrade(&state));
         keys.connect_key_pressed(move |_, keyval, _code, mods| {
-            let Some(key) = map_key(keyval) else {
-                return glib::Propagation::Proceed;
-            };
+            let Some(key) = map_key(keyval) else { return glib::Propagation::Proceed };
             let modifiers = modifiers(mods);
             let shortcut = modifiers.primary || modifiers.alt;
             if shortcut {
                 let captured = st.upgrade().map(|s| {
                     s.captured.borrow().iter().any(|c| {
-                        c.key == key
-                            && c.primary == modifiers.primary
-                            && c.alt == modifiers.alt
-                            && c.shift == modifiers.shift
+                        c.key == key && c.primary == modifiers.primary && c.alt == modifiers.alt && c.shift == modifiers.shift
                     })
                 });
                 if captured != Some(true) {
@@ -383,19 +326,13 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
         let (e, w) = (emit.clone(), widget.clone());
         let st_ctx = Rc::downgrade(&state);
         legacy.connect_event(move |_, ev| {
-            let Some((sx, sy)) = ev.position() else {
-                return glib::Propagation::Proceed;
-            };
+            let Some((sx, sy)) = ev.position() else { return glib::Propagation::Proceed };
             // Position relative à la surface : on la ramène au canvas.
-            let Some((x, y)) = surface_to_widget(&w, sx, sy) else {
-                return glib::Propagation::Proceed;
-            };
+            let Some((x, y)) = surface_to_widget(&w, sx, sy) else { return glib::Propagation::Proceed };
             let modifiers = modifiers(ev.modifier_state());
             match ev.event_type() {
                 gdk::EventType::ButtonPress | gdk::EventType::ButtonRelease => {
-                    let Some(b) = ev.downcast_ref::<gdk::ButtonEvent>() else {
-                        return glib::Propagation::Proceed;
-                    };
+                    let Some(b) = ev.downcast_ref::<gdk::ButtonEvent>() else { return glib::Propagation::Proceed };
                     let button = match b.button() {
                         1 => MouseButton::Primary,
                         2 => MouseButton::Middle,
@@ -408,18 +345,9 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
                         w.grab_focus();
                         let (t, lx, ly, n) = last_click.get();
                         let settings = gtk::Settings::default();
-                        let delay = settings
-                            .as_ref()
-                            .map(|s| s.gtk_double_click_time())
-                            .unwrap_or(400) as u32;
-                        let dist = settings
-                            .as_ref()
-                            .map(|s| s.gtk_double_click_distance())
-                            .unwrap_or(5) as f64;
-                        if ev.time().wrapping_sub(t) <= delay
-                            && (x - lx).abs() <= dist
-                            && (y - ly).abs() <= dist
-                        {
+                        let delay = settings.as_ref().map(|s| s.gtk_double_click_time()).unwrap_or(400) as u32;
+                        let dist = settings.as_ref().map(|s| s.gtk_double_click_distance()).unwrap_or(5) as f64;
+                        if ev.time().wrapping_sub(t) <= delay && (x - lx).abs() <= dist && (y - ly).abs() <= dist {
                             clicks = if n >= 3 { 1 } else { n + 1 };
                         }
                         last_click.set((ev.time(), x, y, clicks));
@@ -430,11 +358,7 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
                     e(UiEvent::Pointer(
                         id,
                         PointerEvent {
-                            phase: if down {
-                                PointerPhase::Down
-                            } else {
-                                PointerPhase::Up
-                            },
+                            phase: if down { PointerPhase::Down } else { PointerPhase::Up },
                             x: x as f32,
                             y: y as f32,
                             button,
@@ -443,22 +367,10 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
                         },
                     ));
                     if down && button == MouseButton::Secondary {
-                        e(UiEvent::ContextMenuRequested {
-                            id,
-                            row: None,
-                            x: x as f32,
-                            y: y as f32,
-                        });
+                        e(UiEvent::ContextMenuRequested { id, row: None, x: x as f32, y: y as f32 });
                         let menu = st_ctx.upgrade().and_then(|s| s.context.borrow().clone());
                         if let Some(menu) = menu {
-                            crate::system::popup_menu(
-                                w.upcast_ref(),
-                                id,
-                                e.clone(),
-                                &menu,
-                                x as f32,
-                                y as f32,
-                            );
+                            crate::system::popup_menu(w.upcast_ref(), id, e.clone(), &menu, x as f32, y as f32);
                         }
                     }
                     glib::Propagation::Stop
@@ -489,23 +401,14 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
         scroll.connect_scroll(move |c, dx, dy| {
             // Molette : crans → 3 lignes ; pavé tactile : déjà en pixels.
             let factor = if c.unit() == gdk::ScrollUnit::Wheel {
-                st.upgrade()
-                    .map(|s| s.metrics.get().line_height.max(1.0) * 3.0)
-                    .unwrap_or(48.0) as f64
+                st.upgrade().map(|s| s.metrics.get().line_height.max(1.0) * 3.0).unwrap_or(48.0) as f64
             } else {
                 1.0
             };
-            e(UiEvent::Scroll(
-                id,
-                (dx * factor) as f32,
-                (dy * factor) as f32,
-            ));
+            e(UiEvent::Scroll(id, (dx * factor) as f32, (dy * factor) as f32));
             // Un dessin vectoriel (graphique, cadran) ne défile pas : la
             // molette fait défiler la page qui le contient.
-            let vector = c
-                .widget()
-                .and_then(|w| w.downcast::<NuiCanvas>().ok())
-                .is_some_and(|w| w.imp().ops.borrow().iter().any(crate::vector::is_vector));
+            let vector = c.widget().and_then(|w| w.downcast::<NuiCanvas>().ok()).is_some_and(|w| w.imp().ops.borrow().iter().any(crate::vector::is_vector));
             if vector {
                 glib::Propagation::Proceed
             } else {
@@ -522,28 +425,14 @@ pub(crate) fn canvas(id: WidgetId, emit: Emit) -> (gtk::Widget, Rc<CanvasState>)
         motion.connect_enter(move |_, x, y| {
             e(UiEvent::Pointer(
                 id,
-                PointerEvent {
-                    phase: PointerPhase::Enter,
-                    x: x as f32,
-                    y: y as f32,
-                    button: MouseButton::None,
-                    clicks: 0,
-                    modifiers: Modifiers::default(),
-                },
+                PointerEvent { phase: PointerPhase::Enter, x: x as f32, y: y as f32, button: MouseButton::None, clicks: 0, modifiers: Modifiers::default() },
             ))
         });
         let e = emit.clone();
         motion.connect_leave(move |_| {
             e(UiEvent::Pointer(
                 id,
-                PointerEvent {
-                    phase: PointerPhase::Leave,
-                    x: -1.0,
-                    y: -1.0,
-                    button: MouseButton::None,
-                    clicks: 0,
-                    modifiers: Modifiers::default(),
-                },
+                PointerEvent { phase: PointerPhase::Leave, x: -1.0, y: -1.0, button: MouseButton::None, clicks: 0, modifiers: Modifiers::default() },
             ))
         });
     }
@@ -586,12 +475,7 @@ fn surface_to_widget(w: &impl IsA<gtk::Widget>, x: f64, y: f64) -> Option<(f64, 
 }
 
 pub(crate) fn set_caret(s: &CanvasState, x: f32, y: f32, w: f32, h: f32) {
-    s.im.set_cursor_location(&gdk::Rectangle::new(
-        x as i32,
-        y as i32,
-        w.max(1.0) as i32,
-        h as i32,
-    ));
+    s.im.set_cursor_location(&gdk::Rectangle::new(x as i32, y as i32, w.max(1.0) as i32, h as i32));
 }
 
 pub(crate) fn focus(s: &CanvasState) {

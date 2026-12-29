@@ -32,13 +32,7 @@ pub struct Screen {
 impl Screen {
     /// Écran et son titre.
     pub fn new(title: impl Into<String>, content: &impl Widget) -> Self {
-        Self {
-            title: title.into(),
-            content: content.widget_id(),
-            on_appear: None,
-            on_disappear: None,
-            on_back: None,
-        }
+        Self { title: title.into(), content: content.widget_id(), on_appear: None, on_disappear: None, on_back: None }
     }
 
     /// L'écran devient visible : ouvert, découvert par un retour, ou
@@ -98,16 +92,8 @@ const TRANSITION_MS: u64 = 400;
 impl NavState {
     fn build(&self, route: &str) -> Result<Entry, UnknownRoute> {
         let (name, argument) = route.split_once('/').unwrap_or((route, ""));
-        let factory = self
-            .routes
-            .borrow()
-            .get(name)
-            .cloned()
-            .ok_or_else(|| UnknownRoute(route.into()))?;
-        Ok(Entry {
-            route: route.into(),
-            screen: factory(argument),
-        })
+        let factory = self.routes.borrow().get(name).cloned().ok_or_else(|| UnknownRoute(route.into()))?;
+        Ok(Entry { route: route.into(), screen: factory(argument) })
     }
 
     fn add(&self, e: Entry) {
@@ -117,15 +103,10 @@ impl NavState {
 
     /// Montre le haut de la pile et prévient les écrans concernés.
     fn show_top(&self, transition: StackTransition) {
-        let Some(top) = self.entries.borrow().last().map(|e| e.screen.content) else {
-            return;
-        };
+        let Some(top) = self.entries.borrow().last().map(|e| e.screen.content) else { return };
         // Un écran quitté peut encore être là, le temps de sa transition :
         // l'indice vient des enfants réels.
-        let index = Context::current()
-            .children(self.stack.widget_id())
-            .iter()
-            .position(|c| *c == top);
+        let index = Context::current().children(self.stack.widget_id()).iter().position(|c| *c == top);
         self.stack.set_transition(transition);
         self.stack.set_current_index(index.unwrap_or(0));
         self.update_visible();
@@ -134,20 +115,14 @@ impl NavState {
     }
 
     fn update_visible(&self) {
-        let top = if self.suspended.get() {
-            None
-        } else {
-            self.entries.borrow().last().map(|e| e.screen.clone())
-        };
+        let top = if self.suspended.get() { None } else { self.entries.borrow().last().map(|e| e.screen.clone()) };
         let before = self.visible.borrow().clone();
         if before.as_ref().map(|s| s.content) == top.as_ref().map(|s| s.content) {
             return;
         }
         *self.visible.borrow_mut() = top.clone();
         let notify = |s: &Screen, visible, f: &Option<Callback>| {
-            Context::current().dispatch(UiEvent::Lifecycle(LifecycleEvent::ViewVisible(
-                s.content, visible,
-            )));
+            Context::current().dispatch(UiEvent::Lifecycle(LifecycleEvent::ViewVisible(s.content, visible)));
             if let Some(f) = f {
                 f();
             }
@@ -207,12 +182,7 @@ impl Navigator {
         });
         // L'état vit autant que le widget, et ne survit pas par l'application.
         let s = state.clone();
-        c.add_handler(
-            state.stack.widget_id(),
-            Rc::new(move |_| {
-                let _ = &s;
-            }),
-        );
+        c.add_handler(state.stack.widget_id(), Rc::new(move |_| { let _ = &s; }));
         let weak = Rc::downgrade(&state);
         c.on_app_event(Rc::new(move |e| {
             let Some(s) = weak.upgrade() else { return };
@@ -229,10 +199,7 @@ impl Navigator {
     /// Associe un nom de route à la fonction qui construit son écran ; elle
     /// reçoit ce qui suit le premier `/`.
     pub fn register(&self, name: &str, factory: impl Fn(&str) -> Screen + 'static) {
-        self.state
-            .routes
-            .borrow_mut()
-            .insert(name.into(), Rc::new(factory));
+        self.state.routes.borrow_mut().insert(name.into(), Rc::new(factory));
     }
 
     /// Ouvre un écran par-dessus l'actuel, qui garde son état.
@@ -240,11 +207,7 @@ impl Navigator {
         let e = self.state.build(route)?;
         let first = self.state.entries.borrow().is_empty();
         self.state.add(e);
-        self.state.show_top(if first {
-            StackTransition::None
-        } else {
-            StackTransition::SlideForward
-        });
+        self.state.show_top(if first { StackTransition::None } else { StackTransition::SlideForward });
         Ok(())
     }
 
@@ -284,12 +247,7 @@ impl Navigator {
     /// ([`Screen::on_back`]). Au premier écran, émet
     /// [`exit_requested`](Self::exit_requested) et renvoie faux.
     pub fn back(&self) -> bool {
-        let guard = self
-            .state
-            .entries
-            .borrow()
-            .last()
-            .and_then(|e| e.screen.on_back.clone());
+        let guard = self.state.entries.borrow().last().and_then(|e| e.screen.on_back.clone());
         if guard.is_some_and(|g| g()) || self.pop() {
             return true;
         }
@@ -316,8 +274,7 @@ impl Navigator {
         // Bouton Retour de la fenêtre : visible quand il mène quelque part.
         window.set_back_enabled(self.can_go_back());
         let w = window.clone();
-        self.changed()
-            .connect(move |depth| w.set_back_enabled(*depth > 1));
+        self.changed().connect(move |depth| w.set_back_enabled(*depth > 1));
     }
 
     /// Nombre d'écrans empilés.
@@ -332,11 +289,7 @@ impl Navigator {
 
     /// Titre de l'écran actuel.
     pub fn title(&self) -> String {
-        self.state
-            .entries
-            .borrow()
-            .last()
-            .map_or(String::new(), |e| e.screen.title.clone())
+        self.state.entries.borrow().last().map_or(String::new(), |e| e.screen.title.clone())
     }
 
     /// Route de l'écran actuel.
@@ -346,12 +299,7 @@ impl Navigator {
 
     /// Routes de la pile, à enregistrer sur `ApplicationSuspended`.
     pub fn save(&self) -> Vec<String> {
-        self.state
-            .entries
-            .borrow()
-            .iter()
-            .map(|e| e.route.clone())
-            .collect()
+        self.state.entries.borrow().iter().map(|e| e.route.clone()).collect()
     }
 
     /// Remplace la pile par des routes enregistrées. Seul le dernier écran
@@ -364,10 +312,7 @@ impl Navigator {
         if routes.is_empty() {
             return Ok(());
         }
-        let new = routes
-            .iter()
-            .map(|r| self.state.build(r))
-            .collect::<Result<Vec<_>, _>>()?;
+        let new = routes.iter().map(|r| self.state.build(r)).collect::<Result<Vec<_>, _>>()?;
         let old = std::mem::take(&mut *self.state.entries.borrow_mut());
         new.into_iter().for_each(|e| self.state.add(e));
         self.state.show_top(StackTransition::None);
@@ -376,10 +321,7 @@ impl Navigator {
     }
 
     fn knows(&self, route: &str) -> bool {
-        self.state
-            .routes
-            .borrow()
-            .contains_key(route.split('/').next().unwrap_or(route))
+        self.state.routes.borrow().contains_key(route.split('/').next().unwrap_or(route))
     }
 
     /// L'écran actuel a changé ; porte la profondeur (titre, bouton Retour).

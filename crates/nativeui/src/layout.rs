@@ -62,13 +62,7 @@ macro_rules! box_layout {
             /// Espace fixe en pixels (`QBoxLayout::addSpacing`).
             pub fn add_spacing(&self, px: i32) {
                 let s = ctx().create(WidgetKind::Spacer);
-                ctx().set(
-                    s,
-                    Prop::MinSize {
-                        width: px,
-                        height: px,
-                    },
-                );
+                ctx().set(s, Prop::MinSize { width: px, height: px });
                 ctx().append(self.id, s);
                 ctx().set(s, Prop::HExpand(false));
                 ctx().set(s, Prop::VExpand(false));
@@ -107,16 +101,8 @@ macro_rules! box_layout {
     };
 }
 
-box_layout!(
-    VBoxLayout,
-    Orientation::Vertical,
-    "Empile les widgets verticalement (`QVBoxLayout`)."
-);
-box_layout!(
-    HBoxLayout,
-    Orientation::Horizontal,
-    "Aligne les widgets horizontalement (`QHBoxLayout`)."
-);
+box_layout!(VBoxLayout, Orientation::Vertical, "Empile les widgets verticalement (`QVBoxLayout`).");
+box_layout!(HBoxLayout, Orientation::Horizontal, "Aligne les widgets horizontalement (`QHBoxLayout`).");
 
 /// Grille (`QGridLayout`).
 #[derive(Clone)]
@@ -133,9 +119,7 @@ impl Default for GridLayout {
 impl GridLayout {
     /// Grille vide.
     pub fn new() -> Self {
-        Self {
-            id: ctx().create(WidgetKind::Grid),
-        }
+        Self { id: ctx().create(WidgetKind::Grid) }
     }
 
     /// Détruit tous les widgets de la grille.
@@ -152,57 +136,23 @@ impl GridLayout {
     }
 
     /// Place un widget sur plusieurs cases.
-    pub fn add_widget_span(
-        &self,
-        w: &impl Widget,
-        row: i32,
-        column: i32,
-        row_span: i32,
-        column_span: i32,
-    ) {
+    pub fn add_widget_span(&self, w: &impl Widget, row: i32, column: i32, row_span: i32, column_span: i32) {
         let c = ctx();
-        c.set(
-            w.widget_id(),
-            Prop::GridCell {
-                row,
-                column,
-                row_span,
-                column_span,
-            },
-        );
+        c.set(w.widget_id(), Prop::GridCell { row, column, row_span, column_span });
         c.append(self.id, w.widget_id());
     }
 
     /// Déplace un widget déjà placé dans la grille (mise en page adaptative,
     /// voir [`crate::MainWindow::add_breakpoint`]). L'ordre des enfants est conservé.
-    pub fn set_cell(
-        &self,
-        w: &impl Widget,
-        row: i32,
-        column: i32,
-        row_span: i32,
-        column_span: i32,
-    ) {
+    pub fn set_cell(&self, w: &impl Widget, row: i32, column: i32, row_span: i32, column_span: i32) {
         let c = ctx();
         let id = w.widget_id();
         let index = c.children(self.id).iter().position(|x| *x == id);
         if index.is_some() {
             c.remove(self.id, id);
         }
-        c.set(
-            id,
-            Prop::GridCell {
-                row,
-                column,
-                row_span,
-                column_span,
-            },
-        );
-        c.insert(
-            self.id,
-            id,
-            index.unwrap_or(usize::MAX).min(c.children(self.id).len()),
-        );
+        c.set(id, Prop::GridCell { row, column, row_span, column_span });
+        c.insert(self.id, id, index.unwrap_or(usize::MAX).min(c.children(self.id).len()));
     }
 
     /// Espace entre les lignes et entre les colonnes.

@@ -11,11 +11,7 @@ impl Backend for GtkBackend {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             platform: Platform::Linux,
-            os_version: OsVersion::new(
-                gtk::major_version(),
-                gtk::minor_version(),
-                gtk::micro_version(),
-            ),
+            os_version: OsVersion::new(gtk::major_version(), gtk::minor_version(), gtk::micro_version()),
             toolkit: format!(
                 "GTK {}.{} / libadwaita {}.{}",
                 gtk::major_version(),
@@ -58,10 +54,7 @@ impl Backend for GtkBackend {
             C::AccessibilityAnnouncements,
             C::NativeHandles,
         ])
-        .with(
-            C::NativeBlur,
-            Support::unsupported("GNOME ne propose pas de matériau translucide"),
-        )
+        .with(C::NativeBlur, Support::unsupported("GNOME ne propose pas de matériau translucide"))
     }
 
     fn set_event_sink(&self, sink: EventSink) {
@@ -75,9 +68,7 @@ impl Backend for GtkBackend {
         sm.connect_high_contrast_notify(move |_| e(UiEvent::Appearance(current_appearance())));
         if let Some(settings) = gtk::Settings::default() {
             let e = emit;
-            settings.connect_gtk_enable_animations_notify(move |_| {
-                e(UiEvent::Appearance(current_appearance()))
-            });
+            settings.connect_gtk_enable_animations_notify(move |_| e(UiEvent::Appearance(current_appearance())));
         }
     }
 
@@ -91,12 +82,7 @@ impl Backend for GtkBackend {
             let w = entries.get(&id)?.root();
             let root = w.root()?;
             let b = w.compute_bounds(root.upcast_ref::<gtk::Widget>())?;
-            Some(Rect::new(
-                b.x() as f64,
-                b.y() as f64,
-                b.width() as f64,
-                b.height() as f64,
-            ))
+            Some(Rect::new(b.x() as f64, b.y() as f64, b.width() as f64, b.height() as f64))
         })();
         Ok(rect)
     }
@@ -108,79 +94,57 @@ impl Backend for GtkBackend {
 
     /// Envoi asynchrone : `Ok` signifie « demande transmise » ; un bureau
     /// sans service de notifications l'ignore (comportement du système).
-    fn announce(
-        &self,
-        source: Option<WidgetId>,
-        text: &str,
-        politeness: nativeui_platform::Politeness,
-    ) -> PlatformResult<()> {
-        let widget = source
-            .and_then(|id| self.entries.borrow().get(&id).map(|e| e.widget.clone()))
-            .or_else(|| {
-                let tops = gtk::Window::list_toplevels();
-                let active = tops
-                    .iter()
-                    .find(|w| {
-                        w.downcast_ref::<gtk::Window>()
-                            .is_some_and(|w| w.is_active())
-                    })
-                    .cloned();
-                active.or_else(|| tops.into_iter().next())
-            });
+    fn announce(&self, source: Option<WidgetId>, text: &str, politeness: nativeui_platform::Politeness) -> PlatformResult<()> {
+        let widget = source.and_then(|id| self.entries.borrow().get(&id).map(|e| e.widget.clone())).or_else(|| {
+            let tops = gtk::Window::list_toplevels();
+            let active = tops.iter().find(|w| w.downcast_ref::<gtk::Window>().is_some_and(|w| w.is_active())).cloned();
+            active.or_else(|| tops.into_iter().next())
+        });
         match widget {
             Some(w) => {
                 accessibility::announce(&w, text, politeness);
                 Ok(())
             }
-            None => Err(nativeui_platform::PlatformError::Failed(
-                "aucune fenêtre pour porter l'annonce".into(),
-            )),
+            None => Err(nativeui_platform::PlatformError::Failed("aucune fenêtre pour porter l'annonce".into())),
         }
     }
 
     fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {
         // Service de notifications du bureau (org.freedesktop.Notifications).
         let (title, body) = (title.to_string(), body.to_string());
-        gtk::gio::bus_get(
-            gtk::gio::BusType::Session,
-            gtk::gio::Cancellable::NONE,
-            move |c| {
-                let Ok(c) = c else { return };
-                let hints = glib::VariantDict::new(None);
-                let args = (
-                    "",
-                    0u32,
-                    "preferences-system-notifications-symbolic",
-                    title.as_str(),
-                    body.as_str(),
-                    Vec::<String>::new(),
-                    hints.end(),
-                    -1i32,
-                )
-                    .to_variant();
-                c.call(
-                    Some("org.freedesktop.Notifications"),
-                    "/org/freedesktop/Notifications",
-                    "org.freedesktop.Notifications",
-                    "Notify",
-                    Some(&args),
-                    None,
-                    gtk::gio::DBusCallFlags::NONE,
-                    -1,
-                    gtk::gio::Cancellable::NONE,
-                    |_| {},
-                );
-            },
-        );
+        gtk::gio::bus_get(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE, move |c| {
+            let Ok(c) = c else { return };
+            let hints = glib::VariantDict::new(None);
+            let args = (
+                "",
+                0u32,
+                "preferences-system-notifications-symbolic",
+                title.as_str(),
+                body.as_str(),
+                Vec::<String>::new(),
+                hints.end(),
+                -1i32,
+            )
+                .to_variant();
+            c.call(
+                Some("org.freedesktop.Notifications"),
+                "/org/freedesktop/Notifications",
+                "org.freedesktop.Notifications",
+                "Notify",
+                Some(&args),
+                None,
+                gtk::gio::DBusCallFlags::NONE,
+                -1,
+                gtk::gio::Cancellable::NONE,
+                |_| {},
+            );
+        });
         Ok(())
     }
 
     fn locale(&self) -> String {
         // glib donne « fr_FR.UTF-8 », ou « C » sans réglage ; le contrat veut « fr-FR ».
-        let name = glib::language_names()
-            .first()
-            .map(|s| s.to_string())
-            .unwrap_or_default();
+        let name = glib::language_names().first().map(|s| s.to_string()).unwrap_or_default();
         match name.split(['.', '@']).next() {
             Some("" | "C" | "POSIX") | None => "en".into(),
             Some(n) => n.replace('_', "-"),
@@ -252,37 +216,21 @@ impl Backend for GtkBackend {
         Ok(())
     }
 
-    fn request_clipboard_text(
-        &self,
-        callback: Box<dyn FnOnce(Option<String>)>,
-    ) -> PlatformResult<()> {
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
         let d = gdk::Display::default().ok_or("aucun écran GDK")?;
-        d.clipboard()
-            .read_text_async(None::<&gtk::gio::Cancellable>, move |r| {
-                callback(r.ok().flatten().map(|t| t.to_string()));
-            });
+        d.clipboard().read_text_async(None::<&gtk::gio::Cancellable>, move |r| {
+            callback(r.ok().flatten().map(|t| t.to_string()));
+        });
         Ok(())
     }
 
-    fn show_dialog(
-        &self,
-        parent: Option<WidgetId>,
-        dialog: Dialog,
-        done: Box<dyn FnOnce(DialogResponse)>,
-    ) -> PlatformResult<()> {
-        let w = self
-            .parent_window(parent)
-            .map(|w| w.upcast::<gtk::Widget>());
+    fn show_dialog(&self, parent: Option<WidgetId>, dialog: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
+        let w = self.parent_window(parent).map(|w| w.upcast::<gtk::Widget>());
         system::show_dialog(w, dialog, done);
         Ok(())
     }
 
-    fn show_file_dialog(
-        &self,
-        parent: Option<WidgetId>,
-        dialog: FileDialog,
-        done: Box<dyn FnOnce(Vec<PathBuf>)>,
-    ) -> PlatformResult<()> {
+    fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         system::show_file_dialog(self.parent_window(parent), dialog, done);
         Ok(())
     }
@@ -297,10 +245,7 @@ impl Backend for GtkBackend {
 
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {
         let entries = self.entries.borrow();
-        let parts = entries
-            .get(&window)
-            .and_then(|e| e.window.as_ref())
-            .ok_or("fenêtre inconnue")?;
+        let parts = entries.get(&window).and_then(|e| e.window.as_ref()).ok_or("fenêtre inconnue")?;
         let w = parts.widget();
         let (width, height) = (w.width(), w.height());
         if width <= 0 || height <= 0 {
@@ -310,29 +255,17 @@ impl Backend for GtkBackend {
         let snapshot = gtk::Snapshot::new();
         paintable.snapshot(&snapshot, width as f64, height as f64);
         let node = snapshot.to_node().ok_or("rendu vide")?;
-        let renderer = w
-            .native()
-            .and_then(|n| n.renderer())
-            .ok_or("aucun renderer")?;
-        let texture = renderer.render_texture(
-            &node,
-            Some(&graphene::Rect::new(0.0, 0.0, width as f32, height as f32)),
-        );
+        let renderer = w.native().and_then(|n| n.renderer()).ok_or("aucun renderer")?;
+        let texture =
+            renderer.render_texture(&node, Some(&graphene::Rect::new(0.0, 0.0, width as f32, height as f32)));
         texture.save_to_png(path).map_err(|e| e.to_string().into())
     }
 }
 
 fn current_appearance() -> Appearance {
     let sm = adw::StyleManager::default();
-    let animations = gtk::Settings::default()
-        .map(|s| s.is_gtk_enable_animations())
-        .unwrap_or(true);
-    Appearance {
-        dark: sm.is_dark(),
-        accent: None,
-        reduced_motion: !animations,
-        high_contrast: sm.is_high_contrast(),
-    }
+    let animations = gtk::Settings::default().map(|s| s.is_gtk_enable_animations()).unwrap_or(true);
+    Appearance { dark: sm.is_dark(), accent: None, reduced_motion: !animations, high_contrast: sm.is_high_contrast() }
 }
 
 struct GlibDispatcher;

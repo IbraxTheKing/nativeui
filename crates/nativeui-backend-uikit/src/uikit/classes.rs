@@ -9,10 +9,7 @@ use std::ptr::NonNull;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
-use objc2::{
-    define_class, msg_send, sel, DefinedClass, DowncastTarget, MainThreadMarker, MainThreadOnly,
-    Message,
-};
+use objc2::{define_class, msg_send, sel, DefinedClass, DowncastTarget, MainThreadMarker, MainThreadOnly, Message};
 use objc2_core_foundation::CGPoint;
 use objc2_foundation::{NSArray, NSString, NSURL};
 use objc2_ui_kit::*;
@@ -23,18 +20,11 @@ use super::{emit, keys, menus, with};
 
 /// Appelle `f` avec le contrôle, à chaque événement. Le contrôle vient de
 /// l'action : le garder dans la closure le retiendrait pour toujours.
-pub fn on<C: Message + DowncastTarget>(
-    c: &UIControl,
-    events: UIControlEvents,
-    f: impl Fn(&C) + 'static,
-) {
+pub fn on<C: Message + DowncastTarget>(c: &UIControl, events: UIControlEvents, f: impl Fn(&C) + 'static) {
     let block = RcBlock::new(move |a: NonNull<UIAction>| {
         // SAFETY : l'action est valide pendant son appel.
         let sender = unsafe { a.as_ref().sender() };
-        if let Some(c) = sender
-            .as_deref()
-            .and_then(|s: &AnyObject| s.downcast_ref::<C>())
-        {
+        if let Some(c) = sender.as_deref().and_then(|s: &AnyObject| s.downcast_ref::<C>()) {
             f(c);
         }
     });
@@ -63,10 +53,7 @@ define_class!(
 );
 
 impl Target {
-    pub fn new(
-        mtm: MainThreadMarker,
-        f: impl Fn(&UIGestureRecognizer) + 'static,
-    ) -> Retained<Self> {
+    pub fn new(mtm: MainThreadMarker, f: impl Fn(&UIGestureRecognizer) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(Box::new(f) as Box<dyn Fn(&UIGestureRecognizer)>);
         unsafe { msg_send![super(this), init] }
     }
@@ -91,11 +78,7 @@ define_class!(
         #[unsafe(method(scrollViewDidScroll:))]
         fn did_scroll(&self, s: &UIScrollView) {
             let offset = s.contentOffset().y.max(0.0);
-            emit(UiEvent::ViewportChanged {
-                id: *self.ivars(),
-                offset,
-                height: UIView::bounds(s).size.height,
-            });
+            emit(UiEvent::ViewportChanged { id: *self.ivars(), offset, height: UIView::bounds(s).size.height });
         }
     }
 
@@ -108,11 +91,7 @@ define_class!(
 
     unsafe impl UIContextMenuInteractionDelegate for Delegate {
         #[unsafe(method_id(contextMenuInteraction:configurationForMenuAtLocation:))]
-        fn context_menu(
-            &self,
-            _i: &UIContextMenuInteraction,
-            at: CGPoint,
-        ) -> Option<Retained<UIContextMenuConfiguration>> {
+        fn context_menu(&self, _i: &UIContextMenuInteraction, at: CGPoint) -> Option<Retained<UIContextMenuConfiguration>> {
             menus::context(self.mtm(), *self.ivars(), None, at)
         }
     }
@@ -142,11 +121,7 @@ define_class!(
     unsafe impl UISearchResultsUpdating for Delegate {
         #[unsafe(method(updateSearchResultsForSearchController:))]
         fn search(&self, c: &UISearchController) {
-            let text = c
-                .searchBar()
-                .text()
-                .map(|t| t.to_string())
-                .unwrap_or_default();
+            let text = c.searchBar().text().map(|t| t.to_string()).unwrap_or_default();
             emit(UiEvent::SearchChanged(*self.ivars(), text));
         }
     }
@@ -160,10 +135,7 @@ impl Delegate {
 
     /// Menu contextuel natif : appui long, ou clic droit d'une souris.
     pub fn add_context_menu(&self, view: &UIView) {
-        let i = UIContextMenuInteraction::initWithDelegate(
-            UIContextMenuInteraction::alloc(self.mtm()),
-            ProtocolObject::from_ref(self),
-        );
+        let i = UIContextMenuInteraction::initWithDelegate(UIContextMenuInteraction::alloc(self.mtm()), ProtocolObject::from_ref(self));
         view.addInteraction(ProtocolObject::from_ref(&*i));
     }
 }
@@ -271,13 +243,8 @@ define_class!(
 
 impl Page {
     pub fn new(mtm: MainThreadMarker, id: WidgetId) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(PageIvars {
-            id,
-            shortcuts: RefCell::default(),
-        });
-        unsafe {
-            msg_send![super(this), initWithNibName: None::<&NSString>, bundle: None::<&AnyObject>]
-        }
+        let this = Self::alloc(mtm).set_ivars(PageIvars { id, shortcuts: RefCell::default() });
+        unsafe { msg_send![super(this), initWithNibName: None::<&NSString>, bundle: None::<&AnyObject>] }
     }
 
     pub fn set_shortcuts(&self, list: Vec<(Shortcut, String)>) {
@@ -310,3 +277,4 @@ impl Navigation {
         unsafe { msg_send![Self::alloc(mtm), initWithRootViewController: root] }
     }
 }
+

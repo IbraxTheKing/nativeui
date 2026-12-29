@@ -35,35 +35,16 @@ pub(crate) enum Extra {
     None,
     Tree(Rc<TreeState>),
     Dialog(Rc<DialogParts>),
-    Popover {
-        popover: gtk::Popover,
-        closing: Rc<Cell<bool>>,
-    },
-    Expander {
-        expander: gtk::Expander,
-        title: gtk::Label,
-        subtitle: gtk::Label,
-    },
+    Popover { popover: gtk::Popover, closing: Rc<Cell<bool>> },
+    Expander { expander: gtk::Expander, title: gtk::Label, subtitle: gtk::Label },
     InfoBar(InfoBarParts),
-    Date {
-        button: gtk::MenuButton,
-        calendar: gtk::Calendar,
-    },
-    Flow {
-        item_width: Cell<i32>,
-    },
-    Overlay {
-        has_base: Cell<bool>,
-    },
+    Date { button: gtk::MenuButton, calendar: gtk::Calendar },
+    Flow { item_width: Cell<i32> },
+    Overlay { has_base: Cell<bool> },
 }
 
 /// Crée les nouveaux types de widgets ; `None` pour les autres.
-pub(crate) fn create(
-    kind: WidgetKind,
-    id: WidgetId,
-    emit: Emit,
-    suppress: Rc<Cell<bool>>,
-) -> Option<(gtk::Widget, Extra)> {
+pub(crate) fn create(kind: WidgetKind, id: WidgetId, emit: Emit, suppress: Rc<Cell<bool>>) -> Option<(gtk::Widget, Extra)> {
     Some(match kind {
         WidgetKind::Tree => {
             let s = tree::create(id, emit);
@@ -118,10 +99,7 @@ pub(crate) fn create(
                 let d = c.date();
                 b.set_label(&d.format("%x").map(|s| s.to_string()).unwrap_or_default());
                 p.popdown();
-                e(UiEvent::DateChanged(
-                    id,
-                    Some((d.year(), d.month() as u32, d.day_of_month() as u32)),
-                ));
+                e(UiEvent::DateChanged(id, Some((d.year(), d.month() as u32, d.day_of_month() as u32))));
             });
             (button.clone().upcast(), Extra::Date { button, calendar })
         }
@@ -146,14 +124,7 @@ pub(crate) fn create(
                     e(UiEvent::Toggled(id, w.is_expanded()))
                 }
             });
-            (
-                x.clone().upcast(),
-                Extra::Expander {
-                    expander: x,
-                    title,
-                    subtitle,
-                },
-            )
+            (x.clone().upcast(), Extra::Expander { expander: x, title, subtitle })
         }
         WidgetKind::Flow => {
             let f = gtk::FlowBox::new();
@@ -165,19 +136,9 @@ pub(crate) fn create(
             let e = emit;
             f.connect_notify_local(Some("width-request"), move |_, _| {});
             let _ = e;
-            (
-                f.upcast(),
-                Extra::Flow {
-                    item_width: Cell::new(-1),
-                },
-            )
+            (f.upcast(), Extra::Flow { item_width: Cell::new(-1) })
         }
-        WidgetKind::Overlay => (
-            gtk::Overlay::new().upcast(),
-            Extra::Overlay {
-                has_base: Cell::new(false),
-            },
-        ),
+        WidgetKind::Overlay => (gtk::Overlay::new().upcast(), Extra::Overlay { has_base: Cell::new(false) }),
         WidgetKind::Spinner => {
             let s = gtk::Spinner::new();
             s.start();
@@ -219,17 +180,7 @@ pub(crate) fn create(
             b.append(&texts);
             b.append(&action);
             b.append(&close);
-            (
-                b.upcast(),
-                Extra::InfoBar(InfoBarParts {
-                    icon,
-                    title,
-                    text,
-                    action,
-                    action_id,
-                    close,
-                }),
-            )
+            (b.upcast(), Extra::InfoBar(InfoBarParts { icon, title, text, action, action_id, close }))
         }
         WidgetKind::Dialog => {
             let dialog = adw::Dialog::new();
@@ -278,24 +229,13 @@ pub(crate) fn create(
                 }
                 c.set(false);
             });
-            (
-                p.clone().upcast(),
-                Extra::Popover {
-                    popover: p,
-                    closing,
-                },
-            )
+            (p.clone().upcast(), Extra::Popover { popover: p, closing })
         }
         _ => return None,
     })
 }
 
-pub(crate) fn set_dialog_buttons(
-    parts: &DialogParts,
-    id: WidgetId,
-    buttons: &[ContentButton],
-    emit: Emit,
-) {
+pub(crate) fn set_dialog_buttons(parts: &DialogParts, id: WidgetId, buttons: &[ContentButton], emit: Emit) {
     for b in parts.buttons.borrow_mut().drain(..) {
         parts.header.remove(&b);
     }

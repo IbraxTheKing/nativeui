@@ -14,13 +14,7 @@ fn android() -> (Application, Rc<RecordingBackend>) {
 }
 
 fn touch(finger: u64, phase: TouchPhase, x: f32, y: f32, time_ms: u64) -> TouchEvent {
-    TouchEvent {
-        finger,
-        phase,
-        x,
-        y,
-        time_ms,
-    }
+    TouchEvent { finger, phase, x, y, time_ms }
 }
 
 /// Navigateur dont chaque écran note ses apparitions.
@@ -52,10 +46,7 @@ fn screens_appear_and_disappear_in_order() {
     nav.push("liste").unwrap();
     nav.push("note/1").unwrap();
     assert_eq!(take(&log), ["+liste", "-liste", "+note1"]);
-    assert_eq!(
-        (nav.depth(), nav.title(), nav.route()),
-        (2, "note1".into(), Some("note/1".into()))
-    );
+    assert_eq!((nav.depth(), nav.title(), nav.route()), (2, "note1".into(), Some("note/1".into())));
 
     b.fire(UiEvent::Lifecycle(LifecycleEvent::ApplicationSuspended));
     // Naviguer en arrière-plan n'affiche rien.
@@ -80,27 +71,10 @@ fn popped_screens_are_destroyed_after_the_transition() {
     nav.pop();
     // Ouvrir un écran pendant que l'ancien finit sa transition.
     nav.push("note/2").unwrap();
-    let destroyed = |log: &[Mutation]| {
-        log.iter()
-            .filter(|m| matches!(m, Mutation::Destroy { .. }))
-            .count()
-    };
+    let destroyed = |log: &[Mutation]| log.iter().filter(|m| matches!(m, Mutation::Destroy { .. })).count();
     let log = b.take_log();
     assert_eq!(destroyed(&log), 0);
-    let pages: Vec<_> = log
-        .iter()
-        .filter_map(|m| {
-            if let Mutation::Set {
-                prop: Prop::CurrentPage(i),
-                ..
-            } = m
-            {
-                Some(*i)
-            } else {
-                None
-            }
-        })
-        .collect();
+    let pages: Vec<_> = log.iter().filter_map(|m| if let Mutation::Set { prop: Prop::CurrentPage(i), .. } = m { Some(*i) } else { None }).collect();
     assert_eq!(pages, [0, 2]);
     b.fire_timers();
     assert_eq!(destroyed(&b.take_log()), 1);
@@ -161,16 +135,10 @@ fn safe_area_follows_notch_keyboard_and_rotation() {
     window.set_central_widget(&area);
     let classes = Rc::new(RefCell::new(vec![]));
     let c = classes.clone();
-    info.size_class_changed()
-        .connect(move |v| c.borrow_mut().push(*v));
+    info.size_class_changed().connect(move |v| c.borrow_mut().push(*v));
     b.take_log();
 
-    let portrait = ScreenMetrics {
-        width: 390.0,
-        height: 844.0,
-        safe_area: Insets::new(47.2, 0.0, 34.0, 0.0),
-        ..Default::default()
-    };
+    let portrait = ScreenMetrics { width: 390.0, height: 844.0, safe_area: Insets::new(47.2, 0.0, 34.0, 0.0), ..Default::default() };
     let landscape = ScreenMetrics {
         width: 844.0,
         height: 390.0,
@@ -178,28 +146,17 @@ fn safe_area_follows_notch_keyboard_and_rotation() {
         safe_area: Insets::new(0.0, 47.0, 21.0, 47.0),
         keyboard: 0.0,
     };
-    let fire = |metrics| {
-        b.fire(UiEvent::ScreenChanged {
-            window: window.widget_id(),
-            metrics,
-        })
-    };
+    let fire = |metrics| b.fire(UiEvent::ScreenChanged { window: window.widget_id(), metrics });
     fire(portrait);
     fire(portrait);
-    fire(ScreenMetrics {
-        keyboard: 336.0,
-        ..portrait
-    });
+    fire(ScreenMetrics { keyboard: 336.0, ..portrait });
     assert!(info.keyboard_visible());
     fire(landscape);
     let margins: Vec<_> = b
         .take_log()
         .into_iter()
         .filter_map(|m| match m {
-            Mutation::Set {
-                id,
-                prop: Prop::Margins(m),
-            } if id == area.widget_id() => Some((m.top, m.right, m.bottom, m.left)),
+            Mutation::Set { id, prop: Prop::Margins(m) } if id == area.widget_id() => Some((m.top, m.right, m.bottom, m.left)),
             _ => None,
         })
         .collect();
@@ -214,13 +171,9 @@ fn services_are_explicit_on_every_platform() {
     let window = MainWindow::new();
     let info = ScreenInfo::of(&window);
     info.set_keyboard_visible(true).unwrap();
-    info.set_orientation_lock(OrientationLock::Portrait)
-        .unwrap();
+    info.set_orientation_lock(OrientationLock::Portrait).unwrap();
     assert_eq!(b.soft_keyboard.get(), Some((window.widget_id(), true)));
-    assert_eq!(
-        b.orientation_lock.get(),
-        Some((window.widget_id(), OrientationLock::Portrait))
-    );
+    assert_eq!(b.orientation_lock.get(), Some((window.widget_id(), OrientationLock::Portrait)));
     let got = Rc::new(Cell::new(None));
     let g = got.clone();
     request_permission(Permission::Camera, move |s| g.set(Some(s))).unwrap();
@@ -234,16 +187,9 @@ fn services_are_explicit_on_every_platform() {
     let _app = Application::with_backend("test.desktop", d.clone());
     let window = MainWindow::new();
     let info = ScreenInfo::of(&window);
-    assert!(matches!(
-        info.set_keyboard_visible(true),
-        Err(PlatformError::Unsupported(_))
-    ));
+    assert!(matches!(info.set_keyboard_visible(true), Err(PlatformError::Unsupported(_))));
     assert!(request_permission(Permission::Camera, |_| panic!("jamais appelé")).is_err());
-    d.fire(UiEvent::Resized {
-        window: window.widget_id(),
-        width: 700,
-        height: 500,
-    });
+    d.fire(UiEvent::Resized { window: window.widget_id(), width: 700, height: 500 });
     assert_eq!(info.size_class(), SizeClass::Medium);
     assert_eq!(info.metrics().insets(), Insets::default());
 }
@@ -252,47 +198,11 @@ fn services_are_explicit_on_every_platform() {
 fn taps_long_press_pan_and_swipe() {
     use TouchPhase::*;
     let mut r = GestureRecognizer::new(GestureSettings::default());
-    let mut tap = |t, x| {
-        [
-            touch(1, Began, x, 5.0, t),
-            touch(1, Ended, x + 3.0, 5.0, t + 50),
-        ]
-        .iter()
-        .flat_map(|e| r.touch(e))
-        .collect::<Vec<_>>()
-    };
-    assert_eq!(
-        tap(0, 5.0),
-        [Gesture::Tap {
-            x: 8.0,
-            y: 5.0,
-            count: 1
-        }]
-    );
-    assert_eq!(
-        tap(200, 5.0),
-        [Gesture::Tap {
-            x: 8.0,
-            y: 5.0,
-            count: 2
-        }]
-    );
-    assert_eq!(
-        tap(900, 5.0),
-        [Gesture::Tap {
-            x: 8.0,
-            y: 5.0,
-            count: 1
-        }]
-    );
-    assert_eq!(
-        tap(1000, 200.0),
-        [Gesture::Tap {
-            x: 203.0,
-            y: 5.0,
-            count: 1
-        }]
-    );
+    let mut tap = |t, x| [touch(1, Began, x, 5.0, t), touch(1, Ended, x + 3.0, 5.0, t + 50)].iter().flat_map(|e| r.touch(e)).collect::<Vec<_>>();
+    assert_eq!(tap(0, 5.0), [Gesture::Tap { x: 8.0, y: 5.0, count: 1 }]);
+    assert_eq!(tap(200, 5.0), [Gesture::Tap { x: 8.0, y: 5.0, count: 2 }]);
+    assert_eq!(tap(900, 5.0), [Gesture::Tap { x: 8.0, y: 5.0, count: 1 }]);
+    assert_eq!(tap(1000, 200.0), [Gesture::Tap { x: 203.0, y: 5.0, count: 1 }]);
 
     r.touch(&touch(1, Began, 5.0, 5.0, 2000));
     assert_eq!(r.tick(2499), None);
@@ -303,29 +213,15 @@ fn taps_long_press_pan_and_swipe() {
     r.touch(&touch(1, Began, 0.0, 0.0, 3000));
     assert_eq!(r.touch(&touch(1, Moved, 6.0, 0.0, 3010)), []);
     let g = r.touch(&touch(1, Moved, 40.0, 0.0, 3030));
-    assert!(
-        matches!(g[..], [Gesture::Pan { phase: GesturePhase::Began, .. }, Gesture::Pan { phase: GesturePhase::Changed, dx, .. }] if dx == 40.0)
-    );
+    assert!(matches!(g[..], [Gesture::Pan { phase: GesturePhase::Began, .. }, Gesture::Pan { phase: GesturePhase::Changed, dx, .. }] if dx == 40.0));
     let g = r.touch(&touch(1, Ended, 90.0, 0.0, 3050));
-    assert!(
-        matches!(g[..], [_, Gesture::Pan { phase: GesturePhase::Ended, dx, .. }, Gesture::Swipe { direction: Direction::Right, .. }] if dx == 90.0),
-        "{g:?}"
-    );
+    assert!(matches!(g[..], [_, Gesture::Pan { phase: GesturePhase::Ended, dx, .. }, Gesture::Swipe { direction: Direction::Right, .. }] if dx == 90.0), "{g:?}");
 
     // Le doigt s'arrête avant de se lever : pas de balayage.
     r.touch(&touch(1, Began, 0.0, 0.0, 4000));
     r.touch(&touch(1, Moved, 0.0, 90.0, 4050));
     let g = r.touch(&touch(1, Ended, 0.0, 90.0, 4600));
-    assert!(
-        matches!(
-            g[..],
-            [Gesture::Pan {
-                phase: GesturePhase::Ended,
-                ..
-            }]
-        ),
-        "{g:?}"
-    );
+    assert!(matches!(g[..], [Gesture::Pan { phase: GesturePhase::Ended, .. }]), "{g:?}");
 }
 
 #[test]
@@ -333,34 +229,10 @@ fn pinch_and_cancel() {
     use TouchPhase::*;
     let mut r = GestureRecognizer::new(GestureSettings::default());
     r.touch(&touch(1, Began, 0.0, 0.0, 0));
-    assert_eq!(
-        r.touch(&touch(2, Began, 100.0, 0.0, 5)),
-        [Gesture::Pinch {
-            phase: GesturePhase::Began,
-            x: 50.0,
-            y: 0.0,
-            scale: 1.0
-        }]
-    );
+    assert_eq!(r.touch(&touch(2, Began, 100.0, 0.0, 5)), [Gesture::Pinch { phase: GesturePhase::Began, x: 50.0, y: 0.0, scale: 1.0 }]);
     assert_eq!(r.deadline(), None);
-    assert_eq!(
-        r.touch(&touch(2, Moved, 200.0, 0.0, 20)),
-        [Gesture::Pinch {
-            phase: GesturePhase::Changed,
-            x: 100.0,
-            y: 0.0,
-            scale: 2.0
-        }]
-    );
-    assert_eq!(
-        r.touch(&touch(1, Ended, 0.0, 0.0, 30)),
-        [Gesture::Pinch {
-            phase: GesturePhase::Ended,
-            x: 100.0,
-            y: 0.0,
-            scale: 2.0
-        }]
-    );
+    assert_eq!(r.touch(&touch(2, Moved, 200.0, 0.0, 20)), [Gesture::Pinch { phase: GesturePhase::Changed, x: 100.0, y: 0.0, scale: 2.0 }]);
+    assert_eq!(r.touch(&touch(1, Ended, 0.0, 0.0, 30)), [Gesture::Pinch { phase: GesturePhase::Ended, x: 100.0, y: 0.0, scale: 2.0 }]);
     // Le doigt restant ne commence pas un nouveau geste.
     assert_eq!(r.touch(&touch(2, Moved, 0.0, 0.0, 40)), []);
     assert_eq!(r.touch(&touch(2, Ended, 0.0, 0.0, 50)), []);
@@ -368,18 +240,9 @@ fn pinch_and_cancel() {
     r.touch(&touch(3, Began, 0.0, 0.0, 100));
     r.touch(&touch(3, Moved, 50.0, 0.0, 110));
     let g = r.touch(&touch(3, Cancelled, 50.0, 0.0, 120));
-    assert!(matches!(
-        g[..],
-        [Gesture::Pan {
-            phase: GesturePhase::Cancelled,
-            ..
-        }]
-    ));
+    assert!(matches!(g[..], [Gesture::Pan { phase: GesturePhase::Cancelled, .. }]));
     r.touch(&touch(4, Began, 0.0, 0.0, 200));
-    assert!(matches!(
-        r.touch(&touch(4, Ended, 0.0, 0.0, 210))[..],
-        [Gesture::Tap { count: 1, .. }]
-    ));
+    assert!(matches!(r.touch(&touch(4, Ended, 0.0, 0.0, 210))[..], [Gesture::Tap { count: 1, .. }]));
 }
 
 #[test]
@@ -389,20 +252,9 @@ fn detector_uses_touch_on_mobile_and_mouse_on_desktop() {
     let seen = Rc::new(RefCell::new(vec![]));
     let s = seen.clone();
     b.take_log();
-    GestureDetector::attach(&label)
-        .recognized()
-        .connect(move |g| s.borrow_mut().push(*g));
-    assert!(b.take_log().iter().any(|m| matches!(
-        m,
-        Mutation::Set {
-            prop: Prop::ReportTouch(true),
-            ..
-        }
-    )));
-    b.fire(UiEvent::Touch(
-        label.widget_id(),
-        touch(1, TouchPhase::Began, 1.0, 1.0, 10),
-    ));
+    GestureDetector::attach(&label).recognized().connect(move |g| s.borrow_mut().push(*g));
+    assert!(b.take_log().iter().any(|m| matches!(m, Mutation::Set { prop: Prop::ReportTouch(true), .. })));
+    b.fire(UiEvent::Touch(label.widget_id(), touch(1, TouchPhase::Began, 1.0, 1.0, 10)));
     b.fire_timers();
     assert_eq!(*seen.borrow(), [Gesture::LongPress { x: 1.0, y: 1.0 }]);
 
@@ -410,48 +262,19 @@ fn detector_uses_touch_on_mobile_and_mouse_on_desktop() {
     let _app = Application::with_backend("test.desktop", d.clone());
     let canvas = Canvas::new();
     let s = seen.clone();
-    GestureDetector::attach(&canvas)
-        .recognized()
-        .connect(move |g| s.borrow_mut().push(*g));
-    assert!(!d.take_log().iter().any(|m| matches!(
-        m,
-        Mutation::Set {
-            prop: Prop::ReportTouch(_),
-            ..
-        }
-    )));
+    GestureDetector::attach(&canvas).recognized().connect(move |g| s.borrow_mut().push(*g));
+    assert!(!d.take_log().iter().any(|m| matches!(m, Mutation::Set { prop: Prop::ReportTouch(_), .. })));
     for phase in [PointerPhase::Down, PointerPhase::Up] {
-        d.fire(UiEvent::Pointer(
-            canvas.widget_id(),
-            PointerEvent {
-                phase,
-                x: 2.0,
-                y: 2.0,
-                button: MouseButton::Primary,
-                clicks: 1,
-                modifiers: Default::default(),
-            },
-        ));
+        d.fire(UiEvent::Pointer(canvas.widget_id(), PointerEvent { phase, x: 2.0, y: 2.0, button: MouseButton::Primary, clicks: 1, modifiers: Default::default() }));
     }
-    assert_eq!(
-        seen.borrow().last(),
-        Some(&Gesture::Tap {
-            x: 2.0,
-            y: 2.0,
-            count: 1
-        })
-    );
+    assert_eq!(seen.borrow().last(), Some(&Gesture::Tap { x: 2.0, y: 2.0, count: 1 }));
 }
 
 /// Derniers `Prop::Visible` reçus, par widget.
 fn visibility(log: &[Mutation]) -> Vec<bool> {
     let mut last: Vec<(WidgetId, bool)> = Vec::new();
     for m in log {
-        if let Mutation::Set {
-            id,
-            prop: Prop::Visible(v),
-        } = m
-        {
+        if let Mutation::Set { id, prop: Prop::Visible(v) } = m {
             last.retain(|(w, _)| w != id);
             last.push((*id, *v));
         }
@@ -461,14 +284,7 @@ fn visibility(log: &[Mutation]) -> Vec<bool> {
 }
 
 fn resize(b: &RecordingBackend, window: &MainWindow, width: f32) {
-    b.fire(UiEvent::ScreenChanged {
-        window: window.widget_id(),
-        metrics: ScreenMetrics {
-            width,
-            height: 800.0,
-            ..Default::default()
-        },
-    });
+    b.fire(UiEvent::ScreenChanged { window: window.widget_id(), metrics: ScreenMetrics { width, height: 800.0, ..Default::default() } });
 }
 
 #[test]
@@ -483,15 +299,7 @@ fn tabs_move_from_the_bottom_to_the_side() {
     // Créés dans l'ordre : barre du bas, puis colonne.
     let log = b.take_log();
     let named = |name: &str| -> Vec<WidgetId> {
-        log.iter()
-            .filter_map(|m| match m {
-                Mutation::Set {
-                    id,
-                    prop: Prop::AccessibleName(n),
-                } if n == name => Some(*id),
-                _ => None,
-            })
-            .collect()
+        log.iter().filter_map(|m| match m { Mutation::Set { id, prop: Prop::AccessibleName(n) } if n == name => Some(*id), _ => None }).collect()
     };
     let settings = named("Réglages");
     assert_eq!(visibility(&log), [true, false]);
@@ -524,15 +332,10 @@ fn back_follows_the_visible_tab() {
     tabs.add_tab("Réglages", StandardIcon::Settings, &Label::new("b"));
     tabs.handle_back(&window);
     b.take_log();
-    let shown = || {
-        b.take_log().iter().rev().find_map(|m| match m {
-            Mutation::Set {
-                prop: Prop::BackEnabled(on),
-                ..
-            } => Some(*on),
-            _ => None,
-        })
-    };
+    let shown = || b.take_log().iter().rev().find_map(|m| match m {
+        Mutation::Set { prop: Prop::BackEnabled(on), .. } => Some(*on),
+        _ => None,
+    });
     let back = || b.fire(UiEvent::BackRequested(window.widget_id()));
 
     nav.push("note/7").unwrap();
@@ -570,18 +373,7 @@ fn list_and_detail_share_a_wide_screen_only() {
 
 #[test]
 fn keyboard_hint_only_where_there_is_a_soft_keyboard() {
-    let hint = |m: &Mutation| {
-        matches!(
-            m,
-            Mutation::Set {
-                prop: Prop::Keyboard(KeyboardHint {
-                    input: KeyboardInput::Email,
-                    return_key: ReturnKey::Next
-                }),
-                ..
-            }
-        )
-    };
+    let hint = |m: &Mutation| matches!(m, Mutation::Set { prop: Prop::Keyboard(KeyboardHint { input: KeyboardInput::Email, return_key: ReturnKey::Next }), .. });
     let (_app, b) = android();
     LineEdit::new().set_keyboard(KeyboardInput::Email, ReturnKey::Next);
     assert!(b.take_log().iter().any(hint));

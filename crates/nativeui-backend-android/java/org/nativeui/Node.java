@@ -1232,6 +1232,8 @@ final class Node {
             Theme.style((TextView) view, "Caption");
             ((TextView) view).setTypeface(Typeface.create("sans-serif-medium", on ? Typeface.BOLD : Typeface.NORMAL));
             ((TextView) view).setTextColor(on ? theme.text : theme.dim);
+            // Resserré : cinq titres longs tiennent sur un téléphone de 360 dp.
+            ((TextView) view).setLetterSpacing(0);
         }
     }
 

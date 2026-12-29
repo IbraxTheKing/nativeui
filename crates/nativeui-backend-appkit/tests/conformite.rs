@@ -21,10 +21,7 @@ fn main() {
     println!("{}", report.to_markdown());
     report.write_if_requested();
     if !report.failures().is_empty() {
-        eprintln!(
-            "conformité AppKit : {} cas en échec",
-            report.failures().len()
-        );
+        eprintln!("conformité AppKit : {} cas en échec", report.failures().len());
         std::process::exit(1);
     }
 }

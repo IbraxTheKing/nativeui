@@ -5,16 +5,11 @@
 use adw::prelude::*;
 use gtk::{cairo, pango};
 
-use nativeui_platform::{
-    Color, DrawOp, FontWeight, LineCap, LineJoin, Paint, PathSeg, TextAlign, TextBaseline,
-};
+use nativeui_platform::{Color, DrawOp, FontWeight, LineCap, LineJoin, Paint, PathSeg, TextAlign, TextBaseline};
 
 /// Opération rendue par cairo (et non par le snapshot de base).
 pub(crate) fn is_vector(op: &DrawOp) -> bool {
-    matches!(
-        op,
-        DrawOp::Path { .. } | DrawOp::TextAt { .. } | DrawOp::PushClip(_) | DrawOp::PopClip
-    )
+    matches!(op, DrawOp::Path { .. } | DrawOp::TextAt { .. } | DrawOp::PushClip(_) | DrawOp::PopClip)
 }
 
 pub(crate) fn render(widget: &gtk::Widget, cr: &cairo::Context, ops: &[DrawOp]) {
@@ -56,22 +51,9 @@ pub(crate) fn render(widget: &gtk::Widget, cr: &cairo::Context, ops: &[DrawOp]) 
                     cr.set_dash(&[], 0.0);
                 }
             }
-            DrawOp::TextAt {
-                x: ax,
-                y: ay,
-                text,
-                size,
-                weight,
-                color,
-                align,
-                baseline,
-                tabular,
-            } => {
+            DrawOp::TextAt { x: ax, y: ay, text, size, weight, color, align, baseline, tabular } => {
                 let layout = widget.create_pango_layout(Some(text));
-                let mut font = widget
-                    .pango_context()
-                    .font_description()
-                    .unwrap_or_default();
+                let mut font = widget.pango_context().font_description().unwrap_or_default();
                 font.set_absolute_size(size * pango::SCALE as f64);
                 font.set_weight(match weight {
                     FontWeight::Regular => pango::Weight::Normal,
@@ -133,3 +115,4 @@ fn set_paint(cr: &cairo::Context, p: &Paint) {
         other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Linux, other),
     }
 }
+

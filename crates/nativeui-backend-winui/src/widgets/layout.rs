@@ -149,12 +149,7 @@ pub(crate) fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result
             }
         }
         WidgetKind::Flow => {
-            let list: Vec<UIElement> = e
-                .children
-                .iter()
-                .filter_map(|c| entries.get(c))
-                .map(|c| c.element.clone())
-                .collect();
+            let list: Vec<UIElement> = e.children.iter().filter_map(|c| entries.get(c)).map(|c| c.element.clone()).collect();
             crate::extra::flow_children(e, list);
         }
         WidgetKind::Splitter(_) => {

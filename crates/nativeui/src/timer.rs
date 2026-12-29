@@ -23,11 +23,7 @@ impl Default for Timer {
 impl Timer {
     /// Minuteur arrêté, sans délai.
     pub fn new() -> Self {
-        Self {
-            interval_ms: Rc::new(Cell::new(1000)),
-            token: Rc::new(Cell::new(None)),
-            timeout: Signal::new(),
-        }
+        Self { interval_ms: Rc::new(Cell::new(1000)), token: Rc::new(Cell::new(None)), timeout: Signal::new() }
     }
 
     /// Minuteur arrêté, qui battra toutes les `ms` millisecondes.

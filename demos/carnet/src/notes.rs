@@ -18,23 +18,11 @@ type Notes = Rc<RefCell<Vec<Note>>>;
 fn samples() -> Vec<Note> {
     [
         ("Courses", "", "Pain, tomates, fromage de chèvre"),
-        (
-            "Voyage à Lisbonne",
-            "hotel@exemple.org",
-            "Train de nuit, tram 28, pastéis de nata",
-        ),
-        (
-            "Réunion de lundi",
-            "equipe@exemple.org",
-            "Budget, calendrier, points ouverts",
-        ),
+        ("Voyage à Lisbonne", "hotel@exemple.org", "Train de nuit, tram 28, pastéis de nata"),
+        ("Réunion de lundi", "equipe@exemple.org", "Budget, calendrier, points ouverts"),
         ("Idées", "", "Un carnet qui marche partout"),
     ]
-    .map(|(title, contact, text)| Note {
-        title: title.into(),
-        contact: contact.into(),
-        text: text.into(),
-    })
+    .map(|(title, contact, text)| Note { title: title.into(), contact: contact.into(), text: text.into() })
     .into()
 }
 
@@ -46,9 +34,7 @@ pub fn page() -> Navigator {
     let (n, c, weak) = (notes.clone(), changed.clone(), nav.clone());
     nav.register("liste", move |_| list(&weak, &n, &c));
     let weak = nav.clone();
-    nav.register("note", move |id| {
-        detail(&weak, &notes, &changed, id.parse().unwrap_or(0))
-    });
+    nav.register("note", move |id| detail(&weak, &notes, &changed, id.parse().unwrap_or(0)));
     nav.push("liste").expect("route enregistrée");
     nav
 }
@@ -125,11 +111,7 @@ fn detail(nav: &Navigator, notes: &Notes, changed: &Signal<()>, index: usize) ->
     });
     let (n, notes, changed) = (nav.clone(), notes.clone(), changed.clone());
     save.clicked().connect(move |_| {
-        notes.borrow_mut()[index] = Note {
-            title: title.text(),
-            contact: contact.text(),
-            text: text.to_plain_text(),
-        };
+        notes.borrow_mut()[index] = Note { title: title.text(), contact: contact.text(), text: text.to_plain_text() };
         changed.emit(&());
         n.back();
     });

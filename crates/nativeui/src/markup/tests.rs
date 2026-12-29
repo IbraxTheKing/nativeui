@@ -57,10 +57,7 @@ fn builds_native_widgets_from_markup() {
     assert_eq!(tabs.tab(0).unwrap().title, "Sortie");
     let status: HBoxLayout = v.get("status");
     assert_eq!(ctx().children(status.widget_id()).len(), 5);
-    assert_eq!(
-        ctx().kind(ctx().children(status.widget_id())[3]),
-        Some(WidgetKind::Spacer)
-    );
+    assert_eq!(ctx().kind(ctx().children(status.widget_id())[3]), Some(WidgetKind::Spacer));
     let seg: SegmentedControl = v.get("switcher");
     assert_eq!(seg.current_index(), Some(1));
     assert_eq!(seg.current_text().as_deref(), Some("Sortie"));
@@ -68,13 +65,8 @@ fn builds_native_widgets_from_markup() {
     let pos: Label = v.get("position");
     let log = b.take_log();
     let _ = log;
-    assert!(ctx()
-        .style_classes(status.widget_id())
-        .contains(&"status-bar".to_string()));
-    assert_eq!(
-        ctx().style_name(pos.widget_id()).as_deref(),
-        Some("position")
-    );
+    assert!(ctx().style_classes(status.widget_id()).contains(&"status-bar".to_string()));
+    assert_eq!(ctx().style_name(pos.widget_id()).as_deref(), Some("position"));
     assert!(v.try_get::<PushButton>("branch").is_none());
 }
 
@@ -91,22 +83,12 @@ fn style_sheet_applies_to_view_and_can_be_reloaded() {
     assert!(p.contains(&Prop::TextStyle(TextStyle::Caption)), "{p:?}");
     // Le style en ligne (attribut tone="dim") passe après la feuille.
     let pp = props(&log, pos.widget_id());
-    assert_eq!(
-        pp.iter().rfind(|p| matches!(p, Prop::Tone(_))),
-        Some(&Prop::Tone(Tone::Dim))
-    );
+    assert_eq!(pp.iter().rfind(|p| matches!(p, Prop::Tone(_))), Some(&Prop::Tone(Tone::Dim)));
     assert!(props(&log, status.widget_id()).contains(&Prop::Margins(Margins::symmetric(0, 8))));
     // Rechargement : la marge change, le reste ne bouge pas.
-    set_style(
-        "app",
-        ".status-bar > Label { text-style: caption; } .status-bar { margin: 2 8; }",
-    )
-    .unwrap();
+    set_style("app", ".status-bar > Label { text-style: caption; } .status-bar { margin: 2 8; }").unwrap();
     let log = b.take_log();
-    assert_eq!(
-        props(&log, status.widget_id()),
-        vec![Prop::Margins(Margins::symmetric(2, 8))]
-    );
+    assert_eq!(props(&log, status.widget_id()), vec![Prop::Margins(Margins::symmetric(2, 8))]);
     assert!(props(&log, branch.widget_id()).is_empty());
 }
 
@@ -118,13 +100,8 @@ fn slots_are_filled_from_rust() {
     let editors = Label::new("éditeurs");
     v.fill("editors", &editors);
     assert_eq!(ctx().children(split.widget_id())[0], editors.widget_id());
-    assert_eq!(
-        ctx().style_name(editors.widget_id()).as_deref(),
-        Some("editors")
-    );
-    assert!(ctx()
-        .style_classes(editors.widget_id())
-        .contains(&"fill".to_string()));
+    assert_eq!(ctx().style_name(editors.widget_id()).as_deref(), Some("editors"));
+    assert!(ctx().style_classes(editors.widget_id()).contains(&"fill".to_string()));
     // Emplacement dans un onglet.
     let tabs: TabWidget = v.get("panel");
     let term = VBoxLayout::new();
@@ -144,8 +121,7 @@ fn button_actions_are_reported() {
     let v = View::parse(VIEW).unwrap();
     let got = Rc::new(RefCell::new(Vec::new()));
     let g = got.clone();
-    v.action_triggered()
-        .connect(move |a| g.borrow_mut().push(a.clone()));
+    v.action_triggered().connect(move |a| g.borrow_mut().push(a.clone()));
     let run: PushButton = v.get("run");
     b.fire(UiEvent::Clicked(run.widget_id()));
     assert_eq!(*got.borrow(), vec!["run.choose_target".to_string()]);
@@ -156,15 +132,11 @@ fn reload_updates_attributes_in_place() {
     let (_app, _b) = app();
     let mut v = View::parse(VIEW).unwrap();
     let branch: Label = v.get("branch");
-    let changed = VIEW
-        .replace(">main<", ">develop<")
-        .replace("class=\"status-bar\"", "class=\"status-bar dense\"");
+    let changed = VIEW.replace(">main<", ">develop<").replace("class=\"status-bar\"", "class=\"status-bar dense\"");
     v.reload(&changed).unwrap();
     assert_eq!(branch.text(), "develop");
     let status: HBoxLayout = v.get("status");
-    assert!(ctx()
-        .style_classes(status.widget_id())
-        .contains(&"dense".to_string()));
+    assert!(ctx().style_classes(status.widget_id()).contains(&"dense".to_string()));
     // Une structure différente demande un redémarrage.
     let e = v.reload(&VIEW.replace("<Spacer/>", "")).unwrap_err();
     assert!(e.message.contains("structure"));
@@ -176,15 +148,11 @@ fn errors_point_to_the_source() {
     let e = View::parse("<VBox>\n  <Lable/>\n</VBox>").err().unwrap();
     assert_eq!((e.line, e.col), (2, 3));
     assert!(e.message.contains("Lable"));
-    let e = View::parse("<VBox>\n  <Label colour=\"red\"/>\n</VBox>")
-        .err()
-        .unwrap();
+    let e = View::parse("<VBox>\n  <Label colour=\"red\"/>\n</VBox>").err().unwrap();
     assert!(e.message.contains("colour"), "{}", e.message);
     let e = View::parse("<VBox><Label></VBox>").err().unwrap();
     assert!(e.message.contains("</VBox>"));
-    let e = View::parse("<HBox><Label id=\"a\"/><Label id=\"a\"/></HBox>")
-        .err()
-        .unwrap();
+    let e = View::parse("<HBox><Label id=\"a\"/><Label id=\"a\"/></HBox>").err().unwrap();
     assert!(e.message.contains("double"));
     let e = View::parse("<Splitter><Label/></Splitter>").err().unwrap();
     assert!(e.message.contains("deux"));

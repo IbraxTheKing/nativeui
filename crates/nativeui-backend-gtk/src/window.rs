@@ -15,9 +15,7 @@ use gtk::{gio, glib};
 
 use std::collections::HashMap;
 
-use nativeui_platform::{
-    ActionRole, Color, Menu, MenuEntry, NavItem, Shortcut, Tone, ToolbarAction, UiEvent, WidgetId,
-};
+use nativeui_platform::{ActionRole, Color, Menu, MenuEntry, NavItem, Shortcut, Tone, ToolbarAction, UiEvent, WidgetId};
 
 type Emit = Rc<dyn Fn(UiEvent)>;
 
@@ -83,9 +81,7 @@ impl GtkWindow {
         header.pack_start(&back);
         let tint = gtk::CssProvider::new();
         #[allow(deprecated)]
-        window
-            .style_context()
-            .add_provider(&tint, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 4);
+        window.style_context().add_provider(&tint, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 4);
         window.set_default_size(960, 640);
         let e = emit.clone();
         window.connect_close_request(move |_| {
@@ -107,11 +103,7 @@ impl GtkWindow {
                     let size = (w.width(), w.height());
                     if size.0 > 0 && size != last.get() {
                         last.set(size);
-                        e(UiEvent::Resized {
-                            window: id,
-                            width: size.0,
-                            height: size.1,
-                        });
+                        e(UiEvent::Resized { window: id, width: size.0, height: size.1 });
                     }
                 });
             });
@@ -155,9 +147,7 @@ impl GtkWindow {
         let ctl = gtk::ShortcutController::new();
         ctl.set_scope(gtk::ShortcutScope::Global);
         for (sid, sc) in list {
-            let Some(trigger) = gtk::ShortcutTrigger::parse_string(&sc.to_gtk()) else {
-                continue;
-            };
+            let Some(trigger) = gtk::ShortcutTrigger::parse_string(&sc.to_gtk()) else { continue };
             let (id, e, sid) = (self.id, self.emit.clone(), sid.clone());
             let action = gtk::CallbackAction::new(move |_, _| {
                 e(UiEvent::ActionTriggered(id, sid.clone()));
@@ -282,10 +272,7 @@ impl GtkWindow {
         let toggle = gtk::ToggleButton::new();
         toggle.set_icon_name("sidebar-show-symbolic");
         toggle.set_tooltip_text(Some("Afficher la barre latérale"));
-        view.bind_property("show-sidebar", &toggle, "active")
-            .bidirectional()
-            .sync_create()
-            .build();
+        view.bind_property("show-sidebar", &toggle, "active").bidirectional().sync_create().build();
         self.header.pack_start(&toggle);
 
         // Le contenu existant passe à droite du séparateur.
@@ -302,9 +289,7 @@ impl GtkWindow {
         }
 
         let (id, e) = (self.id, self.emit.clone());
-        view.connect_show_sidebar_notify(move |v| {
-            e(UiEvent::SidebarToggled(id, v.shows_sidebar()))
-        });
+        view.connect_show_sidebar_notify(move |v| e(UiEvent::SidebarToggled(id, v.shows_sidebar())));
 
         let menus: Rc<RefCell<HashMap<String, Menu>>> = Rc::new(RefCell::new(HashMap::new()));
         for lb in [&list, &footer] {
@@ -331,11 +316,7 @@ impl GtkWindow {
         }
         for (lb, other_is_footer) in [(&list, true), (&footer, false)] {
             let (id, e, sup) = (self.id, self.emit.clone(), self.suppress.clone());
-            let other = if other_is_footer {
-                footer.clone()
-            } else {
-                list.clone()
-            };
+            let other = if other_is_footer { footer.clone() } else { list.clone() };
             let v = view.clone();
             let m = menus.clone();
             let selected = self.selected_cell();
@@ -412,9 +393,7 @@ impl GtkWindow {
                 }
                 split.empty.set(empty);
                 split.toggle.set_visible(!empty);
-                split
-                    .view
-                    .set_show_sidebar(if empty { false } else { split.wanted.get() });
+                split.view.set_show_sidebar(if empty { false } else { split.wanted.get() });
             }
             *split.ids.borrow_mut() = items.iter().map(|i| i.id.clone()).collect();
             *split.footer_ids.borrow_mut() = footer.iter().map(|i| i.id.clone()).collect();
@@ -437,15 +416,11 @@ impl GtkWindow {
         match (main, foot) {
             (Some(i), _) => {
                 split.footer.unselect_all();
-                split
-                    .list
-                    .select_row(split.list.row_at_index(i as i32).as_ref());
+                split.list.select_row(split.list.row_at_index(i as i32).as_ref());
             }
             (None, Some(i)) => {
                 split.list.unselect_all();
-                split
-                    .footer
-                    .select_row(split.footer.row_at_index(i as i32).as_ref());
+                split.footer.select_row(split.footer.row_at_index(i as i32).as_ref());
             }
             _ => {
                 split.list.unselect_all();
@@ -501,8 +476,7 @@ impl GtkWindow {
             self.header.remove(&button);
             self.window.remove_controller(&ctl);
         }
-        self.window
-            .insert_action_group("nui-menu", None::<&gio::ActionGroup>);
+        self.window.insert_action_group("nui-menu", None::<&gio::ActionGroup>);
         if menus.is_empty() {
             return;
         }
@@ -524,13 +498,7 @@ impl GtkWindow {
         *self.menu.borrow_mut() = Some((button, ctl));
     }
 
-    fn build_menu(
-        &self,
-        m: &Menu,
-        group: &gio::SimpleActionGroup,
-        ctl: &gtk::ShortcutController,
-        n: &mut usize,
-    ) -> gio::Menu {
+    fn build_menu(&self, m: &Menu, group: &gio::SimpleActionGroup, ctl: &gtk::ShortcutController, n: &mut usize) -> gio::Menu {
         let menu = gio::Menu::new();
         // Les séparateurs deviennent des sections (rendu GNOME).
         let mut section = gio::Menu::new();
@@ -551,8 +519,7 @@ impl GtkWindow {
                     let action = gio::SimpleAction::new(&name, None);
                     action.set_enabled(item.enabled);
                     let (id, e, aid) = (self.id, self.emit.clone(), item.id.clone());
-                    action
-                        .connect_activate(move |_, _| e(UiEvent::ActionTriggered(id, aid.clone())));
+                    action.connect_activate(move |_, _| e(UiEvent::ActionTriggered(id, aid.clone())));
                     group.add_action(&action);
                     let detailed = format!("nui-menu.{name}");
                     let mi = gio::MenuItem::new(Some(&item.title), Some(&detailed));
@@ -560,17 +527,12 @@ impl GtkWindow {
                         let accel = sc.to_gtk();
                         mi.set_attribute_value("accel", Some(&accel.to_variant()));
                         if let Some(trigger) = gtk::ShortcutTrigger::parse_string(&accel) {
-                            ctl.add_shortcut(gtk::Shortcut::new(
-                                Some(trigger),
-                                Some(gtk::NamedAction::new(&detailed)),
-                            ));
+                            ctl.add_shortcut(gtk::Shortcut::new(Some(trigger), Some(gtk::NamedAction::new(&detailed))));
                         }
                     }
                     section.append_item(&mi);
                 }
-                other => {
-                    nativeui_platform::report_unhandled(nativeui_platform::Platform::Linux, other)
-                }
+                other => nativeui_platform::report_unhandled(nativeui_platform::Platform::Linux, other),
             }
         }
         if section.n_items() > 0 {
@@ -598,18 +560,12 @@ impl GtkWindow {
             let toggle = gtk::ToggleButton::new();
             toggle.set_icon_name("system-search-symbolic");
             toggle.set_tooltip_text(Some("Rechercher"));
-            toggle
-                .bind_property("active", &bar, "search-mode-enabled")
-                .bidirectional()
-                .sync_create()
-                .build();
+            toggle.bind_property("active", &bar, "search-mode-enabled").bidirectional().sync_create().build();
             // La loupe reste au plus près des boutons de fenêtre.
             self.header.pack_end(&toggle);
             self.toolbar.add_top_bar(&bar);
             let (id, e) = (self.id, self.emit.clone());
-            entry.connect_search_changed(move |w| {
-                e(UiEvent::SearchChanged(id, w.text().to_string()))
-            });
+            entry.connect_search_changed(move |w| e(UiEvent::SearchChanged(id, w.text().to_string())));
             *self.search.borrow_mut() = Some(Search { toggle, entry });
             return;
         }

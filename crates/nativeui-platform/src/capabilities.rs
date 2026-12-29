@@ -46,11 +46,7 @@ pub struct OsVersion {
 impl OsVersion {
     /// Construit une version.
     pub const fn new(major: u32, minor: u32, build: u32) -> Self {
-        Self {
-            major,
-            minor,
-            build,
-        }
+        Self { major, minor, build }
     }
 }
 
@@ -76,9 +72,7 @@ pub struct Capabilities {
     pub validation: Validation,
 }
 
-const UNDECLARED: Support = Support::Unsupported {
-    reason: std::borrow::Cow::Borrowed("non déclarée par le backend"),
-};
+const UNDECLARED: Support = Support::Unsupported { reason: std::borrow::Cow::Borrowed("non déclarée par le backend") };
 
 impl Capabilities {
     /// Capacités vides : aucun matériau, aucune fonctionnalité déclarée.
@@ -89,11 +83,7 @@ impl Capabilities {
             toolkit: toolkit.into(),
             window_materials: Vec::new(),
             surface_materials: Vec::new(),
-            sidebar_collapse: if platform == Platform::Windows {
-                SidebarCollapse::Compact
-            } else {
-                SidebarCollapse::Hide
-            },
+            sidebar_collapse: if platform == Platform::Windows { SidebarCollapse::Compact } else { SidebarCollapse::Hide },
             features: BTreeMap::new(),
             validation: Validation::Compiles,
         }
@@ -117,16 +107,7 @@ impl Capabilities {
     pub fn support(&self, c: Capability) -> &Support {
         if c == Capability::NativeBlur && !self.features.contains_key(&c) {
             // Déduit des matériaux quand le backend ne le déclare pas.
-            return if self
-                .window_materials
-                .iter()
-                .chain(&self.surface_materials)
-                .any(|m| m.is_translucent())
-            {
-                &Support::Supported
-            } else {
-                &UNDECLARED
-            };
+            return if self.window_materials.iter().chain(&self.surface_materials).any(|m| m.is_translucent()) { &Support::Supported } else { &UNDECLARED };
         }
         self.features.get(&c).unwrap_or(&UNDECLARED)
     }
@@ -140,9 +121,7 @@ impl Capabilities {
     pub fn require(&self, c: Capability, what: &'static str) -> Result<(), Unsupported> {
         match self.support(c) {
             s if s.is_available() => Ok(()),
-            Support::Unsupported { reason } | Support::NativeOnly { note: reason } => {
-                Err(Unsupported::new(self.platform, c, what).with_reason(reason.clone()))
-            }
+            Support::Unsupported { reason } | Support::NativeOnly { note: reason } => Err(Unsupported::new(self.platform, c, what).with_reason(reason.clone())),
             _ => unreachable!(),
         }
     }
@@ -150,11 +129,7 @@ impl Capabilities {
     /// Capacités Core que le backend ne fournit pas : vide pour un backend
     /// officiel conforme.
     pub fn missing_core(&self) -> Vec<Capability> {
-        Capability::ALL
-            .iter()
-            .copied()
-            .filter(|c| c.tier() == crate::CapabilityTier::Core && !self.supports(*c))
-            .collect()
+        Capability::ALL.iter().copied().filter(|c| c.tier() == crate::CapabilityTier::Core && !self.supports(*c)).collect()
     }
 
     /// Ce matériau peut-il servir de fond de fenêtre ?

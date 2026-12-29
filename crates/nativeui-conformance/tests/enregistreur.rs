@@ -16,8 +16,7 @@ fn suite_passes_on_recording_backend() {
     } else {
         presets::linux_gtk()
     };
-    caps.features
-        .remove(&nativeui_platform::Capability::ViewportEvents);
+    caps.features.remove(&nativeui_platform::Capability::ViewportEvents);
     let b = RecordingBackend::new(caps);
     let runner = Runner::new(b.clone());
     let mut guard = 0;
@@ -31,8 +30,5 @@ fn suite_passes_on_recording_backend() {
     let report = runner.report();
     println!("{}", report.to_markdown());
     assert!(report.failures().is_empty(), "{}", report.to_markdown());
-    assert!(report
-        .results
-        .iter()
-        .any(|r| r.name == "minuteurs" && r.outcome == Outcome::Passed));
+    assert!(report.results.iter().any(|r| r.name == "minuteurs" && r.outcome == Outcome::Passed));
 }

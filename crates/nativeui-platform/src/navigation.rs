@@ -59,16 +59,7 @@ impl NavItem {
 
     /// Entrée qui ouvre la page `id`.
     pub fn new(id: &str, title: &str, icon: StandardIcon) -> Self {
-        Self {
-            id: id.into(),
-            title: title.into(),
-            icon: Some(icon),
-            badge: None,
-            tint: None,
-            subtitle: None,
-            avatar: None,
-            menu: None,
-        }
+        Self { id: id.into(), title: title.into(), icon: Some(icon), badge: None, tint: None, subtitle: None, avatar: None, menu: None }
     }
 }
 

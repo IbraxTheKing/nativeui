@@ -33,9 +33,7 @@ pub fn page(info: &ScreenInfo) -> ScrollArea {
     let r = result.clone();
     ask.clicked().connect(move |_| {
         let answer = r.clone();
-        if let Err(e) = request_permission(Permission::Notifications, move |s| {
-            answer.set_text(format!("Réponse : {s:?}"))
-        }) {
+        if let Err(e) = request_permission(Permission::Notifications, move |s| answer.set_text(format!("Réponse : {s:?}"))) {
             r.set_text(e.to_string());
         }
     });
@@ -49,10 +47,7 @@ pub fn page(info: &ScreenInfo) -> ScrollArea {
         let metrics = metrics.clone();
         move |m: &nativeui_mobile::ScreenMetrics| {
             let i = m.insets();
-            metrics.set_text(format!(
-                "Écran {:.0} × {:.0}, bords {:.0} · {:.0} · {:.0} · {:.0}",
-                m.width, m.height, i.top, i.right, i.bottom, i.left
-            ));
+            metrics.set_text(format!("Écran {:.0} × {:.0}, bords {:.0} · {:.0} · {:.0} · {:.0}", m.width, m.height, i.top, i.right, i.bottom, i.left));
         }
     };
     show(&info.metrics());

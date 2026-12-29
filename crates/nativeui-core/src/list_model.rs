@@ -38,9 +38,7 @@ pub struct ListModel<T: 'static> {
 
 impl<T: 'static> Clone for ListModel<T> {
     fn clone(&self) -> Self {
-        Self {
-            inner: self.inner.clone(),
-        }
+        Self { inner: self.inner.clone() }
     }
 }
 
@@ -58,12 +56,7 @@ impl<T: Clone + 'static> ListModel<T> {
 
     /// Liste remplie.
     pub fn from_vec(items: Vec<T>) -> Self {
-        Self {
-            inner: Rc::new(Inner {
-                items: RefCell::new(items),
-                changed: Signal::new(),
-            }),
-        }
+        Self { inner: Rc::new(Inner { items: RefCell::new(items), changed: Signal::new() }) }
     }
 
     /// Émis après chaque changement.
@@ -101,9 +94,7 @@ impl<T: Clone + 'static> ListModel<T> {
     pub fn insert(&self, index: usize, item: T) {
         let index = index.min(self.len());
         self.inner.items.borrow_mut().insert(index, item);
-        self.inner
-            .changed
-            .emit(&ListChange::Inserted { index, count: 1 });
+        self.inner.changed.emit(&ListChange::Inserted { index, count: 1 });
     }
 
     /// Insère plusieurs éléments à `index` : un seul `Inserted`.
@@ -114,9 +105,7 @@ impl<T: Clone + 'static> ListModel<T> {
         let index = index.min(self.len());
         let count = items.len();
         self.inner.items.borrow_mut().splice(index..index, items);
-        self.inner
-            .changed
-            .emit(&ListChange::Inserted { index, count });
+        self.inner.changed.emit(&ListChange::Inserted { index, count });
     }
 
     /// Ajoute plusieurs éléments à la fin : un seul `Inserted`.
@@ -132,10 +121,7 @@ impl<T: Clone + 'static> ListModel<T> {
             return Vec::new();
         }
         let out: Vec<T> = self.inner.items.borrow_mut().drain(start..end).collect();
-        self.inner.changed.emit(&ListChange::Removed {
-            index: start,
-            count: end - start,
-        });
+        self.inner.changed.emit(&ListChange::Removed { index: start, count: end - start });
         out
     }
 
@@ -145,9 +131,7 @@ impl<T: Clone + 'static> ListModel<T> {
             return None;
         }
         let item = self.inner.items.borrow_mut().remove(index);
-        self.inner
-            .changed
-            .emit(&ListChange::Removed { index, count: 1 });
+        self.inner.changed.emit(&ListChange::Removed { index, count: 1 });
         Some(item)
     }
 

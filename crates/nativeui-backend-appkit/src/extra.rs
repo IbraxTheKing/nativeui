@@ -6,9 +6,8 @@ use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{sel, AllocAnyThread, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
     NSBitmapImageRep, NSDeviceRGBColorSpace, NSImage, NSImageScaling, NSImageView, NSPopUpButton,
-    NSScrollView, NSSegmentSwitchTracking, NSSegmentedControl, NSTableColumn,
-    NSTableColumnResizingOptions, NSTableView, NSTableViewColumnAutoresizingStyle,
-    NSTableViewStyle, NSTextView, NSView,
+    NSScrollView, NSSegmentSwitchTracking, NSSegmentedControl, NSTableColumn, NSTableColumnResizingOptions,
+    NSTableView, NSTableViewColumnAutoresizingStyle, NSTableViewStyle, NSTextView, NSView,
 };
 use objc2_foundation::{NSIndexSet, NSRange, NSSize};
 
@@ -29,10 +28,7 @@ pub(crate) struct Built {
 
 pub(crate) fn text_edit(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Built {
     let scroll = NSTextView::scrollableTextView(mtm);
-    let tv = scroll
-        .documentView()
-        .and_then(|d| d.downcast::<NSTextView>().ok())
-        .expect("NSTextView");
+    let tv = scroll.documentView().and_then(|d| d.downcast::<NSTextView>().ok()).expect("NSTextView");
     let d = TextViewDelegate::new(mtm, move |s| emit(UiEvent::TextChanged(id, s)));
     tv.setDelegate(Some(ProtocolObject::from_ref(&*d)));
     tv.setRichText(false);
@@ -48,12 +44,7 @@ pub(crate) fn text_edit(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Buil
 pub(crate) fn image(mtm: MainThreadMarker) -> Built {
     let iv = NSImageView::new(mtm);
     iv.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
-    Built {
-        view: Retained::into_super(Retained::into_super(iv)),
-        inner: None,
-        retain: vec![],
-        source: None,
-    }
+    Built { view: Retained::into_super(Retained::into_super(iv)), inner: None, retain: vec![], source: None }
 }
 
 fn index_target(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Retained<Target> {
@@ -65,10 +56,7 @@ fn index_target(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Retained<Tar
         } else {
             -1
         };
-        emit(UiEvent::SelectionChanged(
-            id,
-            (i >= 0).then_some(i as usize),
-        ));
+        emit(UiEvent::SelectionChanged(id, (i >= 0).then_some(i as usize)));
     })
 }
 
@@ -104,16 +92,12 @@ pub(crate) fn segmented(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Buil
 }
 
 pub(crate) fn item_list(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Built {
-    let src = SidebarSource::new(mtm, move |row| {
-        emit(UiEvent::SelectionChanged(id, row.parse().ok()))
-    });
+    let src = SidebarSource::new(mtm, move |row| emit(UiEvent::SelectionChanged(id, row.parse().ok())));
     let table = NSTableView::new(mtm);
     let column = NSTableColumn::initWithIdentifier(NSTableColumn::alloc(mtm), &ns("items"));
     column.setResizingMask(NSTableColumnResizingOptions::AutoresizingMask);
     table.addTableColumn(&column);
-    table.setColumnAutoresizingStyle(
-        NSTableViewColumnAutoresizingStyle::UniformColumnAutoresizingStyle,
-    );
+    table.setColumnAutoresizingStyle(NSTableViewColumnAutoresizingStyle::UniformColumnAutoresizingStyle);
     table.setHeaderView(None);
     table.setStyle(NSTableViewStyle::Inset);
     table.setRowHeight(26.0);
@@ -127,17 +111,8 @@ pub(crate) fn item_list(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Buil
     let t = table.clone();
     let delegate = crate::classes::MenuDelegate::new(mtm, move |menu| {
         let row = t.clickedRow();
-        let p = t
-            .window()
-            .map(|w| t.convertPoint_fromView(w.mouseLocationOutsideOfEventStream(), None))
-            .unwrap_or_default();
-        crate::context_menu_opening(
-            id,
-            menu,
-            (row >= 0).then_some(row as usize),
-            p.x as f32,
-            p.y as f32,
-        );
+        let p = t.window().map(|w| t.convertPoint_fromView(w.mouseLocationOutsideOfEventStream(), None)).unwrap_or_default();
+        crate::context_menu_opening(id, menu, (row >= 0).then_some(row as usize), p.x as f32, p.y as f32);
     });
     menu.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     unsafe { table.setMenu(Some(&menu)) };
@@ -182,42 +157,23 @@ fn nav_item(i: usize, it: &ListItem) -> NavItem {
 
 /// `Prop::ListItemsSplice` : le tableau ne recharge que les lignes retirées
 /// ou insérées (`removeRows`/`insertRows`), l'index sélectionné est conservé.
-pub(crate) fn splice_list_items(
-    table: &NSView,
-    src: &SidebarSource,
-    index: usize,
-    remove: usize,
-    insert: &[ListItem],
-) {
-    let nav: Vec<NavItem> = insert
-        .iter()
-        .enumerate()
-        .map(|(k, it)| nav_item(index + k, it))
-        .collect();
+pub(crate) fn splice_list_items(table: &NSView, src: &SidebarSource, index: usize, remove: usize, insert: &[ListItem]) {
+    let nav: Vec<NavItem> = insert.iter().enumerate().map(|(k, it)| nav_item(index + k, it)).collect();
     src.ivars_suppress(true);
     let (index, removed) = src.splice_items(index, remove, nav);
     if let Some(t) = table.downcast_ref::<NSTableView>() {
         let sel = t.selectedRow();
         let none = objc2_app_kit::NSTableViewAnimationOptions::empty();
         if removed > 0 {
-            t.removeRowsAtIndexes_withAnimation(
-                &NSIndexSet::indexSetWithIndexesInRange(NSRange::new(index, removed)),
-                none,
-            );
+            t.removeRowsAtIndexes_withAnimation(&NSIndexSet::indexSetWithIndexesInRange(NSRange::new(index, removed)), none);
         }
         if !insert.is_empty() {
-            t.insertRowsAtIndexes_withAnimation(
-                &NSIndexSet::indexSetWithIndexesInRange(NSRange::new(index, insert.len())),
-                none,
-            );
+            t.insertRowsAtIndexes_withAnimation(&NSIndexSet::indexSetWithIndexesInRange(NSRange::new(index, insert.len())), none);
         }
         let len = t.numberOfRows();
         if sel >= 0 && sel < len {
             if t.selectedRow() != sel {
-                t.selectRowIndexes_byExtendingSelection(
-                    &NSIndexSet::indexSetWithIndex(sel as usize),
-                    false,
-                );
+                t.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(sel as usize), false);
             }
         } else if t.selectedRow() >= 0 {
             t.deselectRow(t.selectedRow());
@@ -227,44 +183,29 @@ pub(crate) fn splice_list_items(
 }
 
 pub(crate) fn set_list_items(table: &NSView, src: &SidebarSource, items: &[ListItem]) {
-    let nav: Vec<NavItem> = items
-        .iter()
-        .enumerate()
-        .map(|(i, it)| nav_item(i, it))
-        .collect();
+    let nav: Vec<NavItem> = items.iter().enumerate().map(|(i, it)| nav_item(i, it)).collect();
     src.ivars_suppress(true);
     src.set_items(nav);
     if let Some(t) = table.downcast_ref::<NSTableView>() {
         let sel = t.selectedRow();
         t.reloadData();
         if sel >= 0 && (sel as usize) < items.len() {
-            t.selectRowIndexes_byExtendingSelection(
-                &NSIndexSet::indexSetWithIndex(sel as usize),
-                false,
-            );
+            t.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(sel as usize), false);
         }
     }
     src.ivars_suppress(false);
 }
 
-pub(crate) fn set_selected(
-    view: &NSView,
-    inner: Option<&NSView>,
-    src: Option<&SidebarSource>,
-    index: Option<usize>,
-) {
+pub(crate) fn set_selected(view: &NSView, inner: Option<&NSView>, src: Option<&SidebarSource>, index: Option<usize>) {
     let i = index.map(|i| i as isize).unwrap_or(-1);
     if let Some(p) = view.downcast_ref::<NSPopUpButton>() {
         p.selectItemAtIndex(i);
     } else if let Some(s) = view.downcast_ref::<NSSegmentedControl>() {
         s.setSelectedSegment(i);
-    } else if let (Some(t), Some(src)) = (inner.and_then(|v| v.downcast_ref::<NSTableView>()), src)
-    {
+    } else if let (Some(t), Some(src)) = (inner.and_then(|v| v.downcast_ref::<NSTableView>()), src) {
         src.ivars_suppress(true);
         match index {
-            Some(i) => {
-                t.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(i), false)
-            }
+            Some(i) => t.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(i), false),
             None => unsafe { t.deselectAll(None) },
         }
         src.ivars_suppress(false);
@@ -272,9 +213,7 @@ pub(crate) fn set_selected(
 }
 
 pub(crate) fn set_image(mtm: MainThreadMarker, view: &NSView, img: Option<&ImageData>) {
-    let Some(iv) = view.downcast_ref::<NSImageView>() else {
-        return;
-    };
+    let Some(iv) = view.downcast_ref::<NSImageView>() else { return };
     let Some(img) = img else {
         iv.setImage(None);
         return;
@@ -301,10 +240,7 @@ pub(crate) fn set_image(mtm: MainThreadMarker, view: &NSView, img: Option<&Image
         let n = (w * h * 4) as usize;
         unsafe { std::ptr::copy_nonoverlapping(img.rgba.as_ptr(), dst, n.min(img.rgba.len())) };
     }
-    let image = NSImage::initWithSize(
-        NSImage::alloc(),
-        NSSize::new(w as f64 / 2.0, h as f64 / 2.0),
-    );
+    let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(w as f64 / 2.0, h as f64 / 2.0));
     image.addRepresentation(&rep);
     let _ = mtm;
     iv.setImage(Some(&image));
@@ -320,9 +256,7 @@ pub(crate) fn set_text_view(inner: &NSView, text: &str) {
 
 pub(crate) fn set_monospace(inner: &NSView) {
     if let Some(tv) = inner.downcast_ref::<NSTextView>() {
-        let f = objc2_app_kit::NSFont::monospacedSystemFontOfSize_weight(12.0, unsafe {
-            objc2_app_kit::NSFontWeightRegular
-        });
+        let f = objc2_app_kit::NSFont::monospacedSystemFontOfSize_weight(12.0, unsafe { objc2_app_kit::NSFontWeightRegular });
         tv.setFont(Some(&f));
     }
 }
@@ -339,9 +273,6 @@ pub(crate) fn set_text_wrap(scroll: &objc2_app_kit::NSScrollView, tv: &NSTextVie
     }
     if !wrap {
         tv.setMaxSize(objc2_foundation::NSSize::new(f64::MAX, f64::MAX));
-        tv.setAutoresizingMask(
-            objc2_app_kit::NSAutoresizingMaskOptions::ViewWidthSizable
-                | objc2_app_kit::NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
+        tv.setAutoresizingMask(objc2_app_kit::NSAutoresizingMaskOptions::ViewWidthSizable | objc2_app_kit::NSAutoresizingMaskOptions::ViewHeightSizable);
     }
 }

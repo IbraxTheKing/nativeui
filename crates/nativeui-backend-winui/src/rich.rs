@@ -31,8 +31,7 @@ pub(crate) fn attr(s: &str) -> String {
 
 /// Adresse acceptée par `Hyperlink.NavigateUri` (URI absolue).
 fn navigable(href: &str) -> bool {
-    (href.starts_with("https://") || href.starts_with("http://") || href.starts_with("mailto:"))
-        && !href.contains(char::is_whitespace)
+    (href.starts_with("https://") || href.starts_with("http://") || href.starts_with("mailto:")) && !href.contains(char::is_whitespace)
 }
 
 /// `Inlines` des morceaux ; `mono` : famille du code en ligne.
@@ -97,43 +96,16 @@ mod tests {
     fn xaml_of_spans() {
         let spans = vec![
             TextSpan::plain("a < b\n  c"),
-            TextSpan {
-                text: "x".into(),
-                bold: true,
-                code: true,
-                ..Default::default()
-            },
-            TextSpan {
-                text: "lien".into(),
-                link: Some("https://e.x/?a=1&b".into()),
-                ..Default::default()
-            },
-            TextSpan {
-                text: "rel".into(),
-                link: Some("docs/a.md".into()),
-                ..Default::default()
-            },
+            TextSpan { text: "x".into(), bold: true, code: true, ..Default::default() },
+            TextSpan { text: "lien".into(), link: Some("https://e.x/?a=1&b".into()), ..Default::default() },
+            TextSpan { text: "rel".into(), link: Some("docs/a.md".into()), ..Default::default() },
         ];
         let x = text_block(&spans, "Cascadia Mono", true, true);
-        assert!(
-            x.contains(r#"<Run Text="a &lt; b"/><LineBreak/><Run Text="  c"/>"#),
-            "{x}"
-        );
-        assert!(
-            x.contains(r#"<Bold><Span FontFamily="Cascadia Mono""#),
-            "{x}"
-        );
-        assert!(
-            x.contains(
-                r#"<Hyperlink NavigateUri="https://e.x/?a=1&amp;b"><Run Text="lien"/></Hyperlink>"#
-            ),
-            "{x}"
-        );
+        assert!(x.contains(r#"<Run Text="a &lt; b"/><LineBreak/><Run Text="  c"/>"#), "{x}");
+        assert!(x.contains(r#"<Bold><Span FontFamily="Cascadia Mono""#), "{x}");
+        assert!(x.contains(r#"<Hyperlink NavigateUri="https://e.x/?a=1&amp;b"><Run Text="lien"/></Hyperlink>"#), "{x}");
         // Lien relatif : texte simple (NavigateUri exige une URI absolue).
-        assert!(
-            x.contains(r#"<Run Text="rel"/>"#) && !x.contains("docs/a.md"),
-            "{x}"
-        );
+        assert!(x.contains(r#"<Run Text="rel"/>"#) && !x.contains("docs/a.md"), "{x}");
         assert!(x.starts_with("<TextBlock xmlns="));
         assert_eq!(attr("{Binding}"), "{}{Binding}");
     }

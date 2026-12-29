@@ -12,9 +12,7 @@ fn recording_backend_has_no_native_extension() {
     {
         let label = Label::new("x");
         match nativeui::native::gtk::widget(&label) {
-            Err(PlatformError::Unsupported(u)) => {
-                assert_eq!(u.capability, Some(Capability::NativeHandles))
-            }
+            Err(PlatformError::Unsupported(u)) => assert_eq!(u.capability, Some(Capability::NativeHandles)),
             other => panic!("attendu Unsupported, reçu {:?}", other.map(|_| ())),
         }
     }

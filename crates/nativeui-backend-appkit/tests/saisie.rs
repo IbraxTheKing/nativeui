@@ -20,29 +20,19 @@ fn main() {
     let events: Rc<RefCell<Vec<UiEvent>>> = Rc::default();
     let sink = events.clone();
     backend.set_event_sink(Rc::new(move |e| {
-        if matches!(
-            e,
-            UiEvent::TextInput(..) | UiEvent::TextPreedit(..) | UiEvent::KeyPressed(..)
-        ) {
+        if matches!(e, UiEvent::TextInput(..) | UiEvent::TextPreedit(..) | UiEvent::KeyPressed(..)) {
             sink.borrow_mut().push(e);
         }
     }));
-    backend.apply(Mutation::Create {
-        id,
-        kind: WidgetKind::Canvas,
-    });
+    backend.apply(Mutation::Create { id, kind: WidgetKind::Canvas });
     let view = backend.native_focus_view(id).expect("vue du canvas");
     let took = || std::mem::take(&mut *events.borrow_mut());
     let nowhere = NSRange::new(NSNotFound as usize, 0);
     let mark = |text: &str, at: usize| {
-        let _: () = unsafe {
-            msg_send![&view, setMarkedText: &*NSString::from_str(text), selectedRange: NSRange::new(at, 0), replacementRange: nowhere]
-        };
+        let _: () = unsafe { msg_send![&view, setMarkedText: &*NSString::from_str(text), selectedRange: NSRange::new(at, 0), replacementRange: nowhere] };
     };
     let insert = |text: &str| {
-        let _: () = unsafe {
-            msg_send![&view, insertText: &*NSString::from_str(text), replacementRange: nowhere]
-        };
+        let _: () = unsafe { msg_send![&view, insertText: &*NSString::from_str(text), replacementRange: nowhere] };
     };
     let composing = || -> bool { unsafe { msg_send![&view, hasMarkedText] } };
     let press = |chars: &str| {
@@ -53,15 +43,7 @@ fn main() {
         view.keyDown(&e);
     };
     let text = |t: &str| UiEvent::TextInput(id, t.into());
-    let preedit = |t: &str, cursor: usize| {
-        UiEvent::TextPreedit(
-            id,
-            Preedit {
-                text: t.into(),
-                cursor,
-            },
-        )
-    };
+    let preedit = |t: &str, cursor: usize| UiEvent::TextPreedit(id, Preedit { text: t.into(), cursor });
 
     // Touche morte : « ^ » en attente, puis « ê ».
     mark("^", 1);

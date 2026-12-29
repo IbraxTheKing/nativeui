@@ -8,9 +8,7 @@ impl GtkBackend {
 
     pub(crate) fn insert(&self, parent: WidgetId, child: WidgetId, index: usize) {
         let entries = self.entries.borrow();
-        let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else {
-            return;
-        };
+        let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else { return };
         let cw = c.root();
 
         match &p.extra {
@@ -123,9 +121,7 @@ impl GtkBackend {
 
     pub(crate) fn remove(&self, parent: WidgetId, child: WidgetId) {
         let entries = self.entries.borrow();
-        let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else {
-            return;
-        };
+        let (Some(p), Some(c)) = (entries.get(&parent), entries.get(&child)) else { return };
         let cw = c.root();
         match &p.extra {
             Extra::Expander { expander, .. } => {
@@ -188,23 +184,15 @@ impl GtkBackend {
             self.rebuild_dynamic_css();
         }
         match removed {
-            Some(Entry {
-                window: Some(w), ..
-            }) => w.window.destroy(),
-            Some(Entry {
-                extra: Extra::Popover { popover, closing },
-                ..
-            }) => {
+            Some(Entry { window: Some(w), .. }) => w.window.destroy(),
+            Some(Entry { extra: Extra::Popover { popover, closing }, .. }) => {
                 closing.set(true);
                 popover.popdown();
                 if popover.parent().is_some() {
                     popover.unparent();
                 }
             }
-            Some(Entry {
-                extra: Extra::Dialog(d),
-                ..
-            }) => {
+            Some(Entry { extra: Extra::Dialog(d), .. }) => {
                 d.closing.set(true);
                 d.dialog.force_close();
             }

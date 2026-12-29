@@ -8,9 +8,7 @@ impl AppKitBackend {
     /// menu est bloquant : pas pendant le traitement d'un évènement).
     pub(crate) fn popup_menu(&self, id: WidgetId, view: &NSView, menu: &Menu, x: f32, y: f32) {
         let mut targets = Vec::new();
-        let opening = OPENING
-            .with(|o| o.borrow().clone())
-            .filter(|(w, _)| *w == id);
+        let opening = OPENING.with(|o| o.borrow().clone()).filter(|(w, _)| *w == id);
         match opening {
             Some((_, m)) => self.fill_menu(&m, &menu.entries, id, &mut targets),
             None => {
@@ -18,27 +16,15 @@ impl AppKitBackend {
                 self.fill_menu(&m, &menu.entries, id, &mut targets);
                 let view = view.retain();
                 let block = RcBlock::new(move |_t: NonNull<NSTimer>| {
-                    m.popUpMenuPositioningItem_atLocation_inView(
-                        None,
-                        NSPoint::new(x as f64, y as f64),
-                        Some(&view),
-                    );
+                    m.popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(x as f64, y as f64), Some(&view));
                 });
-                unsafe {
-                    NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block)
-                };
+                unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
             }
         }
         *self.popup_targets.borrow_mut() = targets;
     }
 
-    pub(crate) fn fill_menu(
-        &self,
-        menu: &NSMenu,
-        entries: &[MenuEntry],
-        window: WidgetId,
-        targets: &mut Vec<Retained<Target>>,
-    ) {
+    pub(crate) fn fill_menu(&self, menu: &NSMenu, entries: &[MenuEntry], window: WidgetId, targets: &mut Vec<Retained<Target>>) {
         let mtm = self.mtm;
         for e in entries {
             match e {
@@ -46,34 +32,16 @@ impl AppKitBackend {
                 MenuEntry::Submenu(m) => {
                     let sub = NSMenu::initWithTitle(NSMenu::alloc(mtm), &ns(&m.title));
                     self.fill_menu(&sub, &m.entries, window, targets);
-                    let holder = unsafe {
-                        NSMenuItem::initWithTitle_action_keyEquivalent(
-                            NSMenuItem::alloc(mtm),
-                            &ns(&m.title),
-                            None,
-                            &ns(""),
-                        )
-                    };
+                    let holder = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&m.title), None, &ns("")) };
                     holder.setSubmenu(Some(&sub));
                     menu.addItem(&holder);
                 }
                 MenuEntry::Item(it) => {
                     let emit = self.emitter();
                     let aid = it.id.clone();
-                    let t =
-                        self.target(move |_| emit(UiEvent::ActionTriggered(window, aid.clone())));
-                    let (key, mask) = it
-                        .shortcut
-                        .and_then(workbench::key_equivalent)
-                        .unwrap_or((String::new(), NSEventModifierFlags::empty()));
-                    let mi = unsafe {
-                        NSMenuItem::initWithTitle_action_keyEquivalent(
-                            NSMenuItem::alloc(mtm),
-                            &ns(&it.title),
-                            Some(Target::action()),
-                            &ns(&key),
-                        )
-                    };
+                    let t = self.target(move |_| emit(UiEvent::ActionTriggered(window, aid.clone())));
+                    let (key, mask) = it.shortcut.and_then(workbench::key_equivalent).unwrap_or((String::new(), NSEventModifierFlags::empty()));
+                    let mi = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&it.title), Some(Target::action()), &ns(&key)) };
                     if !key.is_empty() {
                         mi.setKeyEquivalentModifierMask(mask);
                     }
@@ -82,9 +50,7 @@ impl AppKitBackend {
                     menu.addItem(&mi);
                     targets.push(t);
                 }
-                other => {
-                    nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other)
-                }
+                other => nativeui_platform::report_unhandled(nativeui_platform::Platform::MacOS, other),
             }
         }
         // Les entrées grisées le restent : pas de validation automatique.
@@ -97,9 +63,7 @@ impl AppKitBackend {
             c.layoutSubtreeIfNeeded();
         }
         for e in self.entries.borrow_mut().values_mut() {
-            if let (Some((keep, Some(px))), Some(sv)) =
-                (e.split, e.view.downcast_ref::<NSSplitView>())
-            {
+            if let (Some((keep, Some(px))), Some(sv)) = (e.split, e.view.downcast_ref::<NSSplitView>()) {
                 if workbench::place(sv, keep, px) {
                     e.split = Some((keep, None));
                 }
@@ -112,12 +76,7 @@ impl AppKitBackend {
         let name = NSProcessInfo::processInfo().processName().to_string();
         let bar = NSMenu::new(mtm);
         let item = |title: &str, action: Option<objc2::runtime::Sel>, key: &str| unsafe {
-            NSMenuItem::initWithTitle_action_keyEquivalent(
-                NSMenuItem::alloc(mtm),
-                &ns(title),
-                action,
-                &ns(key),
-            )
+            NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(title), action, &ns(key))
         };
         let submenu = |title: &str, items: Vec<Retained<NSMenuItem>>| {
             let m = NSMenu::initWithTitle(NSMenu::alloc(mtm), &ns(title));
@@ -133,11 +92,7 @@ impl AppKitBackend {
         submenu(
             &name,
             vec![
-                item(
-                    &format!("À propos de {name}"),
-                    Some(sel!(orderFrontStandardAboutPanel:)),
-                    "",
-                ),
+                item(&format!("À propos de {name}"), Some(sel!(orderFrontStandardAboutPanel:)), ""),
                 sep(),
                 item(&format!("Masquer {name}"), Some(sel!(hide:)), "h"),
                 sep(),
@@ -171,29 +126,11 @@ impl AppKitBackend {
             }
         }
         *self.menu_targets.borrow_mut() = targets;
-        let view = submenu(
-            "Présentation",
-            vec![
-                item(
-                    "Afficher la barre latérale",
-                    Some(sel!(toggleSidebar:)),
-                    "s",
-                ),
-                item("Plein écran", Some(sel!(toggleFullScreen:)), "f"),
-            ],
-        );
+        let view = submenu("Présentation", vec![item("Afficher la barre latérale", Some(sel!(toggleSidebar:)), "s"), item("Plein écran", Some(sel!(toggleFullScreen:)), "f")]);
         for i in view.itemArray().iter() {
-            i.setKeyEquivalentModifierMask(
-                NSEventModifierFlags::Control | NSEventModifierFlags::Command,
-            );
+            i.setKeyEquivalentModifierMask(NSEventModifierFlags::Control | NSEventModifierFlags::Command);
         }
-        let windows = submenu(
-            "Fenêtre",
-            vec![
-                item("Réduire", Some(sel!(performMiniaturize:)), "m"),
-                item("Zoom", Some(sel!(performZoom:)), ""),
-            ],
-        );
+        let windows = submenu("Fenêtre", vec![item("Réduire", Some(sel!(performMiniaturize:)), "m"), item("Zoom", Some(sel!(performZoom:)), "")]);
         self.app.setMainMenu(Some(&bar));
         self.app.setWindowsMenu(Some(&windows));
     }

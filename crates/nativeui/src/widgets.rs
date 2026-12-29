@@ -4,10 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use nativeui_core::{Property, Signal};
-use nativeui_platform::{
-    ButtonStyle, Capability, KeyboardHint, KeyboardInput, Prop, ReturnKey, StandardIcon, TextStyle,
-    Tone, UiEvent, WidgetId, WidgetKind,
-};
+use nativeui_platform::{ButtonStyle, Capability, KeyboardHint, KeyboardInput, ReturnKey, Prop, StandardIcon, TextStyle, Tone, UiEvent, WidgetId, WidgetKind};
 
 use crate::widget::{bind, ctx, impl_widget};
 
@@ -24,10 +21,7 @@ impl Label {
     /// Texte simple.
     pub fn new(text: &str) -> Self {
         let id = ctx().create(WidgetKind::Label);
-        let l = Self {
-            id,
-            text: Rc::new(RefCell::new(String::new())),
-        };
+        let l = Self { id, text: Rc::new(RefCell::new(String::new())) };
         l.set_text(text);
         l
     }
@@ -72,11 +66,7 @@ impl Label {
     }
 
     /// Le texte suit la propriété via un formateur.
-    pub fn bind<T: Clone + PartialEq + 'static>(
-        &self,
-        p: &Property<T>,
-        fmt: impl Fn(&T) -> String + 'static,
-    ) {
+    pub fn bind<T: Clone + PartialEq + 'static>(&self, p: &Property<T>, fmt: impl Fn(&T) -> String + 'static) {
         let cache = self.text.clone();
         bind(self.id, p, move |v| {
             let t = fmt(v);
@@ -86,11 +76,7 @@ impl Label {
     }
 
     /// La couleur suit une propriété.
-    pub fn bind_tone<T: Clone + PartialEq + 'static>(
-        &self,
-        p: &Property<T>,
-        f: impl Fn(&T) -> Tone + 'static,
-    ) {
+    pub fn bind_tone<T: Clone + PartialEq + 'static>(&self, p: &Property<T>, f: impl Fn(&T) -> Tone + 'static) {
         bind(self.id, p, move |v| Prop::Tone(f(v)));
     }
 }
@@ -116,10 +102,7 @@ impl RichText {
     /// Paragraphe vide.
     pub fn new() -> Self {
         let id = ctx().create(WidgetKind::RichText);
-        Self {
-            id,
-            spans: Rc::new(RefCell::new(Vec::new())),
-        }
+        Self { id, spans: Rc::new(RefCell::new(Vec::new())) }
     }
 
     /// Paragraphe écrit en Markdown en ligne (`**gras**`, `` `code` ``…).
@@ -332,12 +315,7 @@ impl LineEdit {
                 _ => {}
             }),
         );
-        Self {
-            id,
-            text,
-            text_changed,
-            return_pressed,
-        }
+        Self { id, text, text_changed, return_pressed }
     }
 
     /// Texte montré quand le champ est vide.
@@ -417,11 +395,7 @@ impl Switch {
             }),
         );
         c.set(id, Prop::Checked(checked));
-        Self {
-            id,
-            checked: prop,
-            toggled,
-        }
+        Self { id, checked: prop, toggled }
     }
 
     /// L'interrupteur change d'état.
@@ -461,10 +435,7 @@ pub struct ProgressBar {
 impl ProgressBar {
     /// Barre vide, de 0 à 100 ; voir [`ProgressBar::set_range`].
     pub fn new() -> Self {
-        Self {
-            id: ctx().create(WidgetKind::ProgressBar),
-            range: Rc::new(RefCell::new((0.0, 100.0))),
-        }
+        Self { id: ctx().create(WidgetKind::ProgressBar), range: Rc::new(RefCell::new((0.0, 100.0))) }
     }
 
     /// Change les bornes, pour les valeurs réglées ensuite.
@@ -485,9 +456,7 @@ impl ProgressBar {
     /// La valeur suit une propriété.
     pub fn bind_value(&self, p: &Property<f64>) {
         let range = self.range.clone();
-        bind(self.id, p, move |v| {
-            Prop::Value(normalize(*range.borrow(), *v))
-        });
+        bind(self.id, p, move |v| Prop::Value(normalize(*range.borrow(), *v)));
     }
 
     /// La couleur dépend de la valeur.
@@ -549,20 +518,12 @@ impl Icon {
     }
 
     /// L'icône suit une propriété.
-    pub fn bind<T: Clone + PartialEq + 'static>(
-        &self,
-        p: &Property<T>,
-        f: impl Fn(&T) -> StandardIcon + 'static,
-    ) {
+    pub fn bind<T: Clone + PartialEq + 'static>(&self, p: &Property<T>, f: impl Fn(&T) -> StandardIcon + 'static) {
         bind(self.id, p, move |v| Prop::Icon(f(v)));
     }
 
     /// La couleur suit une propriété.
-    pub fn bind_tone<T: Clone + PartialEq + 'static>(
-        &self,
-        p: &Property<T>,
-        f: impl Fn(&T) -> Tone + 'static,
-    ) {
+    pub fn bind_tone<T: Clone + PartialEq + 'static>(&self, p: &Property<T>, f: impl Fn(&T) -> Tone + 'static) {
         bind(self.id, p, move |v| Prop::Tone(f(v)));
     }
 }
@@ -578,9 +539,7 @@ pub struct Separator {
 impl Separator {
     /// Trait de séparation.
     pub fn new() -> Self {
-        Self {
-            id: ctx().create(WidgetKind::Separator),
-        }
+        Self { id: ctx().create(WidgetKind::Separator) }
     }
 }
 
@@ -590,13 +549,4 @@ impl Default for Separator {
     }
 }
 
-impl_widget!(
-    Label,
-    Badge,
-    PushButton,
-    LineEdit,
-    Switch,
-    ProgressBar,
-    Icon,
-    Separator
-);
+impl_widget!(Label, Badge, PushButton, LineEdit, Switch, ProgressBar, Icon, Separator);

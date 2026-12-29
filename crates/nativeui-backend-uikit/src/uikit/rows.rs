@@ -53,15 +53,9 @@ define_class!(
         #[unsafe(method_id(tableView:cellForRowAtIndexPath:))]
         fn cell(&self, t: &UITableView, at: &NSIndexPath) -> Retained<UITableViewCell> {
             let name = ns("nativeui");
-            let cell = t
-                .dequeueReusableCellWithIdentifier(&name)
-                .unwrap_or_else(|| {
-                    UITableViewCell::initWithStyle_reuseIdentifier(
-                        UITableViewCell::alloc(self.mtm()),
-                        UITableViewCellStyle::Default,
-                        Some(&name),
-                    )
-                });
+            let cell = t.dequeueReusableCellWithIdentifier(&name).unwrap_or_else(|| {
+                UITableViewCell::initWithStyle_reuseIdentifier(UITableViewCell::alloc(self.mtm()), UITableViewCellStyle::Default, Some(&name))
+            });
             let i = at.row() as usize;
             if let Some(row) = self.ivars().rows.borrow().get(i) {
                 self.fill(&cell, i, row);
@@ -81,24 +75,14 @@ define_class!(
         }
 
         #[unsafe(method_id(tableView:contextMenuConfigurationForRowAtIndexPath:point:))]
-        fn context_menu(
-            &self,
-            _t: &UITableView,
-            at: &NSIndexPath,
-            point: CGPoint,
-        ) -> Option<Retained<UIContextMenuConfiguration>> {
+        fn context_menu(&self, _t: &UITableView, at: &NSIndexPath, point: CGPoint) -> Option<Retained<UIContextMenuConfiguration>> {
             menus::context(self.mtm(), self.ivars().id, Some(at.row() as usize), point)
         }
     }
 );
 
 impl Rows {
-    pub fn new(
-        mtm: MainThreadMarker,
-        id: WidgetId,
-        on_select: impl Fn(usize) + 'static,
-        on_toggle: impl Fn(usize) + 'static,
-    ) -> Retained<Self> {
+    pub fn new(mtm: MainThreadMarker, id: WidgetId, on_select: impl Fn(usize) + 'static, on_toggle: impl Fn(usize) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(Ivars {
             id,
             rows: RefCell::default(),
@@ -117,25 +101,12 @@ impl Rows {
         c.setSecondaryText(row.subtitle.as_deref().map(ns).as_deref());
         c.textProperties().setNumberOfLines(1);
         c.secondaryTextProperties().setNumberOfLines(1);
-        c.secondaryTextProperties()
-            .setColor(&UIColor::secondaryLabelColor());
+        c.secondaryTextProperties().setColor(&UIColor::secondaryLabelColor());
         let compact = self.ivars().compact.get();
-        c.setImage(
-            row.icon
-                .and_then(|k| style::icon(k, if compact { 15.0 } else { 20.0 }))
-                .as_deref(),
-        );
-        c.imageProperties().setTintColor(Some(
-            &row.icon_color
-                .map_or_else(UIColor::secondaryLabelColor, style::color),
-        ));
+        c.setImage(row.icon.and_then(|k| style::icon(k, if compact { 15.0 } else { 20.0 })).as_deref());
+        c.imageProperties().setTintColor(Some(&row.icon_color.map_or_else(UIColor::secondaryLabelColor, style::color)));
         let pad = if compact { 4.0 } else { 8.0 };
-        c.setDirectionalLayoutMargins(NSDirectionalEdgeInsets {
-            top: pad,
-            leading: 16.0 + 20.0 * row.indent as f64,
-            bottom: pad,
-            trailing: 8.0,
-        });
+        c.setDirectionalLayoutMargins(NSDirectionalEdgeInsets { top: pad, leading: 16.0 + 20.0 * row.indent as f64, bottom: pad, trailing: 8.0 });
         cell.setContentConfiguration(Some(ProtocolObject::from_ref(&*c)));
         cell.setBackgroundColor(Some(&UIColor::clearColor()));
         cell.setAccessoryView(self.accessory(i, row).as_deref());
@@ -147,37 +118,14 @@ impl Rows {
         let badge = row.badge.as_ref().map(|(text, tone)| {
             let l = UILabel::new(mtm);
             l.setText(Some(&ns(text)));
-            style::ink(
-                &l,
-                &style::font(nativeui_platform::TextStyle::Caption),
-                &style::tone(if *tone == Tone::Neutral {
-                    Tone::Dim
-                } else {
-                    *tone
-                }),
-            );
+            style::ink(&l, &style::font(nativeui_platform::TextStyle::Caption), &style::tone(if *tone == Tone::Neutral { Tone::Dim } else { *tone }));
             l.sizeToFit();
             l
         });
         let chevron = row.open.map(|open| {
             let b = UIButton::buttonWithType(UIButtonType::System, mtm);
-            b.setImage_forState(
-                style::symbol(if open {
-                    "chevron.down"
-                } else {
-                    "chevron.forward"
-                })
-                .as_deref(),
-                UIControlState::Normal,
-            );
-            b.setAccessibilityLabel(
-                Some(&ns(&if open {
-                    super::label("Replier", "Collapse")
-                } else {
-                    super::label("Déplier", "Expand")
-                })),
-                mtm,
-            );
+            b.setImage_forState(style::symbol(if open { "chevron.down" } else { "chevron.forward" }).as_deref(), UIControlState::Normal);
+            b.setAccessibilityLabel(Some(&ns(&if open { super::label("Replier", "Collapse") } else { super::label("Déplier", "Expand") })), mtm);
             b.setFrame(CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(44.0, 44.0)));
             let source = objc2::rc::Weak::from_retained(&objc2::Message::retain(self));
             classes::on::<UIButton>(&b, UIControlEvents::TouchUpInside, move |_| {
@@ -212,11 +160,7 @@ impl Rows {
 
     pub fn table(&self) -> Retained<UITableView> {
         let mtm = self.mtm();
-        let t = UITableView::initWithFrame_style(
-            UITableView::alloc(mtm),
-            CGRect::ZERO,
-            UITableViewStyle::Plain,
-        );
+        let t = UITableView::initWithFrame_style(UITableView::alloc(mtm), CGRect::ZERO, UITableViewStyle::Plain);
         t.setBackgroundColor(Some(&UIColor::clearColor()));
         t.setSeparatorStyle(UITableViewCellSeparatorStyle::None);
         // `dataSource` et `delegate` sont des références faibles : l'entrée du
@@ -231,12 +175,7 @@ impl Rows {
     }
 
     fn row_height(&self) -> f64 {
-        let two = self
-            .ivars()
-            .rows
-            .borrow()
-            .iter()
-            .any(|r| r.subtitle.is_some());
+        let two = self.ivars().rows.borrow().iter().any(|r| r.subtitle.is_some());
         let base = match (self.ivars().compact.get(), two) {
             (true, false) => 36.0,
             (true, true) => 48.0,
@@ -284,33 +223,17 @@ impl Rows {
             return;
         }
         self.show_selection(t);
-        let Some(i) = row.filter(|i| *i < self.ivars().rows.borrow().len()) else {
-            return;
-        };
+        let Some(i) = row.filter(|i| *i < self.ivars().rows.borrow().len()) else { return };
         let path = NSIndexPath::indexPathForRow_inSection(i as NSInteger, 0);
-        let visible = t
-            .indexPathsForVisibleRows()
-            .is_some_and(|v| v.iter().any(|p| p.row() == i as NSInteger));
+        let visible = t.indexPathsForVisibleRows().is_some_and(|v| v.iter().any(|p| p.row() == i as NSInteger));
         if !visible {
-            t.scrollToRowAtIndexPath_atScrollPosition_animated(
-                &path,
-                UITableViewScrollPosition::Middle,
-                false,
-            );
+            t.scrollToRowAtIndexPath_atScrollPosition_animated(&path, UITableViewScrollPosition::Middle, false);
         }
     }
 
     fn show_selection(&self, t: &UITableView) {
-        let row = self
-            .ivars()
-            .selected
-            .get()
-            .filter(|i| *i < self.ivars().rows.borrow().len());
+        let row = self.ivars().selected.get().filter(|i| *i < self.ivars().rows.borrow().len());
         let path = row.map(|i| NSIndexPath::indexPathForRow_inSection(i as NSInteger, 0));
-        t.selectRowAtIndexPath_animated_scrollPosition(
-            path.as_deref(),
-            false,
-            UITableViewScrollPosition::None,
-        );
+        t.selectRowAtIndexPath_animated_scrollPosition(path.as_deref(), false, UITableViewScrollPosition::None);
     }
 }

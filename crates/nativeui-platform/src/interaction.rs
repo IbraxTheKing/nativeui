@@ -26,12 +26,7 @@ pub struct ContentButton {
 impl ContentButton {
     /// Bouton actif.
     pub fn new(id: &str, label: &str, role: ButtonRole) -> Self {
-        Self {
-            id: id.into(),
-            label: label.into(),
-            role,
-            enabled: true,
-        }
+        Self { id: id.into(), label: label.into(), role, enabled: true }
     }
 }
 
@@ -70,10 +65,7 @@ pub struct FileFilter {
 impl FileFilter {
     /// Construit un filtre.
     pub fn new(name: &str, extensions: &[&str]) -> Self {
-        Self {
-            name: name.into(),
-            extensions: extensions.iter().map(|s| s.to_string()).collect(),
-        }
+        Self { name: name.into(), extensions: extensions.iter().map(|s| s.to_string()).collect() }
     }
 }
 
@@ -143,15 +135,9 @@ impl Easing {
 
 fn cubic_bezier(x1: f64, y1: f64, x2: f64, y2: f64, t: f64) -> f64 {
     // Résout x(s) = t par Newton puis dichotomie, renvoie y(s).
-    let bx =
-        |s: f64| 3.0 * (1.0 - s) * (1.0 - s) * s * x1 + 3.0 * (1.0 - s) * s * s * x2 + s * s * s;
-    let by =
-        |s: f64| 3.0 * (1.0 - s) * (1.0 - s) * s * y1 + 3.0 * (1.0 - s) * s * s * y2 + s * s * s;
-    let dx = |s: f64| {
-        3.0 * (1.0 - s) * (1.0 - s) * x1
-            + 6.0 * (1.0 - s) * s * (x2 - x1)
-            + 3.0 * s * s * (1.0 - x2)
-    };
+    let bx = |s: f64| 3.0 * (1.0 - s) * (1.0 - s) * s * x1 + 3.0 * (1.0 - s) * s * s * x2 + s * s * s;
+    let by = |s: f64| 3.0 * (1.0 - s) * (1.0 - s) * s * y1 + 3.0 * (1.0 - s) * s * s * y2 + s * s * s;
+    let dx = |s: f64| 3.0 * (1.0 - s) * (1.0 - s) * x1 + 6.0 * (1.0 - s) * s * (x2 - x1) + 3.0 * s * s * (1.0 - x2);
     let mut s = t;
     for _ in 0..8 {
         let e = bx(s) - t;
@@ -181,12 +167,7 @@ mod tests {
 
     #[test]
     fn easing_ends() {
-        for e in [
-            Easing::Linear,
-            Easing::Decelerate,
-            Easing::Accelerate,
-            Easing::Standard,
-        ] {
+        for e in [Easing::Linear, Easing::Decelerate, Easing::Accelerate, Easing::Standard] {
             assert!(e.apply(0.0).abs() < 1e-6);
             assert!((e.apply(1.0) - 1.0).abs() < 1e-6);
         }

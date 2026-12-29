@@ -81,25 +81,14 @@ impl StateCache {
             return;
         }
         let (first, old_last, new_last) = (c.start.line, c.old_end().line, c.new_end().line);
-        let move_line = |l: usize| {
-            if l > old_last {
-                l - old_last + new_last
-            } else {
-                l.min(new_last)
-            }
-        };
+        let move_line = |l: usize| if l > old_last { l - old_last + new_last } else { l.min(new_last) };
         // États d'entrée des lignes après la première ligne touchée.
         let from = (first + 1).min(self.states.len());
         let to = (old_last + 1).min(self.states.len());
-        self.states
-            .splice(from..to, std::iter::repeat_n(0, new_last - first));
+        self.states.splice(from..to, std::iter::repeat_n(0, new_last - first));
         // Analyse en cours : ce qui suit `valid` ne s'enchaîne pas avec ce qui
         // le précède, il ne faut pas reprendre avant.
-        let resume = if self.valid < self.known {
-            self.resume.max(self.valid + 1)
-        } else {
-            0
-        };
+        let resume = if self.valid < self.known { self.resume.max(self.valid + 1) } else { 0 };
         self.resume = move_line(resume).max(new_last + 1);
         self.known = move_line(self.known.max(self.valid));
         self.valid = self.valid.min(first);
@@ -110,13 +99,7 @@ impl StateCache {
 
     /// Avance l'analyse jusqu'à la ligne `line`, en lisant au plus `budget`
     /// lignes. Renvoie vrai si l'état de `line` est juste.
-    pub fn advance(
-        &mut self,
-        buffer: &TextBuffer,
-        h: &dyn Highlighter,
-        line: usize,
-        budget: usize,
-    ) -> bool {
+    pub fn advance(&mut self, buffer: &TextBuffer, h: &dyn Highlighter, line: usize, budget: usize) -> bool {
         self.states.resize(buffer.line_count(), 0);
         let line = line.min(buffer.line_count() - 1);
         let mut scratch = Vec::new();
@@ -125,16 +108,9 @@ impl StateCache {
                 break;
             }
             scratch.clear();
-            let out = h.highlight(
-                buffer.line(self.valid),
-                self.states[self.valid],
-                &mut scratch,
-            );
+            let out = h.highlight(buffer.line(self.valid), self.states[self.valid], &mut scratch);
             self.valid += 1;
-            if self.valid >= self.resume
-                && self.valid <= self.known
-                && self.states[self.valid] == out
-            {
+            if self.valid >= self.resume && self.valid <= self.known && self.states[self.valid] == out {
                 self.valid = self.known.min(buffer.line_count() - 1);
                 self.resume = 0;
                 self.known = self.valid;
@@ -204,9 +180,7 @@ impl Highlighter for SimpleHighlighter {
             if let Some((open, close)) = &self.block_comment {
                 if in_block || rest.starts_with(open.as_str()) {
                     let skip = if in_block { 0 } else { open.len() };
-                    let end = rest[skip..]
-                        .find(close.as_str())
-                        .map(|p| skip + p + close.len());
+                    let end = rest[skip..].find(close.as_str()).map(|p| skip + p + close.len());
                     in_block = end.is_none();
                     let end = i + end.unwrap_or(rest.len());
                     push(i..end, TokenKind::Comment);
@@ -214,11 +188,7 @@ impl Highlighter for SimpleHighlighter {
                     continue;
                 }
             }
-            if self
-                .line_comment
-                .as_deref()
-                .is_some_and(|c| rest.starts_with(c))
-            {
+            if self.line_comment.as_deref().is_some_and(|c| rest.starts_with(c)) {
                 push(i..line.len(), TokenKind::Comment);
                 break;
             }
@@ -234,17 +204,11 @@ impl Highlighter for SimpleHighlighter {
                 push(i..end, TokenKind::String);
                 end
             } else if c.is_ascii_digit() {
-                let end = line.len()
-                    - rest
-                        .trim_start_matches(|d: char| d.is_alphanumeric() || d == '_')
-                        .len();
+                let end = line.len() - rest.trim_start_matches(|d: char| d.is_alphanumeric() || d == '_').len();
                 push(i..end, TokenKind::Number);
                 end
             } else if c.is_alphabetic() || c == '_' {
-                let end = line.len()
-                    - rest
-                        .trim_start_matches(|d: char| d.is_alphanumeric() || d == '_')
-                        .len();
+                let end = line.len() - rest.trim_start_matches(|d: char| d.is_alphanumeric() || d == '_').len();
                 let word = &line[i..end];
                 let kind = if self.constants.iter().any(|k| k == word) {
                     TokenKind::Constant
@@ -266,11 +230,7 @@ impl Highlighter for SimpleHighlighter {
             };
             i = end;
         }
-        if in_block {
-            IN_BLOCK
-        } else {
-            0
-        }
+        if in_block { IN_BLOCK } else { 0 }
     }
 }
 
@@ -305,19 +265,14 @@ mod tests {
         // Suite pseudo-aléatoire d'éditions qui ouvrent et ferment des blocs.
         let mut seed = 7u64;
         let mut rnd = |n: usize| {
-            seed = seed
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
             (seed >> 33) as usize % n
         };
         for step in 0..400 {
             let l = rnd(b.line_count());
             let e = (l + rnd(3)).min(b.line_count() - 1);
             let t = ["/*", "*/", "a\nb", "", "\n/*\n", "x"][rnd(6)];
-            let r = b.clamp_range(Range::new(
-                Position::new(l, rnd(4)),
-                Position::new(e, rnd(4)),
-            ));
+            let r = b.clamp_range(Range::new(Position::new(l, rnd(4)), Position::new(e, rnd(4))));
             let c = b.replace(r, t);
             cache.edit(&c);
             // Parfois une analyse partielle, parfois plusieurs éditions de suite.

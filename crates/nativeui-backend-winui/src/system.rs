@@ -42,30 +42,17 @@ thread_local! {
 
 /// Ouvre `menu` au point `(x, y)` de `target` ; les entrées remontent en
 /// `ActionTriggered(id, entrée)`. Les raccourcis sont seulement affichés.
-pub(crate) fn popup_menu(
-    target: &UIElement,
-    id: WidgetId,
-    menu: &Menu,
-    x: f32,
-    y: f32,
-) -> Result<()> {
+pub(crate) fn popup_menu(target: &UIElement, id: WidgetId, menu: &Menu, x: f32, y: f32) -> Result<()> {
     let flyout = MenuFlyout::new()?;
     let mut rv = Vec::new();
-    workbench::fill_flyout_display(
-        &flyout.cast::<IMenuFlyout>()?.Items()?,
-        &menu.entries,
-        id,
-        &mut rv,
-    )?;
+    workbench::fill_flyout_display(&flyout.cast::<IMenuFlyout>()?.Items()?, &menu.entries, id, &mut rv)?;
     if x < 0.0 || y < 0.0 {
         // Sous le widget (bouton à menu, entrée de navigation).
         let fb = flyout.cast::<IFlyoutBase>()?;
         fb.SetPlacement(FlyoutPlacementMode::BottomEdgeAlignedLeft)?;
         fb.ShowAt(&target.cast::<FrameworkElement>()?)?;
     } else {
-        flyout
-            .cast::<IMenuFlyout>()?
-            .ShowAt(target, Point { x, y })?;
+        flyout.cast::<IMenuFlyout>()?.ShowAt(target, Point { x, y })?;
     }
     POPUP.with(|p| *p.borrow_mut() = rv);
     Ok(())
@@ -74,35 +61,18 @@ pub(crate) fn popup_menu(
 /// Clic droit, touche Menu et Maj+F10 sur une `ListView` : ligne visée
 /// (repérée par le nom « nuirow-N » de son contenu) et point dans la liste.
 pub(crate) fn list_context(list: &ListView, id: WidgetId) -> Result<EventRevoker> {
-    list.cast::<IUIElement>()?
-        .ContextRequested(move |sender, args| {
-            let (Ok(sender), Ok(args)) = (sender.ok(), args.ok()) else {
-                return;
-            };
-            let _ = args.SetHandled(true);
-            let mut p = Point { x: 24.0, y: 24.0 };
-            let positioned = args.TryGetPosition(sender, &mut p).unwrap_or(false);
-            let mut row = args
-                .cast::<IRoutedEventArgs>()
-                .and_then(|a| a.OriginalSource())
-                .ok()
-                .and_then(|src| row_of(&src));
-            if row.is_none() && !positioned {
-                // Clavier : la ligne sélectionnée.
-                row = sender
-                    .cast::<ISelector>()
-                    .and_then(|s| s.SelectedIndex())
-                    .ok()
-                    .filter(|i| *i >= 0)
-                    .map(|i| i as usize);
-            }
-            emit(UiEvent::ContextMenuRequested {
-                id,
-                row,
-                x: p.x,
-                y: p.y,
-            });
-        })
+    list.cast::<IUIElement>()?.ContextRequested(move |sender, args| {
+        let (Ok(sender), Ok(args)) = (sender.ok(), args.ok()) else { return };
+        let _ = args.SetHandled(true);
+        let mut p = Point { x: 24.0, y: 24.0 };
+        let positioned = args.TryGetPosition(sender, &mut p).unwrap_or(false);
+        let mut row = args.cast::<IRoutedEventArgs>().and_then(|a| a.OriginalSource()).ok().and_then(|src| row_of(&src));
+        if row.is_none() && !positioned {
+            // Clavier : la ligne sélectionnée.
+            row = sender.cast::<ISelector>().and_then(|s| s.SelectedIndex()).ok().filter(|i| *i >= 0).map(|i| i as usize);
+        }
+        emit(UiEvent::ContextMenuRequested { id, row, x: p.x, y: p.y });
+    })
 }
 
 /// Ligne d'une liste visée par `src` (glisser-déposer).
@@ -115,11 +85,7 @@ fn row_of(src: &IInspectable) -> Option<usize> {
     let mut cur: DependencyObject = src.cast().ok()?;
     for _ in 0..16 {
         if let Ok(fe) = cur.cast::<IFrameworkElement>() {
-            if let Some(n) = fe.Name().ok().and_then(|n| {
-                n.to_string()
-                    .strip_prefix("nuirow-")
-                    .and_then(|i| i.parse().ok())
-            }) {
+            if let Some(n) = fe.Name().ok().and_then(|n| n.to_string().strip_prefix("nuirow-").and_then(|i| i.parse().ok())) {
                 return Some(n);
             }
             if cur.cast::<IListViewBase>().is_ok() {
@@ -135,11 +101,7 @@ fn row_of(src: &IInspectable) -> Option<usize> {
 
 /// `ContentDialog` : boutons non-Annuler en principal puis secondaire,
 /// Annuler en bouton de fermeture (Échap), à droite comme le veut Windows.
-pub(crate) fn show_dialog(
-    root: Option<XamlRoot>,
-    d: Dialog,
-    done: Box<dyn FnOnce(DialogResponse)>,
-) -> Result<()> {
+pub(crate) fn show_dialog(root: Option<XamlRoot>, d: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> Result<()> {
     if DIALOGS.with(|m| !m.borrow().is_empty()) {
         QUEUED.with(|q| q.borrow_mut().push_back((root, d, done)));
         return Ok(());
@@ -151,8 +113,7 @@ pub(crate) fn show_dialog(
     body.cast::<IStackPanel>()?.SetSpacing(12.0)?;
     if !d.message.is_empty() {
         let t = xaml::text_block(&d.message)?;
-        t.cast::<ITextBlock>()?
-            .SetTextWrapping(TextWrapping::Wrap)?;
+        t.cast::<ITextBlock>()?.SetTextWrapping(TextWrapping::Wrap)?;
         xaml::append(&body, &t)?;
     }
     let input = match &d.input {
@@ -166,19 +127,12 @@ pub(crate) fn show_dialog(
             let chars: Vec<char> = i.text.chars().collect();
             let (a, b) = i.selection.unwrap_or((0, chars.len()));
             // Positions en unités UTF-16 (TextBox).
-            let utf16 = |n: usize| {
-                chars[..n.min(chars.len())]
-                    .iter()
-                    .map(|c| c.len_utf16())
-                    .sum::<usize>() as i32
-            };
+            let utf16 = |n: usize| chars[..n.min(chars.len())].iter().map(|c| c.len_utf16()).sum::<usize>() as i32;
             let (start, len) = (utf16(a), utf16(b) - utf16(a));
             let loaded = xaml::fe(&tb)?.Loaded(move |sender, _| {
                 if let Ok(s) = sender.ok() {
                     if let Ok(t) = s.cast::<ITextBox>() {
-                        let _ = s
-                            .cast::<IUIElement>()
-                            .and_then(|u| u.Focus(FocusState::Programmatic));
+                        let _ = s.cast::<IUIElement>().and_then(|u| u.Focus(FocusState::Programmatic));
                         let _ = t.Select(start, len.max(0));
                     }
                 }
@@ -189,17 +143,9 @@ pub(crate) fn show_dialog(
         }
         None => None,
     };
-    dialog
-        .cast::<IContentControl>()?
-        .SetContent(&body.cast::<IInspectable>()?)?;
+    dialog.cast::<IContentControl>()?.SetContent(&body.cast::<IInspectable>()?)?;
 
-    let mut pending = PendingDialog {
-        done,
-        input,
-        primary: None,
-        secondary: None,
-        close: None,
-    };
+    let mut pending = PendingDialog { done, input, primary: None, secondary: None, close: None };
     let mut default = None;
     for (i, b) in d.buttons.iter().enumerate() {
         if b.role == ButtonRole::Cancel {
@@ -241,10 +187,7 @@ pub(crate) fn show_dialog(
     let op = cd.ShowAsync()?;
     op.SetCompleted(&AsyncOperationCompletedHandler::new(move |op, status| {
         let result = match (op.as_ref(), status) {
-            (Some(op), AsyncStatus::Completed) => op
-                .GetResults()
-                .map(|r: ContentDialogResult| r.0)
-                .unwrap_or(0),
+            (Some(op), AsyncStatus::Completed) => op.GetResults().map(|r: ContentDialogResult| r.0).unwrap_or(0),
             _ => 0,
         };
         // Terminé sur le thread UI ; repassé par la file pour ne pas
@@ -256,15 +199,8 @@ pub(crate) fn show_dialog(
 }
 
 fn finish_dialog(key: u64, result: i32) {
-    let Some(p) = DIALOGS.with(|m| m.borrow_mut().remove(&key)) else {
-        return;
-    };
-    let text = p
-        .input
-        .as_ref()
-        .and_then(|t| t.cast::<ITextBox>().ok()?.Text().ok())
-        .map(|s| s.to_string())
-        .unwrap_or_default();
+    let Some(p) = DIALOGS.with(|m| m.borrow_mut().remove(&key)) else { return };
+    let text = p.input.as_ref().and_then(|t| t.cast::<ITextBox>().ok()?.Text().ok()).map(|s| s.to_string()).unwrap_or_default();
     let button = match ContentDialogResult(result) {
         ContentDialogResult::Primary => p.primary,
         ContentDialogResult::Secondary => p.secondary,
@@ -288,10 +224,7 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 fn wide_path(p: &Path) -> Vec<u16> {
-    p.as_os_str()
-        .encode_wide()
-        .chain(std::iter::once(0))
-        .collect()
+    p.as_os_str().encode_wide().chain(std::iter::once(0)).collect()
 }
 
 /// Boîte de dialogue de fichiers du shell Windows (modale, bloquante).
@@ -301,36 +234,20 @@ pub(crate) fn pick(owner: HWND, d: &FileDialog) -> Vec<PathBuf> {
 
 unsafe fn create<T: Interface>(clsid: &windows_core::GUID) -> Result<T> {
     let mut ptr = std::ptr::null_mut();
-    CoCreateInstance(
-        clsid,
-        std::ptr::null_mut(),
-        CLSCTX_INPROC_SERVER as _,
-        &T::IID,
-        &mut ptr,
-    )
-    .ok()?;
+    CoCreateInstance(clsid, std::ptr::null_mut(), CLSCTX_INPROC_SERVER as _, &T::IID, &mut ptr).ok()?;
     Ok(T::from_raw(ptr))
 }
 
 unsafe fn shell_item(path: &Path) -> Option<IShellItem> {
     let w = wide_path(path);
     let mut ptr = std::ptr::null_mut();
-    SHCreateItemFromParsingName(
-        PCWSTR(w.as_ptr()),
-        std::ptr::null_mut(),
-        &IShellItem::IID,
-        &mut ptr,
-    )
-    .ok()
-    .ok()?;
+    SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), std::ptr::null_mut(), &IShellItem::IID, &mut ptr).ok().ok()?;
     Some(IShellItem::from_raw(ptr))
 }
 
 unsafe fn item_path(item: &IShellItem) -> Option<PathBuf> {
     let mut name = windows_core::PWSTR::null();
-    item.GetDisplayName(SIGDN_FILESYSPATH, &mut name)
-        .ok()
-        .ok()?;
+    item.GetDisplayName(SIGDN_FILESYSPATH, &mut name).ok().ok()?;
     let s = name.to_string().ok();
     CoTaskMemFree(name.0 as _);
     s.map(PathBuf::from)

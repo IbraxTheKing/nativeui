@@ -48,17 +48,15 @@ fn main() {
     send.set_halign(Align::End);
 
     // Le bouton et l'indication suivent deux propriétés, sans code à appeler.
-    let problem = name
-        .text_property()
-        .zip(&email.text_property(), |name, email| {
-            if name.trim().is_empty() {
-                "Indiquez votre nom.".to_string()
-            } else if !email.contains('@') {
-                "Indiquez une adresse valide.".to_string()
-            } else {
-                String::new()
-            }
-        });
+    let problem = name.text_property().zip(&email.text_property(), |name, email| {
+        if name.trim().is_empty() {
+            "Indiquez votre nom.".to_string()
+        } else if !email.contains('@') {
+            "Indiquez une adresse valide.".to_string()
+        } else {
+            String::new()
+        }
+    });
     hint.bind_text(&problem);
     send.bind_enabled(&problem.map(|p| p.is_empty()));
 
@@ -72,11 +70,7 @@ fn main() {
     let (n, s, t, c) = (name.clone(), seats.clone(), ticket.clone(), confirm.clone());
     send.clicked().connect(move |_| {
         let kind = t.current_text().unwrap_or_default().to_lowercase();
-        summary.set_text(format!(
-            "{} · {} place(s) · {kind}",
-            n.text().trim(),
-            s.value()
-        ));
+        summary.set_text(format!("{} · {} place(s) · {kind}", n.text().trim(), s.value()));
         c.show();
     });
     let w = window.clone();

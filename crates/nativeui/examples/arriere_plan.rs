@@ -42,13 +42,7 @@ fn main() {
     // Drapeau du calcul en cours, partagé avec son thread.
     let stop: Rc<RefCell<Arc<AtomicBool>>> = Rc::default();
 
-    let (st, b, go, no, flag) = (
-        status.clone(),
-        bar.clone(),
-        start.clone(),
-        cancel.clone(),
-        stop.clone(),
-    );
+    let (st, b, go, no, flag) = (status.clone(), bar.clone(), start.clone(), cancel.clone(), stop.clone());
     start.clicked().connect(move |_| {
         go.set_enabled(false);
         no.set_enabled(true);
@@ -88,9 +82,7 @@ fn main() {
             let _ = tx.send(Message::Done(Some(count)));
         });
     });
-    cancel
-        .clicked()
-        .connect(move |_| stop.borrow().store(true, Ordering::Relaxed));
+    cancel.clicked().connect(move |_| stop.borrow().store(true, Ordering::Relaxed));
 
     let buttons = HBoxLayout::with_spacing(8);
     buttons.add_widget(&start);

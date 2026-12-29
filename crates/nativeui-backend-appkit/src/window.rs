@@ -16,16 +16,14 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSBackingStoreType, NSColor, NSLayoutConstraint, NSScrollView, NSSplitViewController,
-    NSSplitViewItem, NSTableColumn, NSTableColumnResizingOptions, NSTableView,
-    NSTableViewColumnAutoresizingStyle, NSTableViewStyle, NSToolbar, NSToolbarDisplayMode, NSView,
+    NSBackingStoreType, NSColor, NSLayoutConstraint, NSTableColumnResizingOptions,
+    NSTableViewColumnAutoresizingStyle, NSScrollView, NSSplitViewController, NSSplitViewItem,
+    NSTableColumn, NSTableView, NSTableViewStyle, NSToolbar, NSToolbarDisplayMode, NSView,
     NSViewController, NSWindow, NSWindowStyleMask, NSWindowToolbarStyle,
 };
 use objc2_foundation::{NSIndexSet, NSPoint, NSRect, NSSize};
 
-use nativeui_platform::{
-    ActionRole, Menu, NavItem, Shortcut, StandardIcon, Tone, ToolbarAction, UiEvent, WidgetId,
-};
+use nativeui_platform::{ActionRole, Menu, NavItem, Shortcut, StandardIcon, Tone, ToolbarAction, UiEvent, WidgetId};
 
 use crate::classes::{SidebarSource, ToolbarDelegate, ToolbarEntry, WindowDelegate};
 use crate::util::{activate, deactivate, ns};
@@ -68,12 +66,7 @@ pub(crate) struct MacWindow {
     /// Entrées de navigation à menu (compte…) et dernière page affichée.
     nav_menus: Rc<RefCell<Vec<(String, Menu)>>>,
     last_page: Rc<RefCell<Option<String>>>,
-    toast: RefCell<
-        Option<(
-            Retained<objc2_app_kit::NSBox>,
-            Retained<objc2_app_kit::NSTextField>,
-        )>,
-    >,
+    toast: RefCell<Option<(Retained<objc2_app_kit::NSBox>, Retained<objc2_app_kit::NSTextField>)>>,
     toast_serial: Rc<Cell<u64>>,
 }
 
@@ -81,9 +74,7 @@ impl MacWindow {
     /// Fichiers déposés sur la fenêtre.
     pub fn accept_file_drops(&self, f: Box<dyn Fn(Vec<std::path::PathBuf>)>) {
         *self._delegate.ivars().on_files.borrow_mut() = Some(f);
-        let types = objc2_foundation::NSArray::from_slice(&[unsafe {
-            objc2_app_kit::NSPasteboardTypeFileURL
-        }]);
+        let types = objc2_foundation::NSArray::from_slice(&[unsafe { objc2_app_kit::NSPasteboardTypeFileURL }]);
         self.window.registerForDraggedTypes(&types);
     }
 
@@ -109,13 +100,7 @@ impl MacWindow {
         let delegate = WindowDelegate::new(
             mtm,
             move || e1(UiEvent::CloseRequested(id)),
-            move |w, h| {
-                e2(UiEvent::Resized {
-                    window: id,
-                    width: w as i32,
-                    height: h as i32,
-                })
-            },
+            move |w, h| e2(UiEvent::Resized { window: id, width: w as i32, height: h as i32 }),
         );
         window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
 
@@ -179,18 +164,10 @@ impl MacWindow {
             // Sous la barre d'outils : on suit la zone sûre.
             let guide = self.host.safeAreaLayoutGuide();
             *self.content_constraints.borrow_mut() = activate(vec![
-                child
-                    .topAnchor()
-                    .constraintEqualToAnchor(&guide.topAnchor()),
-                child
-                    .leadingAnchor()
-                    .constraintEqualToAnchor(&self.host.leadingAnchor()),
-                child
-                    .trailingAnchor()
-                    .constraintEqualToAnchor(&self.host.trailingAnchor()),
-                child
-                    .bottomAnchor()
-                    .constraintEqualToAnchor(&self.host.bottomAnchor()),
+                child.topAnchor().constraintEqualToAnchor(&guide.topAnchor()),
+                child.leadingAnchor().constraintEqualToAnchor(&self.host.leadingAnchor()),
+                child.trailingAnchor().constraintEqualToAnchor(&self.host.trailingAnchor()),
+                child.bottomAnchor().constraintEqualToAnchor(&self.host.bottomAnchor()),
             ]);
         }
     }
@@ -232,8 +209,7 @@ impl MacWindow {
     }
 
     pub fn set_min_size(&self, w: f64, h: f64) {
-        self.window
-            .setContentMinSize(NSSize::new(w.max(0.0), h.max(0.0)));
+        self.window.setContentMinSize(NSSize::new(w.max(0.0), h.max(0.0)));
     }
 
     pub fn present(&self) {
@@ -254,19 +230,10 @@ impl MacWindow {
         // Tables de la barre latérale, connues après leur création.
         let tables: Rc<RefCell<Option<NavTables>>> = Rc::new(RefCell::new(None));
         let on_select: Rc<dyn Fn(String)> = {
-            let (menus, last, e, keep, tables) = (
-                self.nav_menus.clone(),
-                self.last_page.clone(),
-                e.clone(),
-                Rc::new(RefCell::new(Vec::new())),
-                tables.clone(),
-            );
+            let (menus, last, e, keep, tables) =
+                (self.nav_menus.clone(), self.last_page.clone(), e.clone(), Rc::new(RefCell::new(Vec::new())), tables.clone());
             Rc::new(move |page: String| {
-                let menu = menus
-                    .borrow()
-                    .iter()
-                    .find(|(p, _)| *p == page)
-                    .map(|(_, m)| m.clone());
+                let menu = menus.borrow().iter().find(|(p, _)| *p == page).map(|(_, m)| m.clone());
                 let Some(menu) = menu else {
                     *last.borrow_mut() = Some(page.clone());
                     e(UiEvent::NavigationSelected(id, page));
@@ -278,21 +245,13 @@ impl MacWindow {
                 *keep.borrow_mut() = targets;
                 let at = objc2_app_kit::NSEvent::mouseLocation();
                 let (last, tables) = (last.clone(), tables.clone());
-                let block = block2::RcBlock::new(
-                    move |_t: std::ptr::NonNull<objc2_foundation::NSTimer>| {
-                        if let (Some(p), Some(t)) =
-                            (last.borrow().clone(), tables.borrow().as_ref())
-                        {
-                            t.select(&p);
-                        }
-                        m.popUpMenuPositioningItem_atLocation_inView(None, at, None);
-                    },
-                );
-                unsafe {
-                    objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(
-                        0.0, false, &block,
-                    )
-                };
+                let block = block2::RcBlock::new(move |_t: std::ptr::NonNull<objc2_foundation::NSTimer>| {
+                    if let (Some(p), Some(t)) = (last.borrow().clone(), tables.borrow().as_ref()) {
+                        t.select(&p);
+                    }
+                    m.popUpMenuPositioningItem_atLocation_inView(None, at, None);
+                });
+                unsafe { objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
             })
         };
         let main_src = SidebarSource::new(mtm, {
@@ -317,27 +276,13 @@ impl MacWindow {
         side.addSubview(&footer_scroll);
         let footer_height = footer_scroll.heightAnchor().constraintEqualToConstant(0.0);
         activate(vec![
-            main_scroll
-                .topAnchor()
-                .constraintEqualToAnchor(&side.topAnchor()),
-            main_scroll
-                .leadingAnchor()
-                .constraintEqualToAnchor(&side.leadingAnchor()),
-            main_scroll
-                .trailingAnchor()
-                .constraintEqualToAnchor(&side.trailingAnchor()),
-            main_scroll
-                .bottomAnchor()
-                .constraintEqualToAnchor(&footer_scroll.topAnchor()),
-            footer_scroll
-                .leadingAnchor()
-                .constraintEqualToAnchor(&side.leadingAnchor()),
-            footer_scroll
-                .trailingAnchor()
-                .constraintEqualToAnchor(&side.trailingAnchor()),
-            footer_scroll
-                .bottomAnchor()
-                .constraintEqualToAnchor_constant(&side.bottomAnchor(), -8.0),
+            main_scroll.topAnchor().constraintEqualToAnchor(&side.topAnchor()),
+            main_scroll.leadingAnchor().constraintEqualToAnchor(&side.leadingAnchor()),
+            main_scroll.trailingAnchor().constraintEqualToAnchor(&side.trailingAnchor()),
+            main_scroll.bottomAnchor().constraintEqualToAnchor(&footer_scroll.topAnchor()),
+            footer_scroll.leadingAnchor().constraintEqualToAnchor(&side.leadingAnchor()),
+            footer_scroll.trailingAnchor().constraintEqualToAnchor(&side.trailingAnchor()),
+            footer_scroll.bottomAnchor().constraintEqualToAnchor_constant(&side.bottomAnchor(), -8.0),
             footer_height.clone(),
         ]);
 
@@ -416,8 +361,7 @@ impl MacWindow {
         s.footer_src.set_items(footer.to_vec());
         s.main.reloadData();
         s.footer.reloadData();
-        s.footer_height
-            .setConstant(footer.len() as f64 * 32.0 + if footer.is_empty() { 0.0 } else { 8.0 });
+        s.footer_height.setConstant(footer.len() as f64 * 32.0 + if footer.is_empty() { 0.0 } else { 8.0 });
         s.footer_scroll.setHidden(footer.is_empty());
         for src in [&s.main_src, &s.footer_src] {
             src.ivars().suppress.set(false);
@@ -435,17 +379,11 @@ impl MacWindow {
         for src in [&s.main_src, &s.footer_src] {
             src.ivars().suppress.set(true);
         }
-        let pairs = [
-            (&s.main, &s.main_src, &s.footer),
-            (&s.footer, &s.footer_src, &s.main),
-        ];
+        let pairs = [(&s.main, &s.main_src, &s.footer), (&s.footer, &s.footer_src, &s.main)];
         for (table, src, other) in pairs {
             if let Some(i) = src.index_of(page) {
                 unsafe { other.deselectAll(None) };
-                table.selectRowIndexes_byExtendingSelection(
-                    &NSIndexSet::indexSetWithIndex(i),
-                    false,
-                );
+                table.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(i), false);
             }
         }
         for src in [&s.main_src, &s.footer_src] {
@@ -521,9 +459,7 @@ fn source_list(
     let column = NSTableColumn::initWithIdentifier(NSTableColumn::alloc(mtm), &ns("nav"));
     column.setResizingMask(NSTableColumnResizingOptions::AutoresizingMask);
     table.addTableColumn(&column);
-    table.setColumnAutoresizingStyle(
-        NSTableViewColumnAutoresizingStyle::UniformColumnAutoresizingStyle,
-    );
+    table.setColumnAutoresizingStyle(NSTableViewColumnAutoresizingStyle::UniformColumnAutoresizingStyle);
     table.setHeaderView(None);
     table.setStyle(NSTableViewStyle::SourceList);
     table.setBackgroundColor(&NSColor::clearColor());
@@ -564,16 +500,10 @@ impl NavTables {
         for src in [&self.main_src, &self.footer_src] {
             src.ivars().suppress.set(true);
         }
-        for (table, src, other) in [
-            (&self.main, &self.main_src, &self.footer),
-            (&self.footer, &self.footer_src, &self.main),
-        ] {
+        for (table, src, other) in [(&self.main, &self.main_src, &self.footer), (&self.footer, &self.footer_src, &self.main)] {
             if let Some(i) = src.index_of(page) {
                 unsafe { other.deselectAll(None) };
-                table.selectRowIndexes_byExtendingSelection(
-                    &NSIndexSet::indexSetWithIndex(i),
-                    false,
-                );
+                table.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(i), false);
             }
         }
         for src in [&self.main_src, &self.footer_src] {
@@ -595,50 +525,31 @@ impl MacWindow {
         if self.monitor.borrow().is_some() {
             return;
         }
-        let (list, emit, id, win, mtm) = (
-            self.shortcuts.clone(),
-            self.emit.clone(),
-            self.id,
-            self.window.clone(),
-            self.mtm,
-        );
-        let block = block2::RcBlock::new(
-            move |event: std::ptr::NonNull<objc2_app_kit::NSEvent>| -> *mut objc2_app_kit::NSEvent {
-                let ev = unsafe { event.as_ref() };
-                let same = ev
-                    .window(mtm)
-                    .map(|w| std::ptr::eq(&*w, &*win))
-                    .unwrap_or(false);
-                if same {
-                    let flags = ev.modifierFlags();
-                    let primary = flags.contains(objc2_app_kit::NSEventModifierFlags::Command);
-                    let shift = flags.contains(objc2_app_kit::NSEventModifierFlags::Shift);
-                    let alt = flags.contains(objc2_app_kit::NSEventModifierFlags::Option);
-                    let key = key_of(ev);
-                    let hit = key.and_then(|k| {
-                        list.borrow()
-                            .iter()
-                            .find(|(_, s)| {
-                                s.key == k
-                                    && s.primary == primary
-                                    && s.shift == shift
-                                    && s.alt == alt
-                            })
-                            .map(|(n, _)| n.clone())
-                    });
-                    if let Some(name) = hit {
-                        emit(UiEvent::ActionTriggered(id, name));
-                        return std::ptr::null_mut();
-                    }
+        let (list, emit, id, win, mtm) = (self.shortcuts.clone(), self.emit.clone(), self.id, self.window.clone(), self.mtm);
+        let block = block2::RcBlock::new(move |event: std::ptr::NonNull<objc2_app_kit::NSEvent>| -> *mut objc2_app_kit::NSEvent {
+            let ev = unsafe { event.as_ref() };
+            let same = ev.window(mtm).map(|w| std::ptr::eq(&*w, &*win)).unwrap_or(false);
+            if same {
+                let flags = ev.modifierFlags();
+                let primary = flags.contains(objc2_app_kit::NSEventModifierFlags::Command);
+                let shift = flags.contains(objc2_app_kit::NSEventModifierFlags::Shift);
+                let alt = flags.contains(objc2_app_kit::NSEventModifierFlags::Option);
+                let key = key_of(ev);
+                let hit = key.and_then(|k| {
+                    list.borrow()
+                        .iter()
+                        .find(|(_, s)| s.key == k && s.primary == primary && s.shift == shift && s.alt == alt)
+                        .map(|(n, _)| n.clone())
+                });
+                if let Some(name) = hit {
+                    emit(UiEvent::ActionTriggered(id, name));
+                    return std::ptr::null_mut();
                 }
-                event.as_ptr()
-            },
-        );
+            }
+            event.as_ptr()
+        });
         let m = unsafe {
-            objc2_app_kit::NSEvent::addLocalMonitorForEventsMatchingMask_handler(
-                objc2_app_kit::NSEventMask::KeyDown,
-                &block,
-            )
+            objc2_app_kit::NSEvent::addLocalMonitorForEventsMatchingMask_handler(objc2_app_kit::NSEventMask::KeyDown, &block)
         };
         *self.monitor.borrow_mut() = m.map(|m| unsafe { Retained::cast_unchecked(m) });
     }
@@ -659,16 +570,11 @@ impl MacWindow {
                 let label = objc2_app_kit::NSTextField::wrappingLabelWithString(&ns(""), mtm);
                 b.setContentView(Some(&label));
                 b.setTranslatesAutoresizingMaskIntoConstraints(false);
-                let root = self
-                    .window
-                    .contentView()
-                    .unwrap_or_else(|| self.host.clone());
+                let root = self.window.contentView().unwrap_or_else(|| self.host.clone());
                 root.addSubview(&b);
                 activate(vec![
-                    b.centerXAnchor()
-                        .constraintEqualToAnchor(&root.centerXAnchor()),
-                    b.bottomAnchor()
-                        .constraintEqualToAnchor_constant(&root.bottomAnchor(), -24.0),
+                    b.centerXAnchor().constraintEqualToAnchor(&root.centerXAnchor()),
+                    b.bottomAnchor().constraintEqualToAnchor_constant(&root.bottomAnchor(), -24.0),
                     b.widthAnchor().constraintLessThanOrEqualToConstant(520.0),
                 ]);
                 *self.toast.borrow_mut() = Some((b.clone(), label.clone()));
@@ -687,17 +593,12 @@ impl MacWindow {
         let serial = self.toast_serial.get() + 1;
         self.toast_serial.set(serial);
         let (counter, bx) = (self.toast_serial.clone(), b.clone());
-        let block =
-            block2::RcBlock::new(move |_t: std::ptr::NonNull<objc2_foundation::NSTimer>| {
-                if counter.get() == serial {
-                    bx.setHidden(true);
-                }
-            });
-        unsafe {
-            objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(
-                4.0, false, &block,
-            )
-        };
+        let block = block2::RcBlock::new(move |_t: std::ptr::NonNull<objc2_foundation::NSTimer>| {
+            if counter.get() == serial {
+                bx.setHidden(true);
+            }
+        });
+        unsafe { objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(4.0, false, &block) };
     }
 }
 

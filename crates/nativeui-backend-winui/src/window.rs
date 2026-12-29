@@ -17,8 +17,7 @@ use std::rc::Rc;
 use windows_core::{EventRevoker, IInspectable, Interface, Result};
 
 use nativeui_platform::{
-    ActionRole, ColorScheme, Margins, Menu, NativeMaterial, NavItem, ToolbarAction, UiEvent,
-    WidgetId,
+    ActionRole, ColorScheme, Margins, Menu, NativeMaterial, NavItem, ToolbarAction, UiEvent, WidgetId,
 };
 
 use crate::bindings::*;
@@ -235,30 +234,17 @@ impl WinWindow {
                 });
             }
         })?);
-        rv.push(
-            self.title_bar
-                .cast::<ITitleBar>()?
-                .BackRequested(move |_, _| crate::emit(UiEvent::BackRequested(id)))?,
-        );
+        rv.push(self.title_bar.cast::<ITitleBar>()?.BackRequested(move |_, _| crate::emit(UiEvent::BackRequested(id)))?);
         // Raccourcis de fenêtre : vus avant les contrôles (tunnel).
         let list = self.shortcuts.clone();
         rv.push(xaml::ui(&self.root)?.PreviewKeyDown(move |_, args| {
-            let Ok(a) = args.ok().and_then(|a| a.cast::<IKeyRoutedEventArgs>()) else {
-                return;
-            };
+            let Ok(a) = args.ok().and_then(|a| a.cast::<IKeyRoutedEventArgs>()) else { return };
             let Ok(vk) = a.Key() else { return };
-            let Some(key) = crate::canvas::map_key_pub(vk) else {
-                return;
-            };
+            let Some(key) = crate::canvas::map_key_pub(vk) else { return };
             let m = crate::canvas::modifiers_pub();
             let hit = list.lock().ok().and_then(|l| {
                 l.iter()
-                    .find(|(_, s)| {
-                        s.key == key
-                            && s.primary == m.primary
-                            && s.shift == m.shift
-                            && s.alt == m.alt
-                    })
+                    .find(|(_, s)| s.key == key && s.primary == m.primary && s.shift == m.shift && s.alt == m.alt)
                     .map(|(n, _)| n.clone())
             });
             if let Some(name) = hit {
@@ -267,9 +253,7 @@ impl WinWindow {
             }
         })?);
         rv.push(xaml::fe(&self.root)?.ActualThemeChanged(move |_, _| {
-            crate::emit(UiEvent::Appearance(crate::services::appearance(
-                crate::backend::scheme(),
-            )));
+            crate::emit(UiEvent::Appearance(crate::services::appearance(crate::backend::scheme())));
         })?);
         rv.push(
             self.title_bar
@@ -353,10 +337,7 @@ impl WinWindow {
             _ => 0,
         })?;
         ib.SetIsOpen(true)?;
-        let serial = self
-            .toast_serial
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-            + 1;
+        let serial = self.toast_serial.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         let (counter, id) = (self.toast_serial.clone(), self.id);
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(4000));
@@ -366,9 +347,7 @@ impl WinWindow {
                 }
                 if let Some(w) = crate::window(id) {
                     if let Some(b) = w.toast.borrow().as_ref() {
-                        let _ = b
-                            .cast::<crate::bindings_ext::IInfoBar>()
-                            .and_then(|i| i.SetIsOpen(false));
+                        let _ = b.cast::<crate::bindings_ext::IInfoBar>().and_then(|i| i.SetIsOpen(false));
                     }
                 }
             }));
@@ -509,20 +488,12 @@ impl WinWindow {
         // la ligne des menus (comme les IDE Windows) au lieu d'un en-tête vide.
         let in_menu_row = self.has_menus.get() && !title;
         if in_menu_row != self.actions_in_menu_row.get() {
-            let (from, to) = if in_menu_row {
-                (&self.header, &self.menu_row)
-            } else {
-                (&self.menu_row, &self.header)
-            };
+            let (from, to) = if in_menu_row { (&self.header, &self.menu_row) } else { (&self.menu_row, &self.header) };
             xaml::detach(from, &self.command_bar)?;
             xaml::append(to, &self.command_bar)?;
             self.actions_in_menu_row.set(in_menu_row);
         }
-        xaml::ui(&self.menu_row)?.SetVisibility(if self.has_menus.get() {
-            Visibility::Visible
-        } else {
-            Visibility::Collapsed
-        })?;
+        xaml::ui(&self.menu_row)?.SetVisibility(if self.has_menus.get() { Visibility::Visible } else { Visibility::Collapsed })?;
         let visible = title || (self.has_actions.get() && !in_menu_row);
         xaml::ui(&self.header)?.SetVisibility(if visible {
             Visibility::Visible
@@ -569,12 +540,7 @@ impl WinWindow {
             };
             let Some(w) = crate::window(id) else { return };
             let Some(page) = w.item_id(&item) else { return };
-            let menu = w.nav.borrow().as_ref().and_then(|n| {
-                n.menus
-                    .iter()
-                    .find(|(p, _)| *p == page)
-                    .map(|(_, m)| m.clone())
-            });
+            let menu = w.nav.borrow().as_ref().and_then(|n| n.menus.iter().find(|(p, _)| *p == page).map(|(_, m)| m.clone()));
             if let Some(menu) = menu {
                 // Entrée à menu : on revient à la page affichée et on ouvre le menu.
                 if let Ok(target) = item.cast::<UIElement>() {
@@ -639,12 +605,8 @@ impl WinWindow {
                 .collect();
             // Sans entrée (connexion), ni volet ni bouton ☰.
             let empty = items.is_empty() && footer.is_empty();
-            nav.view
-                .cast::<INavigationView2>()?
-                .SetIsPaneVisible(!empty)?;
-            self.title_bar
-                .cast::<ITitleBar>()?
-                .SetIsPaneToggleButtonVisible(!empty)?;
+            nav.view.cast::<INavigationView2>()?.SetIsPaneVisible(!empty)?;
+            self.title_bar.cast::<ITitleBar>()?.SetIsPaneToggleButtonVisible(!empty)?;
         }
         let selected = self.selected.borrow().clone();
         if let Some(sel) = selected {
@@ -677,10 +639,7 @@ impl WinWindow {
             Some(p) => self.select(p),
             None => {
                 if let Some(nav) = &*self.nav.borrow() {
-                    let _ = nav
-                        .view
-                        .cast::<INavigationView>()?
-                        .SetSelectedItem(None::<&IInspectable>);
+                    let _ = nav.view.cast::<INavigationView>()?.SetSelectedItem(None::<&IInspectable>);
                 }
                 Ok(())
             }
@@ -808,27 +767,15 @@ fn fill(
             Some(sub) => {
                 let stack = StackPanel::new()?;
                 let title = xaml::text_block(&it.title)?;
-                title
-                    .cast::<ITextBlock>()?
-                    .SetTextTrimming(TextTrimming::CharacterEllipsis)?;
+                title.cast::<ITextBlock>()?.SetTextTrimming(TextTrimming::CharacterEllipsis)?;
                 let st = xaml::text_block(sub)?;
-                xaml::set_style(
-                    &st,
-                    Some(&crate::style::text_key(
-                        nativeui_platform::TextStyle::Caption,
-                        nativeui_platform::Tone::Dim,
-                    )),
-                )?;
-                st.cast::<ITextBlock>()?
-                    .SetTextTrimming(TextTrimming::CharacterEllipsis)?;
+                xaml::set_style(&st, Some(&crate::style::text_key(nativeui_platform::TextStyle::Caption, nativeui_platform::Tone::Dim)))?;
+                st.cast::<ITextBlock>()?.SetTextTrimming(TextTrimming::CharacterEllipsis)?;
                 xaml::append(&stack, &title)?;
                 xaml::append(&stack, &st)?;
-                n.cast::<IContentControl>()?
-                    .SetContent(&stack.cast::<IInspectable>()?)?;
+                n.cast::<IContentControl>()?.SetContent(&stack.cast::<IInspectable>()?)?;
             }
-            None => n
-                .cast::<IContentControl>()?
-                .SetContent(&xaml::boxed(&it.title)?)?,
+            None => n.cast::<IContentControl>()?.SetContent(&xaml::boxed(&it.title)?)?,
         }
         if let Some(initials) = &it.avatar {
             // Initiales en icône : visibles aussi en mode compact.
@@ -838,8 +785,7 @@ fn fill(
             fi.SetFontFamily(&xaml::font_family("Segoe UI Variable Text, Segoe UI")?)?;
             fi.SetFontSize(13.0)?;
             fi.SetFontWeight(FontWeight { weight: 600 })?;
-            n.cast::<INavigationViewItem>()?
-                .SetIcon(&i.cast::<IconElement>()?)?;
+            n.cast::<INavigationViewItem>()?.SetIcon(&i.cast::<IconElement>()?)?;
         } else if let Some(icon) = it.icon {
             n.cast::<INavigationViewItem>()?
                 .SetIcon(&xaml::icon(crate::look::glyph(icon), 16.0)?.cast::<IconElement>()?)?;

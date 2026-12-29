@@ -73,11 +73,7 @@ macro_rules! value_widget {
     };
 }
 
-value_widget!(
-    Slider,
-    WidgetKind::Slider,
-    "Curseur (`Slider` WinUI, `GtkScale`, `NSSlider`)."
-);
+value_widget!(Slider, WidgetKind::Slider, "Curseur (`Slider` WinUI, `GtkScale`, `NSSlider`).");
 value_widget!(
     NumberField,
     WidgetKind::NumberField,
@@ -120,11 +116,7 @@ impl CheckBox {
         );
         c.set(id, Prop::Text(text.into()));
         c.set(id, Prop::Checked(checked));
-        Self {
-            id,
-            checked: prop,
-            toggled,
-        }
+        Self { id, checked: prop, toggled }
     }
     /// La case change d'état.
     pub fn toggled(&self) -> &Signal<bool> {
@@ -228,11 +220,7 @@ impl Expander {
         );
         c.set(id, Prop::Title(title.into()));
         c.set(id, Prop::Expanded(true));
-        Self {
-            id,
-            expanded,
-            toggled,
-        }
+        Self { id, expanded, toggled }
     }
     /// Change le titre.
     pub fn set_title(&self, t: &str) {
@@ -292,12 +280,7 @@ impl TreeView {
             items: Rc::default(),
         };
         let current = me.current.clone();
-        let (s, a, m, x) = (
-            me.selected.clone(),
-            me.activated.clone(),
-            me.moved.clone(),
-            me.expanded.clone(),
-        );
+        let (s, a, m, x) = (me.selected.clone(), me.activated.clone(), me.moved.clone(), me.expanded.clone());
         c.on_event(
             id,
             Rc::new(move |e| match e {
@@ -373,19 +356,11 @@ pub struct FlowLayout {
 impl FlowLayout {
     /// Disposition vide.
     pub fn new() -> Self {
-        Self {
-            id: ctx().create(WidgetKind::Flow),
-        }
+        Self { id: ctx().create(WidgetKind::Flow) }
     }
     /// Largeur minimale d'une colonne (pixels logiques).
     pub fn set_item_width(&self, px: i32) {
-        ctx().set(
-            self.id,
-            Prop::MinSize {
-                width: px,
-                height: -1,
-            },
-        );
+        ctx().set(self.id, Prop::MinSize { width: px, height: -1 });
     }
     /// Espace entre les éléments.
     pub fn set_spacing(&self, px: i32) {
@@ -431,9 +406,7 @@ pub struct Overlay {
 impl Overlay {
     /// Superposition vide.
     pub fn new() -> Self {
-        Self {
-            id: ctx().create(WidgetKind::Overlay),
-        }
+        Self { id: ctx().create(WidgetKind::Overlay) }
     }
     /// Ajoute un widget au-dessus des autres.
     pub fn add_widget(&self, w: &impl Widget) {
@@ -521,9 +494,7 @@ pub struct Spinner {
 impl Spinner {
     /// Indicateur en marche.
     pub fn new() -> Self {
-        Self {
-            id: ctx().create(WidgetKind::Spinner),
-        }
+        Self { id: ctx().create(WidgetKind::Spinner) }
     }
     /// Démarre ou arrête l'animation.
     pub fn set_active(&self, v: bool) {
@@ -532,13 +503,7 @@ impl Spinner {
     }
     /// Côté, en pixels logiques.
     pub fn set_size(&self, px: i32) {
-        ctx().set(
-            self.id,
-            Prop::MinSize {
-                width: px,
-                height: px,
-            },
-        );
+        ctx().set(self.id, Prop::MinSize { width: px, height: px });
     }
 }
 
@@ -582,12 +547,7 @@ impl Dialog {
         );
         c.set(id, Prop::Owner(owner.widget_id()));
         c.set(id, Prop::Title(title.into()));
-        Self {
-            id,
-            response,
-            rejected,
-            buttons: Rc::new(RefCell::new(Vec::new())),
-        }
+        Self { id, response, rejected, buttons: Rc::new(RefCell::new(Vec::new())) }
     }
     /// Change le titre.
     pub fn set_title(&self, t: &str) {
@@ -611,9 +571,7 @@ impl Dialog {
     }
     /// Ajoute un bouton.
     pub fn add_button(&self, id: &str, title: &str, role: ButtonRole) {
-        self.buttons
-            .borrow_mut()
-            .push(ContentButton::new(id, title, role));
+        self.buttons.borrow_mut().push(ContentButton::new(id, title, role));
         self.push_buttons();
     }
     /// Active ou grise un bouton.
@@ -630,13 +588,7 @@ impl Dialog {
     }
     /// Largeur préférée du dialogue.
     pub fn set_width(&self, px: i32) {
-        ctx().set(
-            self.id,
-            Prop::MinSize {
-                width: px,
-                height: -1,
-            },
-        );
+        ctx().set(self.id, Prop::MinSize { width: px, height: -1 });
     }
     /// Affiche le dialogue.
     pub fn show(&self) {

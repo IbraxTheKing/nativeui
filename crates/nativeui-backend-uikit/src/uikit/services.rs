@@ -11,12 +11,8 @@ use dispatch2::DispatchQueue;
 use objc2::rc::Retained;
 use objc2::runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly};
-use objc2_av_foundation::{
-    AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeAudio, AVMediaTypeVideo,
-};
-use objc2_core_graphics::{
-    CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo,
-};
+use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeAudio, AVMediaTypeVideo};
+use objc2_core_graphics::{CGBitmapInfo, CGColorRenderingIntent, CGColorSpace, CGDataProvider, CGImage, CGImageAlphaInfo};
 use objc2_core_location::{CLAuthorizationStatus, CLLocationManager, CLLocationManagerDelegate};
 use objc2_foundation::*;
 use objc2_photos::{PHAccessLevel, PHAuthorizationStatus, PHPhotoLibrary};
@@ -74,11 +70,7 @@ fn reply<T: Send + 'static>(done: Box<dyn FnOnce(T)>) -> impl Fn(T) + 'static {
 pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
     use NativeMaterial as N;
     let v = NSProcessInfo::processInfo().operatingSystemVersion();
-    let os = OsVersion::new(
-        v.majorVersion as u32,
-        v.minorVersion as u32,
-        v.patchVersion as u32,
-    );
+    let os = OsVersion::new(v.majorVersion as u32, v.minorVersion as u32, v.patchVersion as u32);
     let device = UIDevice::currentDevice(mtm).systemName();
     let mut caps = Capabilities::new(Platform::IOS, os, format!("UIKit ({device} {}.{})", v.majorVersion, v.minorVersion))
         .with_supported(&[
@@ -117,17 +109,10 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
         .with(C::Trash, Support::unsupported("iOS n'a pas de corbeille pour les chemins de fichiers"))
         .with(C::RevealInFileManager, Support::unsupported("iOS ne permet pas d'ouvrir Fichiers sur un chemin"))
         .with(C::FileDrop, Support::unsupported("glisser-déposer de fichiers non implémenté"));
-    caps.surface_materials = vec![
-        N::Vibrancy(VibrancyKind::Sidebar),
-        N::Vibrancy(VibrancyKind::Popover),
-        N::Vibrancy(VibrancyKind::Menu),
-        N::Vibrancy(VibrancyKind::HudWindow),
-    ];
+    caps.surface_materials = vec![N::Vibrancy(VibrancyKind::Sidebar), N::Vibrancy(VibrancyKind::Popover), N::Vibrancy(VibrancyKind::Menu), N::Vibrancy(VibrancyKind::HudWindow)];
     if v.majorVersion >= 26 {
-        caps.surface_materials
-            .insert(0, N::LiquidGlass(GlassStyle::Regular));
-        caps.surface_materials
-            .insert(1, N::LiquidGlass(GlassStyle::Clear));
+        caps.surface_materials.insert(0, N::LiquidGlass(GlassStyle::Regular));
+        caps.surface_materials.insert(1, N::LiquidGlass(GlassStyle::Clear));
     }
     // Les types sont vérifiés ; rien n'a encore tourné.
     caps.validation = Validation::Starts;
@@ -161,9 +146,7 @@ impl UiKitBackend {
     }
 
     fn unsupported_because(&self, c: Capability, what: String, why: &'static str) -> PlatformError {
-        Unsupported::new(Platform::IOS, c, what)
-            .with_reason(why)
-            .into()
+        Unsupported::new(Platform::IOS, c, what).with_reason(why).into()
     }
 }
 
@@ -234,11 +217,7 @@ impl Backend for UiKitBackend {
         // SAFETY : créé et exécuté sur le thread principal. Mode commun :
         // les minuteurs continuent pendant un défilement.
         let timer = unsafe {
-            let t = NSTimer::timerWithTimeInterval_repeats_block(
-                interval_ms.max(1) as f64 / 1000.0,
-                true,
-                &block,
-            );
+            let t = NSTimer::timerWithTimeInterval_repeats_block(interval_ms.max(1) as f64 / 1000.0, true, &block);
             NSRunLoop::mainRunLoop().addTimer_forMode(&t, NSRunLoopCommonModes);
             t
         };
@@ -272,9 +251,7 @@ impl Backend for UiKitBackend {
         let image = style::draw(bounds.size, move || {
             w.drawViewHierarchyInRect_afterScreenUpdates(bounds, true);
         });
-        let data = image
-            .png_representation()
-            .ok_or("encodage PNG impossible")?;
+        let data = image.png_representation().ok_or("encodage PNG impossible")?;
         Ok(std::fs::write(path, data.to_vec())?)
     }
 
@@ -284,58 +261,35 @@ impl Backend for UiKitBackend {
         Ok(())
     }
 
-    fn request_clipboard_text(
-        &self,
-        callback: Box<dyn FnOnce(Option<String>)>,
-    ) -> PlatformResult<()> {
+    fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
         // iOS peut demander l'accord de l'utilisateur pendant cet appel.
         // SAFETY : simple lecture.
         callback(unsafe { UIPasteboard::generalPasteboard().string() }.map(|s| s.to_string()));
         Ok(())
     }
 
-    fn show_dialog(
-        &self,
-        _parent: Option<WidgetId>,
-        d: Dialog,
-        done: Box<dyn FnOnce(DialogResponse)>,
-    ) -> PlatformResult<()> {
+    fn show_dialog(&self, _parent: Option<WidgetId>, d: Dialog, done: Box<dyn FnOnce(DialogResponse)>) -> PlatformResult<()> {
         let mtm = self.mtm;
         let top = self.top_controller().ok_or("aucune fenêtre affichée")?;
-        let alert = UIAlertController::alertControllerWithTitle_message_preferredStyle(
-            Some(&ns(&d.title)),
-            Some(&ns(&d.message)),
-            UIAlertControllerStyle::Alert,
-            mtm,
-        );
+        let alert = UIAlertController::alertControllerWithTitle_message_preferredStyle(Some(&ns(&d.title)), Some(&ns(&d.message)), UIAlertControllerStyle::Alert, mtm);
         let field: Rc<RefCell<Option<Retained<UITextField>>>> = Rc::default();
         if let Some(input) = &d.input {
             let (slot, input) = (field.clone(), input.clone());
-            alert.addTextFieldWithConfigurationHandler(Some(&RcBlock::new(
-                move |f: NonNull<UITextField>| {
-                    // SAFETY : le champ est valide pendant l'appel.
-                    let f = unsafe { f.as_ref() };
-                    f.setText(Some(&ns(&input.text)));
-                    f.setPlaceholder(Some(&ns(&input.placeholder)));
-                    *slot.borrow_mut() = Some(super::retain(f));
-                },
-            )));
+            alert.addTextFieldWithConfigurationHandler(Some(&RcBlock::new(move |f: NonNull<UITextField>| {
+                // SAFETY : le champ est valide pendant l'appel.
+                let f = unsafe { f.as_ref() };
+                f.setText(Some(&ns(&input.text)));
+                f.setPlaceholder(Some(&ns(&input.placeholder)));
+                *slot.borrow_mut() = Some(super::retain(f));
+            })));
         }
         let done = Rc::new(Cell::new(Some(done)));
         let add = |title: &str, index: Option<usize>, role: ButtonRole| {
             let (done, field) = (done.clone(), field.clone());
             let block = RcBlock::new(move |_: NonNull<UIAlertAction>| {
-                let text = field
-                    .borrow_mut()
-                    .take()
-                    .and_then(|f| f.text())
-                    .map(|t| t.to_string())
-                    .unwrap_or_default();
+                let text = field.borrow_mut().take().and_then(|f| f.text()).map(|t| t.to_string()).unwrap_or_default();
                 if let Some(f) = done.take() {
-                    f(DialogResponse {
-                        button: index,
-                        text,
-                    });
+                    f(DialogResponse { button: index, text });
                 }
             });
             let style = match role {
@@ -343,12 +297,7 @@ impl Backend for UiKitBackend {
                 ButtonRole::Destructive => UIAlertActionStyle::Destructive,
                 _ => UIAlertActionStyle::Default,
             };
-            let a = UIAlertAction::actionWithTitle_style_handler(
-                Some(&ns(title)),
-                style,
-                Some(&block),
-                mtm,
-            );
+            let a = UIAlertAction::actionWithTitle_style_handler(Some(&ns(title)), style, Some(&block), mtm);
             alert.addAction(&a);
             if role == ButtonRole::Default {
                 alert.setPreferredAction(Some(&a));
@@ -357,11 +306,7 @@ impl Backend for UiKitBackend {
         let mut cancel = false;
         for (i, b) in d.buttons.iter().enumerate() {
             // Un seul bouton « Annuler », sinon UIKit lève une exception.
-            let role = if b.role == ButtonRole::Cancel && std::mem::replace(&mut cancel, true) {
-                ButtonRole::Normal
-            } else {
-                b.role
-            };
+            let role = if b.role == ButtonRole::Cancel && std::mem::replace(&mut cancel, true) { ButtonRole::Normal } else { b.role };
             add(&b.label, Some(i), role);
         }
         if d.buttons.is_empty() {
@@ -371,34 +316,19 @@ impl Backend for UiKitBackend {
         Ok(())
     }
 
-    fn show_file_dialog(
-        &self,
-        _parent: Option<WidgetId>,
-        d: FileDialog,
-        done: Box<dyn FnOnce(Vec<PathBuf>)>,
-    ) -> PlatformResult<()> {
+    fn show_file_dialog(&self, _parent: Option<WidgetId>, d: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         if !matches!(d.mode, FileDialogMode::OpenFile | FileDialogMode::OpenFiles) {
             let what = format!("FileDialogMode::{:?}", d.mode);
             return Err(self.unsupported_because(C::FileDialogs, what, "iOS ne donne pas de chemin où écrire : utiliser le dossier de l'application ou une extension native"));
         }
         let top = self.top_controller().ok_or("aucune fenêtre affichée")?;
-        let mut types: Vec<Retained<UTType>> = d
-            .filters
-            .iter()
-            .flat_map(|f| &f.extensions)
-            .filter_map(|e| {
-                UTType::typeWithFilenameExtension(&ns(e.trim_start_matches(['*', '.'])))
-            })
-            .collect();
+        let mut types: Vec<Retained<UTType>> =
+            d.filters.iter().flat_map(|f| &f.extensions).filter_map(|e| UTType::typeWithFilenameExtension(&ns(e.trim_start_matches(['*', '.'])))).collect();
         if types.is_empty() {
             // SAFETY : constante du système.
             types.push(super::retain(unsafe { UTTypeItem }));
         }
-        let p = UIDocumentPickerViewController::initForOpeningContentTypes_asCopy(
-            UIDocumentPickerViewController::alloc(self.mtm),
-            &NSArray::from_retained_slice(&types),
-            true,
-        );
+        let p = UIDocumentPickerViewController::initForOpeningContentTypes_asCopy(UIDocumentPickerViewController::alloc(self.mtm), &NSArray::from_retained_slice(&types), true);
         p.setAllowsMultipleSelection(d.mode == FileDialogMode::OpenFiles);
         let delegate = Picker::new(self.mtm, done);
         p.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
@@ -408,9 +338,7 @@ impl Backend for UiKitBackend {
     }
 
     fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {
-        let Some(v) = self.view(id) else {
-            return Ok(None);
-        };
+        let Some(v) = self.view(id) else { return Ok(None) };
         let mut hidden = v.window().is_none();
         let mut at = Some(v.clone());
         while let Some(x) = at {
@@ -421,24 +349,13 @@ impl Backend for UiKitBackend {
             return Ok(None);
         }
         let r = v.convertRect_toView(v.bounds(), None);
-        Ok(Some(Rect::new(
-            r.origin.x,
-            r.origin.y,
-            r.size.width,
-            r.size.height,
-        )))
+        Ok(Some(Rect::new(r.origin.x, r.origin.y, r.size.width, r.size.height)))
     }
 
     fn open_uri(&self, uri: &str) -> PlatformResult<()> {
         let url = NSURL::URLWithString(&ns(uri)).ok_or("adresse invalide")?;
         // SAFETY : aucune option.
-        unsafe {
-            UIApplication::sharedApplication(self.mtm).openURL_options_completionHandler(
-                &url,
-                &NSDictionary::new(),
-                None,
-            )
-        };
+        unsafe { UIApplication::sharedApplication(self.mtm).openURL_options_completionHandler(&url, &NSDictionary::new(), None) };
         Ok(())
     }
 
@@ -448,39 +365,18 @@ impl Backend for UiKitBackend {
         c.setBody(&ns(body));
         // Sans déclencheur : tout de suite. iOS ne montre rien si
         // l'application est au premier plan ou sans autorisation.
-        let r = UNNotificationRequest::requestWithIdentifier_content_trigger(
-            &NSUUID::UUID().UUIDString(),
-            &c,
-            None,
-        );
-        UNUserNotificationCenter::currentNotificationCenter()
-            .addNotificationRequest_withCompletionHandler(&r, None);
+        let r = UNNotificationRequest::requestWithIdentifier_content_trigger(&NSUUID::UUID().UUIDString(), &c, None);
+        UNUserNotificationCenter::currentNotificationCenter().addNotificationRequest_withCompletionHandler(&r, None);
         Ok(())
     }
 
-    fn announce(
-        &self,
-        _source: Option<WidgetId>,
-        text: &str,
-        politeness: Politeness,
-    ) -> PlatformResult<()> {
+    fn announce(&self, _source: Option<WidgetId>, text: &str, politeness: Politeness) -> PlatformResult<()> {
         // SAFETY : une chaîne attribuée est un argument accepté ; la priorité
         // est un attribut d'UIKit.
         unsafe {
-            let priority = if politeness == Politeness::Assertive {
-                UIAccessibilityPriorityHigh
-            } else {
-                UIAccessibilityPriorityDefault
-            };
-            let attrs = NSDictionary::from_slices(
-                &[UIAccessibilitySpeechAttributeAnnouncementPriority],
-                &[AsRef::<objc2::runtime::AnyObject>::as_ref(priority)],
-            );
-            let s = NSAttributedString::initWithString_attributes(
-                NSAttributedString::alloc(),
-                &ns(text),
-                Some(&attrs),
-            );
+            let priority = if politeness == Politeness::Assertive { UIAccessibilityPriorityHigh } else { UIAccessibilityPriorityDefault };
+            let attrs = NSDictionary::from_slices(&[UIAccessibilitySpeechAttributeAnnouncementPriority], &[AsRef::<objc2::runtime::AnyObject>::as_ref(priority)]);
+            let s = NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &ns(text), Some(&attrs));
             UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, Some(&s));
         }
         Ok(())
@@ -489,9 +385,7 @@ impl Backend for UiKitBackend {
     fn set_soft_keyboard(&self, window: WidgetId, visible: bool) -> PlatformResult<()> {
         // iOS montre le clavier avec le focus d'un champ : rien à forcer.
         if !visible {
-            self.window(Some(window))
-                .ok_or("fenêtre inconnue")?
-                .endEditing(true);
+            self.window(Some(window)).ok_or("fenêtre inconnue")?.endEditing(true);
         }
         Ok(())
     }
@@ -507,20 +401,13 @@ impl Backend for UiKitBackend {
             c.setNeedsUpdateOfSupportedInterfaceOrientations();
         }
         if let Some(s) = app::scene() {
-            let p = UIWindowSceneGeometryPreferencesIOS::initWithInterfaceOrientations(
-                UIWindowSceneGeometryPreferencesIOS::alloc(),
-                mask,
-            );
+            let p = UIWindowSceneGeometryPreferencesIOS::initWithInterfaceOrientations(UIWindowSceneGeometryPreferencesIOS::alloc(), mask);
             s.requestGeometryUpdateWithPreferences_errorHandler(&p, None);
         }
         Ok(())
     }
 
-    fn request_permission(
-        &self,
-        permission: Permission,
-        done: Box<dyn FnOnce(PermissionStatus)>,
-    ) -> PlatformResult<()> {
+    fn request_permission(&self, permission: Permission, done: Box<dyn FnOnce(PermissionStatus)>) -> PlatformResult<()> {
         // Sans phrase d'explication dans l'Info.plist, iOS tue l'application.
         let key = match permission {
             Permission::Camera => Some("NSCameraUsageDescription"),
@@ -529,29 +416,16 @@ impl Backend for UiKitBackend {
             Permission::Photos => Some("NSPhotoLibraryUsageDescription"),
             _ => None,
         };
-        if let Some(k) = key.filter(|k| {
-            NSBundle::mainBundle()
-                .objectForInfoDictionaryKey(&ns(k))
-                .is_none()
-        }) {
-            return Err(PlatformError::Failed(format!(
-                "{k} absente de l'Info.plist"
-            )));
+        if let Some(k) = key.filter(|k| NSBundle::mainBundle().objectForInfoDictionaryKey(&ns(k)).is_none()) {
+            return Err(PlatformError::Failed(format!("{k} absente de l'Info.plist")));
         }
         match permission {
             Permission::Camera | Permission::Microphone => {
                 // SAFETY : constantes d'AVFoundation.
                 unsafe {
-                    let media = if permission == Permission::Camera {
-                        AVMediaTypeVideo
-                    } else {
-                        AVMediaTypeAudio
-                    }
-                    .ok_or("AVFoundation indisponible")?;
+                    let media = if permission == Permission::Camera { AVMediaTypeVideo } else { AVMediaTypeAudio }.ok_or("AVFoundation indisponible")?;
                     // Déjà refusée : iOS ne redemandera pas, il faut les réglages.
-                    if AVCaptureDevice::authorizationStatusForMediaType(media)
-                        == AVAuthorizationStatus::Denied
-                    {
+                    if AVCaptureDevice::authorizationStatusForMediaType(media) == AVAuthorizationStatus::Denied {
                         self.later(move || done(PermissionStatus::Blocked));
                         return Ok(());
                     }
@@ -562,13 +436,9 @@ impl Backend for UiKitBackend {
             }
             Permission::Notifications => {
                 let answer = reply(done);
-                let options = UNAuthorizationOptions::Alert
-                    | UNAuthorizationOptions::Sound
-                    | UNAuthorizationOptions::Badge;
-                let block =
-                    RcBlock::new(move |ok: Bool, _: *mut NSError| answer(granted(ok.as_bool())));
-                UNUserNotificationCenter::currentNotificationCenter()
-                    .requestAuthorizationWithOptions_completionHandler(options, &block);
+                let options = UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound | UNAuthorizationOptions::Badge;
+                let block = RcBlock::new(move |ok: Bool, _: *mut NSError| answer(granted(ok.as_bool())));
+                UNUserNotificationCenter::currentNotificationCenter().requestAuthorizationWithOptions_completionHandler(options, &block);
             }
             Permission::Photos => {
                 let answer = reply(done);
@@ -580,43 +450,26 @@ impl Backend for UiKitBackend {
                     })
                 });
                 // SAFETY : le bloc peut être appelé depuis n'importe quel thread.
-                unsafe {
-                    PHPhotoLibrary::requestAuthorizationForAccessLevel_handler(
-                        PHAccessLevel::ReadWrite,
-                        &block,
-                    )
-                };
+                unsafe { PHPhotoLibrary::requestAuthorizationForAccessLevel_handler(PHAccessLevel::ReadWrite, &block) };
             }
             Permission::Location => {
                 let l = LocationDelegate::create(self.mtm, done);
                 *self.location.borrow_mut() = Some(l.clone());
                 l.ask();
             }
-            p => {
-                return Err(self.unsupported_because(
-                    C::Permissions,
-                    format!("Permission::{p:?}"),
-                    "autorisation inconnue de ce backend",
-                ))
-            }
+            p => return Err(self.unsupported_because(C::Permissions, format!("Permission::{p:?}"), "autorisation inconnue de ce backend")),
         }
         Ok(())
     }
 
     fn locale(&self) -> String {
-        NSLocale::preferredLanguages()
-            .firstObject()
-            .map_or_else(|| "en".into(), |l| l.to_string())
+        NSLocale::preferredLanguages().firstObject().map_or_else(|| "en".into(), |l| l.to_string())
     }
 }
 
 /// iOS ne demande qu'une fois : un refus est définitif, sauf dans Réglages.
 fn granted(ok: bool) -> PermissionStatus {
-    if ok {
-        PermissionStatus::Granted
-    } else {
-        PermissionStatus::Blocked
-    }
+    if ok { PermissionStatus::Granted } else { PermissionStatus::Blocked }
 }
 
 // ── Position ────────────────────────────────────────────────────────────
@@ -663,9 +516,7 @@ impl LocationDelegate {
     fn ask(&self) {
         // SAFETY : le délégué est retenu par le backend.
         unsafe {
-            self.ivars()
-                .0
-                .setDelegate(Some(ProtocolObject::from_ref(self)));
+            self.ivars().0.setDelegate(Some(ProtocolObject::from_ref(self)));
             self.ivars().0.requestWhenInUseAuthorization();
         }
     }
@@ -686,19 +537,7 @@ pub fn image(d: &ImageData) -> Option<Retained<UIImage>> {
         let cf = &*(Retained::as_ptr(&data).cast::<objc2_core_foundation::CFData>());
         let provider = CGDataProvider::with_cf_data(Some(cf))?;
         let space = CGColorSpace::new_device_rgb()?;
-        let image = CGImage::new(
-            w,
-            h,
-            8,
-            32,
-            w * 4,
-            Some(&space),
-            CGBitmapInfo(CGImageAlphaInfo::Last.0),
-            Some(&provider),
-            std::ptr::null(),
-            true,
-            CGColorRenderingIntent::RenderingIntentDefault,
-        )?;
+        let image = CGImage::new(w, h, 8, 32, w * 4, Some(&space), CGBitmapInfo(CGImageAlphaInfo::Last.0), Some(&provider), std::ptr::null(), true, CGColorRenderingIntent::RenderingIntentDefault)?;
         // Un pixel de l'image vaut un point, comme sur les autres backends.
         Some(UIImage::imageWithCGImage(&image))
     }

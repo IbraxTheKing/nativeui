@@ -13,9 +13,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use nativeui_platform::{
-    Appearance, Backend, Capabilities, Capability, Color, ColorScheme, Dispatcher, LifecycleEvent,
-    Mutation, NativeMaterial, PlatformError, PlatformResult, Politeness, Prop, Rect, TimerToken,
-    UiEvent, WidgetId, WidgetKind, APP,
+    Appearance, Backend, Capabilities, Capability, Color, ColorScheme, Dispatcher, LifecycleEvent, Mutation, NativeMaterial, PlatformError, PlatformResult, Politeness, Prop, Rect,
+    TimerToken, UiEvent, WidgetId, WidgetKind, APP,
 };
 
 use crate::material::{Material, MaterialTarget};
@@ -62,20 +61,13 @@ impl StyleTree for Tree<'_> {
         self.0.get(&WidgetId(id)).map(|n| n.kind)
     }
     fn name(&self, id: u64) -> Option<&str> {
-        self.0
-            .get(&WidgetId(id))
-            .and_then(|n| n.style.name.as_deref())
+        self.0.get(&WidgetId(id)).and_then(|n| n.style.name.as_deref())
     }
     fn has_class(&self, id: u64, class: &str) -> bool {
-        self.0
-            .get(&WidgetId(id))
-            .is_some_and(|n| n.style.classes.iter().any(|c| c == class))
+        self.0.get(&WidgetId(id)).is_some_and(|n| n.style.classes.iter().any(|c| c == class))
     }
     fn parent(&self, id: u64) -> Option<u64> {
-        self.0
-            .get(&WidgetId(id))
-            .and_then(|n| n.parent)
-            .map(|p| p.0)
+        self.0.get(&WidgetId(id)).and_then(|n| n.parent).map(|p| p.0)
     }
 }
 
@@ -180,17 +172,10 @@ impl Context {
     pub fn create(&self, kind: WidgetKind) -> WidgetId {
         let id = WidgetId(self.inner.next_id.get());
         self.inner.next_id.set(id.0 + 1);
-        self.inner.nodes.borrow_mut().insert(
-            id,
-            Node {
-                kind,
-                parent: None,
-                children: Vec::new(),
-                owned: Vec::new(),
-                style: NodeStyle::default(),
-                live: None,
-            },
-        );
+        self.inner
+            .nodes
+            .borrow_mut()
+            .insert(id, Node { kind, parent: None, children: Vec::new(), owned: Vec::new(), style: NodeStyle::default(), live: None });
         if kind == WidgetKind::Window {
             self.inner.windows.borrow_mut().push(id);
         }
@@ -216,12 +201,7 @@ impl Context {
 
     /// Enfants, dans l'ordre.
     pub fn children(&self, id: WidgetId) -> Vec<WidgetId> {
-        self.inner
-            .nodes
-            .borrow()
-            .get(&id)
-            .map(|n| n.children.clone())
-            .unwrap_or_default()
+        self.inner.nodes.borrow().get(&id).map(|n| n.children.clone()).unwrap_or_default()
     }
 
     /// Règle une propriété native. Réglée ainsi (par le code), elle n'est
@@ -232,13 +212,7 @@ impl Context {
             let mut nodes = self.inner.nodes.borrow_mut();
             match nodes.get_mut(&id) {
                 Some(n) => {
-                    if !matches!(
-                        prop,
-                        Prop::DrawOps(_)
-                            | Prop::Focus
-                            | Prop::PopupMenu { .. }
-                            | Prop::StyleClass(_)
-                    ) {
+                    if !matches!(prop, Prop::DrawOps(_) | Prop::Focus | Prop::PopupMenu { .. } | Prop::StyleClass(_)) {
                         let d = std::mem::discriminant(&prop);
                         if !n.style.pinned.contains(&d) {
                             n.style.pinned.push(d);
@@ -259,17 +233,11 @@ impl Context {
         }
         if let Some((text, p)) = announce {
             if let Err(e) = self.announce(Some(id), &text, p) {
-                nativeui_platform::report_unsupported_capability(
-                    self.inner.caps.platform,
-                    Capability::AccessibilityAnnouncements,
-                    match e {
-                        PlatformError::Unsupported(_) => {
-                            "région vivante (Context::set_live_region)"
-                        }
-                        PlatformError::Failed(_) => "région vivante : annonce échouée",
-                        _ => "région vivante",
-                    },
-                );
+                nativeui_platform::report_unsupported_capability(self.inner.caps.platform, Capability::AccessibilityAnnouncements, match e {
+                    PlatformError::Unsupported(_) => "région vivante (Context::set_live_region)",
+                    PlatformError::Failed(_) => "région vivante : annonce échouée",
+                    _ => "région vivante",
+                });
             }
         }
     }
@@ -285,12 +253,7 @@ impl Context {
 
     /// Annonce `text` aux lecteurs d'écran.
     /// [`Capability::AccessibilityAnnouncements`]
-    pub fn announce(
-        &self,
-        source: Option<WidgetId>,
-        text: &str,
-        politeness: Politeness,
-    ) -> PlatformResult<()> {
+    pub fn announce(&self, source: Option<WidgetId>, text: &str, politeness: Politeness) -> PlatformResult<()> {
         self.inner.backend.announce(source, text, politeness)
     }
 
@@ -324,11 +287,7 @@ impl Context {
             let p = nodes.get_mut(&parent).unwrap();
             // Conteneurs à enfant unique : on remplace l'enfant existant.
             let single = p.kind.is_single_child();
-            let previous = if single {
-                p.children.first().copied()
-            } else {
-                None
-            };
+            let previous = if single { p.children.first().copied() } else { None };
             drop(nodes);
             if let Some(prev) = previous {
                 self.remove(parent, prev);
@@ -340,11 +299,7 @@ impl Context {
             nodes.get_mut(&child).unwrap().parent = Some(parent);
             index
         };
-        self.inner.backend.apply(Mutation::Insert {
-            parent,
-            child,
-            index,
-        });
+        self.inner.backend.apply(Mutation::Insert { parent, child, index });
         self.restyle(child);
     }
 
@@ -358,9 +313,7 @@ impl Context {
     pub fn remove(&self, parent: WidgetId, child: WidgetId) {
         let removed = {
             let mut nodes = self.inner.nodes.borrow_mut();
-            let Some(p) = nodes.get_mut(&parent) else {
-                return;
-            };
+            let Some(p) = nodes.get_mut(&parent) else { return };
             let before = p.children.len();
             p.children.retain(|c| *c != child);
             let removed = p.children.len() != before;
@@ -443,11 +396,7 @@ impl Context {
 
     /// Nom de style du widget (`#nom`).
     pub fn style_name(&self, id: WidgetId) -> Option<String> {
-        self.inner
-            .nodes
-            .borrow()
-            .get(&id)
-            .and_then(|n| n.style.name.clone())
+        self.inner.nodes.borrow().get(&id).and_then(|n| n.style.name.clone())
     }
 
     /// Ajoute (`on`) ou retire une classe de style (`.classe`).
@@ -472,12 +421,7 @@ impl Context {
 
     /// Classes de style du widget (`.classe`).
     pub fn style_classes(&self, id: WidgetId) -> Vec<String> {
-        self.inner
-            .nodes
-            .borrow()
-            .get(&id)
-            .map(|n| n.style.classes.clone())
-            .unwrap_or_default()
+        self.inner.nodes.borrow().get(&id).map(|n| n.style.classes.clone()).unwrap_or_default()
     }
 
     /// Style en ligne du widget (après toutes les feuilles).
@@ -524,23 +468,13 @@ impl Context {
 
     /// Noms des feuilles de style, dans l'ordre de la cascade.
     pub fn style_layers(&self) -> Vec<String> {
-        self.inner
-            .sheets
-            .borrow()
-            .iter()
-            .map(|(l, _)| l.clone())
-            .collect()
+        self.inner.sheets.borrow().iter().map(|(l, _)| l.clone()).collect()
     }
 
     /// Charge un fichier `.nuis` dans la couche `layer` et le recharge à
     /// chaque modification (vérifiée toutes les `interval_ms`). Une feuille
     /// en erreur est signalée sur la sortie d'erreur et l'ancienne reste.
-    pub fn watch_style_sheet(
-        &self,
-        layer: &str,
-        path: impl Into<PathBuf>,
-        interval_ms: u64,
-    ) -> Result<(), StyleError> {
+    pub fn watch_style_sheet(&self, layer: &str, path: impl Into<PathBuf>, interval_ms: u64) -> Result<(), StyleError> {
         let path = path.into();
         let sheet = StyleSheet::load(&path)?;
         self.set_style_sheet(layer, sheet);
@@ -551,9 +485,7 @@ impl Context {
         self.start_timer(
             interval_ms,
             Box::new(move || {
-                let Some(inner) = weak.upgrade() else {
-                    return false;
-                };
+                let Some(inner) = weak.upgrade() else { return false };
                 let now = stamp(&path);
                 if now != last {
                     last = now;
@@ -596,14 +528,7 @@ impl Context {
         if !self.inner.styling.get() {
             return;
         }
-        let roots: Vec<WidgetId> = self
-            .inner
-            .nodes
-            .borrow()
-            .iter()
-            .filter(|(_, n)| n.parent.is_none())
-            .map(|(id, _)| *id)
-            .collect();
+        let roots: Vec<WidgetId> = self.inner.nodes.borrow().iter().filter(|(_, n)| n.parent.is_none()).map(|(id, _)| *id).collect();
         for r in roots {
             self.restyle(r);
         }
@@ -619,10 +544,7 @@ impl Context {
         if !self.inner.styling.get() {
             return;
         }
-        let env = style::Env {
-            platform: self.inner.caps.platform,
-            appearance: self.inner.appearance.get(),
-        };
+        let env = style::Env { platform: self.inner.caps.platform, appearance: self.inner.appearance.get() };
         let mut updates: Vec<StyleUpdate> = Vec::new();
         let mut errors = Vec::new();
         {
@@ -641,18 +563,9 @@ impl Context {
                 let mut ev = style::Eval::new(&vars, &env);
                 let c = style::compute_props(&decls, &mut ev, n.kind, &self.inner.caps);
                 for (l, col, m) in c.errors {
-                    let file = decls
-                        .iter()
-                        .find(|d| d.line == l && d.col == col)
-                        .and_then(|_| {
-                            sheets.iter().find_map(|(_, s)| {
-                                s.rules
-                                    .iter()
-                                    .any(|r| r.decls.iter().any(|d| d.line == l && d.col == col))
-                                    .then(|| s.file.clone())
-                                    .flatten()
-                            })
-                        });
+                    let file = decls.iter().find(|d| d.line == l && d.col == col).and_then(|_| {
+                        sheets.iter().find_map(|(_, s)| s.rules.iter().any(|r| r.decls.iter().any(|d| d.line == l && d.col == col)).then(|| s.file.clone()).flatten())
+                    });
                     errors.push(match file {
                         Some(f) => format!("{}:{l}:{col}: {m}", f.display()),
                         None => format!("{l}:{col}: {m}"),
@@ -670,19 +583,12 @@ impl Context {
             let mut send = Vec::new();
             {
                 let mut nodes = self.inner.nodes.borrow_mut();
-                let Some(n) = nodes.get_mut(&id) else {
-                    continue;
-                };
+                let Some(n) = nodes.get_mut(&id) else { continue };
                 let st = &mut n.style;
-                let props: Vec<Prop> = props
-                    .into_iter()
-                    .filter(|p| !st.pinned.contains(&std::mem::discriminant(p)))
-                    .collect();
+                let props: Vec<Prop> = props.into_iter().filter(|p| !st.pinned.contains(&std::mem::discriminant(p))).collect();
                 for old in &st.applied {
                     let d = std::mem::discriminant(old);
-                    if !props.iter().any(|p| std::mem::discriminant(p) == d)
-                        && !st.pinned.contains(&d)
-                    {
+                    if !props.iter().any(|p| std::mem::discriminant(p) == d) && !st.pinned.contains(&d) {
                         if let Some(reset) = style::neutral(old) {
                             send.push(reset);
                         }
@@ -712,12 +618,7 @@ impl Context {
     /// Ajoute un gestionnaire sans remplacer celui du widget (clic ou menu
     /// contextuel ajoutés à un widget quelconque).
     pub fn add_handler(&self, id: WidgetId, handler: EventHandler) {
-        self.inner
-            .extra_handlers
-            .borrow_mut()
-            .entry(id)
-            .or_default()
-            .push(handler);
+        self.inner.extra_handlers.borrow_mut().entry(id).or_default().push(handler);
     }
 
     /// Événements de l'application (apparence du système).
@@ -745,13 +646,7 @@ impl Context {
         if let Some(h) = handler {
             h(&event);
         }
-        let extra = self
-            .inner
-            .extra_handlers
-            .borrow()
-            .get(&target)
-            .cloned()
-            .unwrap_or_default();
+        let extra = self.inner.extra_handlers.borrow().get(&target).cloned().unwrap_or_default();
         for h in extra {
             h(&event);
         }
@@ -764,9 +659,7 @@ impl Context {
                 }
                 // Dialogues et popovers sont masqués, pas détruits : leur
                 // propriétaire décide (les rouvrir, les détruire).
-                Some(k) if k.is_toplevel() => {
-                    self.inner.backend.apply(Mutation::Close { window: w })
-                }
+                Some(k) if k.is_toplevel() => self.inner.backend.apply(Mutation::Close { window: w }),
                 _ => {}
             }
         }
@@ -793,9 +686,7 @@ impl Context {
     /// Masque un dialogue ou un popover (sans le détruire).
     pub fn hide(&self, toplevel: WidgetId) {
         if self.exists(toplevel) {
-            self.inner
-                .backend
-                .apply(Mutation::Close { window: toplevel });
+            self.inner.backend.apply(Mutation::Close { window: toplevel });
         }
     }
 
@@ -847,8 +738,7 @@ impl Context {
             0,
             Box::new(move || {
                 if let Some(inner) = weak.upgrade() {
-                    Context { inner }
-                        .dispatch(UiEvent::Lifecycle(LifecycleEvent::ApplicationStarted));
+                    Context { inner }.dispatch(UiEvent::Lifecycle(LifecycleEvent::ApplicationStarted));
                 }
                 false
             }),
@@ -939,17 +829,7 @@ mod tests {
         assert_eq!(c.children(z), vec![l]);
         assert_eq!(
             b.take_log(),
-            vec![
-                Mutation::Remove {
-                    parent: a,
-                    child: l
-                },
-                Mutation::Insert {
-                    parent: z,
-                    child: l,
-                    index: 0
-                }
-            ]
+            vec![Mutation::Remove { parent: a, child: l }, Mutation::Insert { parent: z, child: l, index: 0 }]
         );
     }
 
@@ -963,11 +843,7 @@ mod tests {
         c.append(card, l);
         let p = Property::new(String::from("a"));
         let cc = c.clone();
-        c.own(
-            l,
-            p.changed()
-                .connect(move |v| cc.set(l, Prop::Text(v.clone()))),
-        );
+        c.own(l, p.changed().connect(move |v| cc.set(l, Prop::Text(v.clone()))));
         assert_eq!(p.changed().slot_count(), 1);
         b.take_log();
         c.destroy(card);
@@ -976,10 +852,7 @@ mod tests {
         assert_eq!(
             b.take_log(),
             vec![
-                Mutation::Remove {
-                    parent: root,
-                    child: card
-                },
+                Mutation::Remove { parent: root, child: card },
                 Mutation::Destroy { id: l },
                 Mutation::Destroy { id: card },
             ]
@@ -992,14 +865,11 @@ mod tests {
         let btn = c.create(WidgetKind::Button);
         let hits = Rc::new(Cell::new(0));
         let h = hits.clone();
-        c.on_event(
-            btn,
-            Rc::new(move |e| {
-                if let UiEvent::Clicked(_) = e {
-                    h.set(h.get() + 1)
-                }
-            }),
-        );
+        c.on_event(btn, Rc::new(move |e| {
+            if let UiEvent::Clicked(_) = e {
+                h.set(h.get() + 1)
+            }
+        }));
         b.fire(UiEvent::Clicked(btn));
         b.fire(UiEvent::Clicked(WidgetId(999)));
         assert_eq!(hits.get(), 1);

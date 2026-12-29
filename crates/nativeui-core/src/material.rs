@@ -70,11 +70,7 @@ impl Material {
                 N::Solid,
             ],
             Material::Surface => {
-                vec![
-                    N::Mica,
-                    N::Vibrancy(VibrancyKind::WindowBackground),
-                    N::Solid,
-                ]
+                vec![N::Mica, N::Vibrancy(VibrancyKind::WindowBackground), N::Solid]
             }
             Material::Sidebar => vec![
                 N::LiquidGlass(GlassStyle::Regular),
@@ -115,22 +111,10 @@ mod tests {
     #[test]
     fn glass_everywhere() {
         let t = MaterialTarget::Surface;
-        assert_eq!(
-            Material::Glass.resolve(&presets::macos26(), t),
-            N::LiquidGlass(GlassStyle::Regular)
-        );
-        assert_eq!(
-            Material::Glass.resolve(&presets::macos15(), t),
-            N::Vibrancy(VibrancyKind::Popover)
-        );
-        assert_eq!(
-            Material::Glass.resolve(&presets::windows11(), t),
-            N::Acrylic
-        );
-        assert_eq!(
-            Material::Glass.resolve(&presets::windows10(), t),
-            N::Acrylic
-        );
+        assert_eq!(Material::Glass.resolve(&presets::macos26(), t), N::LiquidGlass(GlassStyle::Regular));
+        assert_eq!(Material::Glass.resolve(&presets::macos15(), t), N::Vibrancy(VibrancyKind::Popover));
+        assert_eq!(Material::Glass.resolve(&presets::windows11(), t), N::Acrylic);
+        assert_eq!(Material::Glass.resolve(&presets::windows10(), t), N::Acrylic);
         assert_eq!(Material::Glass.resolve(&presets::linux_gtk(), t), N::Solid);
     }
 
@@ -138,31 +122,16 @@ mod tests {
     fn surface_and_sidebar() {
         let w = MaterialTarget::Window;
         assert_eq!(Material::Surface.resolve(&presets::windows11(), w), N::Mica);
-        assert_eq!(
-            Material::Surface.resolve(&presets::windows10(), w),
-            N::Solid
-        );
-        assert_eq!(
-            Material::Surface.resolve(&presets::linux_gtk(), w),
-            N::Solid
-        );
+        assert_eq!(Material::Surface.resolve(&presets::windows10(), w), N::Solid);
+        assert_eq!(Material::Surface.resolve(&presets::linux_gtk(), w), N::Solid);
         let s = MaterialTarget::Surface;
-        assert_eq!(
-            Material::Sidebar.resolve(&presets::macos15(), s),
-            N::Vibrancy(VibrancyKind::Sidebar)
-        );
-        assert_eq!(
-            Material::Sidebar.resolve(&presets::windows11(), s),
-            N::MicaAlt
-        );
+        assert_eq!(Material::Sidebar.resolve(&presets::macos15(), s), N::Vibrancy(VibrancyKind::Sidebar));
+        assert_eq!(Material::Sidebar.resolve(&presets::windows11(), s), N::MicaAlt);
     }
 
     #[test]
     fn explicit_chain_falls_back_to_solid() {
         let m = Material::Prefer(vec![N::Mica]);
-        assert_eq!(
-            m.resolve(&presets::macos26(), MaterialTarget::Window),
-            N::Solid
-        );
+        assert_eq!(m.resolve(&presets::macos26(), MaterialTarget::Window), N::Solid);
     }
 }

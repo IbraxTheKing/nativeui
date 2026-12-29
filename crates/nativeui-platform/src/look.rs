@@ -42,19 +42,12 @@ pub fn set_look(look: Look) {
 
 /// Apparence commune en vigueur.
 pub fn look() -> Look {
-    LOOK.lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-        .unwrap_or_default()
+    LOOK.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or_default()
 }
 
 /// Jeu d'icônes en vigueur.
 pub fn icon_set() -> IconSet {
-    LOOK.lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .map(|l| l.icon_set)
-        .unwrap_or_default()
+    LOOK.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|l| l.icon_set).unwrap_or_default()
 }
 
 /// Polices de l'application avec leur nom de famille : `(famille, fichier)`.
@@ -74,41 +67,23 @@ pub fn app_fonts() -> Vec<(String, PathBuf)> {
 /// Nom de famille d'une police TrueType/OpenType (table `name`, typographique
 /// en priorité, sinon famille simple ; anglais de préférence).
 pub fn font_family_name(data: &[u8]) -> Option<String> {
-    let u16_at = |o: usize| {
-        data.get(o..o + 2)
-            .map(|b| u16::from_be_bytes([b[0], b[1]]) as usize)
-    };
-    let u32_at = |o: usize| {
-        data.get(o..o + 4)
-            .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize)
-    };
+    let u16_at = |o: usize| data.get(o..o + 2).map(|b| u16::from_be_bytes([b[0], b[1]]) as usize);
+    let u32_at = |o: usize| data.get(o..o + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize);
     let tables = u16_at(4)?;
-    let name = (0..tables)
-        .map(|i| 12 + i * 16)
-        .find(|&r| data.get(r..r + 4) == Some(b"name"))?;
+    let name = (0..tables).map(|i| 12 + i * 16).find(|&r| data.get(r..r + 4) == Some(b"name"))?;
     let base = u32_at(name + 8)?;
     let count = u16_at(base + 2)?;
     let strings = base + u16_at(base + 4)?;
     let mut best: Option<(u8, String)> = None;
     for i in 0..count {
         let r = base + 6 + i * 12;
-        let (platform, lang, id, len, off) = (
-            u16_at(r)?,
-            u16_at(r + 4)?,
-            u16_at(r + 6)?,
-            u16_at(r + 8)?,
-            u16_at(r + 10)?,
-        );
+        let (platform, lang, id, len, off) = (u16_at(r)?, u16_at(r + 4)?, u16_at(r + 6)?, u16_at(r + 8)?, u16_at(r + 10)?);
         if id != 16 && id != 1 {
             continue;
         }
         let raw = data.get(strings + off..strings + off + len)?;
         let text = match platform {
-            0 | 3 => String::from_utf16_lossy(
-                &raw.chunks_exact(2)
-                    .map(|c| u16::from_be_bytes([c[0], c[1]]))
-                    .collect::<Vec<_>>(),
-            ),
+            0 | 3 => String::from_utf16_lossy(&raw.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()),
             1 => raw.iter().map(|&b| b as char).collect(),
             _ => continue,
         };
@@ -127,25 +102,16 @@ mod tests {
         use crate::{PathSeg, StandardIcon};
         for icon in StandardIcon::ALL {
             let segs = icon.bundled_shape().segs;
-            let expected = icon
-                .bundled_path()
-                .chars()
-                .filter(|c| c.is_ascii_alphabetic())
-                .count();
+            let expected = icon.bundled_path().chars().filter(|c| c.is_ascii_alphabetic()).count();
             assert_eq!(segs.len(), expected, "{icon:?}");
             assert!(matches!(segs[0], PathSeg::MoveTo(_)));
         }
         let play = StandardIcon::Play.bundled_shape().segs;
-        assert!(
-            matches!(play[0], PathSeg::MoveTo(p) if (p.x - 232.4).abs() < 0.01 && (p.y - 114.49).abs() < 0.01)
-        );
+        assert!(matches!(play[0], PathSeg::MoveTo(p) if (p.x - 232.4).abs() < 0.01 && (p.y - 114.49).abs() < 0.01));
     }
 
     #[test]
     fn icon_font_family() {
-        assert_eq!(
-            super::font_family_name(crate::ICON_FONT).as_deref(),
-            Some(crate::ICON_FONT_FAMILY)
-        );
+        assert_eq!(super::font_family_name(crate::ICON_FONT).as_deref(), Some(crate::ICON_FONT_FAMILY));
     }
 }

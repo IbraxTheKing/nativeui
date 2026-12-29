@@ -19,9 +19,9 @@
 //! mutations reçues avant `Backend::run` sont mises en attente puis
 //! rejouées dans `OnLaunched`.
 
+pub mod png;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod look;
-pub mod png;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod rich;
 mod style;
@@ -56,9 +56,9 @@ mod extra;
 mod native;
 #[cfg(windows)]
 mod services;
+mod vector;
 #[cfg(windows)]
 mod system;
-mod vector;
 #[cfg(windows)]
 mod widgets;
 #[cfg(windows)]
@@ -71,8 +71,8 @@ mod xaml;
 
 #[cfg(windows)]
 pub use backend::WinUiBackend;
-#[cfg(windows)]
-pub(crate) use backend::{applying, emit, on_launched, store_application, window};
 /// `IInspectable` et `Interface::cast`, pour les extensions natives.
 #[cfg(windows)]
 pub use windows_core;
+#[cfg(windows)]
+pub(crate) use backend::{applying, emit, on_launched, store_application, window};

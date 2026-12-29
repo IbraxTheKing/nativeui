@@ -19,10 +19,10 @@ mod dnd;
 mod extra;
 mod layouts;
 mod menus;
-mod more;
 mod native;
 mod platform;
 mod rich;
+mod more;
 mod system;
 mod tree;
 mod vector;
@@ -41,10 +41,9 @@ use adw::prelude::*;
 use gtk::{gdk, glib, graphene};
 
 use nativeui_platform::{
-    Align, Appearance, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog,
-    DialogResponse, Dispatcher, EventSink, FileDialog, Margins, Menu, Mutation, Orientation,
-    OsVersion, Platform, Prop, Rect, SidebarCollapse, StackTransition, TextStyle, TimerToken, Tone,
-    UiEvent, WidgetId, WidgetKind,
+    Align, Appearance, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink,
+    FileDialog, Margins, Menu, Mutation, Orientation, OsVersion, Platform, Prop, Rect, SidebarCollapse, StackTransition, TextStyle,
+    TimerToken, Tone, UiEvent, WidgetId, WidgetKind,
 };
 use nativeui_platform::{Capability as C, PlatformResult, Support, Validation};
 use std::collections::BTreeMap;
@@ -114,14 +113,7 @@ struct Transform {
 
 impl Default for Transform {
     fn default() -> Self {
-        Self {
-            tx: 0.0,
-            ty: 0.0,
-            sx: 1.0,
-            sy: 1.0,
-            ox: 0.5,
-            oy: 0.5,
-        }
+        Self { tx: 0.0, ty: 0.0, sx: 1.0, sy: 1.0, ox: 0.5, oy: 0.5 }
     }
 }
 
@@ -156,10 +148,7 @@ impl Entry {
 
     /// Le widget tel que vu par son parent (avec son éventuel `AdwClamp`).
     fn root(&self) -> gtk::Widget {
-        self.outer
-            .clone()
-            .map(|c| c.upcast())
-            .unwrap_or_else(|| self.widget.clone())
+        self.outer.clone().map(|c| c.upcast()).unwrap_or_else(|| self.widget.clone())
     }
 
     /// Remplace les classes d'une catégorie (ex. « tone ») par `new`.
@@ -199,11 +188,7 @@ impl GtkBackend {
 
         let base = gtk::CssProvider::new();
         base.load_from_string(STYLE);
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &base,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
+        gtk::style_context_add_provider_for_display(&display, &base, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
         system::install_fonts();
         system::install_icons(&display);
 
@@ -249,13 +234,11 @@ impl GtkBackend {
 
     /// Accès à la fenêtre GTK (démo, tests d'intégration).
     pub fn open_search(&self, window: WidgetId, text: &str) {
-        if let Some(Entry {
-            window: Some(w), ..
-        }) = self.entries.borrow().get(&window)
-        {
+        if let Some(Entry { window: Some(w), .. }) = self.entries.borrow().get(&window) {
             w.open_search(text);
         }
     }
+
 }
 
 impl GtkBackend {
@@ -272,18 +255,12 @@ impl GtkBackend {
         match mutation {
             Mutation::Create { id, kind } => self.create(id, kind),
             Mutation::Set { id, prop } => self.set_prop(id, prop),
-            Mutation::Insert {
-                parent,
-                child,
-                index,
-            } => self.insert(parent, child, index),
+            Mutation::Insert { parent, child, index } => self.insert(parent, child, index),
             Mutation::Remove { parent, child } => self.remove(parent, child),
             Mutation::Destroy { id } => self.destroy(id),
             Mutation::Present { window } => {
                 let entries = self.entries.borrow();
-                let Some(e) = entries.get(&window) else {
-                    return;
-                };
+                let Some(e) = entries.get(&window) else { return };
                 if let Some(w) = e.window.clone() {
                     drop(entries);
                     w.window.present();
@@ -291,17 +268,11 @@ impl GtkBackend {
                 }
                 match &e.extra {
                     Extra::Dialog(d) => {
-                        let owner = e
-                            .owner
-                            .and_then(|o| entries.get(&o))
-                            .map(|o| o.widget.clone());
+                        let owner = e.owner.and_then(|o| entries.get(&o)).map(|o| o.widget.clone());
                         d.dialog.present(owner.as_ref());
                     }
                     Extra::Popover { popover, .. } => {
-                        let anchor = e
-                            .anchor
-                            .and_then(|a| entries.get(&a))
-                            .map(|a| a.widget.clone());
+                        let anchor = e.anchor.and_then(|a| entries.get(&a)).map(|a| a.widget.clone());
                         if let Some(a) = anchor {
                             if popover.parent().as_ref() != Some(&a) {
                                 if popover.parent().is_some() {
@@ -317,9 +288,7 @@ impl GtkBackend {
             }
             Mutation::Close { window } => {
                 let entries = self.entries.borrow();
-                let Some(e) = entries.get(&window) else {
-                    return;
-                };
+                let Some(e) = entries.get(&window) else { return };
                 if let Some(w) = e.window.clone() {
                     drop(entries);
                     w.window.set_visible(false);

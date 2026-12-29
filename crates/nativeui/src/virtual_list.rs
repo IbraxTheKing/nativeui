@@ -49,6 +49,7 @@ pub struct RowState {
     pub selected: bool,
 }
 
+
 type Create<W> = Rc<dyn Fn() -> W>;
 type Bind<T, W> = Rc<dyn Fn(&W, &T, RowState)>;
 type Key<T> = Rc<dyn Fn(&T) -> u64>;
@@ -87,22 +88,13 @@ pub struct VirtualListView<T: Clone + 'static, W: Widget + Clone + 'static> {
 
 impl<T: Clone + 'static, W: Widget + Clone + 'static> Clone for VirtualListView<T, W> {
     fn clone(&self) -> Self {
-        Self {
-            id: self.id,
-            state: self.state.clone(),
-            selection_changed: self.selection_changed.clone(),
-        }
+        Self { id: self.id, state: self.state.clone(), selection_changed: self.selection_changed.clone() }
     }
 }
 
 impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
     /// `row_height` : hauteur uniforme d'une ligne, en pixels logiques.
-    pub fn new(
-        model: &ListModel<T>,
-        row_height: i32,
-        create: impl Fn() -> W + 'static,
-        bind: impl Fn(&W, &T, RowState) + 'static,
-    ) -> Self {
+    pub fn new(model: &ListModel<T>, row_height: i32, create: impl Fn() -> W + 'static, bind: impl Fn(&W, &T, RowState) + 'static) -> Self {
         let c = ctx();
         let id = c.create(WidgetKind::ScrollArea);
         let content = c.create(WidgetKind::Box(Orientation::Vertical));
@@ -119,11 +111,7 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
             (0.0, 0.0)
         } else {
             // Pas de virtualisation possible : toutes les lignes, et on le dit.
-            nativeui_platform::report_unsupported_capability(
-                c.capabilities().platform,
-                Capability::ViewportEvents,
-                "VirtualListView (toutes les lignes sont créées)",
-            );
+            nativeui_platform::report_unsupported_capability(c.capabilities().platform, Capability::ViewportEvents, "VirtualListView (toutes les lignes sont créées)");
             (0.0, f64::INFINITY)
         };
 
@@ -144,11 +132,7 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
             selected: None,
             selected_key: None,
         }));
-        let view = Self {
-            id,
-            state,
-            selection_changed: Signal::new(),
-        };
+        let view = Self { id, state, selection_changed: Signal::new() };
 
         let v = view.clone();
         c.add_handler(
@@ -178,10 +162,7 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
     pub fn set_key(&self, key: impl Fn(&T) -> u64 + 'static) {
         let mut s = self.state.borrow_mut();
         let key: Key<T> = Rc::new(key);
-        s.selected_key = s
-            .selected
-            .and_then(|i| s.model.get(i))
-            .map(|item| key(&item));
+        s.selected_key = s.selected.and_then(|i| s.model.get(i)).map(|item| key(&item));
         s.key = Some(key);
     }
 
@@ -266,12 +247,8 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
         let new_sel = match (change, sel) {
             (_, None) => None,
             (ListChange::Inserted { index, count }, Some(s)) if s >= index => Some(s + count),
-            (ListChange::Removed { index, count }, Some(s)) if s >= index && s < index + count => {
-                None
-            }
-            (ListChange::Removed { index, count }, Some(s)) if s >= index + count => {
-                Some(s - count)
-            }
+            (ListChange::Removed { index, count }, Some(s)) if s >= index && s < index + count => None,
+            (ListChange::Removed { index, count }, Some(s)) if s >= index + count => Some(s - count),
             (ListChange::Reset, Some(_)) => {
                 let s = self.state.borrow();
                 match (&s.key, s.selected_key) {
@@ -294,12 +271,7 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
     fn rebind_index(&self, index: usize) {
         let job = {
             let s = self.state.borrow();
-            s.slots
-                .iter()
-                .find(|sl| sl.bound == Some(index))
-                .map(|sl| sl.widget.clone())
-                .zip(s.model.get(index))
-                .map(|(w, item)| (w, item, s.bind.clone(), s.selected == Some(index)))
+            s.slots.iter().find(|sl| sl.bound == Some(index)).map(|sl| sl.widget.clone()).zip(s.model.get(index)).map(|(w, item)| (w, item, s.bind.clone(), s.selected == Some(index)))
         };
         if let Some((w, item, bind, selected)) = job {
             bind(&w, &item, RowState { index, selected });
@@ -339,19 +311,9 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
             }
             let widget = create();
             let id = widget.widget_id();
-            c.set(
-                id,
-                Prop::MinSize {
-                    width: -1,
-                    height: h as i32,
-                },
-            );
+            c.set(id, Prop::MinSize { width: -1, height: h as i32 });
             c.insert(content, id, len + 1);
-            self.state.borrow_mut().slots.push(Slot {
-                widget,
-                id,
-                bound: None,
-            });
+            self.state.borrow_mut().slots.push(Slot { widget, id, bound: None });
         }
 
         // Réserve trop grande (la fenêtre a beaucoup rétréci) : on libère.
@@ -385,14 +347,7 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
                     }
                     if force || slot.bound != Some(index) {
                         if let Some(item) = model.get(index) {
-                            jobs.push((
-                                slot.widget.clone(),
-                                item,
-                                RowState {
-                                    index,
-                                    selected: selected == Some(index),
-                                },
-                            ));
+                            jobs.push((slot.widget.clone(), item, RowState { index, selected: selected == Some(index) }));
                         }
                     }
                     slot.bound = Some(index);
@@ -413,31 +368,16 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
         }
 
         // Espaces qui donnent au contenu sa hauteur totale.
-        let heights = (
-            (first as f64 * h) as i32,
-            ((n - first - want) as f64 * h) as i32,
-        );
+        let heights = ((first as f64 * h) as i32, ((n - first - want) as f64 * h) as i32);
         let (top, bottom, before) = {
             let s = self.state.borrow();
             (s.top, s.bottom, s.spacer_heights)
         };
         if heights.0 != before.0 {
-            c.set(
-                top,
-                Prop::MinSize {
-                    width: -1,
-                    height: heights.0,
-                },
-            );
+            c.set(top, Prop::MinSize { width: -1, height: heights.0 });
         }
         if heights.1 != before.1 {
-            c.set(
-                bottom,
-                Prop::MinSize {
-                    width: -1,
-                    height: heights.1,
-                },
-            );
+            c.set(bottom, Prop::MinSize { width: -1, height: heights.1 });
         }
         self.state.borrow_mut().spacer_heights = heights;
     }

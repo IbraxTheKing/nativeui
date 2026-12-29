@@ -48,14 +48,7 @@ impl EditorEngine {
         // Après le texte : la marge recouvre ce qui a défilé sous elle.
         self.render_gutter(&mut ops, rows);
         if let Some((top, height)) = self.scroll_thumb() {
-            rect(
-                &mut ops,
-                w - SCROLLBAR_WIDTH + 3.0,
-                top,
-                SCROLLBAR_WIDTH - 6.0,
-                height,
-                self.theme.scrollbar,
-            );
+            rect(&mut ops, w - SCROLLBAR_WIDTH + 3.0, top, SCROLLBAR_WIDTH - 6.0, height, self.theme.scrollbar);
         }
         Frame { ops, pending }
     }
@@ -70,18 +63,14 @@ impl EditorEngine {
             return (text.into(), 0..0);
         }
         let (a, b) = text.split_at(head.column - row.part.start);
-        (
-            [a, &self.preedit.text, b].concat().into(),
-            head.column..head.column + self.preedit.text.len(),
-        )
+        ([a, &self.preedit.text, b].concat().into(), head.column..head.column + self.preedit.text.len())
     }
 
     /// Colonnes visibles (`fin` exclue), arrondies vers l'extérieur.
     fn visible_columns(&self) -> ByteRange<usize> {
         let cw = self.char_width();
         let first = (self.scroll.0 / cw) as usize;
-        let last =
-            ((self.scroll.0 + self.viewport.0 - self.gutter_width()).max(0.0) / cw).ceil() as usize;
+        let last = ((self.scroll.0 + self.viewport.0 - self.gutter_width()).max(0.0) / cw).ceil() as usize;
         first..last
     }
 
@@ -95,17 +84,11 @@ impl EditorEngine {
         let left = self.gutter_width();
         let all = self.selections.all();
         if self.options.highlight_current_line && all.iter().all(|s| s.is_empty()) {
-            for row in all
-                .iter()
-                .flat_map(|s| between(rows, s.head.line, s.head.line))
-            {
+            for row in all.iter().flat_map(|s| between(rows, s.head.line, s.head.line)) {
                 rect(ops, 0.0, row.y, w, lh, self.theme.current_line);
             }
         }
-        let (Some(start), Some(end)) = (rows.first().map(|r| r.line), rows.last().map(|r| r.line))
-        else {
-            return;
-        };
+        let (Some(start), Some(end)) = (rows.first().map(|r| r.line), rows.last().map(|r| r.line)) else { return };
         // Sous la sélection : l'occurrence courante garde les deux couleurs.
         let matches = &self.search.matches;
         let first = matches.partition_point(|m| m.start.line < start);
@@ -118,34 +101,18 @@ impl EditorEngine {
                 }
             }
         }
-        let color = if self.focused {
-            self.theme.selection
-        } else {
-            self.theme.inactive_selection
-        };
+        let color = if self.focused { self.theme.selection } else { self.theme.inactive_selection };
         // Triées et disjointes : on saute celles d'avant la zone visible.
         let first = all.partition_point(|s| s.range().end.line < start);
-        for s in all[first..]
-            .iter()
-            .take_while(|s| s.range().start.line <= end)
-            .filter(|s| !s.is_empty())
-        {
+        for s in all[first..].iter().take_while(|s| s.range().start.line <= end).filter(|s| !s.is_empty()) {
             let r = s.range();
             for row in between(rows, r.start.line, r.end.line) {
                 let Some((a, b)) = row.clip(r) else { continue };
                 // Depuis la marge si la sélection vient de la rangée d'avant.
                 let inside = r.start.line == row.line && r.start.column >= row.part.start;
-                let from = if inside {
-                    self.byte_x(row, a).max(left)
-                } else {
-                    left
-                };
+                let from = if inside { self.byte_x(row, a).max(left) } else { left };
                 // La fin de ligne sélectionnée se voit, même sur une ligne vide.
-                let newline = if row.part.last && r.end.line > row.line {
-                    cw / 2.0
-                } else {
-                    0.0
-                };
+                let newline = if row.part.last && r.end.line > row.line { cw / 2.0 } else { 0.0 };
                 let to = self.byte_x(row, b) + newline;
                 if to > from {
                     rect(ops, from, row.y, to.min(w) - from, lh, color);
@@ -153,11 +120,7 @@ impl EditorEngine {
             }
         }
         if let Some((a, b)) = self.matching_brackets() {
-            for (x, y) in [a, b]
-                .map(|p| self.point_at(p))
-                .into_iter()
-                .filter(|p| self.on_screen(p.1))
-            {
+            for (x, y) in [a, b].map(|p| self.point_at(p)).into_iter().filter(|p| self.on_screen(p.1)) {
                 rect(ops, x, y, cw, lh, self.theme.bracket);
             }
         }
@@ -182,9 +145,7 @@ impl EditorEngine {
             }
         };
         let mut underline: Option<(usize, usize)> = None;
-        for (byte, g, at, width) in
-            layout::cells_from(&text, row.part.column, self.options.tab_width)
-        {
+        for (byte, g, at, width) in layout::cells_from(&text, row.part.column, self.options.tab_width) {
             let (byte, at) = (byte + row.part.start, at - row.part.column + row.part.hang);
             if at >= columns.end {
                 end = columns.end;
@@ -207,13 +168,7 @@ impl EditorEngine {
             if g == "\t" || (run.is_none() && g == " ") {
                 continue;
             }
-            run.get_or_insert_with(|| Run {
-                column: at,
-                text: String::new(),
-                color,
-            })
-            .text
-            .push_str(g);
+            run.get_or_insert_with(|| Run { column: at, text: String::new(), color }).text.push_str(g);
             if alone {
                 flush(&mut run, ops);
             }
@@ -221,14 +176,7 @@ impl EditorEngine {
         flush(&mut run, ops);
         if let Some((a, b)) = underline {
             let (x, to) = (self.column_x(a), self.column_x(b));
-            rect(
-                ops,
-                x,
-                y + self.line_height() - 2.0,
-                to - x,
-                1.0,
-                self.theme.text,
-            );
+            rect(ops, x, y + self.line_height() - 2.0, to - x, 1.0, self.theme.text);
         }
         if let Some(x) = self.fold_badge_x(row).filter(|_| end < columns.end) {
             let (cw, lh) = (self.char_width(), self.line_height());
@@ -236,40 +184,14 @@ impl EditorEngine {
             self.text_op(ops, x + cw, y, "…", self.theme.text, false);
             end += 4;
         }
-        if let Some(note) = self
-            .annotations
-            .get(&row.line)
-            .filter(|_| row.part.last && end < columns.end)
-        {
-            self.text_op(
-                ops,
-                self.column_x(end + 2),
-                y,
-                note.lines().next().unwrap_or(""),
-                self.theme.annotation,
-                true,
-            );
+        if let Some(note) = self.annotations.get(&row.line).filter(|_| row.part.last && end < columns.end) {
+            self.text_op(ops, self.column_x(end + 2), y, note.lines().next().unwrap_or(""), self.theme.annotation, true);
         }
     }
 
-    fn text_op(
-        &self,
-        ops: &mut Vec<DrawOp>,
-        x: f64,
-        y: f64,
-        text: &str,
-        color: Color,
-        italic: bool,
-    ) {
+    fn text_op(&self, ops: &mut Vec<DrawOp>, x: f64, y: f64, text: &str, color: Color, italic: bool) {
         if !text.is_empty() {
-            ops.push(DrawOp::Text {
-                x: x as f32,
-                y: y as f32,
-                text: text.to_string(),
-                color,
-                bold: false,
-                italic,
-            });
+            ops.push(DrawOp::Text { x: x as f32, y: y as f32, text: text.to_string(), color, bold: false, italic });
         }
     }
 
@@ -284,17 +206,11 @@ impl EditorEngine {
         list.sort_by_key(|d| std::cmp::Reverse(d.severity));
         for d in list {
             for row in between(rows, d.range.start.line, d.range.end.line) {
-                let Some((a, b)) = row.clip(d.range) else {
-                    continue;
-                };
+                let Some((a, b)) = row.clip(d.range) else { continue };
                 // Le retrait des lignes suivantes n'est pas souligné.
                 let text = self.buffer.line(row.line);
                 let blank = text.len() - text.trim_start().len();
-                let a = if row.line > d.range.start.line {
-                    a.max(blank.min(b))
-                } else {
-                    a
-                };
+                let a = if row.line > d.range.start.line { a.max(blank.min(b)) } else { a };
                 let x = self.byte_x(row, a);
                 // Au moins une colonne, pour voir un problème de fin de ligne.
                 let to = self.byte_x(row, b).max(x + self.char_width());
@@ -313,13 +229,7 @@ impl EditorEngine {
         }
         let primary = self.selections.primary_index();
         let visible = self.visible_lines();
-        for (i, s) in self
-            .selections
-            .all()
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| visible.contains(&s.head.line))
-        {
+        for (i, s) in self.selections.all().iter().enumerate().filter(|(_, s)| visible.contains(&s.head.line)) {
             let (x, y) = if i == primary {
                 let (x, y, ..) = self.caret_rect();
                 (x, y)
@@ -334,47 +244,23 @@ impl EditorEngine {
 
     fn render_gutter(&self, ops: &mut Vec<DrawOp>, rows: &[Row]) {
         let (width, lh, cw) = (self.gutter_width(), self.line_height(), self.char_width());
-        rect(
-            ops,
-            0.0,
-            0.0,
-            width - cw / 2.0,
-            self.viewport.1,
-            self.theme.background,
-        );
+        rect(ops, 0.0, 0.0, width - cw / 2.0, self.viewport.1, self.theme.background);
         for &Row { line, y, .. } in rows.iter().filter(|r| r.part.first) {
             if let Some(s) = self.worst(line) {
                 let size = (cw * 0.8).min(lh * 0.5);
-                rect(
-                    ops,
-                    cw * 0.4,
-                    y + (lh - size) / 2.0,
-                    size,
-                    size,
-                    self.theme.severity(s),
-                );
+                rect(ops, cw * 0.4, y + (lh - size) / 2.0, size, size, self.theme.severity(s));
             }
             if self.options.line_numbers {
                 let active = self.selections.all().iter().any(|s| s.head.line == line);
                 let label = (line + 1).to_string();
                 let x = width - cw * (label.len() as f64 + 1.5);
-                let color = if active {
-                    self.theme.active_line_number
-                } else {
-                    self.theme.line_number
-                };
+                let color = if active { self.theme.active_line_number } else { self.theme.line_number };
                 self.text_op(ops, x, y, &label, color, false);
             }
             if self.options.folding {
                 let folded = self.folds.is_folded(line);
                 if folded || self.is_foldable(line) {
-                    ops.push(chevron(
-                        width - cw,
-                        y + lh / 2.0,
-                        cw * 0.28,
-                        folded,
-                        self.theme.line_number,
-                    ));
+                    ops.push(chevron(width - cw, y + lh / 2.0, cw * 0.28, folded, self.theme.line_number));
                 }
             }
         }
@@ -382,14 +268,8 @@ impl EditorEngine {
 
     /// Diagnostic le plus grave qui commence sur la ligne.
     fn worst(&self, line: usize) -> Option<Severity> {
-        let from = self
-            .diagnostics
-            .partition_point(|d| d.range.start < Position::new(line, 0));
-        self.diagnostics[from..]
-            .iter()
-            .take_while(|d| d.range.start.line == line)
-            .map(|d| d.severity)
-            .min()
+        let from = self.diagnostics.partition_point(|d| d.range.start < Position::new(line, 0));
+        self.diagnostics[from..].iter().take_while(|d| d.range.start.line == line).map(|d| d.severity).min()
     }
 }
 
@@ -408,27 +288,14 @@ impl<'a> Kinds<'a> {
         if self.preedit.contains(&byte) {
             return TokenKind::Text;
         }
-        let byte = if byte >= self.preedit.end {
-            byte - self.preedit.len()
-        } else {
-            byte
-        };
+        let byte = if byte >= self.preedit.end { byte - self.preedit.len() } else { byte };
         let i = self.tokens.partition_point(|t| t.range.end <= byte);
-        self.tokens
-            .get(i)
-            .filter(|t| t.range.contains(&byte))
-            .map_or(TokenKind::Text, |t| t.kind)
+        self.tokens.get(i).filter(|t| t.range.contains(&byte)).map_or(TokenKind::Text, |t| t.kind)
     }
 }
 
 fn rect(ops: &mut Vec<DrawOp>, x: f64, y: f64, width: f64, height: f64, color: Color) {
-    ops.push(DrawOp::Rect {
-        x: x as f32,
-        y: y as f32,
-        width: width as f32,
-        height: height as f32,
-        color,
-    });
+    ops.push(DrawOp::Rect { x: x as f32, y: y as f32, width: width as f32, height: height as f32, color });
 }
 
 /// Rangées des lignes `first` à `last` comprises.
@@ -441,20 +308,12 @@ fn between(rows: &[Row], first: usize, last: usize) -> &[Row] {
 /// déplié.
 fn chevron(x: f64, y: f64, r: f64, folded: bool, color: Color) -> DrawOp {
     let mut path = Path::new();
-    let points = if folded {
-        [(-0.5, -1.0), (0.5, 0.0), (-0.5, 1.0)]
-    } else {
-        [(-1.0, -0.5), (0.0, 0.5), (1.0, -0.5)]
-    };
+    let points = if folded { [(-0.5, -1.0), (0.5, 0.0), (-0.5, 1.0)] } else { [(-1.0, -0.5), (0.0, 0.5), (1.0, -0.5)] };
     path.move_to(x + points[0].0 * r, y + points[0].1 * r);
     for (dx, dy) in &points[1..] {
         path.line_to(x + dx * r, y + dy * r);
     }
-    DrawOp::Path {
-        path,
-        fill: None,
-        stroke: Some(Stroke::new(1.2, color)),
-    }
+    DrawOp::Path { path, fill: None, stroke: Some(Stroke::new(1.2, color)) }
 }
 
 fn squiggle(x: f64, to: f64, y: f64, color: Color) -> DrawOp {
@@ -466,9 +325,5 @@ fn squiggle(x: f64, to: f64, y: f64, color: Color) -> DrawOp {
         path.line_to(at, if up { y - 2.0 } else { y });
         up = !up;
     }
-    DrawOp::Path {
-        path,
-        fill: None,
-        stroke: Some(Stroke::new(1.2, color)),
-    }
+    DrawOp::Path { path, fill: None, stroke: Some(Stroke::new(1.2, color)) }
 }

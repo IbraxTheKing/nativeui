@@ -1,8 +1,8 @@
 //! Accessibilité sous GTK 4 : propriétés, relations et états de
 //! `GtkAccessible`, exposés à AT-SPI par GTK (fiche d'évolution, § 6).
 
-use gtk::accessible::{Property, Relation, State};
 use gtk::prelude::*;
+use gtk::accessible::{Property, Relation, State};
 
 use nativeui_platform::{AccessibleRole, AccessibleState, Platform, Politeness, Prop, WidgetKind};
 
@@ -10,24 +10,14 @@ use nativeui_platform::{AccessibleRole, AccessibleState, Platform, Politeness, P
 pub(crate) fn handles(prop: &Prop) -> bool {
     matches!(
         prop,
-        Prop::AccessibleName(_)
-            | Prop::AccessibleDescription(_)
-            | Prop::AccessibleRole(_)
-            | Prop::AccessibleLabelledBy(_)
-            | Prop::AccessibleHidden(_)
-            | Prop::AccessibleState(_)
+        Prop::AccessibleName(_) | Prop::AccessibleDescription(_) | Prop::AccessibleRole(_) | Prop::AccessibleLabelledBy(_) | Prop::AccessibleHidden(_) | Prop::AccessibleState(_)
     )
 }
 
 /// Applique une propriété d'accessibilité à `target` (le widget focalisable :
 /// la vue interne d'un `TextEdit`, la zone de dessin d'un `Canvas`…).
 /// `label` : widget désigné par `AccessibleLabelledBy`.
-pub(crate) fn apply(
-    kind: WidgetKind,
-    target: &gtk::Widget,
-    prop: &Prop,
-    label: Option<&gtk::Widget>,
-) {
+pub(crate) fn apply(kind: WidgetKind, target: &gtk::Widget, prop: &Prop, label: Option<&gtk::Widget>) {
     match prop {
         Prop::AccessibleName(name) => target.update_property(&[Property::Label(name)]),
         Prop::AccessibleDescription(d) => target.update_property(&[Property::Description(d)]),
@@ -56,18 +46,10 @@ pub(crate) fn apply(
 fn apply_state(target: &gtk::Widget, s: &AccessibleState) {
     let mut states = vec![
         State::Busy(s.busy),
-        State::Invalid(if s.invalid {
-            gtk::AccessibleInvalidState::True
-        } else {
-            gtk::AccessibleInvalidState::False
-        }),
+        State::Invalid(if s.invalid { gtk::AccessibleInvalidState::True } else { gtk::AccessibleInvalidState::False }),
     ];
     if let Some(c) = s.checked {
-        states.push(State::Checked(if c {
-            gtk::AccessibleTristate::True
-        } else {
-            gtk::AccessibleTristate::False
-        }));
+        states.push(State::Checked(if c { gtk::AccessibleTristate::True } else { gtk::AccessibleTristate::False }));
     }
     if s.expanded.is_some() {
         states.push(State::Expanded(s.expanded));

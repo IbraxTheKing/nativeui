@@ -52,12 +52,7 @@ impl Shortcut {
     /// `"Primary+S"`, `"Primary+Shift+P"`, `"F5"`, `"Shift+F5"`, `"Alt+Enter"`.
     /// Renvoie `None` si la touche est inconnue.
     pub fn parse(s: &str) -> Option<Self> {
-        let mut sc = Shortcut {
-            primary: false,
-            shift: false,
-            alt: false,
-            key: Key::Space,
-        };
+        let mut sc = Shortcut { primary: false, shift: false, alt: false, key: Key::Space };
         let mut key = None;
         for part in s.split('+').map(str::trim) {
             match part.to_ascii_lowercase().as_str() {
@@ -160,15 +155,7 @@ pub struct MenuItem {
 impl MenuItem {
     /// Entrée active.
     pub fn new(id: &str, title: &str) -> Self {
-        Self {
-            id: id.into(),
-            title: title.into(),
-            shortcut: None,
-            enabled: true,
-            icon: None,
-            checked: None,
-            destructive: false,
-        }
+        Self { id: id.into(), title: title.into(), shortcut: None, enabled: true, icon: None, checked: None, destructive: false }
     }
     /// Ajoute une icône.
     pub fn with_icon(mut self, icon: StandardIcon) -> Self {
@@ -195,10 +182,7 @@ impl MenuItem {
 impl Menu {
     /// Menu vide.
     pub fn new(title: &str) -> Self {
-        Self {
-            title: title.into(),
-            entries: Vec::new(),
-        }
+        Self { title: title.into(), entries: Vec::new() }
     }
     /// Ajoute une entrée.
     pub fn item(mut self, item: MenuItem) -> Self {
@@ -276,15 +260,9 @@ mod tests {
         assert_eq!(s.key, Key::Char('p'));
         assert_eq!(s.to_gtk(), "<Control><Shift>p");
         assert_eq!(Shortcut::parse("F5").unwrap().key, Key::F(5));
-        assert_eq!(
-            Shortcut::parse("Primary+,").unwrap().to_gtk(),
-            "<Control>comma"
-        );
+        assert_eq!(Shortcut::parse("Primary+,").unwrap().to_gtk(), "<Control>comma");
         assert!(Shortcut::parse("Primary+Bogus").is_none());
-        assert_eq!(
-            Shortcut::parse("Primary+Shift+PageDown").unwrap().to_gtk(),
-            "<Control><Shift>Page_Down"
-        );
+        assert_eq!(Shortcut::parse("Primary+Shift+PageDown").unwrap().to_gtk(), "<Control><Shift>Page_Down");
         assert_eq!(Shortcut::parse("Primary+Left").unwrap().key, Key::Left);
     }
 }

@@ -4,9 +4,7 @@
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{
-    NSAccessibility, NSAccessibilityPostNotificationWithUserInfo, NSApplication, NSView,
-};
+use objc2_app_kit::{NSAccessibility, NSAccessibilityPostNotificationWithUserInfo, NSApplication, NSView};
 use objc2_foundation::{NSDictionary, NSNumber, NSString};
 
 use nativeui_platform::{AccessibleRole, Platform, Politeness, Prop, WidgetKind};
@@ -15,12 +13,7 @@ use nativeui_platform::{AccessibleRole, Platform, Politeness, Prop, WidgetKind};
 pub(crate) fn handles(prop: &Prop) -> bool {
     matches!(
         prop,
-        Prop::AccessibleName(_)
-            | Prop::AccessibleDescription(_)
-            | Prop::AccessibleRole(_)
-            | Prop::AccessibleLabelledBy(_)
-            | Prop::AccessibleHidden(_)
-            | Prop::AccessibleState(_)
+        Prop::AccessibleName(_) | Prop::AccessibleDescription(_) | Prop::AccessibleRole(_) | Prop::AccessibleLabelledBy(_) | Prop::AccessibleHidden(_) | Prop::AccessibleState(_)
     )
 }
 
@@ -72,36 +65,23 @@ pub(crate) fn apply(kind: WidgetKind, view: &NSView, prop: &Prop, label: Option<
 }
 
 /// Annonce par `NSAccessibilityAnnouncementRequestedNotification`.
-pub(crate) fn announce(
-    mtm: MainThreadMarker,
-    source: Option<&NSView>,
-    text: &str,
-    politeness: Politeness,
-) {
+pub(crate) fn announce(mtm: MainThreadMarker, source: Option<&NSView>, text: &str, politeness: Politeness) {
     let app = NSApplication::sharedApplication(mtm);
-    let element: Retained<AnyObject> =
-        match source.and_then(|v| v.window()).or_else(|| app.mainWindow()) {
-            Some(w) => w.into(),
-            None => app.into(),
-        };
+    let element: Retained<AnyObject> = match source.and_then(|v| v.window()).or_else(|| app.mainWindow()) {
+        Some(w) => w.into(),
+        None => app.into(),
+    };
     let priority = match politeness {
-        Politeness::Polite => 50,    // NSAccessibilityPriorityMedium
-        Politeness::Assertive => 90, // NSAccessibilityPriorityHigh
+        Politeness::Polite => 50,     // NSAccessibilityPriorityMedium
+        Politeness::Assertive => 90,  // NSAccessibilityPriorityHigh
     };
     unsafe {
-        let keys = [
-            objc2_app_kit::NSAccessibilityAnnouncementKey,
-            objc2_app_kit::NSAccessibilityPriorityKey,
-        ];
+        let keys = [objc2_app_kit::NSAccessibilityAnnouncementKey, objc2_app_kit::NSAccessibilityPriorityKey];
         let text = NSString::from_str(text);
         let priority = NSNumber::new_isize(priority);
         let values: [&AnyObject; 2] = [&text, &priority];
         let info = NSDictionary::from_slices(&keys, &values);
-        NSAccessibilityPostNotificationWithUserInfo(
-            &element,
-            objc2_app_kit::NSAccessibilityAnnouncementRequestedNotification,
-            Some(&info),
-        );
+        NSAccessibilityPostNotificationWithUserInfo(&element, objc2_app_kit::NSAccessibilityAnnouncementRequestedNotification, Some(&info));
     }
 }
 

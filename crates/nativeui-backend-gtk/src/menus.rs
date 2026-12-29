@@ -12,19 +12,12 @@ use nativeui_platform::{Menu, WidgetId};
 use crate::system::{popup_menu, Emit};
 
 /// Installe un menu contextuel sur `w` ; le menu est relu à chaque ouverture.
-pub(crate) fn install_context(
-    w: &gtk::Widget,
-    menu: Rc<RefCell<Option<Menu>>>,
-    id: WidgetId,
-    emit: Emit,
-) {
+pub(crate) fn install_context(w: &gtk::Widget, menu: Rc<RefCell<Option<Menu>>>, id: WidgetId, emit: Emit) {
     let click = gtk::GestureClick::new();
     click.set_button(gdk::BUTTON_SECONDARY);
     let (wc, m, e) = (w.clone(), menu.clone(), emit.clone());
     click.connect_pressed(move |g, _, x, y| {
-        let Some(menu) = m.borrow().clone() else {
-            return;
-        };
+        let Some(menu) = m.borrow().clone() else { return };
         if menu.entries.is_empty() {
             return;
         }

@@ -63,30 +63,18 @@ pub struct Report {
 
 impl Report {
     pub fn failures(&self) -> Vec<&CaseResult> {
-        self.results
-            .iter()
-            .filter(|r| matches!(r.outcome, Outcome::Failed(_)))
-            .collect()
+        self.results.iter().filter(|r| matches!(r.outcome, Outcome::Failed(_))).collect()
     }
 
     pub fn passed(&self) -> usize {
-        self.results
-            .iter()
-            .filter(|r| r.outcome == Outcome::Passed)
-            .count()
+        self.results.iter().filter(|r| r.outcome == Outcome::Passed).count()
     }
 
     /// Rapport lisible (tableau Markdown).
     pub fn to_markdown(&self) -> String {
         let mut s = String::new();
         let _ = writeln!(s, "# Conformité NativeUI : {:?}\n", self.platform);
-        let _ = writeln!(
-            s,
-            "Validation déclarée : `{:?}`. Cas réussis : {} / {}.\n",
-            self.declared,
-            self.passed(),
-            self.results.len()
-        );
+        let _ = writeln!(s, "Validation déclarée : `{:?}`. Cas réussis : {} / {}.\n", self.declared, self.passed(), self.results.len());
         let _ = writeln!(s, "| Cas | Résultat |\n|---|---|");
         for r in &self.results {
             let out = match &r.outcome {
@@ -96,11 +84,7 @@ impl Report {
             };
             let _ = writeln!(s, "| `{}` | {out} |", r.name);
         }
-        let notes: Vec<_> = self
-            .results
-            .iter()
-            .filter(|r| !r.notes.is_empty())
-            .collect();
+        let notes: Vec<_> = self.results.iter().filter(|r| !r.notes.is_empty()).collect();
         if !notes.is_empty() {
             let _ = writeln!(s, "\n## Remarques\n");
             for r in notes {
@@ -125,10 +109,7 @@ impl Report {
 /// `true` si `NATIVEUI_CONFORMANCE=1` : les tests `conformite` des backends
 /// ne tournent que sur demande (il leur faut un écran, réel ou Xvfb).
 pub fn requested() -> bool {
-    matches!(
-        std::env::var("NATIVEUI_CONFORMANCE").as_deref(),
-        Ok("1") | Ok("true")
-    )
+    matches!(std::env::var("NATIVEUI_CONFORMANCE").as_deref(), Ok("1") | Ok("true"))
 }
 
 enum Poll {
@@ -180,27 +161,18 @@ impl Suite {
     }
 
     fn insert(&self, parent: WidgetId, child: WidgetId, index: usize) {
-        self.apply(Mutation::Insert {
-            parent,
-            child,
-            index,
-        });
+        self.apply(Mutation::Insert { parent, child, index });
     }
 
     fn remove_destroy(&self, parent: Option<WidgetId>, id: WidgetId) {
         if let Some(p) = parent {
-            self.apply(Mutation::Remove {
-                parent: p,
-                child: id,
-            });
+            self.apply(Mutation::Remove { parent: p, child: id });
         }
         self.apply(Mutation::Destroy { id });
     }
 
     fn root(&self) -> WidgetId {
-        self.root
-            .get()
-            .expect("fenêtre de test créée par le premier cas")
+        self.root.get().expect("fenêtre de test créée par le premier cas")
     }
 
     fn note(&self, text: String) {
@@ -242,54 +214,34 @@ impl Runner {
                 s.events.borrow_mut().push(e);
             }
         }));
-        Rc::new(Self {
-            suite,
-            cases: RefCell::new(cases()),
-            current: Cell::new(0),
-            ticks: Cell::new(0),
-            results: RefCell::new(Vec::new()),
-        })
+        Rc::new(Self { suite, cases: RefCell::new(cases()), current: Cell::new(0), ticks: Cell::new(0), results: RefCell::new(Vec::new()) })
     }
 
     /// Fait avancer la suite d'une étape. `false` quand elle est finie.
     pub fn tick(&self) -> bool {
         let mut cases = self.cases.borrow_mut();
         let i = self.current.get();
-        let Some(case) = cases.get_mut(i) else {
-            return false;
-        };
+        let Some(case) = cases.get_mut(i) else { return false };
         if self.ticks.get() == 0 {
             self.suite.notes.borrow_mut().clear();
         }
         let before = unsupported_reports().len();
-        let poll =
-            catch_unwind(AssertUnwindSafe(|| (case.step)(&self.suite))).unwrap_or_else(|p| {
-                let msg = p
-                    .downcast_ref::<String>()
-                    .cloned()
-                    .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
-                    .unwrap_or_default();
-                Poll::Done(Outcome::Failed(format!("panique : {msg}")))
-            });
+        let poll = catch_unwind(AssertUnwindSafe(|| (case.step)(&self.suite))).unwrap_or_else(|p| {
+            let msg = p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default();
+            Poll::Done(Outcome::Failed(format!("panique : {msg}")))
+        });
         for u in &unsupported_reports()[before..] {
             self.suite.note(format!("signalé : {}", u.what));
         }
         self.ticks.set(self.ticks.get() + 1);
         let outcome = match poll {
             Poll::Done(o) => Some(o),
-            Poll::Wait if self.ticks.get() >= case.max_ticks => Some(Outcome::Failed(format!(
-                "délai dépassé ({} tours de boucle)",
-                case.max_ticks
-            ))),
+            Poll::Wait if self.ticks.get() >= case.max_ticks => Some(Outcome::Failed(format!("délai dépassé ({} tours de boucle)", case.max_ticks))),
             Poll::Wait => None,
         };
         if let Some(outcome) = outcome {
             let notes = std::mem::take(&mut *self.suite.notes.borrow_mut());
-            self.results.borrow_mut().push(CaseResult {
-                name: case.name,
-                outcome,
-                notes,
-            });
+            self.results.borrow_mut().push(CaseResult { name: case.name, outcome, notes });
             self.current.set(i + 1);
             self.ticks.set(0);
         }
@@ -297,11 +249,7 @@ impl Runner {
     }
 
     pub fn report(&self) -> Report {
-        Report {
-            platform: self.suite.caps.platform,
-            declared: self.suite.caps.validation,
-            results: self.results.borrow().clone(),
-        }
+        Report { platform: self.suite.caps.platform, declared: self.suite.caps.validation, results: self.results.borrow().clone() }
     }
 }
 
@@ -385,120 +333,49 @@ const ALL_KINDS: &[WidgetKind] = &[
 ];
 
 fn item(t: &str) -> ListItem {
-    ListItem {
-        title: t.into(),
-        ..Default::default()
-    }
+    ListItem { title: t.into(), ..Default::default() }
 }
 
 fn node(id: u64, parent: Option<u64>) -> TreeItem {
-    TreeItem {
-        id,
-        parent,
-        title: format!("nœud {id}"),
-        subtitle: None,
-        icon: None,
-        badge: None,
-        expanded: true,
-        draggable: false,
-        drop_target: false,
-    }
+    TreeItem { id, parent, title: format!("nœud {id}"), subtitle: None, icon: None, badge: None, expanded: true, draggable: false, drop_target: false }
 }
 
 /// Propriétés propres à un type de widget.
 fn specific_props(kind: WidgetKind) -> Vec<Prop> {
     match kind {
-        WidgetKind::Label | WidgetKind::Badge => vec![
-            Prop::Text("Texte".into()),
-            Prop::TextStyle(TextStyle::Title),
-            Prop::Tone(Tone::Accent),
-            Prop::Wrap(true),
-        ],
-        WidgetKind::Button => vec![
-            Prop::Text("Bouton".into()),
-            Prop::Icon(StandardIcon::Home),
-            Prop::ButtonStyle(ButtonStyle::Accent),
-        ],
-        WidgetKind::LineEdit | WidgetKind::PasswordField | WidgetKind::SearchField => vec![
-            Prop::Placeholder("Indice".into()),
-            Prop::Text("valeur".into()),
-        ],
+        WidgetKind::Label | WidgetKind::Badge => vec![Prop::Text("Texte".into()), Prop::TextStyle(TextStyle::Title), Prop::Tone(Tone::Accent), Prop::Wrap(true)],
+        WidgetKind::Button => vec![Prop::Text("Bouton".into()), Prop::Icon(StandardIcon::Home), Prop::ButtonStyle(ButtonStyle::Accent)],
+        WidgetKind::LineEdit | WidgetKind::PasswordField | WidgetKind::SearchField => vec![Prop::Placeholder("Indice".into()), Prop::Text("valeur".into())],
         // `Prop::Keyboard` dépend d'une capacité : voir `clavier.champ`.
         WidgetKind::TextEdit => vec![Prop::Text("ligne 1\nligne 2".into())],
-        WidgetKind::Switch | WidgetKind::CheckBox => {
-            vec![Prop::Checked(true), Prop::Checked(false)]
-        }
-        WidgetKind::ProgressBar | WidgetKind::Slider | WidgetKind::NumberField => {
-            vec![Prop::Value(0.5)]
-        }
+        WidgetKind::Switch | WidgetKind::CheckBox => vec![Prop::Checked(true), Prop::Checked(false)],
+        WidgetKind::ProgressBar | WidgetKind::Slider | WidgetKind::NumberField => vec![Prop::Value(0.5)],
         WidgetKind::Icon => vec![Prop::Icon(StandardIcon::Settings), Prop::IconSize(24)],
-        WidgetKind::ComboBox | WidgetKind::Segmented => vec![
-            Prop::Items(vec!["Un".into(), "Deux".into(), "Trois".into()]),
-            Prop::SelectedIndex(Some(1)),
-        ],
+        WidgetKind::ComboBox | WidgetKind::Segmented => vec![Prop::Items(vec!["Un".into(), "Deux".into(), "Trois".into()]), Prop::SelectedIndex(Some(1))],
         WidgetKind::ItemList => vec![
             Prop::ListItems(vec![item("a"), item("b"), item("c"), item("d")]),
             Prop::SelectedIndex(Some(2)),
-            Prop::ListItemsSplice {
-                index: 1,
-                remove: 1,
-                insert: vec![item("B"), item("B2")],
-            },
-            Prop::ListItemsSplice {
-                index: 0,
-                remove: 1,
-                insert: vec![],
-            },
+            Prop::ListItemsSplice { index: 1, remove: 1, insert: vec![item("B"), item("B2")] },
+            Prop::ListItemsSplice { index: 0, remove: 1, insert: vec![] },
         ],
         WidgetKind::Tree => vec![
             Prop::TreeItems(vec![node(1, None), node(2, Some(1)), node(3, None)]),
             Prop::SelectedItem(Some(2)),
-            Prop::TreeItems(vec![
-                node(1, None),
-                node(2, Some(1)),
-                node(4, Some(1)),
-                node(3, None),
-            ]),
+            Prop::TreeItems(vec![node(1, None), node(2, Some(1)), node(4, Some(1)), node(3, None)]),
         ],
-        WidgetKind::Canvas => vec![Prop::DrawOps(Arc::new(vec![DrawOp::Rect {
-            x: 0.0,
-            y: 0.0,
-            width: 20.0,
-            height: 10.0,
-            color: Color::rgb(200, 30, 30),
-        }]))],
-        WidgetKind::Expander | WidgetKind::InfoBar => vec![
-            Prop::Title("Titre".into()),
-            Prop::Subtitle("Sous-titre".into()),
-        ],
+        WidgetKind::Canvas => vec![Prop::DrawOps(Arc::new(vec![DrawOp::Rect { x: 0.0, y: 0.0, width: 20.0, height: 10.0, color: Color::rgb(200, 30, 30) }]))],
+        WidgetKind::Expander | WidgetKind::InfoBar => vec![Prop::Title("Titre".into()), Prop::Subtitle("Sous-titre".into())],
         WidgetKind::Box(_) | WidgetKind::Flow => vec![Prop::Spacing(6), Prop::Homogeneous(false)],
         WidgetKind::Grid => vec![Prop::RowSpacing(4), Prop::ColumnSpacing(4)],
-        WidgetKind::Card => vec![
-            Prop::CornerRadius(8),
-            Prop::Padding(Margins {
-                top: 4,
-                right: 4,
-                bottom: 4,
-                left: 4,
-            }),
-        ],
-        WidgetKind::RichText => vec![Prop::Spans(vec![TextSpan {
-            text: "riche".into(),
-            ..Default::default()
-        }])],
+        WidgetKind::Card => vec![Prop::CornerRadius(8), Prop::Padding(Margins { top: 4, right: 4, bottom: 4, left: 4 })],
+        WidgetKind::RichText => vec![Prop::Spans(vec![TextSpan { text: "riche".into(), ..Default::default() }])],
         _ => vec![],
     }
 }
 
 fn cases() -> Vec<Case> {
     let mut v: Vec<Case> = Vec::new();
-    let mut add = |name: &'static str, max_ticks: u32, step: Step| {
-        v.push(Case {
-            name,
-            step,
-            max_ticks,
-        })
-    };
+    let mut add = |name: &'static str, max_ticks: u32, step: Step| v.push(Case { name, step, max_ticks });
 
     add(
         "capacites.coherentes",
@@ -507,19 +384,13 @@ fn cases() -> Vec<Case> {
             let caps = &s.caps;
             let missing = caps.missing_core();
             if caps.validation >= Validation::CoreFeatures && !missing.is_empty() {
-                return Poll::Done(Outcome::Failed(format!(
-                    "validation {:?} déclarée mais capacités du cœur absentes : {missing:?}",
-                    caps.validation
-                )));
+                return Poll::Done(Outcome::Failed(format!("validation {:?} déclarée mais capacités du cœur absentes : {missing:?}", caps.validation)));
             }
             let expected = if s.backend.has_external_loop() {
                 // Un backend mobile peut tourner hors de son système (Android
                 // sur la JVM du poste, simulateur iOS).
                 if !caps.platform.is_mobile() {
-                    return Poll::Done(Outcome::Failed(format!(
-                        "boucle externe déclarée par {:?}, qui n'est pas une plateforme mobile",
-                        caps.platform
-                    )));
+                    return Poll::Done(Outcome::Failed(format!("boucle externe déclarée par {:?}, qui n'est pas une plateforme mobile", caps.platform)));
                 }
                 None
             } else if cfg!(target_os = "linux") {
@@ -532,10 +403,7 @@ fn cases() -> Vec<Case> {
                 None
             };
             if expected.is_some_and(|p| p != caps.platform) {
-                return Poll::Done(Outcome::Failed(format!(
-                    "plateforme déclarée {:?}, attendue {expected:?}",
-                    caps.platform
-                )));
+                return Poll::Done(Outcome::Failed(format!("plateforme déclarée {:?}, attendue {expected:?}", caps.platform)));
             }
             for c in Capability::ALL {
                 if !caps.features.contains_key(c) && *c != Capability::NativeBlur {
@@ -554,13 +422,7 @@ fn cases() -> Vec<Case> {
             if opened == 0 {
                 let w = s.create(WidgetKind::Window);
                 s.set(w, Prop::Title("Conformité NativeUI".into()));
-                s.set(
-                    w,
-                    Prop::DefaultSize {
-                        width: 640,
-                        height: 480,
-                    },
-                );
+                s.set(w, Prop::DefaultSize { width: 640, height: 480 });
                 let root = s.create(WidgetKind::Box(Orientation::Vertical));
                 s.set(root, Prop::Spacing(4));
                 s.insert(w, root, 0);
@@ -587,9 +449,7 @@ fn cases() -> Vec<Case> {
             }
             let events = s.events.borrow();
             let Some(m) = events.iter().find_map(|e| match e {
-                UiEvent::ScreenChanged { window, metrics } if Some(*window) == s.window.get() => {
-                    Some(*metrics)
-                }
+                UiEvent::ScreenChanged { window, metrics } if Some(*window) == s.window.get() => Some(*metrics),
                 _ => None,
             }) else {
                 return Poll::Wait;
@@ -651,16 +511,8 @@ fn cases() -> Vec<Case> {
                         Prop::Enabled(false),
                         Prop::Enabled(true),
                         Prop::Tooltip("Info-bulle".into()),
-                        Prop::MinSize {
-                            width: 10,
-                            height: 10,
-                        },
-                        Prop::Margins(Margins {
-                            top: 1,
-                            right: 2,
-                            bottom: 3,
-                            left: 4,
-                        }),
+                        Prop::MinSize { width: 10, height: 10 },
+                        Prop::Margins(Margins { top: 1, right: 2, bottom: 3, left: 4 }),
                         Prop::HExpand(true),
                         Prop::VExpand(false),
                         Prop::HAlign(Align::Fill),
@@ -731,9 +583,7 @@ fn cases() -> Vec<Case> {
             });
             let (ra, rb) = match (s.backend.bounds(a), s.backend.bounds(b)) {
                 (Ok(Some(ra)), Ok(Some(rb))) => (ra, rb),
-                (Err(e), _) | (_, Err(e)) => {
-                    return Poll::Done(Outcome::Failed(format!("bounds : {e}")))
-                }
+                (Err(e), _) | (_, Err(e)) => return Poll::Done(Outcome::Failed(format!("bounds : {e}"))),
                 _ => return Poll::Wait,
             };
             if ra.height <= 0.0 || rb.height <= 0.0 {
@@ -741,9 +591,7 @@ fn cases() -> Vec<Case> {
             }
             s.remove_destroy(Some(s.root()), bx);
             if rb.y + 0.5 < ra.y + ra.height {
-                return Poll::Done(Outcome::Failed(format!(
-                    "boîte verticale : le second ({rb:?}) chevauche le premier ({ra:?})"
-                )));
+                return Poll::Done(Outcome::Failed(format!("boîte verticale : le second ({rb:?}) chevauche le premier ({ra:?})")));
             }
             Poll::Done(Outcome::Passed)
         }),
@@ -760,22 +608,10 @@ fn cases() -> Vec<Case> {
             }
             let sc = *scroll.get_or_insert_with(|| {
                 let sc = s.create(WidgetKind::ScrollArea);
-                s.set(
-                    sc,
-                    Prop::MinSize {
-                        width: 200,
-                        height: 150,
-                    },
-                );
+                s.set(sc, Prop::MinSize { width: 200, height: 150 });
                 s.set(sc, Prop::VExpand(true));
                 let tall = s.create(WidgetKind::Box(Orientation::Vertical));
-                s.set(
-                    tall,
-                    Prop::MinSize {
-                        width: 100,
-                        height: 5000,
-                    },
-                );
+                s.set(tall, Prop::MinSize { width: 100, height: 5000 });
                 s.insert(sc, tall, 0);
                 s.insert(s.root(), sc, 0);
                 s.set(sc, Prop::ReportViewport(true));
@@ -784,17 +620,10 @@ fn cases() -> Vec<Case> {
             });
             let moved = s.has_event(|e| matches!(e, UiEvent::ViewportChanged { id, offset, height } if *id == sc && *offset > 100.0 && *height > 0.0));
             // Une note par position reçue : le rapport dit où le défilement s'est arrêté.
-            let seen: Vec<String> = s
-                .events
-                .borrow()
-                .iter()
-                .filter_map(|e| match e {
-                    UiEvent::ViewportChanged { id, offset, height } if *id == sc => Some(format!(
-                        "partie visible reçue : {offset} (hauteur {height})"
-                    )),
-                    _ => None,
-                })
-                .collect();
+            let seen: Vec<String> = s.events.borrow().iter().filter_map(|e| match e {
+                UiEvent::ViewportChanged { id, offset, height } if *id == sc => Some(format!("partie visible reçue : {offset} (hauteur {height})")),
+                _ => None,
+            }).collect();
             for n in seen.iter().skip(seen_offsets) {
                 s.note(n.clone());
             }
@@ -826,22 +655,17 @@ fn cases() -> Vec<Case> {
                     }),
                 );
                 let sf = stopped_fired.clone();
-                let t = s.backend.start_timer(
-                    5_000,
-                    Box::new(move || {
-                        sf.set(true);
-                        false
-                    }),
-                );
+                let t = s.backend.start_timer(5_000, Box::new(move || {
+                    sf.set(true);
+                    false
+                }));
                 s.backend.stop_timer(t);
                 return Poll::Wait;
             }
             match fired.get() {
                 n if n < 3 => Poll::Wait,
                 3 if !stopped_fired.get() => Poll::Done(Outcome::Passed),
-                n => Poll::Done(Outcome::Failed(format!(
-                    "{n} déclenchements (3 attendus) ou minuteur arrêté déclenché"
-                ))),
+                n => Poll::Done(Outcome::Failed(format!("{n} déclenchements (3 attendus) ou minuteur arrêté déclenché"))),
             }
         }),
     );
@@ -866,9 +690,7 @@ fn cases() -> Vec<Case> {
             match *seen.lock().unwrap() {
                 None => Poll::Wait,
                 Some(t) if t == s.ui_thread => Poll::Done(Outcome::Passed),
-                Some(t) => Poll::Done(Outcome::Failed(format!(
-                    "closure exécutée sur {t:?}, pas sur le thread UI"
-                ))),
+                Some(t) => Poll::Done(Outcome::Failed(format!("closure exécutée sur {t:?}, pas sur le thread UI"))),
             }
         }),
     );
@@ -879,16 +701,11 @@ fn cases() -> Vec<Case> {
         "presse_papiers",
         100,
         Box::new(move |s| {
-            let (w, r) = (
-                s.caps.supports(Capability::ClipboardWrite),
-                s.caps.supports(Capability::ClipboardRead),
-            );
+            let (w, r) = (s.caps.supports(Capability::ClipboardWrite), s.caps.supports(Capability::ClipboardRead));
             if !w {
                 return Poll::Done(match s.backend.set_clipboard_text("x") {
                     Err(PlatformError::Unsupported(_)) => Outcome::Passed,
-                    other => Outcome::Failed(format!(
-                        "ClipboardWrite non déclarée mais set_clipboard_text → {other:?}"
-                    )),
+                    other => Outcome::Failed(format!("ClipboardWrite non déclarée mais set_clipboard_text → {other:?}")),
                 });
             }
             if !asked {
@@ -900,10 +717,7 @@ fn cases() -> Vec<Case> {
                     return Poll::Done(Outcome::Passed);
                 }
                 let g = got.clone();
-                if let Err(e) = s
-                    .backend
-                    .request_clipboard_text(Box::new(move |t| *g.borrow_mut() = Some(t)))
-                {
+                if let Err(e) = s.backend.request_clipboard_text(Box::new(move |t| *g.borrow_mut() = Some(t))) {
                     return Poll::Done(Outcome::Failed(format!("request_clipboard_text : {e}")));
                 }
                 return Poll::Wait;
@@ -925,78 +739,32 @@ fn cases() -> Vec<Case> {
             let mut check = |c: Capability, what: &str, r: PlatformResult<()>| {
                 let declared = caps.supports(c);
                 match (&r, declared) {
-                    (Err(PlatformError::Unsupported(_)), true) => {
-                        errors.push(format!("{what} : Unsupported alors que {c} est déclarée"))
-                    }
-                    (Ok(()), false) => errors.push(format!(
-                        "{what} : Ok alors que {c} n'est pas déclarée (dégradation silencieuse)"
-                    )),
+                    (Err(PlatformError::Unsupported(_)), true) => errors.push(format!("{what} : Unsupported alors que {c} est déclarée")),
+                    (Ok(()), false) => errors.push(format!("{what} : Ok alors que {c} n'est pas déclarée (dégradation silencieuse)")),
                     _ => {}
                 }
             };
             let probe = s.create(WidgetKind::Label);
             s.insert(s.root(), probe, 0);
-            check(
-                Capability::WidgetBounds,
-                "bounds",
-                s.backend.bounds(probe).map(|_| ()),
-            );
-            check(
-                Capability::AccessibilityAnnouncements,
-                "announce",
-                s.backend
-                    .announce(Some(probe), "Conformité", Politeness::Polite),
-            );
+            check(Capability::WidgetBounds, "bounds", s.backend.bounds(probe).map(|_| ()));
+            check(Capability::AccessibilityAnnouncements, "announce", s.backend.announce(Some(probe), "Conformité", Politeness::Polite));
             let root = s.root();
-            check(
-                Capability::SoftKeyboard,
-                "set_soft_keyboard",
-                s.backend.set_soft_keyboard(root, false),
-            );
-            check(
-                Capability::OrientationLock,
-                "set_orientation_lock",
-                s.backend.set_orientation_lock(root, OrientationLock::Free),
-            );
+            check(Capability::SoftKeyboard, "set_soft_keyboard", s.backend.set_soft_keyboard(root, false));
+            check(Capability::OrientationLock, "set_orientation_lock", s.backend.set_orientation_lock(root, OrientationLock::Free));
             if !caps.supports(Capability::Permissions) {
-                check(
-                    Capability::Permissions,
-                    "request_permission",
-                    s.backend
-                        .request_permission(Permission::Notifications, Box::new(|_| {})),
-                );
+                check(Capability::Permissions, "request_permission", s.backend.request_permission(Permission::Notifications, Box::new(|_| {})));
             }
             if !caps.supports(Capability::Trash) {
-                check(
-                    Capability::Trash,
-                    "move_to_trash",
-                    s.backend
-                        .move_to_trash(std::path::Path::new("/nativeui/inexistant")),
-                );
+                check(Capability::Trash, "move_to_trash", s.backend.move_to_trash(std::path::Path::new("/nativeui/inexistant")));
             }
             if !caps.supports(Capability::OpenUri) {
-                check(
-                    Capability::OpenUri,
-                    "open_uri",
-                    s.backend.open_uri("https://example.invalid"),
-                );
+                check(Capability::OpenUri, "open_uri", s.backend.open_uri("https://example.invalid"));
             }
             if !caps.supports(Capability::SystemNotifications) {
-                check(
-                    Capability::SystemNotifications,
-                    "notify",
-                    s.backend.notify("t", "b"),
-                );
+                check(Capability::SystemNotifications, "notify", s.backend.notify("t", "b"));
             }
             if !caps.supports(Capability::WindowCapture) {
-                check(
-                    Capability::WindowCapture,
-                    "grab_to_png",
-                    s.backend.grab_to_png(
-                        s.window.get().unwrap_or(probe),
-                        &std::env::temp_dir().join("nativeui-conformite.png"),
-                    ),
-                );
+                check(Capability::WindowCapture, "grab_to_png", s.backend.grab_to_png(s.window.get().unwrap_or(probe), &std::env::temp_dir().join("nativeui-conformite.png")));
             }
             s.remove_destroy(Some(s.root()), probe);
             if errors.is_empty() {
@@ -1028,13 +796,7 @@ fn cases() -> Vec<Case> {
                     s.insert(s.root(), id, 0);
                 }
                 s.set(field, Prop::AccessibleLabelledBy(Some(label)));
-                s.set(
-                    field,
-                    Prop::AccessibleState(AccessibleState {
-                        required: true,
-                        ..Default::default()
-                    }),
-                );
+                s.set(field, Prop::AccessibleState(AccessibleState { required: true, ..Default::default() }));
                 s.set(label, Prop::AccessibleHidden(false));
                 s.set(field, Prop::AccessibleLabelledBy(None));
                 made = Some((label, field, canvas));
@@ -1058,22 +820,9 @@ fn cases() -> Vec<Case> {
                 return Poll::Done(Outcome::Skipped("SoftKeyboard non déclarée".into()));
             }
             if fields.is_empty() {
-                for input in [
-                    KeyboardInput::Text,
-                    KeyboardInput::Number,
-                    KeyboardInput::Decimal,
-                    KeyboardInput::Phone,
-                    KeyboardInput::Email,
-                    KeyboardInput::Url,
-                ] {
+                for input in [KeyboardInput::Text, KeyboardInput::Number, KeyboardInput::Decimal, KeyboardInput::Phone, KeyboardInput::Email, KeyboardInput::Url] {
                     let f = s.create(WidgetKind::LineEdit);
-                    s.set(
-                        f,
-                        Prop::Keyboard(KeyboardHint {
-                            input,
-                            return_key: ReturnKey::Next,
-                        }),
-                    );
+                    s.set(f, Prop::Keyboard(KeyboardHint { input, return_key: ReturnKey::Next }));
                     s.set(f, Prop::Text("12".into()));
                     s.insert(s.root(), f, 0);
                     fields.push(f);
@@ -1094,12 +843,8 @@ fn cases() -> Vec<Case> {
             let declared = s.caps.supports(Capability::NativeHandles);
             match (declared, s.backend.native().is_some()) {
                 (true, true) | (false, false) => Poll::Done(Outcome::Passed),
-                (true, false) => Poll::Done(Outcome::Failed(
-                    "NativeHandles déclarée mais Backend::native() renvoie None".into(),
-                )),
-                (false, true) => Poll::Done(Outcome::Failed(
-                    "Backend::native() disponible mais NativeHandles non déclarée".into(),
-                )),
+                (true, false) => Poll::Done(Outcome::Failed("NativeHandles déclarée mais Backend::native() renvoie None".into())),
+                (false, true) => Poll::Done(Outcome::Failed("Backend::native() disponible mais NativeHandles non déclarée".into())),
             }
         }),
     );
@@ -1109,10 +854,7 @@ fn cases() -> Vec<Case> {
         1,
         Box::new(|s| {
             let a = s.backend.appearance();
-            s.note(format!(
-                "sombre : {}, contraste élevé : {}, animations réduites : {}",
-                a.dark, a.high_contrast, a.reduced_motion
-            ));
+            s.note(format!("sombre : {}, contraste élevé : {}, animations réduites : {}", a.dark, a.high_contrast, a.reduced_motion));
             s.backend.set_color_scheme(ColorScheme::Dark);
             s.backend.set_color_scheme(ColorScheme::System);
             Poll::Done(Outcome::Passed)

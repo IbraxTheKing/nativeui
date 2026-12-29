@@ -42,18 +42,11 @@ use crate::widget::{ctx, Widget};
 /// Backend concret `B` du contexte, ou `Unsupported` ; `None` rendu par
 /// `f` (widget inconnu) devient `Failed`.
 #[allow(dead_code)]
-fn with_backend<B: 'static, R>(
-    what: &'static str,
-    f: impl FnOnce(&B) -> Option<R>,
-) -> PlatformResult<R> {
+fn with_backend<B: 'static, R>(what: &'static str, f: impl FnOnce(&B) -> Option<R>) -> PlatformResult<R> {
     let c = ctx();
     let backend = c.backend().clone();
     let Some(b) = backend.native().and_then(|a| a.downcast_ref::<B>()) else {
-        return Err(PlatformError::Unsupported(Unsupported::new(
-            c.capabilities().platform,
-            Capability::NativeHandles,
-            what,
-        )));
+        return Err(PlatformError::Unsupported(Unsupported::new(c.capabilities().platform, Capability::NativeHandles, what)));
     };
     f(b).ok_or_else(|| PlatformError::Failed(format!("{what} : widget inexistant ou détruit")))
 }
@@ -61,8 +54,8 @@ fn with_backend<B: 'static, R>(
 /// Linux : objets GTK 4 / libadwaita.
 #[cfg(target_os = "linux")]
 pub mod gtk {
-    use nativeui_backend_gtk::GtkBackend;
     pub use nativeui_backend_gtk::{adw, gtk};
+    use nativeui_backend_gtk::GtkBackend;
     use nativeui_platform::PlatformResult;
 
     use crate::widget::Widget;
@@ -77,9 +70,7 @@ pub mod gtk {
     /// dessin d'un `Canvas`…).
     pub fn focus_widget(w: &dyn Widget) -> PlatformResult<gtk::Widget> {
         let id = w.widget_id();
-        super::with_backend("native::gtk::focus_widget", |b: &GtkBackend| {
-            b.native_focus_widget(id)
-        })
+        super::with_backend("native::gtk::focus_widget", |b: &GtkBackend| b.native_focus_widget(id))
     }
 
     /// Fenêtre libadwaita d'une `MainWindow`.
@@ -102,17 +93,13 @@ pub mod winui {
     /// `cast` vers les liaisons WinUI de l'application.
     pub fn element(w: &dyn Widget) -> PlatformResult<IInspectable> {
         let id = w.widget_id();
-        super::with_backend("native::winui::element", |b: &WinUiBackend| {
-            b.native_element(id)
-        })
+        super::with_backend("native::winui::element", |b: &WinUiBackend| b.native_element(id))
     }
 
     /// `Microsoft.UI.Xaml.Window` d'une `MainWindow`.
     pub fn window(w: &crate::MainWindow) -> PlatformResult<IInspectable> {
         let id = w.widget_id();
-        super::with_backend("native::winui::window", |b: &WinUiBackend| {
-            b.native_window(id)
-        })
+        super::with_backend("native::winui::window", |b: &WinUiBackend| b.native_window(id))
     }
 
     /// `HWND` Win32 d'une `MainWindow`.
@@ -125,8 +112,8 @@ pub mod winui {
 /// macOS : objets AppKit.
 #[cfg(target_os = "macos")]
 pub mod appkit {
-    use nativeui_backend_appkit::AppKitBackend;
     pub use nativeui_backend_appkit::{objc2, objc2_app_kit, objc2_foundation};
+    use nativeui_backend_appkit::AppKitBackend;
     use nativeui_platform::PlatformResult;
     use objc2::rc::Retained;
     use objc2_app_kit::{NSView, NSWindow};
@@ -136,34 +123,28 @@ pub mod appkit {
     /// Vue AppKit insérée chez le parent.
     pub fn view(w: &dyn Widget) -> PlatformResult<Retained<NSView>> {
         let id = w.widget_id();
-        super::with_backend("native::appkit::view", |b: &AppKitBackend| {
-            b.native_view(id)
-        })
+        super::with_backend("native::appkit::view", |b: &AppKitBackend| b.native_view(id))
     }
 
     /// Vue qui reçoit la saisie (`NSTextView`, `NSTableView`, surface d'un
     /// `Canvas`).
     pub fn focus_view(w: &dyn Widget) -> PlatformResult<Retained<NSView>> {
         let id = w.widget_id();
-        super::with_backend("native::appkit::focus_view", |b: &AppKitBackend| {
-            b.native_focus_view(id)
-        })
+        super::with_backend("native::appkit::focus_view", |b: &AppKitBackend| b.native_focus_view(id))
     }
 
     /// `NSWindow` d'une `MainWindow`.
     pub fn window(w: &crate::MainWindow) -> PlatformResult<Retained<NSWindow>> {
         let id = w.widget_id();
-        super::with_backend("native::appkit::window", |b: &AppKitBackend| {
-            b.native_window(id)
-        })
+        super::with_backend("native::appkit::window", |b: &AppKitBackend| b.native_window(id))
     }
 }
 
 /// Android : activité et vues, par JNI.
 #[cfg(any(target_os = "android", feature = "android-hote"))]
 pub mod android {
-    use jni::{errors::Result as JniResult, objects::JObject, JNIEnv};
     pub use nativeui_backend_android::jni;
+    use jni::{errors::Result as JniResult, objects::JObject, JNIEnv};
     use nativeui_backend_android::AndroidBackend;
     use nativeui_platform::{PlatformError, PlatformResult};
 
@@ -175,32 +156,23 @@ pub mod android {
 
     /// Appelle `f` avec l'`android.app.Activity` de l'application. Les
     /// références JNI sont locales : en garder une demande un `GlobalRef`.
-    pub fn with_activity<R>(
-        f: impl FnOnce(&mut JNIEnv, &JObject) -> JniResult<R>,
-    ) -> PlatformResult<R> {
-        super::with_backend("native::android::with_activity", |b: &AndroidBackend| {
-            Some(flat(b.with_activity(f)))
-        })?
+    pub fn with_activity<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> JniResult<R>) -> PlatformResult<R> {
+        super::with_backend("native::android::with_activity", |b: &AndroidBackend| Some(flat(b.with_activity(f))))?
     }
 
     /// Appelle `f` avec l'`android.view.View` d'un widget. La vue est
     /// **remplacée** quand le thème ou la taille des polices change.
-    pub fn with_view<R>(
-        w: &dyn Widget,
-        f: impl FnOnce(&mut JNIEnv, &JObject) -> JniResult<R>,
-    ) -> PlatformResult<R> {
+    pub fn with_view<R>(w: &dyn Widget, f: impl FnOnce(&mut JNIEnv, &JObject) -> JniResult<R>) -> PlatformResult<R> {
         let id = w.widget_id();
-        super::with_backend("native::android::with_view", |b: &AndroidBackend| {
-            flat(b.with_view(id, f)).transpose()
-        })?
+        super::with_backend("native::android::with_view", |b: &AndroidBackend| flat(b.with_view(id, f)).transpose())?
     }
 }
 
 /// iOS : objets UIKit.
 #[cfg(target_os = "ios")]
 pub mod uikit {
-    use nativeui_backend_uikit::UiKitBackend;
     pub use nativeui_backend_uikit::{objc2, objc2_foundation, objc2_ui_kit};
+    use nativeui_backend_uikit::UiKitBackend;
     use nativeui_platform::PlatformResult;
     use objc2::rc::Retained;
     use objc2_ui_kit::{UIView, UIViewController, UIWindow};
@@ -216,17 +188,13 @@ pub mod uikit {
     /// `UIWindow` d'une `MainWindow`.
     pub fn window(w: &crate::MainWindow) -> PlatformResult<Retained<UIWindow>> {
         let id = w.widget_id();
-        super::with_backend("native::uikit::window", |b: &UiKitBackend| {
-            b.window(Some(id))
-        })
+        super::with_backend("native::uikit::window", |b: &UiKitBackend| b.window(Some(id)))
     }
 
     /// Contrôleur au premier plan, d'où présenter un écran du système
     /// (partage, appareil photo…).
     pub fn top_controller() -> PlatformResult<Retained<UIViewController>> {
-        super::with_backend("native::uikit::top_controller", |b: &UiKitBackend| {
-            b.top_controller()
-        })
+        super::with_backend("native::uikit::top_controller", |b: &UiKitBackend| b.top_controller())
     }
 }
 

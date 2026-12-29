@@ -22,18 +22,14 @@ fn replaying_changes_rebuilds_the_model() {
             ListChange::Removed { index, count } => {
                 c.drain(index..index + count);
             }
-            ListChange::Changed { index } => {
-                c[index] = m.get(index).expect("élément changé présent")
-            }
+            ListChange::Changed { index } => c[index] = m.get(index).expect("élément changé présent"),
             _ => *c = m.to_vec(),
         }
     });
 
     let mut seed = 11u64;
     let mut rnd = |n: usize| {
-        seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         (seed >> 33) as usize % n.max(1)
     };
     for i in 0..2000u32 {

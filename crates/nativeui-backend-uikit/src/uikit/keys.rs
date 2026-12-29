@@ -40,9 +40,7 @@ pub fn special(code: UIKeyboardHIDUsage) -> Option<Key> {
         H::KeyboardPageUp => Key::PageUp,
         H::KeyboardPageDown => Key::PageDown,
         H::KeyboardInsert => Key::Insert,
-        c if (H::KeyboardF1.0..=H::KeyboardF12.0).contains(&c.0) => {
-            Key::F((c.0 - H::KeyboardF1.0 + 1) as u8)
-        }
+        c if (H::KeyboardF1.0..=H::KeyboardF12.0).contains(&c.0) => Key::F((c.0 - H::KeyboardF1.0 + 1) as u8),
         _ => return None,
     })
 }
@@ -71,18 +69,8 @@ pub fn input(key: Key) -> Option<objc2::rc::Retained<NSString>> {
             Key::PageDown => k(UIKeyInputPageDown),
             Key::F(n) => Some(
                 [
-                    UIKeyInputF1,
-                    UIKeyInputF2,
-                    UIKeyInputF3,
-                    UIKeyInputF4,
-                    UIKeyInputF5,
-                    UIKeyInputF6,
-                    UIKeyInputF7,
-                    UIKeyInputF8,
-                    UIKeyInputF9,
-                    UIKeyInputF10,
-                    UIKeyInputF11,
-                    UIKeyInputF12,
+                    UIKeyInputF1, UIKeyInputF2, UIKeyInputF3, UIKeyInputF4, UIKeyInputF5, UIKeyInputF6, UIKeyInputF7, UIKeyInputF8, UIKeyInputF9,
+                    UIKeyInputF10, UIKeyInputF11, UIKeyInputF12,
                 ]
                 .get((n as usize).checked_sub(1)?)
                 .map(|s| objc2::Message::retain(*s))?,

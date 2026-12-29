@@ -1,10 +1,7 @@
 //! Moteur d'édition, sans aucun affichage.
 
 use nativeui_editor::*;
-use nativeui_platform::{
-    CanvasMetrics, DrawOp, Key, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase,
-    Preedit,
-};
+use nativeui_platform::{CanvasMetrics, DrawOp, Key, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase, Preedit};
 
 fn p(line: usize, column: usize) -> Position {
     Position::new(line, column)
@@ -12,11 +9,7 @@ fn p(line: usize, column: usize) -> Position {
 
 fn engine(text: &str) -> EditorEngine {
     let mut e = EditorEngine::new(text);
-    e.set_metrics(CanvasMetrics {
-        char_width: 10.0,
-        line_height: 20.0,
-        ascent: 15.0,
-    });
+    e.set_metrics(CanvasMetrics { char_width: 10.0, line_height: 20.0, ascent: 15.0 });
     e.set_viewport(600.0, 200.0);
     e.set_focused(true);
     e
@@ -27,45 +20,23 @@ fn carets(e: &mut EditorEngine, at: &[(usize, usize)]) {
 }
 
 fn heads(e: &EditorEngine) -> Vec<(usize, usize)> {
-    e.selections()
-        .iter()
-        .map(|s| (s.head.line, s.head.column))
-        .collect()
+    e.selections().iter().map(|s| (s.head.line, s.head.column)).collect()
 }
 
 fn go(e: &mut EditorEngine, motion: Motion) {
-    e.execute(Command::Move {
-        motion,
-        extend: false,
-    });
+    e.execute(Command::Move { motion, extend: false });
 }
 
 fn texts(e: &mut EditorEngine) -> Vec<(f32, f32, String)> {
     e.render()
         .ops
         .into_iter()
-        .filter_map(|o| {
-            if let DrawOp::Text { x, y, text, .. } = o {
-                Some((x, y, text))
-            } else {
-                None
-            }
-        })
+        .filter_map(|o| if let DrawOp::Text { x, y, text, .. } = o { Some((x, y, text)) } else { None })
         .collect()
 }
 
 fn mouse(phase: PointerPhase, x: f32, y: f32, clicks: u8, alt: bool) -> PointerEvent {
-    PointerEvent {
-        phase,
-        x,
-        y,
-        button: MouseButton::Primary,
-        clicks,
-        modifiers: Modifiers {
-            alt,
-            ..Default::default()
-        },
-    }
+    PointerEvent { phase, x, y, button: MouseButton::Primary, clicks, modifiers: Modifiers { alt, ..Default::default() } }
 }
 
 #[test]
@@ -108,39 +79,14 @@ fn undo_restores_text_after_random_edits() {
     let start = e.text();
     let mut seed = 3u64;
     let mut rnd = |n: usize| {
-        seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         (seed >> 33) as usize % n
     };
     use Command::*;
     let commands = [
-        Backspace,
-        Delete,
-        DeleteWordLeft,
-        DeleteWordRight,
-        Newline,
-        Indent,
-        Outdent,
-        DuplicateLines,
-        DeleteLines,
-        MoveLinesUp,
-        MoveLinesDown,
-        AddCaretAbove,
-        AddCaretBelow,
-        SelectNextOccurrence,
-        Move {
-            motion: Motion::WordRight,
-            extend: true,
-        },
-        Move {
-            motion: Motion::Up,
-            extend: true,
-        },
-        Move {
-            motion: Motion::Left,
-            extend: false,
-        },
+        Backspace, Delete, DeleteWordLeft, DeleteWordRight, Newline, Indent, Outdent, DuplicateLines, DeleteLines,
+        MoveLinesUp, MoveLinesDown, AddCaretAbove, AddCaretBelow, SelectNextOccurrence,
+        Move { motion: Motion::WordRight, extend: true }, Move { motion: Motion::Up, extend: true }, Move { motion: Motion::Left, extend: false },
     ];
     let mut o = e.options().clone();
     o.line_comment = Some("//".into());
@@ -151,10 +97,7 @@ fn undo_restores_text_after_random_edits() {
             1 => {
                 let l = rnd(e.buffer().line_count());
                 let c = rnd(12);
-                e.set_selections(vec![
-                    Selection::new(p(l, c), p(rnd(4), rnd(9))),
-                    Selection::caret(p(rnd(9), rnd(9))),
-                ]);
+                e.set_selections(vec![Selection::new(p(l, c), p(rnd(4), rnd(9))), Selection::caret(p(rnd(9), rnd(9)))]);
             }
             _ => {
                 e.execute(commands[rnd(commands.len())]);
@@ -165,10 +108,7 @@ fn undo_restores_text_after_random_edits() {
             assert_eq!(e.buffer().clamp(s.head), s.head);
             assert_eq!(e.buffer().clamp(s.anchor), s.anchor);
         }
-        assert!(e
-            .selections()
-            .windows(2)
-            .all(|w| w[0].range().end <= w[1].range().start));
+        assert!(e.selections().windows(2).all(|w| w[0].range().end <= w[1].range().start));
         e.render();
     }
     let end = e.text();
@@ -264,10 +204,7 @@ fn select_occurrences_wraps_and_stops() {
 #[test]
 fn clipboard_spreads_over_carets() {
     let mut e = engine("one\ntwo");
-    e.set_selections(vec![
-        Selection::new(p(0, 0), p(0, 3)),
-        Selection::new(p(1, 0), p(1, 3)),
-    ]);
+    e.set_selections(vec![Selection::new(p(0, 0), p(0, 3)), Selection::new(p(1, 0), p(1, 3))]);
     let copied = e.cut();
     assert_eq!(copied.text(), "one\ntwo");
     assert_eq!(e.text(), "\n");
@@ -304,28 +241,17 @@ fn crlf_is_preserved() {
 #[test]
 fn diagnostics_and_annotations_follow_the_text() {
     let mut e = engine("one\ntwo\nthree");
-    e.set_diagnostics(vec![Diagnostic {
-        range: Range::new(p(1, 0), p(1, 3)),
-        severity: Severity::Error,
-        message: "m".into(),
-    }]);
-    e.set_annotations(vec![Annotation {
-        line: 1,
-        text: "note".into(),
-    }]);
+    e.set_diagnostics(vec![Diagnostic { range: Range::new(p(1, 0), p(1, 3)), severity: Severity::Error, message: "m".into() }]);
+    e.set_annotations(vec![Annotation { line: 1, text: "note".into() }]);
     carets(&mut e, &[(0, 0)]);
     e.insert_text("x\n");
     assert_eq!(e.diagnostics()[0].range, Range::new(p(2, 0), p(2, 3)));
     let (x, y) = e.point_at(p(2, 1));
     assert_eq!(e.diagnostics_at(x, y + 1.0).len(), 1);
-    assert!(texts(&mut e)
-        .iter()
-        .any(|(_, y, t)| t == "note" && *y == 40.0));
+    assert!(texts(&mut e).iter().any(|(_, y, t)| t == "note" && *y == 40.0));
     // Supprimer la ligne du dessus la fait remonter avec son annotation.
     e.execute(Command::DeleteLines);
-    assert!(texts(&mut e)
-        .iter()
-        .any(|(_, y, t)| t == "note" && *y == 20.0));
+    assert!(texts(&mut e).iter().any(|(_, y, t)| t == "note" && *y == 20.0));
 }
 
 #[test]
@@ -333,10 +259,7 @@ fn preedit_is_drawn_but_not_in_the_text() {
     let mut e = engine("ab");
     carets(&mut e, &[(0, 1)]);
     let before = e.caret_rect().0;
-    e.set_preedit(Preedit {
-        text: "かな".into(),
-        cursor: 3,
-    });
+    e.set_preedit(Preedit { text: "かな".into(), cursor: 3 });
     assert_eq!(e.text(), "ab");
     assert_eq!(e.caret_rect().0, before + 20.0);
     let drawn: Vec<_> = texts(&mut e).into_iter().map(|t| t.2).collect();
@@ -355,10 +278,7 @@ fn only_visible_lines_and_columns_are_drawn() {
     assert!(texts(&mut e).iter().all(|t| t.2.len() < 70));
     go(&mut e, Motion::LineEnd);
     let (x, y) = e.point_at(e.selection().head);
-    assert!(
-        (0.0..600.0).contains(&x) && (0.0..200.0).contains(&y),
-        "curseur hors vue : {x}, {y}"
-    );
+    assert!((0.0..600.0).contains(&x) && (0.0..200.0).contains(&y), "curseur hors vue : {x}, {y}");
 }
 
 #[test]
@@ -373,9 +293,7 @@ fn far_jump_colours_in_several_frames() {
     }
     assert!((2..5).contains(&frames), "{frames}");
     let keyword = e.theme().keyword;
-    assert!(e.render().ops.iter().any(
-        |o| matches!(o, DrawOp::Text { text, color, .. } if text == "let" && *color == keyword)
-    ));
+    assert!(e.render().ops.iter().any(|o| matches!(o, DrawOp::Text { text, color, .. } if text == "let" && *color == keyword)));
 }
 
 #[test]
@@ -411,59 +329,28 @@ fn scrollbar_reaches_both_ends() {
 
 #[test]
 fn shortcuts_differ_between_pc_and_mac() {
-    let key = |key, primary, alt| KeyEvent {
-        key,
-        modifiers: Modifiers {
-            primary,
-            shift: false,
-            alt,
-        },
-    };
-    let word = Some(Command::Move {
-        motion: Motion::WordLeft,
-        extend: false,
-    });
-    assert_eq!(
-        Command::from_key(key(Key::Left, true, false), KeyProfile::Pc),
-        word
-    );
-    assert_eq!(
-        Command::from_key(key(Key::Left, false, true), KeyProfile::Mac),
-        word
-    );
-    assert_eq!(
-        Command::from_key(key(Key::Char('s'), true, false), KeyProfile::Pc),
-        None
-    );
+    let key = |key, primary, alt| KeyEvent { key, modifiers: Modifiers { primary, shift: false, alt } };
+    let word = Some(Command::Move { motion: Motion::WordLeft, extend: false });
+    assert_eq!(Command::from_key(key(Key::Left, true, false), KeyProfile::Pc), word);
+    assert_eq!(Command::from_key(key(Key::Left, false, true), KeyProfile::Mac), word);
+    assert_eq!(Command::from_key(key(Key::Char('s'), true, false), KeyProfile::Pc), None);
     let captured = Command::captured_shortcuts(KeyProfile::Pc);
     assert!(captured.iter().any(|s| s.key == Key::Char('z') && s.shift));
     assert!(!captured.iter().any(|s| s.key == Key::Char('s')));
 }
 
 fn found(e: &EditorEngine) -> Vec<(usize, usize, usize)> {
-    e.matches()
-        .iter()
-        .map(|m| (m.start.line, m.start.column, m.end.column))
-        .collect()
+    e.matches().iter().map(|m| (m.start.line, m.start.column, m.end.column)).collect()
 }
 
 #[test]
 fn search_case_words_and_wrapping() {
     let mut e = engine("Été, ÉTÉ\nl'été d'étés\nrien\nété");
     e.set_search(Some(SearchQuery::new("été")));
-    assert_eq!(
-        found(&e),
-        [(0, 0, 5), (0, 7, 12), (1, 2, 7), (1, 10, 15), (3, 0, 5)]
-    );
-    e.set_search(Some(SearchQuery {
-        whole_word: true,
-        ..SearchQuery::new("été")
-    }));
+    assert_eq!(found(&e), [(0, 0, 5), (0, 7, 12), (1, 2, 7), (1, 10, 15), (3, 0, 5)]);
+    e.set_search(Some(SearchQuery { whole_word: true, ..SearchQuery::new("été") }));
     assert_eq!(found(&e).len(), 4);
-    e.set_search(Some(SearchQuery {
-        case_sensitive: true,
-        ..SearchQuery::new("ÉTÉ")
-    }));
+    e.set_search(Some(SearchQuery { case_sensitive: true, ..SearchQuery::new("ÉTÉ") }));
     assert_eq!(found(&e), [(0, 7, 12)]);
 
     e.set_search(Some(SearchQuery::new("été")));
@@ -521,8 +408,7 @@ fn replace_one_then_all() {
     assert_eq!(e.text(), "un deux un un\nun");
 }
 
-const NESTED: &str =
-    "fn a() {\n    if x {\n        y();\n    }\n\n    z();\n}\nfn b() {\n    w();\n}\n";
+const NESTED: &str = "fn a() {\n    if x {\n        y();\n    }\n\n    z();\n}\nfn b() {\n    w();\n}\n";
 
 #[test]
 fn folded_blocks_hide_lines() {
@@ -533,11 +419,7 @@ fn folded_blocks_hide_lines() {
     // De nouveau : le bloc autour.
     e.execute(Command::Fold);
     assert_eq!((e.folded_lines(), heads(&e)), (vec![0, 1], vec![(0, 8)]));
-    let numbers: Vec<String> = texts(&mut e)
-        .into_iter()
-        .map(|t| t.2)
-        .filter(|t| t.parse::<usize>().is_ok())
-        .collect();
+    let numbers: Vec<String> = texts(&mut e).into_iter().map(|t| t.2).filter(|t| t.parse::<usize>().is_ok()).collect();
     assert_eq!(numbers, ["1", "7", "8", "9", "10", "11"]);
     // Le point sous la première ligne est bien la ligne 7.
     let (x, y) = e.point_at(p(6, 0));
@@ -598,23 +480,11 @@ fn fold_marker_answers_the_mouse() {
     assert_eq!(e.folded_lines(), [1]);
     // Le « … » après « if x { » déplie.
     let (end, y) = e.point_at(p(1, 10));
-    e.pointer(&mouse(
-        PointerPhase::Down,
-        end as f32 + 15.0,
-        y as f32 + 5.0,
-        1,
-        false,
-    ));
+    e.pointer(&mouse(PointerPhase::Down, end as f32 + 15.0, y as f32 + 5.0, 1, false));
     assert!(e.folded_lines().is_empty());
     // Triple clic sur un en-tête replié : tout le bloc.
     e.fold(1);
-    e.pointer(&mouse(
-        PointerPhase::Down,
-        end as f32 - 20.0,
-        y as f32 + 5.0,
-        3,
-        false,
-    ));
+    e.pointer(&mouse(PointerPhase::Down, end as f32 - 20.0, y as f32 + 5.0, 3, false));
     assert_eq!(e.selection().range(), Range::new(p(1, 0), p(3, 0)));
     assert_eq!(e.folded_lines(), [1]);
 }
@@ -639,19 +509,12 @@ fn folds_survive_random_edits() {
             4 => drop(e.execute(Command::Delete)),
             5 => drop(e.execute(Command::Undo)),
             6 => drop(e.execute(Command::MoveLinesDown)),
-            7 => go(
-                &mut e,
-                [Motion::Down, Motion::Up, Motion::Right, Motion::Left][next(4)],
-            ),
+            7 => go(&mut e, [Motion::Down, Motion::Up, Motion::Right, Motion::Left][next(4)]),
             _ => drop(e.execute(Command::Redo)),
         }
         e.render();
         let last = e.buffer().line_count() - 1;
-        assert!(
-            e.folded_lines().iter().all(|l| *l < last),
-            "{:?} / {last}",
-            e.folded_lines()
-        );
+        assert!(e.folded_lines().iter().all(|l| *l < last), "{:?} / {last}", e.folded_lines());
         for s in e.selections().to_vec() {
             let (x, y) = e.point_at(s.head);
             assert_eq!(e.position_at(x, y).line, s.head.line);
@@ -662,10 +525,7 @@ fn folds_survive_random_edits() {
 /// Vue de 20 colonnes utiles : marge de 6, ascenseur d'un peu plus d'une.
 fn wrapped(text: &str) -> EditorEngine {
     let mut e = engine(text);
-    e.set_options(EditorOptions {
-        soft_wrap: true,
-        ..Default::default()
-    });
+    e.set_options(EditorOptions { soft_wrap: true, ..Default::default() });
     e.set_viewport(272.0, 200.0);
     e
 }
@@ -677,9 +537,7 @@ fn soft_wrap_breaks_long_lines_without_touching_the_text() {
     let left = e.gutter_width() as f32;
     assert_eq!(left, 60.0);
     let drawn = texts(&mut e);
-    let has = |x: f32, y: f32, t: &str| {
-        assert!(drawn.contains(&(x, y, t.to_string())), "{t} : {drawn:?}")
-    };
+    let has = |x: f32, y: f32, t: &str| assert!(drawn.contains(&(x, y, t.to_string())), "{t} : {drawn:?}");
     has(left + 40.0, 0.0, "un deux trois");
     // Suite au même retrait ; un seul numéro par ligne.
     has(left + 40.0, 20.0, "quatre cinq");
@@ -738,16 +596,7 @@ fn soft_wrap_draws_a_range_on_each_row_it_covers() {
     e.set_selections(vec![Selection::new(p(0, 15), p(0, 24))]);
     let accent = e.theme().selection;
     let boxes = |e: &mut EditorEngine| -> Vec<(f32, f32, f32)> {
-        let pick = |o| {
-            if let DrawOp::Rect {
-                x, y, width, color, ..
-            } = o
-            {
-                (color == accent).then_some((x, y, width))
-            } else {
-                None
-            }
-        };
+        let pick = |o| if let DrawOp::Rect { x, y, width, color, .. } = o { (color == accent).then_some((x, y, width)) } else { None };
         e.render().ops.into_iter().filter_map(pick).collect()
     };
     assert_eq!(boxes(&mut e), [(210.0, 0.0, 50.0), (60.0, 20.0, 40.0)]);
@@ -758,9 +607,7 @@ fn soft_wrap_draws_a_range_on_each_row_it_covers() {
 
 #[test]
 fn soft_wrap_keeps_the_first_visible_line_when_resized() {
-    let text: String = (0..500)
-        .map(|i| format!("ligne {i} assez longue pour être coupée\n"))
-        .collect();
+    let text: String = (0..500).map(|i| format!("ligne {i} assez longue pour être coupée\n")).collect();
     let mut e = wrapped(&text);
     e.scroll_by(0.0, 6000.0);
     let line = e.visible_lines().start;
@@ -781,28 +628,14 @@ fn soft_wrap_stays_consistent_under_random_edits() {
         seed ^= seed << 17;
         (seed % n as u64) as usize
     };
-    let pieces = [
-        "mot ",
-        "\n",
-        "un_identifiant_vraiment_trop_long",
-        "日本語",
-        "\t",
-        "    ",
-        "a, b; ",
-        "{\n    x\n}\n",
-        "👩‍👩‍👧",
-    ];
+    let pieces = ["mot ", "\n", "un_identifiant_vraiment_trop_long", "日本語", "\t", "    ", "a, b; ", "{\n    x\n}\n", "👩‍👩‍👧"];
     let mut e = wrapped("");
     e.set_viewport(272.0, 4000.0);
     for step in 0..400 {
         let line = random(e.buffer().line_count());
         let column = random(e.buffer().line(line).len() + 1);
         let start = e.buffer().clamp(p(line, column));
-        let end = if random(3) == 0 {
-            e.buffer().clamp(p(line + random(3), random(20)))
-        } else {
-            start
-        };
+        let end = if random(3) == 0 { e.buffer().clamp(p(line + random(3), random(20))) } else { start };
         match random(12) {
             0 => {
                 e.execute(Command::Undo);
@@ -824,11 +657,7 @@ fn soft_wrap_stays_consistent_under_random_edits() {
             let text = e.buffer().line(l).to_string();
             while column <= text.len() {
                 let at = e.point_at(p(l, column));
-                assert_eq!(
-                    at,
-                    fresh.point_at(p(l, column)),
-                    "étape {step}, ({l}, {column})"
-                );
+                assert_eq!(at, fresh.point_at(p(l, column)), "étape {step}, ({l}, {column})");
                 let back = e.position_at(at.0, at.1 + 1.0);
                 assert_eq!(e.point_at(back), at, "étape {step}, ({l}, {column})");
                 if column == text.len() {

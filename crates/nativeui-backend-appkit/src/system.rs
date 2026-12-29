@@ -10,16 +10,11 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSAlert, NSAlertStyle, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSSavePanel,
-    NSTextField, NSWindow, NSWorkspace,
+    NSAlert, NSAlertStyle, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSSavePanel, NSTextField, NSWindow, NSWorkspace,
 };
-use objc2_foundation::{
-    NSArray, NSFileManager, NSPoint, NSRange, NSRect, NSSize, NSString, NSTimer, NSURL,
-};
+use objc2_foundation::{NSArray, NSFileManager, NSPoint, NSRange, NSRect, NSSize, NSString, NSTimer, NSURL};
 
-use nativeui_platform::{
-    ButtonRole, Dialog, DialogKind, DialogResponse, FileDialog, FileDialogMode,
-};
+use nativeui_platform::{ButtonRole, Dialog, DialogKind, DialogResponse, FileDialog, FileDialogMode};
 
 use crate::util::ns;
 
@@ -36,12 +31,7 @@ fn later(f: impl FnOnce() + 'static) {
 
 /// `NSAlert` : bouton par défaut à droite (ajouté en premier), Annuler à sa
 /// gauche (Échap), les autres à l'écart, comme le veut macOS.
-pub(crate) fn show_dialog(
-    mtm: MainThreadMarker,
-    parent: Option<Retained<NSWindow>>,
-    d: Dialog,
-    done: Box<dyn FnOnce(DialogResponse)>,
-) {
+pub(crate) fn show_dialog(mtm: MainThreadMarker, parent: Option<Retained<NSWindow>>, d: Dialog, done: Box<dyn FnOnce(DialogResponse)>) {
     let alert = NSAlert::new(mtm);
     alert.setAlertStyle(match d.kind {
         DialogKind::Error | DialogKind::Warning => NSAlertStyle::Warning,
@@ -52,9 +42,7 @@ pub(crate) fn show_dialog(
     let mut order: Vec<usize> = Vec::new();
     order.extend(d.buttons.iter().position(|b| b.role == ButtonRole::Default));
     order.extend(d.buttons.iter().position(|b| b.role == ButtonRole::Cancel));
-    let rest: Vec<usize> = (0..d.buttons.len())
-        .filter(|i| !order.contains(i))
-        .collect();
+    let rest: Vec<usize> = (0..d.buttons.len()).filter(|i| !order.contains(i)).collect();
     order.extend(rest);
     for &i in &order {
         let b = &d.buttons[i];
@@ -66,10 +54,7 @@ pub(crate) fn show_dialog(
         }
     }
     let field = d.input.as_ref().map(|input| {
-        let f = NSTextField::initWithFrame(
-            NSTextField::alloc(mtm),
-            NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(300.0, 24.0)),
-        );
+        let f = NSTextField::initWithFrame(NSTextField::alloc(mtm), NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(300.0, 24.0)));
         f.setStringValue(&ns(&input.text));
         if !input.placeholder.is_empty() {
             f.setPlaceholderString(Some(&ns(&input.placeholder)));
@@ -81,25 +66,14 @@ pub(crate) fn show_dialog(
     let selection = d.input.as_ref().map(|i| {
         let chars: Vec<char> = i.text.chars().collect();
         let (a, b) = i.selection.unwrap_or((0, chars.len()));
-        let utf16 = |n: usize| {
-            chars[..n.min(chars.len())]
-                .iter()
-                .map(|c| c.len_utf16())
-                .sum::<usize>()
-        };
+        let utf16 = |n: usize| chars[..n.min(chars.len())].iter().map(|c| c.len_utf16()).sum::<usize>();
         NSRange::new(utf16(a), utf16(b).saturating_sub(utf16(a)))
     });
     let f2 = field.clone();
     let finish = move |response: NSModalResponse| {
         let idx = (response - 1000) as usize;
-        let text = f2
-            .as_ref()
-            .map(|f| f.stringValue().to_string())
-            .unwrap_or_default();
-        done(DialogResponse {
-            button: order.get(idx).copied(),
-            text,
-        });
+        let text = f2.as_ref().map(|f| f.stringValue().to_string()).unwrap_or_default();
+        done(DialogResponse { button: order.get(idx).copied(), text });
     };
     let select = move || {
         if let (Some(f), Some(r)) = (&field, selection) {
@@ -136,12 +110,7 @@ fn path_of(u: &NSURL) -> Option<PathBuf> {
     u.path().map(|p| PathBuf::from(p.to_string()))
 }
 
-pub(crate) fn show_file_dialog(
-    mtm: MainThreadMarker,
-    parent: Option<Retained<NSWindow>>,
-    d: FileDialog,
-    done: Box<dyn FnOnce(Vec<PathBuf>)>,
-) {
+pub(crate) fn show_file_dialog(mtm: MainThreadMarker, parent: Option<Retained<NSWindow>>, d: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) {
     let save = d.mode == FileDialogMode::Save;
     let panel: Retained<NSSavePanel> = if save {
         NSSavePanel::savePanel(mtm)
@@ -195,9 +164,7 @@ pub(crate) fn show_file_dialog(
 }
 
 pub(crate) fn move_to_trash(path: &Path) -> Result<(), String> {
-    NSFileManager::defaultManager()
-        .trashItemAtURL_resultingItemURL_error(&url(path), None)
-        .map_err(|e| e.localizedDescription().to_string())
+    NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url(path), None).map_err(|e| e.localizedDescription().to_string())
 }
 
 pub(crate) fn reveal(path: &Path) -> Result<(), String> {
