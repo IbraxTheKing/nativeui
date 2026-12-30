@@ -98,6 +98,7 @@ l'application dès qu'une propriété n'a pas d'effet.
 | `bonjour` | la plus petite application |
 | `formulaire` | champs, validation, dialogue, message éphémère |
 | `arriere_plan` | calcul dans un thread, progression, annulation |
+| `fenetres` | plusieurs fenêtres, un état partagé, « Enregistrer avant de fermer ? » |
 | `composant` | un widget à soi, dessiné dans un `Canvas` |
 | `grande_liste`, `grand_arbre` | un million de lignes ; un arbre chargé à la demande |
 | `editeur` | `CodeEditorView` |
@@ -116,13 +117,15 @@ raison exacte. Les principales :
 | Windows | saisie chinoise, japonaise et coréenne pas encore reliée dans un `Canvas` ; la couleur d'accent de l'utilisateur n'est jamais remplacée |
 | macOS | pas de restriction connue dans l'API commune ; Liquid Glass demande macOS 26, sinon Vibrancy |
 | Android | testé dans un émulateur, pas encore sur un téléphone |
-| iOS | testé dans le simulateur, pas encore sur un iPhone ; saisie par composition absente d'un `Canvas` |
+| iOS | testé dans le simulateur, pas encore sur un iPhone |
 
 ## Aller plus loin
 
 - [Vues `.nuiv` et styles `.nuis`](../vues-et-styles.md) : décrire l'interface
   dans des fichiers, avec rechargement à chaud.
+- [État et événements](etat-et-evenements.md).
 - [Composants personnalisés](composants.md).
+- [Changer de version](migration.md).
 - [Threads, canaux et grandes listes](../architecture/canaux-et-listes.md).
 - [Accessibilité](../architecture/accessibilite.md).
 - [Accès aux objets natifs](../architecture/extensions-natives.md).

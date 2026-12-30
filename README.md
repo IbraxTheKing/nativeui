@@ -40,13 +40,16 @@ fn main() {
 
 - [Démarrer](docs/guides/demarrage.md) : installation par système, idées à
   connaître, exemples, limites.
-- [Écrire un composant](docs/guides/composants.md) ·
+- [État et événements](docs/guides/etat-et-evenements.md) ·
+  [Écrire un composant](docs/guides/composants.md) ·
   [Services du système](docs/guides/services.md) ·
   [Écrire un module](docs/guides/modules.md) ·
   [Thèmes](docs/guides/themes.md) ·
   [Écrire un backend](docs/guides/ecrire-un-backend.md) ·
+  [Changer de version](docs/guides/migration.md) ·
   [Vues et styles](docs/vues-et-styles.md) ·
   [Architecture](docs/architecture/)
+- [Contribuer](CONTRIBUTING.md) · [Signaler une faille](SECURITY.md)
 - Référence de l'API : `cargo doc --open -p nativeui`.
 
 ![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)
