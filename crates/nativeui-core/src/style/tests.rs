@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use nativeui_platform::{Appearance, Color, Margins, Mutation, Orientation, Prop, TextStyle, Tone, UiEvent, WidgetId, WidgetKind, APP};
+use nativeui_platform::{Appearance, Color, ColorScheme, Margins, Mutation, Orientation, Prop, TextStyle, Tone, UiEvent, WidgetId, WidgetKind, APP};
 
 use super::*;
 use crate::testing::{presets, RecordingBackend};
@@ -158,4 +158,25 @@ fn no_style_no_cost() {
     let (c, b) = ctx();
     let l = c.create(WidgetKind::Label);
     assert_eq!(b.take_log(), vec![Mutation::Create { id: l, kind: WidgetKind::Label }]);
+}
+
+#[test]
+fn a_theme_keeps_the_last_word_and_describes_itself() {
+    let (c, b) = ctx();
+    let theme = StyleSheet::parse("@theme { name: \"Nuit\"; author: \"Ada\"; scheme: dark; accent: #7aa2f7; futur: 3; } $t: accent;").unwrap();
+    let info = theme.theme().unwrap();
+    assert_eq!((info.name.as_str(), info.author.as_deref(), info.scheme), ("Nuit", Some("Ada"), Some(ColorScheme::Dark)));
+    assert_eq!(info.accent, Some(Color::hex("7aa2f7")));
+    c.set_style_sheet(THEME_LAYER, theme);
+    c.set_style_sheet("app", StyleSheet::parse("$t: dim; Label { tone: $t; }").unwrap());
+    let l = c.create(WidgetKind::Label);
+    assert_eq!(props_of(&b.take_log(), l), vec![Prop::Tone(Tone::Accent)]);
+    assert_eq!(c.style_layers(), ["app", THEME_LAYER]);
+}
+
+#[test]
+fn a_bad_theme_block_is_refused_where_it_is_wrong() {
+    for (src, line) in [("@theme { }", 1), ("\n@theme { name: Nuit; }", 2), ("@theme { name: \"a\"; accent: #zz; }", 1), ("@theme { name: \"a\"; }\n@theme { name: \"b\"; }", 2), ("@scheme dark { @theme { name: \"a\"; } }", 1)] {
+        assert_eq!(StyleSheet::parse(src).unwrap_err().line, line, "{src}");
+    }
 }

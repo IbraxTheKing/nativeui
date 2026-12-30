@@ -53,8 +53,8 @@ Couches, règles et vérification : [couches.md](couches.md).
 ## 3. Framework et composants — critique
 
 - ✅ Destruction correcte, gestion cohérente des erreurs (`PlatformResult`).
-- ◐ API des widgets uniformes : même vocabulaire pour les listes et les liaisons ;
-  il reste une revue de tous les widgets (phase 2).
+- ✅ API des widgets uniformes : même vocabulaire pour les valeurs, les signaux, les
+  liaisons et les contenus ([règles](../guides/composants.md#vocabulaire)).
 - ✅ Règles de mesure et de disposition : [mise-en-page.md](mise-en-page.md).
 - ✅ Focus et clavier : `set_focus`, `has_focus`, `on_focus_changed` et `set_focusable`
   sur tous les widgets ; l'ordre de tabulation est celui de l'arbre.
@@ -75,12 +75,14 @@ Couches, règles et vérification : [couches.md](couches.md).
   notifications, ouverture d'adresse, corbeille.
 - ✅ Permissions (mobile).
 - ✅ Asynchrones par rappel, sans imposer Tokio ni un autre moteur.
-- ◐ Glisser-déposer : fichiers reçus et lignes d'une liste ; rien vers une autre
-  application, rien sur mobile (phase 2).
-- ◐ Informations sur le système : plateforme, version, langue, apparence, écran sur
-  mobile (phase 2).
-- ☐ Impression, raccourcis globaux, fichiers temporaires, partage sur mobile
-  (phase 2).
+- ✅ Impression, fichiers temporaires, informations sur le système (nom, modèle,
+  mémoire, écrans) : [guide](../guides/services.md).
+- ◐ Raccourcis globaux sur ordinateur ; sous Linux, seulement les bureaux qui ont le
+  portail prévu pour cela.
+- ◐ Partage : macOS, iOS, et Android sans les fichiers. La feuille de partage de
+  Windows n'est pas reliée.
+- ◐ Glisser-déposer : fichiers reçus, fichiers envoyés, lignes d'une liste, sur
+  ordinateur ; rien sur mobile.
 
 ## 5. Backends — critique
 
@@ -118,11 +120,12 @@ Couches, règles et vérification : [couches.md](couches.md).
 ## 8. Modules — élevée
 
 - ✅ Modules fondamentaux séparés des facultatifs ([couches.md](couches.md)).
-- ◐ Modules officiels : éditeur, Markdown, texte enrichi, `Canvas`, animations,
-  navigation, virtualisation existent ; données, tableaux, graphiques et espace de
-  travail manquent (phase 2).
-- ◐ Modules tiers : une crate qui dépend de `nativeui` suffit déjà ; contrat,
-  documentation, exemple et règle de version à écrire (phase 2).
+- ✅ Modules officiels : éditeur, Markdown, texte enrichi, `Canvas`, animations,
+  navigation, virtualisation ; données et tableaux (`nativeui-data`), graphiques
+  (`nativeui-charts`), espace de travail (`nativeui-workspace`).
+- ✅ Modules tiers : contrat, nommage, règle de version, tests
+  ([guide](../guides/modules.md)). Les trois crates ci-dessus le suivent sans accès
+  privilégié, vérifié en CI.
 
 Pas de greffons chargés à l'exécution : des crates Cargo, plus simples à maintenir et
 à sécuriser.
@@ -131,14 +134,16 @@ Pas de greffons chargés à l'exécution : des crates Cargo, plus simples à mai
 
 - ✅ API impérative, un seul moteur de widgets, un seul modèle d'état, API de bas
   niveau accessibles.
-- ◐ API déclarative : vues `.nuiv` ; une macro `view!` sur le même moteur reste à
-  étudier (phase 2).
+- ✅ API déclarative : vues `.nuiv` et macro `view!`, sur le même moteur de widgets.
+  `view!` ne fait qu'écrire les appels : pas d'arbre virtuel ni de comparaison, ce qui
+  change passe par les `Property`.
 
 ## 10. Thèmes et styles — élevée
 
 - ✅ Clair, sombre, détection du système, accent, polices, icônes, styles `.nuis`.
-- ◐ Dimensions et styles propres aux composants (phase 2).
-- ☐ Thèmes distribuables par la communauté (phase 2).
+- ✅ Dimensions et styles propres aux composants : propriétés `--nom`.
+- ✅ Thèmes distribuables par la communauté : `Theme`, un fichier `.nuis`
+  ([guide](../guides/themes.md)).
 
 ## 11. Tests, conformité, performances — critique
 

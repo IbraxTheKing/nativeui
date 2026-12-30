@@ -302,11 +302,10 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             }
             _ => {}
         },
-        Prop::Visible(v) => xaml::ui(&el)?.SetVisibility(if v {
-            Visibility::Visible
-        } else {
-            Visibility::Collapsed
-        })?,
+        Prop::Visible(v) => {
+            xaml::ui(&el)?.SetVisibility(if v { Visibility::Visible } else { Visibility::Collapsed })?;
+            return Ok(Effect::ResizeSplit);
+        }
         Prop::Enabled(v) => match el.cast::<IControl>() {
             Ok(c) => c.SetIsEnabled(v)?,
             Err(_) => {
@@ -415,16 +414,15 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         }
         Prop::Tabs(tabs) => workbench::set_tabs(&e.tab_items, &tabs)?,
         Prop::SplitPosition(px) => {
-            if let (Some(info), Some(g)) = (&e.split, &e.host) {
+            if let Some(info) = &e.split {
                 info.size.store(px, std::sync::atomic::Ordering::Relaxed);
-                workbench::apply_tracks(g, e.orientation == Orientation::Horizontal, info.keep(), px)?;
+                return Ok(Effect::RelayoutSelf);
             }
         }
         Prop::SplitKeep(keep) => {
-            if let (Some(info), Some(g)) = (&e.split, &e.host) {
+            if let Some(info) = &e.split {
                 info.set_keep(keep);
-                let px = info.size.load(std::sync::atomic::Ordering::Relaxed);
-                workbench::apply_tracks(g, e.orientation == Orientation::Horizontal, keep, px)?;
+                return Ok(Effect::RelayoutSelf);
             }
         }
         Prop::Framed(f) if e.kind == WidgetKind::TextEdit => {
@@ -579,6 +577,17 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             let list = el.cast::<ListView>().ok();
             let r = crate::dnd::install(&el, id, list.as_ref())?;
             e._revokers.extend(r);
+        }
+        Prop::DragFiles(files) => {
+            if e.drag_files.is_none() && !files.is_empty() {
+                let (d, r) = crate::dnd::offer(&el)?;
+                e.drag_files = Some(d);
+                e._revokers.push(r);
+            }
+            if let Some(d) = &e.drag_files {
+                xaml::ui(&el)?.SetCanDrag(!files.is_empty())?;
+                crate::dnd::load(d, files);
+            }
         }
         Prop::ReportViewport(true) if !e.reports_viewport => {
             if let Some(s) = e.scroll.clone() {

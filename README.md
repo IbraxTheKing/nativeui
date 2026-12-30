@@ -41,6 +41,9 @@ fn main() {
 - [Démarrer](docs/guides/demarrage.md) : installation par système, idées à
   connaître, exemples, limites.
 - [Écrire un composant](docs/guides/composants.md) ·
+  [Services du système](docs/guides/services.md) ·
+  [Écrire un module](docs/guides/modules.md) ·
+  [Thèmes](docs/guides/themes.md) ·
   [Écrire un backend](docs/guides/ecrire-un-backend.md) ·
   [Vues et styles](docs/vues-et-styles.md) ·
   [Architecture](docs/architecture/)
@@ -241,6 +244,17 @@ le thème sombre/clair et l'accent du système, souris (nombre de clics de
 l'OS), molette en pixels, touches et texte saisi (accents, AltGr, touches
 mortes). Limite actuelle : la composition des méthodes de saisie CJK n'est
 reliée que sous GNOME et macOS, pas encore sous Windows.
+
+### Modules
+
+Des crates à part, à ajouter selon les besoins :
+
+- `nativeui-data` : `Table` (colonnes, tri, sélection, virtualisée), `SortFilter`, `Resource` ;
+- `nativeui-charts` : `Chart` en lignes, aires, barres et barres empilées, au clavier et aux
+  lecteurs d'écran aussi ;
+- `nativeui-workspace` : `Workspace`, documents en onglets, panneaux, disposition enregistrée.
+
+[Écrire le sien](docs/guides/modules.md).
 
 ### Formulaires, retours, bulles
 

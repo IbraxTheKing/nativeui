@@ -662,6 +662,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nativeui-charts"
+version = "0.1.0"
+dependencies = [
+ "nativeui",
+ "nativeui-core",
+ "nativeui-platform",
+]
+
+[[package]]
 name = "nativeui-conformance"
 version = "1.0.0-rc.1"
 dependencies = [
@@ -673,6 +682,15 @@ dependencies = [
 name = "nativeui-core"
 version = "1.0.0-rc.1"
 dependencies = [
+ "nativeui-platform",
+]
+
+[[package]]
+name = "nativeui-data"
+version = "0.1.0"
+dependencies = [
+ "nativeui",
+ "nativeui-core",
  "nativeui-platform",
 ]
 
@@ -708,6 +726,14 @@ dependencies = [
  "nativeui-core",
  "nativeui-platform",
  "serde_json",
+]
+
+[[package]]
+name = "nativeui-workspace"
+version = "0.1.0"
+dependencies = [
+ "nativeui",
+ "nativeui-core",
 ]
 
 [[package]]

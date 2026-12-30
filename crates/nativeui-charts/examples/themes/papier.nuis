@@ -1,0 +1,13 @@
+@theme { name: "Papier"; author: "NativeUI"; version: "1.0"; scheme: light; accent: #8f3f1d; }
+
+Card { background: #fbf4e4; corner-radius: 2; border: 1 #dccfb0; }
+Card Label { color: #3d3425; }
+
+Canvas {
+    --chart-1: #8f3f1d;
+    --chart-2: #3f7d74;
+    --chart-text: #3d3425;
+    --chart-dim: #75684f;
+    --chart-grid: #e6dabd;
+    --chart-surface: #fbf4e4;
+}

@@ -97,6 +97,7 @@ fn capabilities(sdk: u32, version: &str) -> Capabilities {
             C::ContextMenus,
             C::RichText,
             C::WindowFocusEvents,
+            C::Printing,
             C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
@@ -111,6 +112,9 @@ fn capabilities(sdk: u32, version: &str) -> Capabilities {
             C::NativeHandles,
         ])
         .with(C::FileDialogs, Support::partial("ouverture seulement : le fichier choisi est copié dans le cache de l'application ; ni dossier, ni enregistrement"))
+        .with(C::Share, Support::partial("texte et adresse ; pour des fichiers, l'application doit déclarer un ContentProvider et passer par une extension native"))
+        .with(C::GlobalShortcuts, Support::unsupported("Android ne donne pas le clavier aux applications en arrière-plan"))
+        .with(C::FileDrag, Support::unsupported("glisser-déposer de fichiers non implémenté"))
         .with(C::NativeBlur, Support::unsupported("Android réserve le flou de fenêtre à certains appareils"))
         .with(C::Trash, Support::unsupported("Android n'a pas de corbeille pour les chemins de fichiers"))
         .with(C::RevealInFileManager, Support::unsupported("Android n'a pas de gestionnaire de fichiers commun"))
@@ -204,6 +208,16 @@ impl AndroidBackend {
     /// Service sans réponse différée.
     fn service(&self, name: &str, args: Value) -> PlatformResult<Value> {
         self.bridge.call(name, args).map_err(PlatformError::Failed)
+    }
+
+    /// `std::env::temp_dir` désigne sinon `/data/local/tmp`, interdit aux
+    /// applications.
+    fn set_temp_dir(&self) {
+        if std::env::var_os("TMPDIR").is_none() {
+            if let Ok(Value::String(dir)) = self.service("cacheDir", Value::Null) {
+                std::env::set_var("TMPDIR", dir);
+            }
+        }
     }
 
     /// Service qui répondra par `Native.reply` ; oublié si l'appel échoue.
@@ -367,6 +381,37 @@ impl Backend for AndroidBackend {
 
     fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {
         self.service("notify", json!([title, body])).map(|_| ())
+    }
+
+    fn print_pdf(&self, _parent: Option<WidgetId>, title: &str, pdf: &Path, done: Box<dyn FnOnce(PlatformResult<bool>)>) -> PlatformResult<()> {
+        self.service_async("print", json!([title, pdf]), Box::new(move |v| {
+            done(match v.as_str() {
+                Some(e) => Err(PlatformError::Failed(e.into())),
+                None => Ok(v.as_bool() == Some(true)),
+            })
+        }))
+    }
+
+    fn share(&self, _parent: Option<WidgetId>, content: &ShareContent) -> PlatformResult<()> {
+        if !content.files.is_empty() {
+            return Err(Unsupported::new(Platform::Android, C::Share, "ShareContent::files")
+                .with_reason("Android demande un ContentProvider déclaré par l'application : passer par une extension native")
+                .into());
+        }
+        let text: Vec<&str> = content.text.iter().chain(&content.url).map(String::as_str).collect();
+        self.service("share", json!([content.title, text.join("\n")])).map(|_| ())
+    }
+
+    fn system_info(&self) -> SystemInfo {
+        let v = self.service("system", Value::Null).unwrap_or_default();
+        let n = |i: usize| v[i].as_f64().unwrap_or(0.0);
+        let mut info = SystemInfo::basic("Android");
+        info.device_model = v[0].as_str().map(str::to_string);
+        info.memory_bytes = v[1].as_u64();
+        if n(2) > 0.0 {
+            info.screens.push(Screen { bounds: Rect::new(0.0, 0.0, n(2), n(3)), scale: n(4), refresh_rate: Some(n(5)).filter(|r| *r > 0.0) });
+        }
+        info
     }
 
     fn announce(&self, source: Option<WidgetId>, text: &str, politeness: Politeness) -> PlatformResult<()> {

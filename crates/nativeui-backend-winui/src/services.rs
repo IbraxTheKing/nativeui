@@ -25,6 +25,29 @@ windows_core::link!("kernel32.dll" "system" fn FileTimeToLocalFileTime(ft : *con
 windows_core::link!("kernel32.dll" "system" fn LocalFileTimeToFileTime(local : *const u64, ft : *mut u64) -> windows_core::BOOL);
 windows_core::link!("kernel32.dll" "system" fn GetUserDefaultLocaleName(name : *mut u16, len : i32) -> i32);
 
+windows_core::link!("kernel32.dll" "system" fn GetPhysicallyInstalledSystemMemory(kib : *mut u64) -> windows_core::BOOL);
+windows_core::link!("user32.dll" "system" fn EnumDisplayMonitors(hdc : *mut core::ffi::c_void, clip : *const [i32; 4], each : MonitorProc, data : isize) -> windows_core::BOOL);
+windows_core::link!("user32.dll" "system" fn GetMonitorInfoW(monitor : *mut core::ffi::c_void, info : *mut MonitorInfo) -> windows_core::BOOL);
+windows_core::link!("shcore.dll" "system" fn GetDpiForMonitor(monitor : *mut core::ffi::c_void, kind : i32, x : *mut u32, y : *mut u32) -> windows_core::HRESULT);
+windows_core::link!("gdi32.dll" "system" fn CreateDCW(driver : PCWSTR, device : PCWSTR, port : PCWSTR, mode : *const core::ffi::c_void) -> *mut core::ffi::c_void);
+windows_core::link!("gdi32.dll" "system" fn GetDeviceCaps(hdc : *mut core::ffi::c_void, index : i32) -> i32);
+windows_core::link!("gdi32.dll" "system" fn DeleteDC(hdc : *mut core::ffi::c_void) -> windows_core::BOOL);
+
+type MonitorProc = unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut [i32; 4], isize) -> windows_core::BOOL;
+
+/// `MONITORINFOEXW`.
+#[repr(C)]
+struct MonitorInfo {
+    size: u32,
+    /// Gauche, haut, droite, bas, en pixels physiques.
+    monitor: [i32; 4],
+    work: [i32; 4],
+    flags: u32,
+    device: [u16; 32],
+}
+
+const HKEY_LOCAL_MACHINE: isize = 0x8000_0002u32 as i32 as isize;
+const RRF_RT_REG_SZ: u32 = 0x02;
 const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
 const RRF_RT_REG_DWORD: u32 = 0x10;
 const REG_SZ: u32 = 1;
@@ -139,6 +162,81 @@ pub(crate) fn open_uri(uri: &str) -> std::result::Result<(), String> {
     } else {
         Err(format!("ShellExecute : code {r}"))
     }
+}
+
+/// Remet un PDF à l'application associée, qui l'imprime sur l'imprimante par
+/// défaut.
+pub(crate) fn print(path: &std::path::Path) -> std::result::Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    // L'application PDF lit le fichier quand elle veut, sans le dire :
+    // imprimer une copie, et effacer celles de la veille.
+    let dir = std::env::temp_dir().join("nativeui-impression");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("impression : {e}"))?;
+    let day = std::time::Duration::from_secs(24 * 3600);
+    for old in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+        if old.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e > day)) {
+            let _ = std::fs::remove_file(old.path());
+        }
+    }
+    let stamp = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_nanos());
+    let copy = dir.join(format!("{}-{stamp}.pdf", std::process::id()));
+    std::fs::write(&copy, std::fs::read(path).map_err(|e| format!("impression : {e}"))?).map_err(|e| format!("impression : {e}"))?;
+
+    let op = wide("print");
+    let file: Vec<u16> = copy.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    // SAFETY : chaînes terminées par zéro.
+    let r = unsafe { ShellExecuteW(std::ptr::null_mut(), PCWSTR(op.as_ptr()), PCWSTR(file.as_ptr()), PCWSTR::null(), PCWSTR::null(), 0) };
+    match r {
+        33.. => Ok(()),
+        // SE_ERR_NOASSOC, SE_ERR_ASSOCINCOMPLETE
+        31 | 27 => Err("aucune application installée ne sait imprimer un PDF".into()),
+        r => Err(format!("impression : ShellExecute, code {r}")),
+    }
+}
+
+/// Modèle de la machine, écrit par le constructeur.
+pub(crate) fn device_model() -> Option<String> {
+    let (k, v) = (wide("HARDWARE\\DESCRIPTION\\System\\BIOS"), wide("SystemProductName"));
+    let mut buf = [0u16; 128];
+    let mut cb = (buf.len() * 2) as u32;
+    // SAFETY : la taille annoncée est celle du tampon, en octets.
+    let r = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, PCWSTR(k.as_ptr()), PCWSTR(v.as_ptr()), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut cb) };
+    let s = String::from_utf16_lossy(&buf).split('\0').next().unwrap_or_default().trim().to_string();
+    (r == 0 && !s.is_empty()).then_some(s)
+}
+
+pub(crate) fn memory_bytes() -> Option<u64> {
+    let mut kib = 0;
+    // SAFETY : simple lecture.
+    unsafe { GetPhysicallyInstalledSystemMemory(&mut kib) }.as_bool().then_some(kib * 1024)
+}
+
+unsafe extern "system" fn add_screen(monitor: *mut core::ffi::c_void, _dc: *mut core::ffi::c_void, _r: *mut [i32; 4], out: isize) -> windows_core::BOOL {
+    // SAFETY : `out` est le vecteur de `screens`, sur la pile de l'appelant.
+    let out = &mut *(out as *mut Vec<nativeui_platform::Screen>);
+    let mut info = MonitorInfo { size: size_of::<MonitorInfo>() as u32, monitor: [0; 4], work: [0; 4], flags: 0, device: [0; 32] };
+    if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+        return true.into();
+    }
+    let (mut x, mut y) = (96, 96);
+    let _ = GetDpiForMonitor(monitor, 0, &mut x, &mut y);
+    let scale = x as f64 / 96.0;
+    let dc = CreateDCW(PCWSTR::null(), PCWSTR(info.device.as_ptr()), PCWSTR::null(), std::ptr::null());
+    // 0 et 1 : « fréquence par défaut du matériel ».
+    let rate = if dc.is_null() { 0 } else { GetDeviceCaps(dc, 116) };
+    if !dc.is_null() {
+        let _ = DeleteDC(dc);
+    }
+    let [l, t, r, b] = info.monitor.map(|v| v as f64 / scale);
+    out.push(nativeui_platform::Screen { bounds: nativeui_platform::Rect::new(l, t, r - l, b - t), scale, refresh_rate: (rate > 1).then_some(rate as f64) });
+    true.into()
+}
+
+pub(crate) fn screens() -> Vec<nativeui_platform::Screen> {
+    let mut out: Vec<nativeui_platform::Screen> = Vec::new();
+    // SAFETY : la fonction rappelle avant de rendre la main.
+    let _ = unsafe { EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), add_screen, &raw mut out as isize) };
+    out
 }
 
 pub(crate) fn locale() -> String {

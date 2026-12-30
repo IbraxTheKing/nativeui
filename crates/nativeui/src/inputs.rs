@@ -7,7 +7,7 @@ use std::sync::Arc;
 use nativeui_core::{Property, Signal};
 use nativeui_platform::{ImageData, ListItem, Prop, TextStyle, UiEvent, WidgetId, WidgetKind};
 
-use crate::widget::{ctx, impl_widget};
+use crate::widget::{ctx, impl_widget, link};
 
 type Selection = (WidgetId, Rc<RefCell<Option<usize>>>, Signal<Option<usize>>);
 
@@ -87,6 +87,12 @@ impl TextEdit {
     /// Texte complet.
     pub fn to_plain_text(&self) -> String {
         self.text.get()
+    }
+
+    /// Liaison dans les deux sens avec une propriété.
+    pub fn bind_plain_text(&self, p: &Property<String>) {
+        let (g, s) = (self.clone(), self.clone());
+        link(self.id, p, move || g.to_plain_text(), move |v| s.set_plain_text(v), self.text_changed());
     }
 
     /// Émis à chaque frappe de l'utilisateur.
@@ -175,6 +181,12 @@ macro_rules! choice_widget {
             /// Texte du choix courant.
             pub fn current_text(&self) -> Option<String> {
                 self.current_index().and_then(|i| self.items.borrow().get(i).cloned())
+            }
+
+            /// Liaison dans les deux sens avec une propriété.
+            pub fn bind_current_index(&self, p: &Property<Option<usize>>) {
+                let (g, s) = (self.clone(), self.clone());
+                link(self.id, p, move || g.current_index(), move |v| s.set_current_index(v), self.current_index_changed());
             }
 
             /// Émis quand l'utilisateur change la sélection.

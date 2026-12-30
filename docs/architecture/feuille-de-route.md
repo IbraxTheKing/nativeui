@@ -22,11 +22,14 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 
 - ✅ API des composants personnalisés : cycle de vie (`Component`), mesure, focus, vues
   natives ([guide](../guides/composants.md), [règles](mise-en-page.md)).
-- ☐ Modules officiels : données, tableaux, graphiques, espace de travail.
-- ☐ Services manquants : impression, raccourcis globaux, fichiers temporaires,
-  partage, informations système.
-- ☐ Contrat des modules tiers.
-- ☐ Thèmes et personnalisation.
+- ✅ Modules officiels : `nativeui-data`, `nativeui-charts`, `nativeui-workspace`.
+- ✅ Services manquants : impression, raccourcis globaux, fichiers temporaires,
+  partage, fichiers glissés vers une autre application, informations système
+  ([guide](../guides/services.md)).
+- ✅ Contrat des modules tiers ([guide](../guides/modules.md)).
+- ✅ Thèmes distribuables, dimensions et couleurs propres aux composants
+  ([guide](../guides/themes.md)).
+- ✅ API déclarative en Rust : `view!`. Liaisons uniformes sur les widgets de saisie.
 
 ## Phase 3 — Multiplateforme et accessibilité
 

@@ -254,7 +254,18 @@ impl AppKitBackend {
                     b.setState(state);
                 }
             }
-            Prop::Visible(b) => v.setHidden(!b),
+            Prop::Visible(b) => {
+                v.setHidden(!b);
+                let parent = e.parent;
+                if let Some(p) = parent.filter(|_| b).and_then(|p| entries.get_mut(&p)) {
+                    // Un volet réapparaît à la taille demandée pendant qu'il était masqué.
+                    if let (Some((keep, Some(px))), Some(sv)) = (p.split, p.view.downcast_ref::<NSSplitView>()) {
+                        if workbench::place(sv, keep, px) {
+                            p.split = Some((keep, None));
+                        }
+                    }
+                }
+            }
             Prop::Enabled(b) => {
                 if let Some(c) = v.downcast_ref::<NSControl>() {
                     c.setEnabled(b);
@@ -502,6 +513,11 @@ impl AppKitBackend {
                 }
             }
             Prop::AcceptDrops(false) | Prop::FollowEnd(false) | Prop::ReportViewport(false) => {}
+            Prop::DragFiles(files) => match &e.file_drag {
+                Some(d) => d.set(files),
+                None if files.is_empty() => {}
+                None => e.file_drag = Some(drag::FileDrag::new(self.mtm, &v, files)),
+            },
             Prop::ReportViewport(true) => {
                 if let Some(s) = v.downcast_ref::<objc2_app_kit::NSScrollView>() {
                     if !e.reports_viewport {

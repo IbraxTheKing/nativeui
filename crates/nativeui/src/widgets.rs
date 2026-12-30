@@ -6,7 +6,7 @@ use std::rc::Rc;
 use nativeui_core::{Property, Signal};
 use nativeui_platform::{ButtonStyle, Capability, KeyboardHint, KeyboardInput, ReturnKey, Prop, StandardIcon, TextStyle, Tone, UiEvent, WidgetId, WidgetKind};
 
-use crate::widget::{bind, ctx, impl_widget};
+use crate::widget::{bind, ctx, impl_widget, link};
 
 // ── Label ───────────────────────────────────────────────────────────────
 
@@ -356,6 +356,12 @@ impl LineEdit {
         self.text.get()
     }
 
+    /// Liaison dans les deux sens avec une propriété.
+    pub fn bind_text(&self, p: &Property<String>) {
+        let (g, s) = (self.clone(), self.clone());
+        link(self.id, p, move || g.text(), move |v| s.set_text(v), self.text_changed());
+    }
+
     /// Propriété observable du texte saisi (pratique pour filtrer une liste).
     pub fn text_property(&self) -> Property<String> {
         self.text.clone()
@@ -425,12 +431,10 @@ impl Switch {
         ctx().set(self.id, Prop::Checked(v));
     }
 
-    /// Liaison bidirectionnelle avec une propriété.
+    /// Liaison dans les deux sens avec une propriété.
     pub fn bind_checked(&self, p: &Property<bool>) {
-        bind(self.id, p, |v| Prop::Checked(*v));
-        let p = p.clone();
-        let conn = self.toggled.connect(move |v| p.set(*v));
-        ctx().own(self.id, conn);
+        let (g, s) = (self.clone(), self.clone());
+        link(self.id, p, move || g.is_checked(), move |v| s.set_checked(v), self.toggled());
     }
 }
 

@@ -36,7 +36,7 @@ tar -czf "$sortie/$dossier.tar.gz" -C "$temporaire" "$dossier"
 
 # La référence de l'API ; `index.html` y ouvre la crate principale.
 rm -rf "$cible/doc"
-cargo doc --no-deps -p nativeui -p nativeui-mobile -p nativeui-core -p nativeui-platform -p nativeui-editor
+cargo doc --no-deps -p nativeui -p nativeui-mobile -p nativeui-data -p nativeui-charts -p nativeui-workspace -p nativeui-core -p nativeui-platform -p nativeui-editor
 echo '<meta charset="utf-8"><meta http-equiv="refresh" content="0; url=nativeui/index.html">' > "$cible/doc/index.html"
 cp -r "$cible/doc" "$temporaire/$dossier-documentation"
 (cd "$temporaire" && zip -qr "$sortie/$dossier-documentation.zip" "$dossier-documentation")

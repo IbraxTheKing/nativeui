@@ -13,9 +13,10 @@
 
 use std::rc::Rc;
 
-use nativeui_platform::Platform;
+use nativeui_platform::{ColorScheme, Platform};
 
-use super::{Combinator, Compound, Condition, Decl, Rule, Selector, StyleError, StyleSheet, Token, VarDecl};
+use super::props::hex;
+use super::{Combinator, Compound, Condition, Decl, Rule, Selector, StyleError, StyleSheet, ThemeInfo, Token, VarDecl};
 
 // ── Analyse lexicale ─────────────────────────────────────────────────────
 
@@ -278,6 +279,13 @@ impl Parser {
                 Some(Tok::At(_)) => {
                     let Some(Tok::At(name)) = self.peek_tok().cloned() else { unreachable!() };
                     self.pos += 1;
+                    if name == "theme" {
+                        if nested || self.sheet.theme.is_some() {
+                            return Err(self.error("un seul bloc @theme, hors de tout autre bloc"));
+                        }
+                        self.sheet.theme = Some(self.theme()?);
+                        continue;
+                    }
                     let cond = self.condition(&name)?;
                     self.expect(&Tok::LBrace, "{")?;
                     let mut inner = (*conds).clone();
@@ -287,6 +295,35 @@ impl Parser {
                 Some(_) => self.rule(conds.clone())?,
             }
         }
+    }
+
+    fn theme(&mut self) -> Result<ThemeInfo, StyleError> {
+        self.expect(&Tok::LBrace, "{")?;
+        let mut info = ThemeInfo::default();
+        while !self.eat(&Tok::RBrace) {
+            if self.eat(&Tok::Semi) {
+                continue;
+            }
+            let d = self.decl()?;
+            let bad = |what: &str| err(d.line, d.col, format!("@theme : {} attend {what}", d.name));
+            match (d.name.as_str(), d.value.as_slice()) {
+                ("name", [Token::Str(s)]) if !s.trim().is_empty() => info.name = s.clone(),
+                ("author", [Token::Str(s)]) => info.author = Some(s.clone()),
+                ("version", [Token::Str(s)]) => info.version = Some(s.clone()),
+                ("scheme", [Token::Ident(s)]) if s == "dark" => info.scheme = Some(ColorScheme::Dark),
+                ("scheme", [Token::Ident(s)]) if s == "light" => info.scheme = Some(ColorScheme::Light),
+                ("accent", [Token::Hash(h)]) => info.accent = Some(hex(h).map_err(|m| err(d.line, d.col, m))?),
+                ("name" | "author" | "version", _) => return Err(bad("un texte entre guillemets")),
+                ("scheme", _) => return Err(bad("dark ou light")),
+                ("accent", _) => return Err(bad("une couleur #rrggbb")),
+                // Un thème écrit pour une version plus récente se lit encore.
+                _ => {}
+            }
+        }
+        if info.name.is_empty() {
+            return Err(self.error("@theme : name: \"…\" manquant"));
+        }
+        Ok(info)
     }
 
     fn condition(&mut self, at: &str) -> Result<Condition, StyleError> {
@@ -306,12 +343,14 @@ impl Parser {
                         "windows" => Platform::Windows,
                         "macos" => Platform::MacOS,
                         "linux" | "gnome" => Platform::Linux,
+                        "android" => Platform::Android,
+                        "ios" => Platform::IOS,
                         "headless" => Platform::Headless,
-                        o => return Err(self.error(format!("plateforme inconnue « {o} » (windows, macos, linux)"))),
+                        o => return Err(self.error(format!("plateforme inconnue « {o} » (windows, macos, linux, android, ios)"))),
                     });
                 }
                 if list.is_empty() {
-                    return Err(self.error("@platform attend windows, macos ou linux"));
+                    return Err(self.error("@platform attend windows, macos, linux, android ou ios"));
                 }
                 Ok(Condition::Platform(list))
             }
@@ -322,7 +361,7 @@ impl Parser {
             },
             "high-contrast" => Ok(Condition::HighContrast(words.first().map(|w| w != "off").unwrap_or(true))),
             "reduced-motion" => Ok(Condition::ReducedMotion(words.first().map(|w| w != "off").unwrap_or(true))),
-            o => Err(self.error(format!("bloc @{o} inconnu (@platform, @scheme, @high-contrast, @reduced-motion)"))),
+            o => Err(self.error(format!("bloc @{o} inconnu (@theme, @platform, @scheme, @high-contrast, @reduced-motion)"))),
         }
     }
 

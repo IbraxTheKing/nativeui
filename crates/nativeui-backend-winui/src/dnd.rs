@@ -122,6 +122,77 @@ pub(crate) fn install(el: &UIElement, id: WidgetId, list: Option<&ListView>) -> 
     Ok(revokers)
 }
 
+/// Fichiers prêts à partir. Windows ne donne un fichier que de façon
+/// asynchrone, et le glissement n'attend pas : ils sont lus d'avance. Le
+/// numéro distingue deux listes demandées coup sur coup.
+pub(crate) type DragFiles = Arc<std::sync::Mutex<(u64, Vec<Option<Item>>)>>;
+
+/// Fichier ou dossier de Windows.
+#[derive(Clone)]
+pub(crate) struct Item(IStorageItem);
+// SAFETY : `StorageFile` et `StorageFolder` sont des classes agiles
+// (`MarshalingBehavior(Agile)`), utilisables de tout thread.
+unsafe impl Send for Item {}
+
+/// Fait partir de `el` les fichiers de [`load`].
+pub(crate) fn offer(el: &UIElement) -> Result<(DragFiles, EventRevoker)> {
+    let files = DragFiles::default();
+    let ready = files.clone();
+    let r = el.cast::<IUIElement>()?.DragStarting(move |_, args| {
+        let Ok(args) = args.ok() else { return };
+        let items: Vec<_> = ready.lock().map(|f| f.1.iter().flatten().map(|i| Some(i.0.clone())).collect()).unwrap_or_default();
+        let put = || -> Result<()> {
+            let data = args.Data()?;
+            data.SetStorageItems(&windows_collections::IIterable::from_marshaled(items.clone())?, true)?;
+            data.SetRequestedOperation(DataPackageOperation::Copy)
+        };
+        if items.is_empty() || put().is_err() {
+            let _ = args.SetCancel(true);
+        }
+    })?;
+    Ok((files, r))
+}
+
+pub(crate) fn load(to: &DragFiles, paths: Vec<std::path::PathBuf>) {
+    let Ok(turn) = to.lock().map(|mut f| {
+        *f = (f.0 + 1, vec![None; paths.len()]);
+        f.0
+    }) else {
+        return;
+    };
+    for (i, path) in paths.into_iter().enumerate() {
+        let (to, name) = (to.clone(), path.to_string_lossy().into_owned());
+        let put = move |item: Result<IStorageItem>, name: &str| match item {
+            Ok(item) => {
+                if let Ok(mut f) = to.lock() {
+                    if f.0 == turn {
+                        f.1[i] = Some(Item(item));
+                    }
+                }
+            }
+            Err(e) => eprintln!("NativeUI (WinUI) : {name} ne pourra pas être glissé : {e}"),
+        };
+        macro_rules! fetch {
+            ($class:ident, $get:ident) => {
+                match $class::$get(&name) {
+                    Ok(op) => {
+                        let _ = op.SetCompleted(&AsyncOperationCompletedHandler::new(move |op: windows_core::Ref<windows_future::IAsyncOperation<$class>>, _| {
+                            put(op.ok().and_then(|op| op.GetResults()).and_then(|f| f.cast()), &name);
+                            Ok(())
+                        }));
+                    }
+                    Err(e) => put(Err(e), &name),
+                }
+            };
+        }
+        if path.is_dir() {
+            fetch!(StorageFolder, GetFolderFromPathAsync);
+        } else {
+            fetch!(StorageFile, GetFileFromPathAsync);
+        }
+    }
+}
+
 /// Fenêtre : la cible couvre toute sa grille racine.
 pub(crate) fn install_window(root: &Grid, id: WidgetId) -> Result<()> {
     let el: UIElement = root.cast()?;

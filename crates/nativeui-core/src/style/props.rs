@@ -137,7 +137,7 @@ impl<'a> Eval<'a> {
     }
 }
 
-fn hex(h: &str) -> Result<Color, String> {
+pub(super) fn hex(h: &str) -> Result<Color, String> {
     let ok = h.chars().all(|c| c.is_ascii_hexdigit());
     match h.len() {
         3 if ok => {

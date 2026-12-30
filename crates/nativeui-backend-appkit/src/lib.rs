@@ -19,8 +19,10 @@ mod accessibility;
 mod look;
 mod canvas;
 mod classes;
+mod drag;
 mod extra;
 mod focus;
+mod hotkeys;
 mod layouts;
 mod menus;
 mod more;
@@ -117,6 +119,7 @@ struct Entry {
     canvas: Option<Retained<canvas::NuiCanvas>>,
     /// Widgets ajoutés (`more.rs`).
     more: Option<more::More>,
+    file_drag: Option<Retained<drag::FileDrag>>,
     menu_targets: Vec<Retained<Target>>,
     /// Translation, échelle et origine (fraction de la taille).
     transform: ((f64, f64), (f64, f64), (f64, f64)),
@@ -160,6 +163,7 @@ impl Entry {
             tab_targets: Vec::new(),
             canvas: None,
             more: None,
+            file_drag: None,
             menu_targets: Vec::new(),
             transform: ((0.0, 0.0), (1.0, 1.0), (0.5, 0.5)),
             clickable: false,

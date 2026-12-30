@@ -1,6 +1,7 @@
 package org.nativeui;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -17,6 +18,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.net.Uri;
 import android.os.Build;
+import android.print.PrintManager;
 import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.WindowInsets;
@@ -84,6 +86,10 @@ final class Services {
             case "bounds": return bounds(((Number) a).longValue());
             case "openUri": if (!openUri((String) a)) throw new Refused("aucune application pour ouvrir " + a); return null;
             case "notify": notifyUser(list.getString(0), list.getString(1)); return null;
+            case "print": print(list.getLong(0), list.getJSONArray(1)); return null;
+            case "share": share(list.getString(0), list.getString(1)); return null;
+            case "system": return system();
+            case "cacheDir": return host.activity.getCacheDir().getPath();
             case "announce": announce(list); return null;
             case "softKeyboard": softKeyboard(list.getBoolean(1)); return null;
             case "orientationLock": orientation((String) a); return null;
@@ -140,6 +146,40 @@ final class Services {
         Node n = a.isNull(0) ? null : host.node(a.getLong(0));
         View v = n != null ? n.view : host.root;
         v.announceForAccessibility(a.getString(1));
+    }
+
+    // ── Impression, partage, appareil ───────────────────────────────────
+
+    private void share(String title, String text) throws Refused {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        if (!title.isEmpty()) {
+            i.putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TITLE, title);
+        }
+        try {
+            host.activity.startActivity(Intent.createChooser(i, title.isEmpty() ? null : title));
+        } catch (ActivityNotFoundException e) {
+            throw new Refused("aucune application pour partager");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private JSONArray system() throws JSONException {
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        host.activity.getSystemService(ActivityManager.class).getMemoryInfo(m);
+        android.util.DisplayMetrics d = new android.util.DisplayMetrics();
+        android.view.Display screen = host.activity.getWindowManager().getDefaultDisplay();
+        screen.getRealMetrics(d);
+        float scale = d.density > 0 ? d.density : 1;
+        return Node.array(Build.MODEL, m.totalMem, d.widthPixels / scale, d.heightPixels / scale, scale, screen.getRefreshRate());
+    }
+
+    private void print(long token, JSONArray a) throws JSONException, Refused {
+        PrintManager manager = host.activity.getSystemService(PrintManager.class);
+        if (manager == null) {
+            throw new Refused("cet appareil n'imprime pas");
+        }
+        String title = a.getString(0);
+        manager.print(title, new PdfPrint(host, token, title, new File(a.getString(1))), null);
     }
 
     // ── Fenêtre ─────────────────────────────────────────────────────────

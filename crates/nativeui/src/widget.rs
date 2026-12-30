@@ -1,4 +1,4 @@
-use nativeui_core::{Context, Material, Property};
+use nativeui_core::{Context, Material, Property, Signal};
 use std::rc::Rc;
 
 use nativeui_platform::{Align, Color, Margins, Menu, NativeMaterial, Prop, Rect, UiEvent, WidgetId};
@@ -110,6 +110,15 @@ pub trait WidgetExt: Widget {
         let s = nativeui_core::InlineStyle::parse(style)?;
         ctx().set_inline_style(self.widget_id(), Some(s));
         Ok(())
+    }
+    /// Règle le widget et le rend, pour l'écrire là où il sert :
+    /// `Label::new("Prêt").configure(|l| l.set_tone(Tone::Dim))`.
+    fn configure(self, f: impl FnOnce(&Self)) -> Self
+    where
+        Self: Sized,
+    {
+        f(&self);
+        self
     }
     /// Couleur d'une propriété personnalisée (`--editeur-fond: #1e1f22`)
     /// du widget ou de ses ancêtres : palette d'une vue dessinée.
@@ -227,6 +236,12 @@ pub trait WidgetExt: Widget {
     fn set_padding_all(&self, px: i32) {
         ctx().set(self.widget_id(), Prop::Padding(Margins::all(px)));
     }
+    /// L'utilisateur peut glisser ces fichiers vers une autre application, qui en
+    /// reçoit une copie ; liste vide : plus rien à glisser.
+    /// ([`Capability::FileDrag`](nativeui_platform::Capability::FileDrag))
+    fn set_drag_files(&self, files: impl IntoIterator<Item = impl Into<std::path::PathBuf>>) {
+        ctx().set(self.widget_id(), Prop::DragFiles(files.into_iter().map(Into::into).collect()));
+    }
     /// Donne le focus clavier au widget.
     fn set_focus(&self) {
         ctx().set(self.widget_id(), Prop::Focus);
@@ -320,6 +335,36 @@ pub(crate) fn bind<T: Clone + PartialEq + 'static>(
     let c2 = c.clone();
     let conn = p.observe(move |v| c2.set(id, to_prop(v)));
     c.own(id, conn);
+}
+
+/// Contenu d'un widget à un seul enfant ; l'ancien est retiré, pas détruit.
+pub(crate) fn set_only_child(id: WidgetId, w: &impl Widget) {
+    let c = ctx();
+    for child in c.children(id) {
+        c.remove(id, child);
+    }
+    c.append(id, w.widget_id());
+}
+
+/// Liaison dans les deux sens : `set` règle le widget et sa valeur lue,
+/// `changed` dit ce qu'a choisi l'utilisateur. Une valeur déjà affichée n'est
+/// pas renvoyée au widget (le curseur d'un champ de texte y sauterait).
+pub(crate) fn link<T: Clone + PartialEq + 'static>(
+    id: WidgetId,
+    p: &Property<T>,
+    get: impl Fn() -> T + 'static,
+    set: impl Fn(T) + 'static,
+    changed: &Signal<T>,
+) {
+    let c = ctx();
+    let conn = p.observe(move |v| {
+        if get() != *v {
+            set(v.clone());
+        }
+    });
+    c.own(id, conn);
+    let p = p.clone();
+    c.own(id, changed.connect(move |v| p.set(v.clone())));
 }
 
 macro_rules! impl_widget {

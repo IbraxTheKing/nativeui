@@ -1,0 +1,16 @@
+@theme { name: "Nuit bleue"; author: "NativeUI"; version: "1.0"; scheme: dark; accent: #4a6fd0; }
+
+$panneau: #1f2335;
+$texte: #c0caf5;
+
+Card { background: $panneau; corner-radius: 14; }
+Card Label { color: $texte; }
+
+Canvas {
+    --chart-1: #7aa2f7;
+    --chart-2: #ff9e64;
+    --chart-text: $texte;
+    --chart-dim: #8a92b8;
+    --chart-grid: alpha(#c0caf5, 0.12);
+    --chart-surface: $panneau;
+}

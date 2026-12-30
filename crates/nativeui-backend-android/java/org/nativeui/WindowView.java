@@ -232,6 +232,7 @@ final class WindowView extends LayerPane {
             case "DefaultSize":
             case "Compact": return true;
             case "AcceptDrops": return !(Boolean) v;
+            case "DragFiles": return ((JSONArray) v).length() == 0;
             default: return false;
         }
         refresh();

@@ -1,6 +1,7 @@
 //! Contrat `Backend` : capacités, boucle d'événements, minuteurs, services du
 //! système (presse-papiers, dialogues, corbeille, notifications, annonces).
 
+use nativeui_platform::{GlobalShortcutToken, Screen, Shortcut, SystemInfo};
 use super::*;
 
 impl Backend for GtkBackend {
@@ -50,6 +51,8 @@ impl Backend for GtkBackend {
             C::FileDrop,
             C::RichText,
             C::WindowFocusEvents,
+            C::Printing,
+            C::FileDrag,
             C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
@@ -57,6 +60,8 @@ impl Backend for GtkBackend {
             C::AccessibilityAnnouncements,
             C::NativeHandles,
         ])
+        .with(C::GlobalShortcuts, Support::partial("par le portail du bureau (GNOME 48, KDE Plasma) ; l'utilisateur donne son accord et choisit les touches"))
+        .with(C::Share, Support::unsupported("les bureaux Linux n'ont pas de feuille de partage"))
         .with(C::NativeBlur, Support::unsupported("GNOME ne propose pas de matériau translucide"))
     }
 
@@ -239,6 +244,47 @@ impl Backend for GtkBackend {
 
     fn reveal_in_file_manager(&self, path: &Path) -> PlatformResult<()> {
         Ok(system::reveal(self.parent_window(None), path)?)
+    }
+
+    fn print_pdf(&self, parent: Option<WidgetId>, title: &str, pdf: &Path, done: Box<dyn FnOnce(PlatformResult<bool>)>) -> PlatformResult<()> {
+        let dialog = gtk::PrintDialog::builder().title(title).build();
+        let file = gtk::gio::File::for_path(pdf);
+        dialog.print_file(self.parent_window(parent).as_ref(), None, &file, None::<&gtk::gio::Cancellable>, move |r| {
+            done(match r {
+                Ok(()) => Ok(true),
+                Err(e) if e.matches(gtk::DialogError::Dismissed) || e.matches(gtk::DialogError::Cancelled) => Ok(false),
+                Err(e) => Err(format!("impression : {}", e.message()).into()),
+            });
+        });
+        Ok(())
+    }
+
+    fn register_global_shortcut(&self, shortcut: &Shortcut, description: &str, pressed: Rc<dyn Fn()>, ready: Box<dyn FnOnce(PlatformResult<()>)>) -> PlatformResult<GlobalShortcutToken> {
+        self.shortcuts.register(shortcut, description, pressed, ready)
+    }
+
+    fn unregister_global_shortcut(&self, token: GlobalShortcutToken) {
+        self.shortcuts.unregister(token);
+    }
+
+    fn system_info(&self) -> SystemInfo {
+        let mut info = SystemInfo::basic(glib::os_info("PRETTY_NAME").map_or("Linux".into(), |n| n.to_string()));
+        info.device_model = std::fs::read_to_string("/sys/devices/virtual/dmi/id/product_name").ok().map(|m| m.trim().to_string()).filter(|m| !m.is_empty());
+        info.memory_bytes = std::fs::read_to_string("/proc/meminfo").ok().and_then(|m| {
+            let kib: u64 = m.lines().find_map(|l| l.strip_prefix("MemTotal:"))?.trim().trim_end_matches("kB").trim().parse().ok()?;
+            Some(kib * 1024)
+        });
+        if let Some(d) = gdk::Display::default() {
+            for m in d.monitors().iter::<gdk::Monitor>().flatten() {
+                let r = m.geometry();
+                info.screens.push(Screen {
+                    bounds: Rect::new(r.x() as f64, r.y() as f64, r.width() as f64, r.height() as f64),
+                    scale: m.scale(),
+                    refresh_rate: Some(m.refresh_rate() as f64 / 1000.0).filter(|r| *r > 0.0),
+                });
+            }
+        }
+        info
     }
 
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {

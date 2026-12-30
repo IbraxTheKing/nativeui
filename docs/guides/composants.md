@@ -70,6 +70,42 @@ bout en bout. Les étapes :
 5. **Décrire** le composant aux lecteurs d'écran : `set_accessible_role` et
    `set_accessible_name`. Sans cela, il est invisible pour eux.
 
+## Vocabulaire
+
+Les widgets de NativeUI suivent ces règles ; un composant qui les reprend n'a rien à
+expliquer.
+
+| Pour | On écrit |
+|---|---|
+| ce que l'utilisateur change | `value()`, `set_value(v)`, `value_changed()`, `bind_value(&property)` ; `is_checked` et `toggled` pour un oui ou non |
+| ce que seule l'application change | `set_x(v)` |
+| un contenu unique | `set_widget(&w)`, qui remplace |
+| des contenus | `add_widget(&w)`, `remove_widget(&w)` |
+| un événement passé | un participe : `clicked()`, `closed()`, `moved()` |
+| une demande que l'application peut refuser | `close_requested()` |
+
+- Le signal d'une valeur ne part que si **l'utilisateur** l'a changée ; `set_…` ne
+  l'émet pas.
+- `bind_…` va dans les deux sens et meurt avec le widget.
+- Retirer un widget ne le détruit pas : il peut être replacé, ou détruit par
+  `delete_later`.
+
+## Écrire l'arbre comme il se lit
+
+```rust
+let form = nativeui::view!(VBoxLayout::with_spacing(8) => {
+    Label::styled("Profil", TextStyle::Title);
+    HBoxLayout::with_spacing(6) => {
+        Label::new("Nom");
+        &name;                       // un widget déjà nommé
+    }
+    if advanced => { &expert; }
+});
+```
+
+`view!` n'ajoute rien à l'exécution : ce sont les mêmes appels à `add_widget`. Pour qu'un
+conteneur à soi y serve, implémenter `Container`.
+
 ## Règles utiles
 
 - Une `Property` publique vaut mieux qu'une paire « lire / écrire » : elle se lie

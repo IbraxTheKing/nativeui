@@ -508,6 +508,7 @@ impl UiKitBackend {
                 }
             },
             Prop::AcceptDrops(on) => return !on,
+            Prop::DragFiles(f) => return f.is_empty(),
             Prop::AnimatedChildren(on) => e.animated = *on,
             Prop::Material(m) => return *m == NativeMaterial::Solid || material(e, *m),
             Prop::AccessibleName(n) => widgets::focus_view(e).setAccessibilityLabel(Some(&ns(n)), mtm),
