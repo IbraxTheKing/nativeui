@@ -32,6 +32,8 @@ fn wide(s: &str) -> Vec<u16> {
 
 /// Prépare le processus. À appeler une seule fois, avant toute API WinUI.
 pub(crate) fn bootstrap() -> std::result::Result<(), String> {
+    // SAFETY: chaînes terminées par un zéro et vivantes pendant les appels ;
+    // la fonction prise dans la DLL a la signature de sa documentation.
     unsafe {
         // Échoue sans conséquence si un manifeste a déjà fixé le mode DPI.
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);

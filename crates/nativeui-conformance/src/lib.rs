@@ -29,6 +29,8 @@
 //! ne font pas échouer la suite : elles sont listées dans le rapport, qui
 //! sert de matrice de prise en charge.
 
+#![forbid(unsafe_code)]
+
 use std::cell::{Cell, RefCell};
 use std::fmt::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};

@@ -1,10 +1,53 @@
 //! Petits utilitaires AppKit.
 
+use std::ptr::NonNull;
+
+use block2::DynBlock;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSColor, NSImage, NSLayoutConstraint, NSView};
-use objc2_foundation::{NSArray, NSProcessInfo, NSString};
+use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
+use objc2_app_kit::{NSColor, NSEvent, NSEventMask, NSImage, NSLayoutConstraint, NSView};
+use objc2_foundation::{NSArray, NSNotification, NSNotificationCenter, NSNotificationName, NSProcessInfo, NSString};
 
 use nativeui_platform::{Color, Tone};
+
+/// Abonnement à une notification, retiré avec sa valeur. Le centre de
+/// notifications garde le bloc, donc tout ce qu'il capture : sans retrait,
+/// une vue détruite resterait en mémoire.
+pub struct Observer(Retained<ProtocolObject<dyn NSObjectProtocol>>);
+
+impl Observer {
+    pub fn new(name: &NSNotificationName, from: &AnyObject, block: &DynBlock<dyn Fn(NonNull<NSNotification>)>) -> Self {
+        let center = NSNotificationCenter::defaultCenter();
+        // SAFETY: sans file demandée, le bloc est appelé sur le thread qui
+        // envoie, et `from` est une vue ou un popover : le thread principal.
+        Self(unsafe { center.addObserverForName_object_queue_usingBlock(Some(name), Some(from), None, block) })
+    }
+}
+
+impl Drop for Observer {
+    fn drop(&mut self) {
+        // SAFETY: le jeton vient de `addObserverForName…`.
+        unsafe { NSNotificationCenter::defaultCenter().removeObserver((*self.0).as_ref()) };
+    }
+}
+
+/// Moniteur local des touches, retiré avec sa valeur.
+pub struct KeyMonitor(Retained<AnyObject>);
+
+impl KeyMonitor {
+    pub fn new(block: &DynBlock<dyn Fn(NonNull<NSEvent>) -> *mut NSEvent>) -> Option<Self> {
+        // SAFETY: le bloc rend l'événement reçu ou un pointeur nul, comme
+        // AppKit le demande.
+        unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(NSEventMask::KeyDown, block) }.map(Self)
+    }
+}
+
+impl Drop for KeyMonitor {
+    fn drop(&mut self) {
+        // SAFETY: le jeton vient de `addLocalMonitor…` et n'est retiré qu'ici.
+        unsafe { NSEvent::removeMonitor(&self.0) };
+    }
+}
 
 pub fn ns(s: &str) -> Retained<NSString> {
     NSString::from_str(s)
@@ -67,6 +110,6 @@ pub fn pin_edges(child: &NSView, parent: &NSView) -> Vec<Retained<NSLayoutConstr
 /// Objet AppKit transporté vers la file principale (`DispatchQueue::main`).
 /// Il n'y est utilisé que sur le thread principal, où il a été créé.
 pub(crate) struct MainOnly<T>(pub T);
-// SAFETY : la valeur est créée sur le thread principal et seulement relue
+// SAFETY: la valeur est créée sur le thread principal et seulement relue
 // dans un bloc exécuté par la file principale, donc sur ce même thread.
 unsafe impl<T> Send for MainOnly<T> {}

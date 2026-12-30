@@ -181,7 +181,7 @@ pub fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind) -> Entry {
                     with(|b| b.split_dragged(id, p));
                 }
             });
-            // SAFETY : la cible est retenue par `keep`.
+            // SAFETY: la cible est retenue par `keep`.
             let pan = unsafe { UIPanGestureRecognizer::initWithTarget_action(UIPanGestureRecognizer::alloc(mtm), Some(&target), Some(Target::action())) };
             handle.addGestureRecognizer(&pan);
             v.addSubview(&handle);
@@ -212,7 +212,7 @@ pub fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind) -> Entry {
                 t.textContainer().setLineFragmentPadding(0.0);
             } else {
                 let d = Delegate::new(mtm, id);
-                // SAFETY : référence faible ; l'entrée retient le délégué.
+                // SAFETY: référence faible ; l'entrée retient le délégué.
                 unsafe { t.setDelegate(Some(ProtocolObject::from_ref(&*d))) };
                 delegate = Some(d);
                 frame_field(&t, true);
@@ -498,7 +498,7 @@ pub fn measure(e: &Entry, room: Size) -> Size {
         WidgetKind::Image if e.look.cover => Size::default(),
         WidgetKind::Image => {
             let Some(image) = v.downcast_ref::<UIImageView>().and_then(|i| i.image()) else { return Size::default() };
-            // SAFETY : simple lecture.
+            // SAFETY: simple lecture.
             let s = unsafe { image.size() };
             let k = if s.width > room.w { room.w / s.width } else { 1.0 };
             Size::new(s.width * k, s.height * k)
@@ -626,14 +626,14 @@ pub fn refresh(e: &Entry, id: WidgetId) {
     if let Some((c, w)) = l.border {
         let layer = e.view.layer();
         layer.setBorderWidth(w as f64);
-        // SAFETY : simple lecture.
+        // SAFETY: simple lecture.
         layer.setBorderColor(Some(&*unsafe { style::color(c).CGColor() }));
     }
 }
 
 /// Courbure continue des coins, celle du système.
 fn continuous(layer: &objc2_quartz_core::CALayer) {
-    // SAFETY : constante de QuartzCore.
+    // SAFETY: constante de QuartzCore.
     layer.setCornerCurve(unsafe { objc2_quartz_core::kCACornerCurveContinuous });
 }
 
@@ -678,7 +678,7 @@ fn button(e: &Entry, id: WidgetId) {
     let bare = l.text.is_empty();
     if !bare {
         let font = style::font(l.text_style.unwrap_or(if matches!(style, ButtonStyle::Flat | ButtonStyle::Link) { TextStyle::Body } else { TextStyle::Strong }));
-        // SAFETY : la valeur est une police, comme attendu par l'attribut.
+        // SAFETY: la valeur est une police, comme attendu par l'attribut.
         let title = unsafe {
             let attrs = objc2_foundation::NSDictionary::from_slices(&[NSFontAttributeName], &[AsRef::<objc2::runtime::AnyObject>::as_ref(&*font)]);
             objc2_foundation::NSAttributedString::initWithString_attributes(objc2::AnyThread::alloc(), &ns(&l.text), Some(&attrs))

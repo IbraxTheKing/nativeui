@@ -49,7 +49,7 @@ pub fn special(code: UIKeyboardHIDUsage) -> Option<Key> {
 pub fn input(key: Key) -> Option<objc2::rc::Retained<NSString>> {
     let s = |s: &str| Some(NSString::from_str(s));
     let k = |s: &NSString| Some(objc2::Message::retain(s));
-    // SAFETY : constantes d'UIKit.
+    // SAFETY: constantes d'UIKit.
     unsafe {
         match key {
             Key::Char(c) => s(&c.to_ascii_lowercase().to_string()),

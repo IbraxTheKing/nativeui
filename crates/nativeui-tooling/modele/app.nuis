@@ -1,0 +1,3 @@
+/* Les couleurs et les polices sont celles du système : ne régler ici que
+   ce qui doit s'en écarter. */
+.page { margin: 24; spacing: 12; }

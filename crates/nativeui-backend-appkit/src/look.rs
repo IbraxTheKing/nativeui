@@ -60,7 +60,7 @@ pub(crate) fn register_fonts() {
             fn CTFontManagerRegisterFontsForURL(url: *const std::ffi::c_void, scope: u32, error: *mut *mut std::ffi::c_void) -> bool;
         }
         let url = objc2_foundation::NSURL::fileURLWithPath(&ns(&file.to_string_lossy()));
-        // SAFETY : NSURL est interchangeable avec CFURLRef ; portée 1 = processus.
+        // SAFETY: NSURL est interchangeable avec CFURLRef ; portée 1 = processus.
         let ok = unsafe { CTFontManagerRegisterFontsForURL(Retained::as_ptr(&url).cast(), 1, std::ptr::null_mut()) };
         if !ok {
             eprintln!("nativeui : police non chargée : {}", file.display());

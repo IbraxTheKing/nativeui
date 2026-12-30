@@ -125,6 +125,8 @@ impl AppKitBackend {
             WidgetKind::Button => {
                 let em = emit.clone();
                 let t = self.target(move |_| em(UiEvent::Clicked(id)));
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 let b = unsafe { NSButton::buttonWithTitle_target_action(&ns(""), Some(&t), Some(sel!(fire:)), mtm) };
                 let mut e = Entry::new(kind, Retained::into_super(Retained::into_super(b)));
                 e.retain.push(Retained::into_super(t));
@@ -135,9 +137,12 @@ impl AppKitBackend {
                 let f = NSTextField::textFieldWithString(&ns(""), mtm);
                 let em = emit.clone();
                 let d = TextDelegate::new(mtm, move |s| em(UiEvent::TextChanged(id, s)));
+                // SAFETY: référence faible vers un objet du bon type, gardé avec la vue.
                 unsafe { f.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*d))) };
                 let em = emit.clone();
                 let t = self.target(move |_| em(UiEvent::Activated(id)));
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 unsafe {
                     f.setTarget(Some(&t));
                     f.setAction(Some(sel!(fire:)));
@@ -151,9 +156,12 @@ impl AppKitBackend {
                 let f = NSSecureTextField::new(mtm);
                 let em = emit.clone();
                 let d = TextDelegate::new(mtm, move |s| em(UiEvent::TextChanged(id, s)));
+                // SAFETY: référence faible vers un objet du bon type, gardé avec la vue.
                 unsafe { f.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*d))) };
                 let em = emit.clone();
                 let t = self.target(move |_| em(UiEvent::Activated(id)));
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 unsafe {
                     f.setTarget(Some(&t));
                     f.setAction(Some(sel!(fire:)));
@@ -172,6 +180,8 @@ impl AppKitBackend {
                         em(UiEvent::TextChanged(id, f.stringValue().to_string()));
                     }
                 });
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 unsafe {
                     f.setTarget(Some(&t));
                     f.setAction(Some(sel!(fire:)));
@@ -188,6 +198,8 @@ impl AppKitBackend {
                         em(UiEvent::Toggled(id, s.state() == NSControlStateValueOn));
                     }
                 });
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 unsafe {
                     s.setTarget(Some(&t));
                     s.setAction(Some(sel!(fire:)));

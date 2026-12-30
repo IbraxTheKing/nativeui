@@ -181,8 +181,10 @@ impl AppKitBackend {
             w.set_content(None);
         } else if let Some(tv) = ptabs {
             workbench::remove_tab(self.mtm, &tv, &v);
+        // SAFETY: la vue parente garde la vue : elle est vivante.
         } else if let Some(p) = unsafe { v.superview() }.and_then(|s| s.downcast::<NuiPages>().ok()) {
             p.remove(&v);
+        // SAFETY: la vue parente garde la vue : elle est vivante.
         } else if let Some(g) = unsafe { v.superview() }.and_then(|s| s.downcast::<NSGridView>().ok()) {
             if let Some(cell) = g.cellForView(&v) {
                 cell.setContentView(None);
@@ -198,6 +200,7 @@ impl AppKitBackend {
             more::hide(&e);
             if let Some(w) = &e.window {
                 w.window.orderOut(None);
+                w.forget_shortcuts();
             }
         }
     }

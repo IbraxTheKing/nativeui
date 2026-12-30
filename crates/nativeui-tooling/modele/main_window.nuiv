@@ -1,0 +1,7 @@
+<Window title="{{title}}" width="480" height="320">
+  <VBox class="page">
+    <Label text-style="title" bind:text="greeting">Bonjour !</Label>
+    <LineEdit id="name" placeholder="Votre nom" bind:text="name" on:submit="greet"/>
+    <Button id="greet" button-style="accent" h-align="end" on:click="greet">Saluer</Button>
+  </VBox>
+</Window>

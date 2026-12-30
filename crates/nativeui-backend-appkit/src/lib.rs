@@ -90,6 +90,10 @@ struct Entry {
     bg: Option<Retained<NSView>>,
     bg_constraints: Vec<Retained<objc2_app_kit::NSLayoutConstraint>>,
     retain: Vec<Retained<NSObject>>,
+    /// Notifications suivies tant que le widget existe.
+    observers: Vec<util::Observer>,
+    /// `Prop::FollowEnd` : suivi de la fin du document.
+    follow_end: Option<util::Observer>,
     hints: Hints,
     parent: Option<WidgetId>,
     children: Vec<WidgetId>,
@@ -139,6 +143,8 @@ impl Entry {
             bg: None,
             bg_constraints: Vec::new(),
             retain: Vec::new(),
+            observers: Vec::new(),
+            follow_end: None,
             hints: Hints { cell: (0, 0, 1, 1), ..Default::default() },
             parent: None,
             children: Vec::new(),
@@ -347,6 +353,7 @@ fn text_font(s: TextStyle) -> Retained<NSFont> {
             return f;
         }
     }
+    // SAFETY: constante du système, toujours définie.
     unsafe {
         let style = match s {
             TextStyle::LargeTitle => NSFontTextStyleLargeTitle,
@@ -374,6 +381,7 @@ fn appear(view: &NSView, host: &NSView) {
     view.setAlphaValue(0.0);
     let (view, host) = (view.retain(), host.retain());
     let block = RcBlock::new(move |ctx: NonNull<NSAnimationContext>| {
+        // SAFETY: AppKit donne un pointeur valide pendant l'appel du bloc.
         let ctx = unsafe { ctx.as_ref() };
         ctx.setDuration(0.25);
         ctx.setAllowsImplicitAnimation(true);

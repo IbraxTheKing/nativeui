@@ -18,6 +18,7 @@ impl AppKitBackend {
                 let block = RcBlock::new(move |_t: NonNull<NSTimer>| {
                     m.popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(x as f64, y as f64), Some(&view));
                 });
+                // SAFETY: le bloc est appelé sur ce thread, le principal.
                 unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
             }
         }
@@ -32,6 +33,8 @@ impl AppKitBackend {
                 MenuEntry::Submenu(m) => {
                     let sub = NSMenu::initWithTitle(NSMenu::alloc(mtm), &ns(&m.title));
                     self.fill_menu(&sub, &m.entries, window, targets);
+                    // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                    // référence faible, est gardée avec le contrôle.
                     let holder = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&m.title), None, &ns("")) };
                     holder.setSubmenu(Some(&sub));
                     menu.addItem(&holder);
@@ -41,10 +44,14 @@ impl AppKitBackend {
                     let aid = it.id.clone();
                     let t = self.target(move |_| emit(UiEvent::ActionTriggered(window, aid.clone())));
                     let (key, mask) = it.shortcut.and_then(workbench::key_equivalent).unwrap_or((String::new(), NSEventModifierFlags::empty()));
+                    // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                    // référence faible, est gardée avec le contrôle.
                     let mi = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&it.title), Some(Target::action()), &ns(&key)) };
                     if !key.is_empty() {
                         mi.setKeyEquivalentModifierMask(mask);
                     }
+                    // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                    // référence faible, est gardée avec le contrôle.
                     unsafe { mi.setTarget(Some(&t)) };
                     mi.setEnabled(it.enabled);
                     menu.addItem(&mi);
@@ -73,6 +80,8 @@ impl AppKitBackend {
         let mtm = self.mtm;
         let name = NSProcessInfo::processInfo().processName().to_string();
         let bar = NSMenu::new(mtm);
+        // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+        // référence faible, est gardée avec le contrôle.
         let item = |title: &str, action: Option<objc2::runtime::Sel>, key: &str| unsafe {
             NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(title), action, &ns(key))
         };

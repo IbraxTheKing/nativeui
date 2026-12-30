@@ -39,7 +39,7 @@ pub fn launch(app: fn()) -> ! {
     extern "C-unwind" {
         fn UIApplicationMain(argc: c_int, argv: NonNull<*mut c_char>, principal: Option<&NSString>, delegate: Option<&NSString>) -> c_int;
     }
-    // SAFETY : `argv` compte un argument et finit par un pointeur nul.
+    // SAFETY: `argv` compte un argument et finit par un pointeur nul.
     let code = unsafe { UIApplicationMain(1, NonNull::from(&mut argv).cast(), None, Some(&NSString::from_class(AppDelegate::class()))) };
     std::process::exit(code)
 }
@@ -56,7 +56,7 @@ define_class!(
         #[unsafe(method_id(application:configurationForConnectingSceneSession:options:))]
         fn configuration(&self, _app: &UIApplication, session: &UISceneSession, _options: &UISceneConnectionOptions) -> Retained<UISceneConfiguration> {
             let c = UISceneConfiguration::initWithName_sessionRole(UISceneConfiguration::alloc(self.mtm()), None, &session.role());
-            // SAFETY : `SceneDelegate` suit `UIWindowSceneDelegate`.
+            // SAFETY: `SceneDelegate` suit `UIWindowSceneDelegate`.
             unsafe { c.setDelegateClass(Some(SceneDelegate::class())) };
             c
         }
@@ -131,7 +131,7 @@ define_class!(
 /// Suit le cadre du clavier virtuel, animations et clavier flottant compris.
 fn observe_keyboard() {
     let changed = RcBlock::new(|n: NonNull<NSNotification>| {
-        // SAFETY : la notification est valide pendant l'appel ; la clé porte
+        // SAFETY: la notification est valide pendant l'appel ; la clé porte
         // un `NSValue` de `CGRect`.
         let frame = unsafe {
             let info = n.as_ref().userInfo();
@@ -144,7 +144,7 @@ fn observe_keyboard() {
         with(|b| b.keyboard_moved(CGRect::ZERO));
     });
     let center = NSNotificationCenter::defaultCenter();
-    // SAFETY : constantes d'UIKit ; sans file, le bloc s'exécute sur le thread
+    // SAFETY: constantes d'UIKit ; sans file, le bloc s'exécute sur le thread
     // qui publie, le principal. L'observation dure autant que le processus.
     unsafe {
         let a = center.addObserverForName_object_queue_usingBlock(Some(UIKeyboardWillChangeFrameNotification), None, None, &changed);
@@ -172,7 +172,7 @@ pub fn register_fonts() {
     }
     for file in nativeui_platform::look().font_files {
         let url = objc2_foundation::NSURL::fileURLWithPath(&ns(&file.to_string_lossy()));
-        // SAFETY : `NSURL` est interchangeable avec `CFURLRef` ; portée 1 : processus.
+        // SAFETY: `NSURL` est interchangeable avec `CFURLRef` ; portée 1 : processus.
         if !unsafe { CTFontManagerRegisterFontsForURL(Retained::as_ptr(&url).cast(), 1, std::ptr::null_mut()) } {
             eprintln!("nativeui : police non chargée : {}", file.display());
         }

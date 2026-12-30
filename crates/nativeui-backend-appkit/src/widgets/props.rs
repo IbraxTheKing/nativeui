@@ -223,6 +223,7 @@ impl AppKitBackend {
                 }
             }
             Prop::IconSize(px) => {
+                // SAFETY: constante du système, toujours définie.
                 let cfg = NSImageSymbolConfiguration::configurationWithPointSize_weight(px as f64 * 0.8, unsafe { NSFontWeightRegular });
                 if let Some(iv) = v.downcast_ref::<NSImageView>() {
                     iv.setSymbolConfiguration(Some(&cfg));
@@ -501,12 +502,13 @@ impl AppKitBackend {
                         classes::Dropped::Row { from, to } => emit(UiEvent::RowDropped { id, from, to }),
                         classes::Dropped::Files { row, paths } => emit(UiEvent::FilesDropped { id, row, paths }),
                     }));
+                    // SAFETY: constante du système, toujours définie.
                     let types = objc2_foundation::NSArray::from_slice(&[unsafe { objc2_app_kit::NSPasteboardTypeFileURL }, unsafe { objc2_app_kit::NSPasteboardTypeString }]);
                     t.registerForDraggedTypes(&types);
                     t.setDraggingSourceOperationMask_forLocal(objc2_app_kit::NSDragOperation::Move, true);
                 }
             }
-            Prop::AcceptDrops(false) | Prop::FollowEnd(false) | Prop::ReportViewport(false) => {}
+            Prop::AcceptDrops(false) | Prop::ReportViewport(false) => {}
             Prop::DragFiles(files) => match &e.file_drag {
                 Some(d) => d.set(files),
                 None if files.is_empty() => {}
@@ -516,7 +518,7 @@ impl AppKitBackend {
                 if let Some(s) = v.downcast_ref::<objc2_app_kit::NSScrollView>() {
                     if !e.reports_viewport {
                         e.reports_viewport = true;
-                        workbench::report_viewport(s, id, self.emitter());
+                        e.observers.extend(workbench::report_viewport(s, id, self.emitter()));
                     }
                 }
             }
@@ -525,9 +527,9 @@ impl AppKitBackend {
                     workbench::scroll_to(s, y);
                 }
             }
-            Prop::FollowEnd(true) => {
+            Prop::FollowEnd(on) => {
                 if let Some(s) = v.downcast_ref::<objc2_app_kit::NSScrollView>() {
-                    workbench::follow_end(s);
+                    e.follow_end = if on { workbench::follow_end(s) } else { None };
                 }
             }
             Prop::Compact(on) => {
