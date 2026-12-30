@@ -191,6 +191,14 @@ enum class LineEditKind : std::int32_t {
     Search = NUI_LINE_EDIT_SEARCH,
 };
 
+/// Bouton de la souris.
+enum class PointerButton : std::int32_t {
+    None = NUI_POINTER_BUTTON_NONE,
+    Primary = NUI_POINTER_BUTTON_PRIMARY,
+    Middle = NUI_POINTER_BUTTON_MIDDLE,
+    Secondary = NUI_POINTER_BUTTON_SECONDARY,
+};
+
 /// Forme d'un choix.
 enum class ChoiceKind : std::int32_t {
     Combo = NUI_CHOICE_COMBO,
@@ -207,6 +215,15 @@ struct Date {
     int day = 0;
     friend bool operator==(const Date &a, const Date &b) { return a.year == b.year && a.month == b.month && a.day == b.day; }
     friend bool operator!=(const Date &a, const Date &b) { return !(a == b); }
+};
+
+/// Souris, doigt ou stylet dans une Canvas, en pixels logiques.
+struct PointerEvent {
+    double x = 0;
+    double y = 0;
+    PointerButton button = PointerButton::None;
+    /// 2 pour un double-clic.
+    int clicks = 0;
 };
 
 /// Appel refusé, ou impossible sur ce système. `what()` dit pourquoi.
@@ -363,6 +380,16 @@ struct Pixels {
 struct Size {
     template <class F>
     void operator()(F &f, const NuiEvent &e) const { call(f, static_cast<int>(e.width), static_cast<int>(e.height)); }
+};
+struct Pointer {
+    template <class F>
+    void operator()(F &f, const NuiEvent &e) const {
+        call(f, PointerEvent{e.x, e.y, static_cast<PointerButton>(e.button), static_cast<int>(e.clicks)});
+    }
+};
+struct Scroll {
+    template <class F>
+    void operator()(F &f, const NuiEvent &e) const { call(f, e.x, e.y); }
 };
 struct Day {
     template <class F>
@@ -813,6 +840,171 @@ public:
 class Separator : public Widget {
 public:
     Separator() : Widget(nui_separator_create()) {}
+};
+
+// ── Composants dessinés ─────────────────────────────────────────────────
+
+/// Dessin d'une Canvas. Un tracé se compose (`rect`, `move_to`…), puis `paint` le
+/// peint et en commence un autre. En pixels logiques, depuis le coin haut gauche.
+class Drawing : public Object {
+public:
+    Drawing() : Object(nui_drawing_create()) {}
+    Drawing &clear() { return done(nui_drawing_clear(drawing())); }
+    /// Commence une ligne.
+    Drawing &move_to(double x, double y) { return done(nui_drawing_move_to(drawing(), x, y)); }
+    Drawing &line_to(double x, double y) { return done(nui_drawing_line_to(drawing(), x, y)); }
+    /// Courbe de Bézier jusqu'à (x, y), par deux points de contrôle.
+    Drawing &cubic_to(double x1, double y1, double x2, double y2, double x, double y) {
+        return done(nui_drawing_cubic_to(drawing(), x1, y1, x2, y2, x, y));
+    }
+    /// Arc de cercle, relié à ce qui précède. En radians : 0 à droite, dans le sens
+    /// des aiguilles d'une montre.
+    Drawing &arc(double center_x, double center_y, double radius, double start, double sweep) {
+        return done(nui_drawing_arc(drawing(), center_x, center_y, radius, start, sweep));
+    }
+    /// Relie le dernier point au premier.
+    Drawing &close_path() { return done(nui_drawing_close_path(drawing())); }
+    /// `radius` : rayon des coins.
+    Drawing &rect(double x, double y, double width, double height, double radius = 0) {
+        return done(nui_drawing_rect(drawing(), x, y, width, height, radius));
+    }
+    Drawing &circle(double center_x, double center_y, double radius) {
+        return done(nui_drawing_circle(drawing(), center_x, center_y, radius));
+    }
+    /// Peint l'intérieur et le trait du tracé ; std::nullopt : sans.
+    Drawing &paint(std::optional<Color> fill, std::optional<Color> stroke = std::nullopt, double stroke_width = 1) {
+        return done(nui_drawing_paint(drawing(), fill ? &*fill : nullptr, stroke ? &*stroke : nullptr, stroke_width));
+    }
+    /// Écrit une ligne dans la police de l'interface. `horizontal` et `vertical` : ce
+    /// que (x, y) désigne dans le texte, son début, son milieu ou sa fin.
+    Drawing &text(double x, double y, const std::string &content, double size, Color color, bool bold = false,
+                  Align horizontal = Align::Start, Align vertical = Align::Center) {
+        return done(nui_drawing_text(drawing(), x, y, detail::text(content), size, bold, &color, static_cast<NuiAlign>(horizontal),
+                                     static_cast<NuiAlign>(vertical)));
+    }
+    /// Limite la suite du dessin à un rectangle, jusqu'à `pop_clip`.
+    Drawing &push_clip(double x, double y, double width, double height) {
+        return done(nui_drawing_push_clip(drawing(), x, y, width, height));
+    }
+    Drawing &pop_clip() { return done(nui_drawing_pop_clip(drawing())); }
+    NuiDrawing *drawing() const noexcept { return as<NuiDrawing>(); }
+
+private:
+    Drawing &done(NuiStatus status) {
+        detail::check(status);
+        return *this;
+    }
+};
+
+/// Surface dessinée par le programme : de quoi écrire son propre widget.
+///
+///     class Gauge : public nui::Canvas {
+///     public:
+///         explicit Gauge(double value) : value_(std::make_shared<double>(value)) {
+///             on_measure([](int) { return std::pair(120, 24); });
+///             on_paint([value = value_](nui::Drawing &d, int width, int height) {
+///                 d.rect(0, 0, width * *value, height, 4).paint(nui::Color{53, 132, 228, 255});
+///             });
+///         }
+///         void set_value(double value) { *value_ = value; update(); }
+///     private:
+///         std::shared_ptr<double> value_;
+///     };
+///
+/// Une copie désigne la même surface : ce que lisent les fonctions se partage, comme
+/// `value_` ici. Ne pas y capturer `this`, qui peut disparaître avant la surface.
+/// Provisoire, comme toute l'interface 0.x.
+class Canvas : public Widget {
+public:
+    Canvas() : Widget(nui_canvas_create()), state_(std::make_shared<State>()) {
+        state_->canvas = as<NuiCanvas>();
+        on<detail::Nothing>(NUI_EVENT_RESIZED, [state = state_] { refresh(state); });
+    }
+
+    /// `f(dessin, largeur, hauteur)` dessine le contenu. Appelée quand la taille change
+    /// et par `update`.
+    void on_paint(std::function<void(Drawing &, int, int)> f) {
+        state_->paint = std::move(f);
+        update();
+    }
+    /// `f(largeur actuelle)` rend la largeur et la hauteur dont le contenu a besoin. La
+    /// largeur rendue ne doit pas dépendre de celle reçue.
+    void on_measure(std::function<std::pair<int, int>(int)> f) {
+        state_->measure = std::move(f);
+        update();
+    }
+    /// Mesure et dessine à nouveau : à appeler quand le contenu change.
+    void update() { refresh(state_); }
+    /// Largeur et hauteur ; 0 tant que la surface n'est pas à l'écran.
+    std::pair<int, int> size() const { return size_of(as<NuiCanvas>()); }
+
+    /// Bouton enfoncé, ou doigt posé : PointerEvent.
+    template <class F>
+    Connection on_pointer_down(F &&f) { return on<detail::Pointer>(NUI_EVENT_POINTER_DOWN, std::forward<F>(f)); }
+    /// Déplacement, bouton enfoncé ou non : PointerEvent.
+    template <class F>
+    Connection on_pointer_moved(F &&f) { return on<detail::Pointer>(NUI_EVENT_POINTER_MOVED, std::forward<F>(f)); }
+    template <class F>
+    Connection on_pointer_up(F &&f) { return on<detail::Pointer>(NUI_EVENT_POINTER_UP, std::forward<F>(f)); }
+    /// Le pointeur entre dans la surface : PointerEvent.
+    template <class F>
+    Connection on_pointer_entered(F &&f) { return on<detail::Pointer>(NUI_EVENT_POINTER_ENTERED, std::forward<F>(f)); }
+    /// Le pointeur sort de la surface.
+    template <class F>
+    Connection on_pointer_left(F &&f) { return on<detail::Nothing>(NUI_EVENT_POINTER_LEFT, std::forward<F>(f)); }
+    /// Geste interrompu : `on_pointer_up` ne viendra pas.
+    template <class F>
+    Connection on_pointer_cancelled(F &&f) { return on<detail::Nothing>(NUI_EVENT_POINTER_CANCELLED, std::forward<F>(f)); }
+    /// Molette ou défilement : deux nombres, en pixels.
+    template <class F>
+    Connection on_scrolled(F &&f) { return on<detail::Scroll>(NUI_EVENT_SCROLLED, std::forward<F>(f)); }
+    /// Touche qui n'écrit rien, ou raccourci : « Left », « Primary+C ».
+    template <class F>
+    Connection on_key_pressed(F &&f) { return on<detail::Text>(NUI_EVENT_KEY_PRESSED, std::forward<F>(f)); }
+    /// Texte tapé, déjà composé.
+    template <class F>
+    Connection on_text_input(F &&f) { return on<detail::Text>(NUI_EVENT_TEXT_INPUT, std::forward<F>(f)); }
+    /// Autre thème du système ; vrai s'il est sombre.
+    template <class F>
+    Connection on_appearance_changed(F &&f) { return on<detail::Checked>(NUI_EVENT_APPEARANCE_CHANGED, std::forward<F>(f)); }
+
+    NuiCanvas *canvas() const noexcept { return as<NuiCanvas>(); }
+
+private:
+    // Tenu par la surface elle-même : le handle nu évite qu'elle se retienne.
+    struct State {
+        NuiCanvas *canvas = nullptr;
+        Drawing drawing;
+        std::function<void(Drawing &, int, int)> paint;
+        std::function<std::pair<int, int>(int)> measure;
+        std::optional<std::pair<int, int>> measured;
+    };
+
+    static std::pair<int, int> size_of(NuiCanvas *canvas) {
+        std::int32_t width = 0, height = 0;
+        detail::check(nui_canvas_size(canvas, &width, &height));
+        return {width, height};
+    }
+
+    // Des copies : ces fonctions peuvent se remplacer, ou détruire la surface.
+    static void refresh(const std::shared_ptr<State> &shared) {
+        const auto s = shared;
+        const auto [width, height] = size_of(s->canvas);
+        if (const auto measure = s->measure) {
+            const auto need = measure(width);
+            if (s->measured != need) {
+                s->measured = need;
+                detail::check(nui_widget_set_minimum_size(NUI_WIDGET(s->canvas), need.first, need.second));
+            }
+        }
+        const auto paint = s->paint;
+        if (!paint || width == 0 || height == 0) return;
+        s->drawing.clear();
+        paint(s->drawing, width, height);
+        detail::check(nui_canvas_set_drawing(s->canvas, s->drawing.drawing()));
+    }
+
+    std::shared_ptr<State> state_;
 };
 
 // ── Dispositions et conteneurs ──────────────────────────────────────────
@@ -1269,6 +1461,21 @@ inline void answer_files(const std::vector<std::filesystem::path> &paths) {
     for (const auto &p : paths) s.push_back(detail::from_path(p));
     detail_::done(nui_test_answer_files(detail::texts(s).data(), s.size()));
 }
+/// Donne cette taille à une surface.
+inline void resize(const Canvas &c, int width, int height) { detail_::done(nui_test_canvas_resize(c.canvas(), width, height)); }
+inline void pointer_down(const Canvas &c, double x, double y) {
+    detail_::done(nui_test_canvas_pointer(c.canvas(), NUI_EVENT_POINTER_DOWN, x, y));
+}
+inline void pointer_move(const Canvas &c, double x, double y) {
+    detail_::done(nui_test_canvas_pointer(c.canvas(), NUI_EVENT_POINTER_MOVED, x, y));
+}
+inline void pointer_up(const Canvas &c, double x, double y) {
+    detail_::done(nui_test_canvas_pointer(c.canvas(), NUI_EVENT_POINTER_UP, x, y));
+}
+/// Touche, écrite comme un raccourci : « Left », « Primary+S ».
+inline void key(const Canvas &c, const std::string &key) { detail_::done(nui_test_canvas_key(c.canvas(), detail::text(key))); }
+/// Ce que montre une surface, une opération par ligne.
+inline std::string drawing(const Canvas &c) { return detail::take(nui_test_canvas_drawing(c.canvas())); }
 /// Provoque un défaut interne.
 inline void panic() { detail_::done(nui_test_panic()); }
 } // namespace test

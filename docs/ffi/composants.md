@@ -1,13 +1,13 @@
 # Composants depuis les autres langages
 
 Écrire son propre widget sans Rust. C'est un **essai** : le protocole existe en C, en
-Python, en Java et en Kotlin, et peut encore changer (ABI 0.x). En Rust, rien ne change :
+C++, en Python, en Java, en Kotlin et en C#, et peut encore changer (ABI 0.x). En Rust, rien ne change :
 [guide](../guides/composants.md).
 
 ## Deux sortes de composants
 
 **Assemblé** : fait d'autres widgets. Rien à apprendre, la bibliothèque n'en sait rien.
-En Python, on étend une disposition ; en Java et en Kotlin, `Component` :
+En Python et en C++, on étend une disposition ; en Java, en Kotlin et en C#, `Component` :
 
 ```python
 class Setting(nui.Row):
@@ -47,8 +47,53 @@ class Gauge(nui.Canvas):
         drawing.rect(0, 0, width * self.value, height, radius=4).paint((53, 132, 228))
 ```
 
-Java et Kotlin ont les mêmes noms : `paint`, `measure`, `update`, `onPointerDown`. Exemple
-complet, souris, clavier et thème compris :
+Java et Kotlin ont les mêmes noms : `paint`, `measure`, `update`, `onPointerDown`. C# aussi,
+à sa façon :
+
+```csharp
+sealed class Gauge : Canvas
+{
+    private double _value;
+
+    public Gauge(double value)
+    {
+        PointerDown += e => Value = e.X / Size.Width;
+        Value = value;
+    }
+
+    public double Value { get => _value; set { _value = value; Update(); } }
+
+    protected override (int Width, int Height)? Measure(int width) => (120, 24);
+
+    protected override void Paint(Drawing drawing, int width, int height) =>
+        drawing.Rect(0, 0, width * Value, height, 4).Paint(new Color(53, 132, 228));
+}
+```
+
+En C++, un objet est une référence partagée : `paint` et `measure` sont des fonctions
+données à la surface, pas des méthodes à redéfinir, et l'état se partage avec elles :
+
+```cpp
+class Gauge : public nui::Canvas {
+public:
+    explicit Gauge(double value) : value_(std::make_shared<double>(value)) {
+        on_measure([](int) { return std::pair(120, 24); });
+        on_paint([value = value_](nui::Drawing &d, int width, int height) {
+            d.rect(0, 0, width * *value, height, 4).paint(nui::Color{53, 132, 228, 255});
+        });
+        on_pointer_down([me = *this](nui::PointerEvent e) mutable { me.set(e.x / me.size().first); });
+    }
+    void set(double value) {
+        *value_ = value;
+        update();
+    }
+
+private:
+    std::shared_ptr<double> value_;
+};
+```
+
+Exemple complet, souris, clavier et thème compris :
 [`jauge.py`](../../examples/python/jauge.py).
 
 ## Le protocole
@@ -98,8 +143,8 @@ pour une jauge ou un graphique, pas pour une carte animée.
 
 | | C | C++ | Python | Java | Kotlin | C# |
 |---|---|---|---|---|---|---|
-| Composant assemblé | ✅ | ✅ étendre `Row`, `Column`… | ✅ étendre `Row`, `Column`… | ✅ `Component` | ✅ `Component` | ◐ garder le widget dans un objet |
-| Composant dessiné | ✅ | ☐ par l'interface C | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` | ☐ |
+| Composant assemblé | ✅ | ✅ étendre `Row`, `Column`… | ✅ étendre `Row`, `Column`… | ✅ `Component` | ✅ `Component` | ✅ `Component` |
+| Composant dessiné | ✅ | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` |
 | Module à part | bibliothèque | bibliothèque | paquet | paquet | paquet | paquet |
 | Utilisable d'un autre langage | ◐ voir plus bas | ◐ | ☐ | Kotlin | Java | ☐ |
 | Backend, contrôle natif intégré | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
@@ -115,9 +160,11 @@ Pour tous :
 - **Accent du système** : pas encore lisible.
 - **Accessibilité** : un rôle, un nom et un état pour toute la surface. Ses parties ne se
   décrivent pas une à une.
-- **Mémoire** : en Python, en Java et en Kotlin, une surface se tient en vie elle-même, par son
-  propre rappel. Son parent la détruit, et tout part avec elle ; une surface **jamais
-  placée** se détruit par `destroy()`, sinon elle reste jusqu'à la fin de l'application.
+- **Mémoire** : en Python, en Java, en Kotlin et en C#, une surface se tient en vie
+  elle-même, par son propre rappel. Son parent la détruit, et tout part avec elle ; une
+  surface **jamais placée** se détruit par `destroy()` (`Dispose()` en C#), sinon elle reste
+  jusqu'à la fin de l'application. En C++, c'est vrai seulement si un de ses rappels la
+  capture, comme `me` plus haut : `destroy()` aussi.
 - **Mobile** : comme le reste de l'interface C, pas encore.
 
 ## Modules
@@ -139,6 +186,5 @@ processus : la table des objets y est unique.
 ## Avant de stabiliser
 
 1. L'essayer sur un vrai composant : graphique, minuterie, sélecteur.
-2. L'ajouter à C++ et à C#. `entete.rs` les en dispense pour l'instant (`drawn`).
-3. Dégradés, tirets, accent, touches de modification de la souris : des ajouts, sans rupture.
-4. Le figer avec l'[ABI 1.0](versions.md).
+2. Dégradés, tirets, accent, touches de modification de la souris : des ajouts, sans rupture.
+3. Le figer avec l'[ABI 1.0](versions.md).

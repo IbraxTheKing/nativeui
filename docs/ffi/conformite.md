@@ -22,7 +22,7 @@ référence est [`conformite.c`](../../crates/nativeui-ffi/tests/c/conformite.c)
 | `threads` | appels refusés, 500 tâches confiées, boucle réveillée, objet rendu d'ailleurs |
 | `services` | messages, saisie, fichiers, presse-papiers, apparence |
 | `dialogues` | boutons, refermé par l'utilisateur, réaffiché, rendu pendant qu'il est ouvert |
-| `composants` | widget dessiné : même dessin partout, souris, clavier, taille, fin de vie ; pas encore en C++ ni en C# |
+| `composants` | widget dessiné : même dessin partout, souris, clavier, taille, fin de vie |
 | `arret` | fermer avec un minuteur, une tâche et un dialogue en attente ; chaque `destroy` une fois |
 
 ## Deux façons de les lancer
