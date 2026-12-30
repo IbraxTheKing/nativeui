@@ -36,7 +36,7 @@
 #define NUI_ABI_VERSION_MAJOR 0
 
 // Version mineure de l'ABI. Change à chaque ajout.
-#define NUI_ABI_VERSION_MINOR 1
+#define NUI_ABI_VERSION_MINOR 2
 
 // Aucun élément : pas de sélection.
 #define NUI_NO_INDEX (-1)
@@ -49,6 +49,9 @@ typedef struct NuiBadge NuiBadge;
 
 // Bouton.
 typedef struct NuiButton NuiButton;
+
+// Surface dessinée par le programme.
+typedef struct NuiCanvas NuiCanvas;
 
 // Carte.
 typedef struct NuiCard NuiCard;
@@ -67,6 +70,9 @@ typedef struct NuiDatePicker NuiDatePicker;
 
 // Dialogue dont le contenu est un widget.
 typedef struct NuiDialog NuiDialog;
+
+// Dessin, à donner à une surface.
+typedef struct NuiDrawing NuiDrawing;
 
 // Section repliable.
 typedef struct NuiExpander NuiExpander;
@@ -183,9 +189,15 @@ typedef int32_t NuiCapability;
 // Niveau de prise en charge d'une capacité.
 typedef int32_t NuiSupport;
 
+// Place d'un widget dans l'espace qu'on lui donne.
+typedef int32_t NuiAlign;
+
 // Sorte d'un événement. Entre parenthèses : qui l'émet, puis le champ de
 // `NuiEvent` rempli.
 typedef int32_t NuiEventType;
+
+// Bouton d'un événement de souris.
+typedef int32_t NuiPointerButton;
 
 // Ce que reçoit un rappel. L'événement et tout ce qu'il désigne ne sont
 // valables que pendant l'appel : copier ce qui doit durer.
@@ -222,6 +234,14 @@ typedef struct {
     const char *const *paths;
     // Nombre de chemins.
     size_t path_count;
+    // Abscisse dans la surface, ou défilement, en pixels logiques.
+    double x;
+    // Ordonnée dans la surface, ou défilement, en pixels logiques.
+    double y;
+    // Bouton de la souris.
+    NuiPointerButton button;
+    // Nombre de clics : 2 pour un double-clic.
+    int32_t clicks;
 } NuiEvent;
 
 // Fonction appelée pour un événement, toujours sur le thread de l'interface,
@@ -254,9 +274,6 @@ typedef struct {
     // Extensions sans point, séparées par `;` : « png;jpg ».
     const char *extensions;
 } NuiFileFilter;
-
-// Place d'un widget dans l'espace qu'on lui donne.
-typedef int32_t NuiAlign;
 
 // Matériau voulu ; le système décide du matériau réel.
 typedef int32_t NuiMaterial;
@@ -323,7 +340,7 @@ typedef int32_t NuiChoiceKind;
 // Refermé par l'utilisateur (dialogue, bulle, bandeau).
 #define NUI_EVENT_CLOSED 10
 
-// Nouvelle taille (fenêtre ; `width`, `height`).
+// Nouvelle taille (fenêtre, surface ; `width`, `height`).
 #define NUI_EVENT_RESIZED 11
 
 // La fenêtre devient ou cesse d'être active (`checked`).
@@ -356,6 +373,34 @@ typedef int32_t NuiChoiceKind;
 // Battement (minuteur).
 #define NUI_EVENT_TIMEOUT 20
 
+// Bouton enfoncé, ou doigt posé (surface ; `x`, `y`, `button`, `clicks`).
+#define NUI_EVENT_POINTER_DOWN 21
+
+// Déplacement, bouton enfoncé ou non (surface ; `x`, `y`, `button`).
+#define NUI_EVENT_POINTER_MOVED 22
+
+// Bouton relâché (surface ; `x`, `y`, `button`).
+#define NUI_EVENT_POINTER_UP 23
+
+// Le pointeur entre dans la surface (`x`, `y`).
+#define NUI_EVENT_POINTER_ENTERED 24
+
+// Le pointeur en sort (`x`, `y`).
+#define NUI_EVENT_POINTER_LEFT 25
+
+// Geste interrompu : ne pas attendre `NUI_EVENT_POINTER_UP` (surface).
+#define NUI_EVENT_POINTER_CANCELLED 26
+
+// Molette ou défilement (surface ; `x`, `y` : déplacement, en pixels).
+#define NUI_EVENT_SCROLLED 27
+
+// Touche qui n'écrit rien, ou raccourci (surface ; `text` : « Left »,
+// « Primary+C », comme dans un menu).
+#define NUI_EVENT_KEY_PRESSED 28
+
+// Texte tapé, déjà composé (surface ; `text`).
+#define NUI_EVENT_TEXT_INPUT 29
+
 // La boucle d'événements tourne (application).
 #define NUI_EVENT_STARTED 40
 
@@ -368,7 +413,7 @@ typedef int32_t NuiChoiceKind;
 // La boucle est arrêtée, les widgets existent encore (application).
 #define NUI_EVENT_CLOSING 43
 
-// Thème, accent ou réglage du système (application ; `checked` : sombre).
+// Thème, accent ou réglage du système (application, surface ; `checked` : sombre).
 #define NUI_EVENT_APPEARANCE_CHANGED 44
 
 // Fonction confiée à `nui_application_post`. Reçu par ce rappel seulement.
@@ -436,6 +481,18 @@ typedef int32_t NuiChoiceKind;
 
 // À droite, ou en bas.
 #define NUI_ALIGN_END 3
+
+// Aucun : simple survol.
+#define NUI_POINTER_BUTTON_NONE 0
+
+// Principal, gauche pour un droitier ; aussi le doigt et le stylet.
+#define NUI_POINTER_BUTTON_PRIMARY 1
+
+// Celui du milieu.
+#define NUI_POINTER_BUTTON_MIDDLE 2
+
+// Secondaire, droit pour un droitier.
+#define NUI_POINTER_BUTTON_SECONDARY 3
 
 // De gauche à droite.
 #define NUI_HORIZONTAL 0
@@ -793,6 +850,116 @@ NuiStatus nui_timer_stop(NuiTimer *timer);
 
 // Change le délai ; un minuteur en marche repart de zéro.
 NuiStatus nui_timer_set_interval(NuiTimer *timer, uint32_t interval_ms);
+
+// Crée une surface vide. Elle émet `NUI_EVENT_RESIZED`, les événements
+// `NUI_EVENT_POINTER_…`, `NUI_EVENT_SCROLLED`, `NUI_EVENT_KEY_PRESSED`,
+// `NUI_EVENT_TEXT_INPUT` et `NUI_EVENT_APPEARANCE_CHANGED`.
+//
+// Lui donner un rôle et un nom accessibles : un lecteur d'écran ne voit pas un
+// dessin.
+NuiCanvas *nui_canvas_create(void);
+
+// Remplace ce que montre la surface par une copie de `drawing`. À refaire
+// quand la taille ou le contenu change. Un tracé que rien n'a peint est ignoré.
+NuiStatus nui_canvas_set_drawing(NuiCanvas *canvas, NuiDrawing *drawing);
+
+// Taille actuelle, en pixels logiques ; 0 tant que la surface n'est pas à
+// l'écran.
+NuiStatus nui_canvas_size(NuiCanvas *canvas, int32_t *width, int32_t *height);
+
+// Crée un dessin vide, à donner à `nui_canvas_set_drawing`. Il peut resservir :
+// voir `nui_drawing_clear`.
+//
+// Un tracé se compose (`move_to`, `line_to`, `rect`, `circle`…), puis
+// `nui_drawing_paint` le peint et en commence un autre. Coordonnées en pixels
+// logiques, depuis le coin haut gauche.
+NuiDrawing *nui_drawing_create(void);
+
+// Oublie tout : le dessin est de nouveau vide.
+NuiStatus nui_drawing_clear(NuiDrawing *drawing);
+
+// Commence une ligne au point donné.
+NuiStatus nui_drawing_move_to(NuiDrawing *drawing, double x, double y);
+
+// Droite jusqu'au point donné.
+NuiStatus nui_drawing_line_to(NuiDrawing *drawing, double x, double y);
+
+// Courbe de Bézier jusqu'à `(x, y)`, par deux points de contrôle.
+NuiStatus nui_drawing_cubic_to(NuiDrawing *drawing,
+                               double x1,
+                               double y1,
+                               double x2,
+                               double y2,
+                               double x,
+                               double y);
+
+// Arc de cercle, relié par une droite à ce qui précède. Angles en radians : 0
+// à droite, dans le sens des aiguilles d'une montre.
+NuiStatus nui_drawing_arc(NuiDrawing *drawing,
+                          double center_x,
+                          double center_y,
+                          double radius,
+                          double start,
+                          double sweep);
+
+// Relie le dernier point au premier.
+NuiStatus nui_drawing_close_path(NuiDrawing *drawing);
+
+// Ajoute un rectangle au tracé ; `radius` : rayon des coins, 0 pour des
+// angles droits.
+NuiStatus nui_drawing_rect(NuiDrawing *drawing,
+                           double x,
+                           double y,
+                           double width,
+                           double height,
+                           double radius);
+
+// Ajoute un cercle au tracé.
+NuiStatus nui_drawing_circle(NuiDrawing *drawing, double center_x, double center_y, double radius);
+
+// Peint le tracé, puis en commence un autre. `fill` : couleur de l'intérieur ;
+// `stroke` : couleur du trait, épais de `stroke_width` ; NULL : sans.
+NuiStatus nui_drawing_paint(NuiDrawing *drawing,
+                            const NuiColor *fill,
+                            const NuiColor *stroke,
+                            double stroke_width);
+
+// Écrit une ligne dans la police de l'interface. `horizontal` et `vertical` :
+// ce que `(x, y)` désigne dans le texte, son début, son milieu ou sa fin. Un
+// texte n'interrompt pas le tracé en cours.
+NuiStatus nui_drawing_text(NuiDrawing *drawing,
+                           double x,
+                           double y,
+                           const char *content,
+                           double size,
+                           NuiBool bold,
+                           const NuiColor *foreground,
+                           NuiAlign horizontal,
+                           NuiAlign vertical);
+
+// Limite la suite du dessin à un rectangle, jusqu'à `nui_drawing_pop_clip`.
+NuiStatus nui_drawing_push_clip(NuiDrawing *drawing,
+                                double x,
+                                double y,
+                                double width,
+                                double height);
+
+// Lève la dernière limite.
+NuiStatus nui_drawing_pop_clip(NuiDrawing *drawing);
+
+// Fait comme si la disposition donnait cette taille à la surface.
+NuiStatus nui_test_canvas_resize(NuiCanvas *canvas, int32_t width, int32_t height);
+
+// Souris : `kind` est l'un des `NUI_EVENT_POINTER_…`. Bouton principal, un
+// clic.
+NuiStatus nui_test_canvas_pointer(NuiCanvas *canvas, NuiEventType kind, double x, double y);
+
+// Touche, écrite comme un raccourci : « Left », « Primary+S ».
+NuiStatus nui_test_canvas_key(NuiCanvas *canvas, const char *key);
+
+// Ce que montre la surface, une opération par ligne : le même dessin donne le
+// même texte dans tous les langages.
+char *nui_test_canvas_drawing(NuiCanvas *canvas);
 
 // Appelle `callback` à chaque événement `kind` de `object`. Plusieurs
 // abonnements au même événement sont appelés dans l'ordre.

@@ -29,12 +29,18 @@ fn words(s: &str) -> BTreeSet<String> {
 /// Reçus par des rappels qui n'ont pas à les distinguer, ou rendus par `Error::code`.
 const UNNAMED: [&str; 5] = ["NUI_EVENT_POSTED", "NUI_EVENT_RESPONSE", "NUI_EVENT_FILES_CHOSEN", "NUI_EVENT_CLIPBOARD_TEXT", "NUI_WIDGET"];
 
+/// Composants dessinés : à l'essai en C, Python, Java et Kotlin, avant les autres (docs/ffi/composants.md).
+fn drawn(w: &str) -> bool {
+    let events = ["POINTER_", "SCROLLED", "KEY_PRESSED", "TEXT_INPUT"].iter().any(|e| w.starts_with(&format!("NUI_EVENT_{e}")));
+    events || w.starts_with("NUI_POINTER_BUTTON_") || ["nui_canvas_", "nui_drawing_", "nui_test_canvas_"].iter().any(|p| w.starts_with(p))
+}
+
 /// Chaque fonction, événement et valeur de l'en-tête C est utilisée par la
 /// liaison C++ : une nouveauté ne s'y oublie pas.
 #[test]
 fn cpp_covers_everything() {
     let cpp = include_str!("../../../bindings/cpp/include/nativeui.hpp");
-    let known = |w: &String| UNNAMED.contains(&w.as_str()) || w.starts_with("NUI_ERROR_");
+    let known = |w: &String| UNNAMED.contains(&w.as_str()) || w.starts_with("NUI_ERROR_") || drawn(w);
     let missing: Vec<_> = words(HEADER).difference(&words(cpp)).filter(|w| !known(w)).cloned().collect();
     assert!(missing.is_empty(), "absents de nativeui.hpp : {missing:?}");
 }
@@ -93,6 +99,7 @@ fn csharp_covers_everything() {
     let pascal = |name: &str| name.split('_').map(|w| w[..1].to_uppercase() + &w[1..].to_lowercase()).collect::<String>();
     let missing: Vec<_> = words(HEADER)
         .into_iter()
+        .filter(|w| !drawn(w))
         .filter(|w| match w.strip_prefix("nui_") {
             // Appelée par son nom C, ou par la méthode générée.
             Some(name) => !csharp.contains(w.as_str()) && !csharp.contains(&format!("Abi.{}(", pascal(name))),

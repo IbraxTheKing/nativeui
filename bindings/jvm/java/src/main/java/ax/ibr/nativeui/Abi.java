@@ -6,7 +6,7 @@ final class Abi {
     private Abi() {}
 
     static final int ABI_VERSION_MAJOR = 0;
-    static final int ABI_VERSION_MINOR = 1;
+    static final int ABI_VERSION_MINOR = 2;
     static final int NO_INDEX = -1;
     static final int EVENT_CLICKED = 1;
     static final int EVENT_TEXT_CHANGED = 2;
@@ -28,6 +28,15 @@ final class Abi {
     static final int EVENT_FOCUS_CHANGED = 18;
     static final int EVENT_DESTROYED = 19;
     static final int EVENT_TIMEOUT = 20;
+    static final int EVENT_POINTER_DOWN = 21;
+    static final int EVENT_POINTER_MOVED = 22;
+    static final int EVENT_POINTER_UP = 23;
+    static final int EVENT_POINTER_ENTERED = 24;
+    static final int EVENT_POINTER_LEFT = 25;
+    static final int EVENT_POINTER_CANCELLED = 26;
+    static final int EVENT_SCROLLED = 27;
+    static final int EVENT_KEY_PRESSED = 28;
+    static final int EVENT_TEXT_INPUT = 29;
     static final int EVENT_STARTED = 40;
     static final int EVENT_SUSPENDED = 41;
     static final int EVENT_RESUMED = 42;
@@ -76,6 +85,26 @@ final class Abi {
     static native void timerStart(long timer);
     static native void timerStop(long timer);
     static native void timerSetInterval(long timer, int intervalMs);
+    static native long canvasCreate();
+    static native void canvasSetDrawing(long canvas, long drawing);
+    static native int[] canvasSize(long canvas);
+    static native long drawingCreate();
+    static native void drawingClear(long drawing);
+    static native void drawingMoveTo(long drawing, double x, double y);
+    static native void drawingLineTo(long drawing, double x, double y);
+    static native void drawingCubicTo(long drawing, double x1, double y1, double x2, double y2, double x, double y);
+    static native void drawingArc(long drawing, double centerX, double centerY, double radius, double start, double sweep);
+    static native void drawingClosePath(long drawing);
+    static native void drawingRect(long drawing, double x, double y, double width, double height, double radius);
+    static native void drawingCircle(long drawing, double centerX, double centerY, double radius);
+    static native void drawingPaint(long drawing, long fill, long stroke, double strokeWidth);
+    static native void drawingText(long drawing, double x, double y, byte[] content, double size, boolean bold, long foreground, int horizontal, int vertical);
+    static native void drawingPushClip(long drawing, double x, double y, double width, double height);
+    static native void drawingPopClip(long drawing);
+    static native void testCanvasResize(long canvas, int width, int height);
+    static native void testCanvasPointer(long canvas, int kind, double x, double y);
+    static native void testCanvasKey(long canvas, byte[] key);
+    static native String testCanvasDrawing(long canvas);
     static native long objectConnect(long object, int kind, Callback callback);
     static native void connectionDisconnect(long connection);
     static native void applicationPost(Callback callback);

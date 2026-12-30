@@ -16,13 +16,14 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::ThreadId;
 
 use nativeui::{
-    Application, Badge, Card, CheckBox, ComboBox, Connection, DatePicker, Dialog, Expander, FlowLayout, GridLayout, HBoxLayout, Icon, ImageView,
+    Application, Badge, Canvas, Card, CheckBox, ComboBox, Connection, DatePicker, Dialog, Expander, FlowLayout, GridLayout, HBoxLayout, Icon, ImageView,
     InfoBar, Label, LineEdit, ListWidget, MainWindow, MenuModel, NumberField, Overlay, Popover, ProgressBar, PushButton, ScrollArea, SegmentedControl,
     Separator, Slider, Spinner, Splitter, StackedWidget, Switch, TabWidget, TextEdit, Timer, VBoxLayout, Widget, WidgetExt, WidgetId,
 };
 use nativeui_core::Context;
 use nativeui_platform::Dispatcher;
 
+use crate::canvas::SketchCell;
 use crate::event::{Callback, Data, Hub, NUI_EVENT_DESTROYED, NUI_EVENT_POSTED};
 use crate::headless::Headless;
 use crate::status::{
@@ -89,6 +90,7 @@ macro_rules! objects {
         pub(crate) enum Object {
             Application(Application),
             Menu(MenuCell),
+            Drawing(SketchCell),
             Timer(Timer),
             /// Objet qui émet, et ce qui défait l'abonnement.
             Connection(usize, Rc<Cell<Option<Connection>>>),
@@ -100,6 +102,7 @@ macro_rules! objects {
                 match self {
                     Object::Application(_) => "NuiApplication",
                     Object::Menu(_) => "NuiMenu",
+                    Object::Drawing(_) => "NuiDrawing",
                     Object::Timer(_) => "NuiTimer",
                     Object::Connection(..) => "NuiConnection",
                     $(Object::$variant(_) => stringify!($c),)*
@@ -156,6 +159,7 @@ objects! {
     Stack(StackedWidget) = NuiStack,
     Tabs(TabWidget) = NuiTabs,
     Splitter(Splitter) = NuiSplitter,
+    Canvas(Canvas) = NuiCanvas,
     Dialog(Dialog) = NuiDialog,
     Popover(Popover) = NuiPopover,
 }
@@ -174,6 +178,15 @@ impl Handle for NuiMenu {
     fn pick(o: &Object) -> Option<MenuCell> {
         match o {
             Object::Menu(m) => Some(m.clone()),
+            _ => None,
+        }
+    }
+}
+impl Handle for NuiDrawing {
+    type Target = SketchCell;
+    fn pick(o: &Object) -> Option<SketchCell> {
+        match o {
+            Object::Drawing(d) => Some(d.clone()),
             _ => None,
         }
     }
@@ -492,7 +505,7 @@ pub(crate) fn destroy(h: usize) -> Res<()> {
     match &e.object {
         Object::Application(_) => return shutdown(h),
         Object::Connection(..) => disconnect(h),
-        Object::Menu(_) => forget(h),
+        Object::Menu(_) | Object::Drawing(_) => forget(h),
         Object::Timer(t) => {
             t.stop();
             forget(h);
@@ -526,7 +539,7 @@ pub(crate) fn release(h: usize) {
         return;
     };
     let _ = match e.map(|e| e.object) {
-        Some(Object::Menu(_)) => destroy(h),
+        Some(Object::Menu(_) | Object::Drawing(_)) => destroy(h),
         Some(Object::Timer(t)) if !t.is_active() => destroy(h),
         Some(o) => o.widget().map_or(Ok(()), |w| sweep(w.0)),
         None => Ok(()),

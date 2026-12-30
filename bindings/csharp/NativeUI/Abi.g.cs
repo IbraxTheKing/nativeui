@@ -9,7 +9,7 @@ namespace NativeUI;
 internal static unsafe partial class Abi
 {
     internal const int AbiVersionMajor = 0;
-    internal const int AbiVersionMinor = 1;
+    internal const int AbiVersionMinor = 2;
     internal const int NoIndex = -1;
     internal const int EventClicked = 1;
     internal const int EventTextChanged = 2;
@@ -31,6 +31,15 @@ internal static unsafe partial class Abi
     internal const int EventFocusChanged = 18;
     internal const int EventDestroyed = 19;
     internal const int EventTimeout = 20;
+    internal const int EventPointerDown = 21;
+    internal const int EventPointerMoved = 22;
+    internal const int EventPointerUp = 23;
+    internal const int EventPointerEntered = 24;
+    internal const int EventPointerLeft = 25;
+    internal const int EventPointerCancelled = 26;
+    internal const int EventScrolled = 27;
+    internal const int EventKeyPressed = 28;
+    internal const int EventTextInput = 29;
     internal const int EventStarted = 40;
     internal const int EventSuspended = 41;
     internal const int EventResumed = 42;
@@ -138,6 +147,86 @@ internal static unsafe partial class Abi
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_timer_set_interval(ObjectHandle @timer, uint @intervalMs);
     internal static void TimerSetInterval(ObjectHandle @timer, uint @intervalMs) { Check(nui_timer_set_interval(@timer, @intervalMs)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial ObjectHandle nui_canvas_create();
+    internal static ObjectHandle CanvasCreate() { return Check(nui_canvas_create()); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_canvas_set_drawing(ObjectHandle @canvas, ObjectHandle @drawing);
+    internal static void CanvasSetDrawing(ObjectHandle @canvas, ObjectHandle @drawing) { Check(nui_canvas_set_drawing(@canvas, @drawing)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_canvas_size(ObjectHandle @canvas, out int @width, out int @height);
+    internal static (int, int) CanvasSize(ObjectHandle @canvas) { Check(nui_canvas_size(@canvas, out int @width, out int @height)); return (@width, @height); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial ObjectHandle nui_drawing_create();
+    internal static ObjectHandle DrawingCreate() { return Check(nui_drawing_create()); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_clear(ObjectHandle @drawing);
+    internal static void DrawingClear(ObjectHandle @drawing) { Check(nui_drawing_clear(@drawing)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_move_to(ObjectHandle @drawing, double @x, double @y);
+    internal static void DrawingMoveTo(ObjectHandle @drawing, double @x, double @y) { Check(nui_drawing_move_to(@drawing, @x, @y)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_line_to(ObjectHandle @drawing, double @x, double @y);
+    internal static void DrawingLineTo(ObjectHandle @drawing, double @x, double @y) { Check(nui_drawing_line_to(@drawing, @x, @y)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_cubic_to(ObjectHandle @drawing, double @x1, double @y1, double @x2, double @y2, double @x, double @y);
+    internal static void DrawingCubicTo(ObjectHandle @drawing, double @x1, double @y1, double @x2, double @y2, double @x, double @y) { Check(nui_drawing_cubic_to(@drawing, @x1, @y1, @x2, @y2, @x, @y)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_arc(ObjectHandle @drawing, double @centerX, double @centerY, double @radius, double @start, double @sweep);
+    internal static void DrawingArc(ObjectHandle @drawing, double @centerX, double @centerY, double @radius, double @start, double @sweep) { Check(nui_drawing_arc(@drawing, @centerX, @centerY, @radius, @start, @sweep)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_close_path(ObjectHandle @drawing);
+    internal static void DrawingClosePath(ObjectHandle @drawing) { Check(nui_drawing_close_path(@drawing)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_rect(ObjectHandle @drawing, double @x, double @y, double @width, double @height, double @radius);
+    internal static void DrawingRect(ObjectHandle @drawing, double @x, double @y, double @width, double @height, double @radius) { Check(nui_drawing_rect(@drawing, @x, @y, @width, @height, @radius)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_circle(ObjectHandle @drawing, double @centerX, double @centerY, double @radius);
+    internal static void DrawingCircle(ObjectHandle @drawing, double @centerX, double @centerY, double @radius) { Check(nui_drawing_circle(@drawing, @centerX, @centerY, @radius)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_paint(ObjectHandle @drawing, Color* @fill, Color* @stroke, double @strokeWidth);
+    internal static void DrawingPaint(ObjectHandle @drawing, Color? @fill, Color? @stroke, double @strokeWidth) { Color c = @stroke.GetValueOrDefault(); Check(nui_drawing_paint(@drawing, @fill is null ? null : &c, @stroke is null ? null : &c, @strokeWidth)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_text(ObjectHandle @drawing, double @x, double @y, string? @content, double @size, [MarshalAs(UnmanagedType.Bool)] bool @bold, Color* @foreground, Align @horizontal, Align @vertical);
+    internal static void DrawingText(ObjectHandle @drawing, double @x, double @y, string? @content, double @size, bool @bold, Color? @foreground, Align @horizontal, Align @vertical) { Color c = @foreground.GetValueOrDefault(); Check(nui_drawing_text(@drawing, @x, @y, Text(@content), @size, @bold, @foreground is null ? null : &c, @horizontal, @vertical)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_push_clip(ObjectHandle @drawing, double @x, double @y, double @width, double @height);
+    internal static void DrawingPushClip(ObjectHandle @drawing, double @x, double @y, double @width, double @height) { Check(nui_drawing_push_clip(@drawing, @x, @y, @width, @height)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_drawing_pop_clip(ObjectHandle @drawing);
+    internal static void DrawingPopClip(ObjectHandle @drawing) { Check(nui_drawing_pop_clip(@drawing)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_test_canvas_resize(ObjectHandle @canvas, int @width, int @height);
+    internal static void TestCanvasResize(ObjectHandle @canvas, int @width, int @height) { Check(nui_test_canvas_resize(@canvas, @width, @height)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_test_canvas_pointer(ObjectHandle @canvas, int @kind, double @x, double @y);
+    internal static void TestCanvasPointer(ObjectHandle @canvas, int @kind, double @x, double @y) { Check(nui_test_canvas_pointer(@canvas, @kind, @x, @y)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_test_canvas_key(ObjectHandle @canvas, string? @key);
+    internal static void TestCanvasKey(ObjectHandle @canvas, string? @key) { Check(nui_test_canvas_key(@canvas, Text(@key))); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial nint nui_test_canvas_drawing(ObjectHandle @canvas);
+    internal static string TestCanvasDrawing(ObjectHandle @canvas) { return Owned(nui_test_canvas_drawing(@canvas)); }
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial nint nui_object_connect(ObjectHandle @object, int @kind, delegate* unmanaged[Cdecl]<NativeEvent*, nint, void> callback, nint data, delegate* unmanaged[Cdecl]<nint, void> destroy);

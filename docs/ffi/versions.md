@@ -8,7 +8,7 @@ Deux numéros, qui avancent séparément :
 
 NativeUI peut changer de version majeure sans que l'ABI bouge, et l'inverse.
 
-## Aujourd'hui : 0.1, provisoire
+## Aujourd'hui : 0.2, provisoire
 
 Tant que la version majeure est **0**, une version mineure peut tout changer. L'ABI
 passera à 1.0 quand les liaisons C++ et Python l'auront mise à l'épreuve : un défaut de

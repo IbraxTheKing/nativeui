@@ -225,8 +225,12 @@ unsafe extern "C" fn run(event: *const NuiEvent, data: *mut c_void) {
             JValue::Int(event.height),
             JValue::Int(date),
             JValue::Object(&paths),
+            JValue::Double(event.x),
+            JValue::Double(event.y),
+            JValue::Int(event.button),
+            JValue::Int(event.clicks),
         ];
-        env.call_method(&target, "call", "(Ljava/lang/String;JDZIII[Ljava/lang/String;)V", &arguments)?;
+        env.call_method(&target, "call", "(Ljava/lang/String;JDZIII[Ljava/lang/String;DDII)V", &arguments)?;
         Ok::<_, jni::errors::Error>(())
     });
     // `Callback.call` arrête les exceptions des programmes : il ne reste qu'un défaut.

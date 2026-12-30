@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
 from . import _abi
+from ._enums import PointerButton
 
 
 def nothing(_: Any) -> Tuple[()]:
@@ -38,6 +39,16 @@ def index(e: Any) -> Tuple[Optional[int]]:
 
 def size(e: Any) -> Tuple[int, int]:
     return e.width, e.height
+
+
+def pointer(e: Any) -> Tuple[Any]:
+    from ._objects import PointerEvent
+
+    return (PointerEvent(e.x, e.y, PointerButton(e.button), e.clicks),)
+
+
+def scroll(e: Any) -> Tuple[float, float]:
+    return e.x, e.y
 
 
 def date(e: Any) -> Tuple[Optional[datetime.date]]:

@@ -63,6 +63,15 @@ def settle(app, ms=50):
     t.stop()
 
 
+def until(ready):
+    """Laisse tourner la boucle jusqu'à ce que `ready` soit vrai, dix secondes au plus : une
+    machine chargée peut être lente."""
+    limit = time.monotonic() + 10
+    yield
+    while not ready() and time.monotonic() < limit:
+        yield
+
+
 # Un scénario rend la main par `yield` pour laisser tourner la boucle un instant.
 
 
@@ -381,7 +390,7 @@ def callbacks(app):
     nui.Timer(1, lambda: beats.append(1)).start()
     timer = nui.Timer(1, lambda: beats.append(2))
     timer.start()
-    yield
+    yield from until(lambda: beats.count(1) >= 2 and beats.count(2) >= 2)
     check(beats.count(1) >= 2 and beats.count(2) >= 2)
     timer.stop()
 
@@ -407,8 +416,7 @@ def threads(app):
     del t
     gc.collect()
     check(wrong == [1] and not order)
-    yield
-    yield
+    yield from until(lambda: seen and not _native.lib.nui_object_is_alive(handle))
     check(order == list(range(500)) and seen == [True])
     check(not _native.lib.nui_object_is_alive(handle))
 
@@ -530,9 +538,84 @@ def dialogs(app):
     w.close()
 
 
+class Gauge(nui.Canvas):
+    """Un widget écrit par le programme, dessiné."""
+
+    def __init__(self, value):
+        super().__init__()
+        self.value = value
+        self.on_key_pressed(lambda key: self.set({"Left": self.value - 1, "Right": self.value + 1}.get(key, self.value)))
+        self.on_pointer_down(lambda e: self.set(int(e.x * 10 / self.size[0])))
+        self.update()
+
+    def set(self, value):
+        self.value = value
+        self.update()
+
+    def measure(self, width):
+        return 100, 20
+
+    def paint(self, drawing, width, height):
+        drawing.rect(0, 0, width, height).paint((224, 224, 224))
+        drawing.rect(0, 0, width * self.value / 10, height).paint((53, 132, 228))
+        drawing.text(width / 2, height / 2, f"{self.value * 10} %", 12, (0, 0, 0), bold=True, horizontal=nui.Align.CENTER)
+
+
+class Setting(nui.Row):
+    """Un composant fait d'autres widgets."""
+
+    def __init__(self, title, on_changed):
+        self.toggle = nui.Switch()
+        super().__init__(nui.Label(title), self.toggle)
+        self.toggle.on_toggled(on_changed)
+
+
+def components(app):
+    gauge = Gauge(4)
+    testing.resize(gauge, 100, 20)
+    check(testing.drawing(gauge) == (
+        "path M 0 0 L 100 0 L 100 20 L 0 20 Z fill #e0e0e0ff\n"
+        "path M 0 0 L 40 0 L 40 20 L 0 20 Z fill #3584e4ff\n"
+        'text 50 10 "40 %" 12 Bold #000000ff Center Middle\n'
+    ))
+    testing.key(gauge, "Right")
+    check(gauge.value == 5)
+    seen = []
+    gauge.on_pointer_moved(seen.append)
+    gauge.on_pointer_up(seen.append)
+    testing.pointer_down(gauge, 75, 10)
+    testing.pointer_move(gauge, 80, 11)
+    testing.pointer_up(gauge, 80, 11)
+    check(gauge.value == 7 and seen == [(80, 11, nui.PointerButton.NONE, 0), (80, 11, nui.PointerButton.PRIMARY, 1)])
+
+    d = nui.Drawing()
+    fails(nui.InvalidStateError, lambda: d.line_to(1, 1))
+    fails(nui.InvalidStateError, d.pop_clip)
+    fails(nui.InvalidArgumentError, lambda: d.circle(0, 0, -1))
+    fails(nui.InvalidArgumentError, lambda: d.move_to(float("nan"), 0))
+
+    changes = []
+    setting = Setting("Son", changes.append)
+    testing.toggle(setting.toggle, True)
+    check(changes == [True])
+    w = nui.Window("Jauge", nui.Column(gauge, setting))
+    w.show()
+    # Placés : Python peut les oublier, ils continuent.
+    handle = gauge.handle
+    kept = weakref.ref(gauge)
+    del gauge, setting
+    gc.collect()
+    check(kept() is not None)
+    yield
+    check('"70 %"' in testing.drawing(kept()) and (not NATIVE or kept().size[0] >= 100))
+    w.close()
+    gc.collect()
+    check(kept() is None and not _native.lib.nui_object_is_alive(handle))
+
+
 SCENARIOS = {
     "fenetres": windows, "fermeture": closing, "widgets": widgets, "evenements": events, "commandes": actions, "erreurs": errors,
-    "propriete": ownership, "rappels": callbacks, "threads": threads, "services": services, "dialogues": dialogs,
+    "propriete": ownership, "rappels": callbacks, "threads": threads, "services": services, "dialogues": dialogs, "composants": components,
 }
 
 

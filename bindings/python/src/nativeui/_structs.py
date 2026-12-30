@@ -31,6 +31,10 @@ class NuiEvent(Structure):
         ("day", c_int32),
         ("paths", POINTER(c_char_p)),
         ("path_count", c_size_t),
+        ("x", c_double),
+        ("y", c_double),
+        ("button", c_int32),
+        ("clicks", c_int32),
     ]
 
 

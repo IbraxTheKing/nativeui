@@ -56,7 +56,7 @@ NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
 - ✅ 1, contrat FFI : handles, propriété, mémoire, chaînes, erreurs, rappels, threads,
   version de l'ABI ([contrat](../ffi/contrat.md), [versions](../ffi/versions.md)).
 - ✅ 2, liaison C : `nativeui.h`, bibliothèques pour Linux, Windows et macOS, exemples,
-  13 scénarios de conformité ([guide](../ffi/c.md)). ABI 0.1, provisoire.
+  13 scénarios de conformité ([guide](../ffi/c.md)). ABI provisoire.
 - ✅ 3, C++17 : `nativeui.hpp`, objets et destructeurs, exceptions, rappels typés, paquet
   CMake, mêmes scénarios de conformité ([guide](../ffi/cpp.md)).
 - ✅ 4, Python : `ctypes`, propriétés, exceptions, asyncio, paquet essayé mais non publié
@@ -66,7 +66,9 @@ NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
   commencé.
 - ✅ 5, C# : P/Invoke et `SafeHandle`, événements, `async`, paquets NuGet essayés mais non
   publiés ([guide](../ffi/csharp.md)).
-- ☐ 6, composants personnalisés depuis les autres langages.
+- ◐ 6, composants personnalisés depuis les autres langages : protocole étudié et essayé
+  en C, Python, Java et Kotlin, limites par langage ([composants](../ffi/composants.md)). Reste à
+  l'éprouver sur un vrai composant, puis C++ et C#.
 
 ## Version 1.0
 
