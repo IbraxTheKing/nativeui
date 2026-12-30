@@ -701,6 +701,16 @@ name = "nativeui-platform"
 version = "1.0.0-rc.1"
 
 [[package]]
+name = "nativeui-tooling"
+version = "0.1.0"
+dependencies = [
+ "nativeui",
+ "nativeui-core",
+ "nativeui-platform",
+ "serde_json",
+]
+
+[[package]]
 name = "objc2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

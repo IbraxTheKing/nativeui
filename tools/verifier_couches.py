@@ -24,9 +24,11 @@ AUTORISEES = {
     "nativeui": {"nativeui-platform", "nativeui-core", "nativeui-editor"} | BACKENDS,
     "nativeui-mobile": {"nativeui-platform", "nativeui-core", "nativeui"} | BACKENDS,
     "nativeui-conformance": {"nativeui-platform"},
+    # Outils : ni fenêtre ni toolkit ; `nativeui` n'est lue que par leurs tests.
+    "nativeui-tooling": {"nativeui-platform", "nativeui-core"},
 }
 # Crates extérieures admises hors des backends, qui choisissent les leurs.
-EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}}
+EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}, "nativeui-tooling": {"serde_json"}}
 # Applications : elles peuvent dépendre de tout.
 APPLICATIONS = {"carnet"}
 

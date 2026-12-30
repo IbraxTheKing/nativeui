@@ -21,6 +21,7 @@
 //! les attributs changent est mise à jour sur place (une vue dont la
 //! structure change demande un redémarrage).
 
+mod dynamic;
 mod parse;
 
 use std::cell::RefCell;
@@ -28,11 +29,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use nativeui_core::{InlineStyle, Signal, StyleError, StyleSheet};
+use nativeui_core::{InlineStyle, Property, Signal, StyleError, StyleSheet};
 use nativeui_platform::{Orientation, Prop, SplitPane, StandardIcon, TabItem, Tone, WidgetId, WidgetKind};
 
+pub use dynamic::{elements, register_element, BindError, Bindable, Binding, CustomWidget, ElementInfo, EventValue, ValueKind, ViewEvent};
 pub use parse::{parse as parse_view, Attr, Element};
 
+use self::dynamic::Events;
 use crate::widget::{ctx, impl_widget, Widget, WidgetExt};
 use crate::*;
 
@@ -226,6 +229,7 @@ any_widget!(
     Spinner(Spinner),
     Spacer(Spacer),
     Slot(Slot),
+    Custom(CustomWidget),
 );
 
 // ── Vue ─────────────────────────────────────────────────────────────────
@@ -249,6 +253,13 @@ struct Inner {
     slots: HashMap<String, SlotInfo>,
     /// Actions des boutons (`action="…"`), par widget.
     actions: HashMap<WidgetId, String>,
+    events: Rc<Events>,
+    /// Remettent les valeurs liées après un rechargement.
+    refresh: Vec<dynamic::Refresh>,
+    /// Fenêtre créée par [`View::create_window`].
+    window: Option<MainWindow>,
+    /// Titres liés avant que la fenêtre n'existe.
+    title: Option<Property<String>>,
     file: Option<PathBuf>,
 }
 
@@ -303,10 +314,14 @@ impl View {
             by_id: HashMap::new(),
             slots: HashMap::new(),
             actions: HashMap::new(),
+            events: Rc::default(),
+            refresh: Vec::new(),
+            window: None,
+            title: None,
             file: file.clone(),
         }));
-        let mut b = Builder { order: Vec::new(), by_id: HashMap::new(), slots: HashMap::new(), actions: HashMap::new(), signal: action_triggered.clone(), view: Rc::downgrade(&inner), created: Vec::new() };
-        let root = match b.element(&doc, None) {
+        let mut b = Builder { order: Vec::new(), by_id: HashMap::new(), slots: HashMap::new(), actions: HashMap::new(), signal: action_triggered.clone(), events: inner.borrow().events.clone(), view: Rc::downgrade(&inner), created: Vec::new() };
+        let root = match window_content(&doc).and_then(|top| b.element(top, None)) {
             Ok(r) => r,
             Err(e) => {
                 // Rien ne reste d'une vue invalide.
@@ -403,6 +418,98 @@ impl View {
         }
     }
 
+    /// Composant d'un module (voir [`register_element`]), avec son type.
+    pub fn custom<T: Clone + 'static>(&self, id: &str) -> Option<T> {
+        self.try_get::<CustomWidget>(id)?.get()
+    }
+
+    /// Évènements déclarés dans la vue (`on:click="save"`).
+    pub fn event_triggered(&self) -> Signal<ViewEvent> {
+        self.inner.borrow().events.signal.clone()
+    }
+
+    /// Appelle `f` pour chaque évènement qui porte ce nom :
+    /// `view.on("save", |_| save())` pour `on:click="save"`.
+    pub fn on(&self, handler: &str, mut f: impl FnMut(&ViewEvent) + 'static) -> nativeui_core::Connection {
+        let name = handler.to_string();
+        self.event_triggered().connect(move |e| {
+            if e.handler == name {
+                f(e);
+            }
+        })
+    }
+
+    /// Liaisons écrites dans la vue, dans l'ordre du document.
+    pub fn bindings(&self) -> Vec<Binding> {
+        let i = self.inner.borrow();
+        let mut els = Vec::new();
+        flatten(&i.doc, &mut els);
+        let window = (i.doc.name == "Window").then_some(&i.doc);
+        window.into_iter().chain(els).flat_map(dynamic::bindings_of).collect()
+    }
+
+    /// Relie `property` à chaque `bind:…="path"` de la vue. Un champ de
+    /// saisie la met aussi à jour. En cas d'erreur, rien n'est relié.
+    pub fn bind<T: Bindable>(&self, path: &str, property: &Property<T>) -> Result<(), BindError> {
+        let wanted: Vec<Binding> = self.bindings().into_iter().filter(|b| b.path == path).collect();
+        if wanted.is_empty() {
+            return Err(BindError::UnknownPath(path.into()));
+        }
+        if let Some(b) = wanted.into_iter().find(|b| b.kind != T::KIND) {
+            return Err(BindError::WrongKind { binding: b, given: T::KIND });
+        }
+        let (doc, order) = {
+            let i = self.inner.borrow();
+            (i.doc.clone(), i.order.clone())
+        };
+        let mut els = Vec::new();
+        flatten(&doc, &mut els);
+        let mut refresh = Vec::new();
+        for (el, w) in els.iter().zip(&order) {
+            for b in dynamic::bindings_of(el).iter().filter(|b| b.path == path) {
+                refresh.extend(T::attach(w, &b.attribute, property));
+            }
+        }
+        let window = {
+            let mut i = self.inner.borrow_mut();
+            i.refresh.extend(refresh);
+            if dynamic::bindings_of(&doc).iter().any(|b| doc.name == "Window" && b.path == path) {
+                i.title = (property as &dyn std::any::Any).downcast_ref::<Property<String>>().cloned();
+            }
+            i.window.clone()
+        };
+        if let Some(w) = window {
+            self.bind_title(&w);
+        }
+        Ok(())
+    }
+
+    fn bind_title(&self, w: &MainWindow) {
+        let title = self.inner.borrow().title.clone();
+        if let Some(p) = title {
+            let win = w.clone();
+            w.own(p.observe(move |t| win.set_window_title(t)));
+        }
+    }
+
+    /// Fenêtre d'une vue dont la racine est `<Window title width height>`,
+    /// créée au premier appel, sans l'afficher. `None` pour une autre racine.
+    pub fn create_window(&self) -> Option<MainWindow> {
+        let (doc, existing) = {
+            let i = self.inner.borrow();
+            (i.doc.clone(), i.window.clone())
+        };
+        if existing.is_some() || doc.name != "Window" {
+            return existing;
+        }
+        let w = MainWindow::new();
+        apply_window(&doc, &w);
+        w.set_central_widget(self);
+        self.inner.borrow_mut().window = Some(w.clone());
+        self.bind_title(&w);
+        Some(w)
+    }
+
     /// Émis au clic d'un bouton qui porte `action="…"`, avec cet identifiant.
     pub fn action_triggered(&self) -> &Signal<String> {
         &self.action_triggered
@@ -442,22 +549,44 @@ impl View {
     /// attributs peuvent changer ; une structure différente est refusée.
     pub fn reload(&mut self, text: &str) -> Result<(), StyleError> {
         let doc = parse::parse(text)?;
-        let (old_shape, order) = {
+        window_content(&doc)?;
+        let (old, order, events) = {
             let i = self.inner.borrow();
-            (i.doc.shape(), i.order.clone())
+            (i.doc.clone(), i.order.clone(), i.events.clone())
         };
-        if doc.shape() != old_shape {
-            return Err(parse::error(doc.line, doc.col, "la structure de la vue a changé : relancez l'application pour l'appliquer"));
-        }
         let mut els = Vec::new();
         flatten(&doc, &mut els);
+        let mut old_els = Vec::new();
+        flatten(&old, &mut old_els);
+        let same_parts = |a: &Element, b: &Element| dynamic::fixed_attributes(a) == dynamic::fixed_attributes(b);
+        if doc.shape() != old.shape() || !same_parts(&doc, &old) || !els.iter().zip(&old_els).all(|(a, b)| same_parts(a, b)) {
+            return Err(parse::error(doc.line, doc.col, "la structure de la vue a changé : relancez l'application pour l'appliquer"));
+        }
+        for el in &els {
+            // Une cellule déplacée passe, sans effet avant le prochain lancement.
+            check_attrs(el, true)?;
+        }
         let mut actions = HashMap::new();
         for (el, w) in els.iter().zip(order.iter()) {
             apply_attrs(el, w, &mut actions)?;
+            events.apply(el, w);
         }
-        let mut i = self.inner.borrow_mut();
-        i.actions.extend(actions);
-        i.doc = doc;
+        let (window, title, refresh) = {
+            let mut i = self.inner.borrow_mut();
+            i.actions.extend(actions);
+            i.doc = doc.clone();
+            (i.window.clone(), i.title.clone(), i.refresh.clone())
+        };
+        if let Some(w) = window {
+            apply_window(&doc, &w);
+            if let Some(t) = title {
+                w.set_window_title(&t.get());
+            }
+        }
+        // Le texte écrit dans la vue vient de remplacer les valeurs liées.
+        for f in refresh {
+            f();
+        }
         Ok(())
     }
 }
@@ -475,7 +604,7 @@ fn flatten<'a>(el: &'a Element, out: &mut Vec<&'a Element>) {
     if el.name == "Item" {
         return;
     }
-    if el.name != "Tab" {
+    if el.name != "Tab" && el.name != "Window" {
         out.push(el);
     }
     for c in &el.children {
@@ -491,6 +620,7 @@ struct Builder {
     slots: HashMap<String, SlotInfo>,
     actions: HashMap<WidgetId, String>,
     signal: Signal<String>,
+    events: Rc<Events>,
     view: std::rc::Weak<RefCell<Inner>>,
     created: Vec<WidgetId>,
 }
@@ -539,6 +669,7 @@ fn text_of(el: &Element) -> Option<String> {
 /// des propriétés de style).
 fn allowed(name: &str) -> &'static [&'static str] {
     match name {
+        "Window" => &["title", "width", "height"],
         "Label" | "Badge" | "RichText" | "Markdown" => &["text"],
         "Button" => &["text", "icon", "checked", "action"],
         "LineEdit" | "PasswordField" | "SearchField" => &["text", "placeholder"],
@@ -562,22 +693,72 @@ fn allowed(name: &str) -> &'static [&'static str] {
     }
 }
 
+/// Attributs propres, `<Tab>` compris.
+fn attributes(name: &str) -> &'static [&'static str] {
+    if name == "Tab" {
+        TAB
+    } else if name == "Item" {
+        &["text"]
+    } else {
+        allowed(name)
+    }
+}
+
+/// Élément à construire : le contenu de `<Window>`, ou la racine elle-même.
+fn window_content(doc: &Element) -> Result<&Element, StyleError> {
+    if doc.name != "Window" {
+        return Ok(doc);
+    }
+    for a in &doc.attrs {
+        match dynamic::check_attribute(doc, a) {
+            Some(r) => r?,
+            None if a.name == "id" || allowed("Window").contains(&a.name.as_str()) => {}
+            None => return Err(attr_err(a, format!("attribut « {} » inconnu sur <Window>", a.name))),
+        }
+    }
+    num(doc, "width")?;
+    num(doc, "height")?;
+    match doc.children.as_slice() {
+        [one] => Ok(one),
+        [] => Err(err_at(doc, "<Window> contient un élément (mettez-y une VBox)")),
+        [_, second, ..] => Err(err_at(second, "<Window> n'a qu'un enfant (mettez-y une VBox)")),
+    }
+}
+
+fn apply_window(doc: &Element, w: &MainWindow) {
+    w.set_window_title(doc.attr("title").unwrap_or(""));
+    let size = |name| num(doc, name).ok().flatten();
+    if let (Some(width), Some(height)) = (size("width"), size("height")) {
+        w.resize(width as i32, height as i32);
+    }
+}
+
+/// Refuse un attribut que l'élément n'accepte pas.
+fn check_attrs(el: &Element, in_grid: bool) -> Result<(), StyleError> {
+    for a in &el.attrs {
+        if let Some(r) = dynamic::check_attribute(el, a) {
+            r?;
+            continue;
+        }
+        let ok = COMMON.contains(&a.name.as_str())
+            || allowed(&el.name).contains(&a.name.as_str())
+            || dynamic::custom_attribute(&el.name, &a.name)
+            || nativeui_core::style::known_property(&a.name) && !a.name.starts_with("--")
+            || in_grid && GRID_CELL.contains(&a.name.as_str());
+        if !ok {
+            return Err(attr_err(a, format!("attribut « {} » inconnu sur <{}>", a.name, el.name)));
+        }
+    }
+    Ok(())
+}
+
 const COMMON: &[&str] = &["id", "class", "style", "tooltip", "enabled"];
 const GRID_CELL: &[&str] = &["row", "column", "row-span", "column-span"];
 const TAB: &[&str] = &["title", "icon", "closable", "modified"];
 
 impl Builder {
     fn element(&mut self, el: &Element, parent: Option<&Element>) -> Result<AnyWidget, StyleError> {
-        let in_grid = parent.is_some_and(|p| p.name == "Grid");
-        for a in &el.attrs {
-            let ok = COMMON.contains(&a.name.as_str())
-                || allowed(&el.name).contains(&a.name.as_str())
-                || nativeui_core::style::known_property(&a.name) && !a.name.starts_with("--")
-                || in_grid && GRID_CELL.contains(&a.name.as_str());
-            if !ok {
-                return Err(attr_err(a, format!("attribut « {} » inconnu sur <{}>", a.name, el.name)));
-            }
-        }
+        check_attrs(el, parent.is_some_and(|p| p.name == "Grid"))?;
         let text = text_of(el).unwrap_or_default();
         let w = match el.name.as_str() {
             "VBox" => AnyWidget::VBox(VBoxLayout::new()),
@@ -646,13 +827,17 @@ impl Builder {
             "Spacer" => AnyWidget::Spacer(Spacer { id: ctx().create(WidgetKind::Spacer) }),
             "Slot" => AnyWidget::Slot(Slot { id: ctx().create(WidgetKind::Box(Orientation::Vertical)) }),
             "Tab" | "Item" => return Err(err_at(el, format!("<{}> n'est permis que dans <{}>", el.name, if el.name == "Tab" { "Tabs" } else { "ComboBox> ou <Segmented" }))),
+            "Window" => return Err(err_at(el, "<Window> n'est permis qu'à la racine")),
+            o if dynamic::is_custom(o) => dynamic::build_custom(el)?,
             o => return Err(err_at(el, format!("élément <{o}> inconnu"))),
         };
         let id = w.widget_id();
         self.created.push(id);
         // Les valeurs par défaut des constructeurs restent modifiables par
         // les feuilles de style.
-        ctx().unpin(id);
+        if !matches!(w, AnyWidget::Custom(_)) {
+            ctx().unpin(id);
+        }
         if let Some(name) = el.attr("id") {
             if self.by_id.insert(name.to_string(), w.clone()).is_some() {
                 return Err(err_at(el, format!("id « {name} » en double")));
@@ -660,6 +845,7 @@ impl Builder {
         }
         self.order.push(w.clone());
         apply_attrs(el, &w, &mut self.actions)?;
+        self.events.apply(el, &w);
         if let AnyWidget::Button(b) = &w {
             let (sig, view) = (self.signal.clone(), self.view.clone());
             let bid = b.widget_id();
@@ -710,6 +896,10 @@ impl Builder {
                     return Err(err_at(k, "<Tabs> n'accepte que des <Tab title=\"…\">"));
                 }
                 for a in &k.attrs {
+                    if let Some(r) = dynamic::check_attribute(k, a) {
+                        r?;
+                        continue;
+                    }
                     if !TAB.contains(&a.name.as_str()) {
                         return Err(attr_err(a, format!("attribut « {} » inconnu sur <Tab>", a.name)));
                     }
@@ -796,7 +986,7 @@ fn apply_attrs(el: &Element, w: &AnyWidget, actions: &mut HashMap<WidgetId, Stri
     // Propriétés de style en attributs + attribut style : style en ligne.
     let mut inline = String::new();
     for a in &el.attrs {
-        if nativeui_core::style::known_property(&a.name) && !a.name.starts_with("--") && !allowed(&el.name).contains(&a.name.as_str()) {
+        if nativeui_core::style::known_property(&a.name) && !a.name.starts_with("--") && !allowed(&el.name).contains(&a.name.as_str()) && !dynamic::custom_attribute(&el.name, &a.name) {
             inline.push_str(&format!("{}: {};\n", a.name, a.value));
         }
     }

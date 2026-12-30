@@ -1,0 +1,662 @@
+{
+  "formatVersion": 1,
+  "module": "nativeui",
+  "categories": [
+    {"id": "window", "title": "Fenêtre"},
+    {"id": "layout", "title": "Dispositions"},
+    {"id": "container", "title": "Conteneurs"},
+    {"id": "text", "title": "Textes"},
+    {"id": "action", "title": "Actions"},
+    {"id": "input", "title": "Saisie"},
+    {"id": "collection", "title": "Collections"},
+    {"id": "display", "title": "Affichage"}
+  ],
+  "groups": [
+    {"id": "identity", "title": "Identité"},
+    {"id": "content", "title": "Contenu"},
+    {"id": "size", "title": "Dimensions"},
+    {"id": "spacing", "title": "Espacement"},
+    {"id": "layout", "title": "Disposition"},
+    {"id": "appearance", "title": "Apparence"},
+    {"id": "behavior", "title": "Comportement"},
+    {"id": "accessibility", "title": "Accessibilité"}
+  ],
+  "components": [
+    {
+      "name": "Window",
+      "category": "window",
+      "icon": "dashboard",
+      "description": "Fenêtre de l'application. Seulement à la racine d'une vue.",
+      "children": "one",
+      "template": "<Window title=\"Fenêtre\" width=\"900\" height=\"600\">\n  <VBox/>\n</Window>",
+      "properties": [
+        {"name": "title", "type": "text", "group": "content", "description": "Titre de la fenêtre.", "bindable": true},
+        {"name": "width", "type": "integer", "group": "size", "description": "Largeur à l'ouverture, en pixels logiques.", "min": 1},
+        {"name": "height", "type": "integer", "group": "size", "description": "Hauteur à l'ouverture, en pixels logiques.", "min": 1}
+      ],
+      "events": [],
+      "rootOnly": true
+    },
+    {
+      "name": "VBox",
+      "category": "layout",
+      "icon": "list",
+      "description": "Range ses enfants de haut en bas.",
+      "children": "many",
+      "template": "<VBox/>",
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "HBox",
+      "category": "layout",
+      "icon": "list",
+      "description": "Range ses enfants l'un à côté de l'autre.",
+      "children": "many",
+      "template": "<HBox/>",
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "Grid",
+      "category": "layout",
+      "icon": "chart",
+      "description": "Place ses enfants dans des cellules (row, column).",
+      "children": "many",
+      "template": "<Grid/>",
+      "properties": [],
+      "events": [],
+      "childProperties": [
+        {"name": "row", "type": "integer", "group": "layout", "description": "Ligne, à partir de 0.", "default": "0", "min": 0},
+        {"name": "column", "type": "integer", "group": "layout", "description": "Colonne, à partir de 0.", "default": "0", "min": 0},
+        {"name": "row-span", "type": "integer", "group": "layout", "description": "Nombre de lignes occupées.", "default": "1", "min": 1},
+        {"name": "column-span", "type": "integer", "group": "layout", "description": "Nombre de colonnes occupées.", "default": "1", "min": 1}
+      ]
+    },
+    {
+      "name": "Flow",
+      "category": "layout",
+      "icon": "list",
+      "description": "Range ses enfants en lignes, et passe à la ligne suivante quand la place manque.",
+      "children": "many",
+      "template": "<Flow/>",
+      "properties": [
+        {"name": "item-width", "type": "integer", "group": "layout", "description": "Largeur visée de chaque enfant.", "min": 1}
+      ],
+      "events": []
+    },
+    {
+      "name": "Overlay",
+      "category": "layout",
+      "icon": "dashboard",
+      "description": "Superpose ses enfants, le premier dessous.",
+      "children": "many",
+      "template": "<Overlay/>",
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "Card",
+      "category": "container",
+      "icon": "dashboard",
+      "description": "Cadre qui regroupe un contenu.",
+      "children": "one",
+      "template": "<Card>\n  <VBox/>\n</Card>",
+      "properties": [
+        {"name": "glass", "type": "bool", "group": "appearance", "description": "Fond en verre, si le système en a un.", "default": "false"}
+      ],
+      "events": []
+    },
+    {
+      "name": "ScrollArea",
+      "category": "container",
+      "icon": "list",
+      "description": "Zone défilante.",
+      "children": "one",
+      "template": "<ScrollArea>\n  <VBox/>\n</ScrollArea>",
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "Stack",
+      "category": "container",
+      "icon": "dashboard",
+      "description": "Pages superposées, une seule visible.",
+      "children": "many",
+      "template": "<Stack/>",
+      "properties": [
+        {"name": "current", "type": "integer", "group": "behavior", "description": "Page montrée, à partir de 0.", "default": "0", "min": 0}
+      ],
+      "events": []
+    },
+    {
+      "name": "Splitter",
+      "category": "container",
+      "icon": "dashboard",
+      "description": "Deux zones et une séparation que l'on déplace.",
+      "children": "two",
+      "template": "<Splitter>\n  <VBox/>\n  <VBox/>\n</Splitter>",
+      "properties": [
+        {"name": "orientation", "type": "enum", "group": "layout", "description": "Sens de la répartition.", "default": "horizontal", "values": ["horizontal", "vertical"]},
+        {"name": "keep", "type": "enum", "group": "layout", "description": "Côté qui garde sa taille quand la fenêtre change.", "values": ["start", "end"]},
+        {"name": "position", "type": "integer", "group": "layout", "description": "Place de la séparation, en pixels logiques.", "min": 0}
+      ],
+      "events": []
+    },
+    {
+      "name": "HSplitter",
+      "category": "container",
+      "icon": "dashboard",
+      "description": "Deux zones côte à côte et une séparation que l'on déplace.",
+      "children": "two",
+      "template": "<HSplitter>\n  <VBox/>\n  <VBox/>\n</HSplitter>",
+      "properties": [
+        {"name": "orientation", "type": "enum", "group": "layout", "description": "Sans effet : toujours horizontal.", "values": ["horizontal", "vertical"], "hidden": true},
+        {"name": "keep", "type": "enum", "group": "layout", "description": "Côté qui garde sa taille quand la fenêtre change.", "values": ["start", "end"]},
+        {"name": "position", "type": "integer", "group": "layout", "description": "Place de la séparation, en pixels logiques.", "min": 0}
+      ],
+      "events": []
+    },
+    {
+      "name": "VSplitter",
+      "category": "container",
+      "icon": "dashboard",
+      "description": "Deux zones l'une sur l'autre et une séparation que l'on déplace.",
+      "children": "two",
+      "template": "<VSplitter>\n  <VBox/>\n  <VBox/>\n</VSplitter>",
+      "properties": [
+        {"name": "orientation", "type": "enum", "group": "layout", "description": "Sans effet : toujours vertical.", "values": ["horizontal", "vertical"], "hidden": true},
+        {"name": "keep", "type": "enum", "group": "layout", "description": "Côté qui garde sa taille quand la fenêtre change.", "values": ["start", "end"]},
+        {"name": "position", "type": "integer", "group": "layout", "description": "Place de la séparation, en pixels logiques.", "min": 0}
+      ],
+      "events": []
+    },
+    {
+      "name": "Tabs",
+      "category": "container",
+      "icon": "dashboard",
+      "description": "Pages sous des onglets.",
+      "children": "tabs",
+      "template": "<Tabs>\n  <Tab title=\"Onglet\">\n    <VBox/>\n  </Tab>\n</Tabs>",
+      "properties": [],
+      "events": [
+        {"name": "change", "value": "index", "description": "L'utilisateur change d'onglet."}
+      ]
+    },
+    {
+      "name": "Tab",
+      "category": "container",
+      "icon": "dashboard",
+      "description": "Page de Tabs.",
+      "children": "one",
+      "template": "<Tab title=\"Onglet\">\n  <VBox/>\n</Tab>",
+      "properties": [
+        {"name": "title", "type": "text", "group": "content", "description": "Titre de l'onglet."},
+        {"name": "icon", "type": "icon", "group": "content", "description": "Icône de l'onglet."},
+        {"name": "closable", "type": "bool", "group": "behavior", "description": "Montre un bouton de fermeture.", "default": "false"},
+        {"name": "modified", "type": "bool", "group": "behavior", "description": "Marque le document comme modifié.", "default": "false"}
+      ],
+      "events": [],
+      "parents": ["Tabs"]
+    },
+    {
+      "name": "Expander",
+      "category": "container",
+      "icon": "list",
+      "description": "Section que l'on déplie.",
+      "children": "one",
+      "template": "<Expander title=\"Section\">\n  <VBox/>\n</Expander>",
+      "properties": [
+        {"name": "title", "type": "text", "group": "content", "description": "Titre de la section.", "bindable": true},
+        {"name": "subtitle", "type": "text", "group": "content", "description": "Texte à droite du titre."},
+        {"name": "expanded", "type": "bool", "group": "behavior", "description": "Section dépliée.", "default": "true", "bindable": true}
+      ],
+      "events": [
+        {"name": "change", "value": "bool", "description": "L'utilisateur déplie ou replie la section."}
+      ]
+    },
+    {
+      "name": "Label",
+      "category": "text",
+      "icon": "document",
+      "description": "Texte d'une ou plusieurs lignes.",
+      "children": "none",
+      "textContent": true,
+      "template": "<Label>Texte</Label>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte affiché.", "bindable": true}
+      ],
+      "events": []
+    },
+    {
+      "name": "Badge",
+      "category": "text",
+      "icon": "info",
+      "description": "Petite étiquette de statut ou de compte.",
+      "children": "none",
+      "textContent": true,
+      "template": "<Badge>Nouveau</Badge>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte affiché.", "bindable": true}
+      ],
+      "events": []
+    },
+    {
+      "name": "RichText",
+      "category": "text",
+      "icon": "document",
+      "description": "Texte avec gras, italique, code et liens, en Markdown.",
+      "children": "none",
+      "textContent": true,
+      "template": "<RichText>Texte **important**</RichText>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte en Markdown en ligne.", "bindable": true}
+      ],
+      "events": []
+    },
+    {
+      "name": "Markdown",
+      "category": "text",
+      "icon": "document",
+      "description": "Document Markdown complet : titres, listes, tableaux, code.",
+      "children": "none",
+      "textContent": true,
+      "template": "<Markdown text=\"Texte\"/>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Document en Markdown.", "bindable": true}
+      ],
+      "events": []
+    },
+    {
+      "name": "Button",
+      "category": "action",
+      "icon": "play",
+      "description": "Bouton.",
+      "children": "none",
+      "textContent": true,
+      "template": "<Button>Bouton</Button>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte affiché.", "bindable": true},
+        {"name": "icon", "type": "icon", "group": "content", "description": "Icône à côté du texte, ou seule."},
+        {"name": "checked", "type": "bool", "group": "behavior", "description": "Bouton enfoncé, pour un bouton à deux états."},
+        {"name": "action", "type": "name", "group": "behavior", "description": "Commande envoyée au clic ; pour un nouveau code, préférer on:click."}
+      ],
+      "events": [
+        {"name": "click", "value": "none", "description": "L'utilisateur active le bouton."}
+      ]
+    },
+    {
+      "name": "LineEdit",
+      "category": "input",
+      "icon": "edit",
+      "description": "Champ de texte d'une ligne.",
+      "children": "none",
+      "template": "<LineEdit placeholder=\"Texte\"/>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte saisi.", "bindable": true},
+        {"name": "placeholder", "type": "text", "group": "content", "description": "Indication montrée quand le champ est vide."}
+      ],
+      "events": [
+        {"name": "change", "value": "text", "description": "L'utilisateur modifie le texte."},
+        {"name": "submit", "value": "text", "description": "L'utilisateur appuie sur Entrée."}
+      ]
+    },
+    {
+      "name": "PasswordField",
+      "category": "input",
+      "icon": "lock",
+      "description": "Champ de mot de passe.",
+      "children": "none",
+      "template": "<PasswordField placeholder=\"Mot de passe\"/>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte saisi.", "bindable": true},
+        {"name": "placeholder", "type": "text", "group": "content", "description": "Indication montrée quand le champ est vide."}
+      ],
+      "events": [
+        {"name": "change", "value": "text", "description": "L'utilisateur modifie le texte."},
+        {"name": "submit", "value": "text", "description": "L'utilisateur appuie sur Entrée."}
+      ]
+    },
+    {
+      "name": "SearchField",
+      "category": "input",
+      "icon": "search",
+      "description": "Champ de recherche.",
+      "children": "none",
+      "template": "<SearchField placeholder=\"Rechercher\"/>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte saisi.", "bindable": true},
+        {"name": "placeholder", "type": "text", "group": "content", "description": "Indication montrée quand le champ est vide."}
+      ],
+      "events": [
+        {"name": "change", "value": "text", "description": "L'utilisateur modifie le texte."},
+        {"name": "submit", "value": "text", "description": "L'utilisateur appuie sur Entrée."}
+      ]
+    },
+    {
+      "name": "TextEdit",
+      "category": "input",
+      "icon": "edit",
+      "description": "Texte de plusieurs lignes.",
+      "children": "none",
+      "template": "<TextEdit/>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte saisi.", "bindable": true},
+        {"name": "code", "type": "bool", "group": "behavior", "description": "Police à chasse fixe, sans correction.", "default": "false"}
+      ],
+      "events": [
+        {"name": "change", "value": "text", "description": "L'utilisateur modifie le texte."}
+      ]
+    },
+    {
+      "name": "Switch",
+      "category": "input",
+      "icon": "check",
+      "description": "Interrupteur.",
+      "children": "none",
+      "template": "<Switch/>",
+      "properties": [
+        {"name": "checked", "type": "bool", "group": "behavior", "description": "Allumé.", "default": "false", "bindable": true}
+      ],
+      "events": [
+        {"name": "change", "value": "bool", "description": "L'utilisateur change la valeur."}
+      ]
+    },
+    {
+      "name": "CheckBox",
+      "category": "input",
+      "icon": "check",
+      "description": "Case à cocher.",
+      "children": "none",
+      "textContent": true,
+      "template": "<CheckBox>Option</CheckBox>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte à côté de la case.", "bindable": true},
+        {"name": "checked", "type": "bool", "group": "behavior", "description": "Cochée.", "default": "false", "bindable": true}
+      ],
+      "events": [
+        {"name": "change", "value": "bool", "description": "L'utilisateur change la valeur."}
+      ]
+    },
+    {
+      "name": "Slider",
+      "category": "input",
+      "icon": "settings",
+      "description": "Curseur.",
+      "children": "none",
+      "template": "<Slider/>",
+      "properties": [
+        {"name": "min", "type": "number", "group": "behavior", "description": "Plus petite valeur.", "default": "0"},
+        {"name": "max", "type": "number", "group": "behavior", "description": "Plus grande valeur.", "default": "100"},
+        {"name": "step", "type": "number", "group": "behavior", "description": "Pas.", "default": "1"},
+        {"name": "value", "type": "number", "group": "behavior", "description": "Valeur.", "bindable": true}
+      ],
+      "events": [
+        {"name": "change", "value": "number", "description": "L'utilisateur change la valeur."}
+      ]
+    },
+    {
+      "name": "NumberField",
+      "category": "input",
+      "icon": "edit",
+      "description": "Champ numérique à flèches.",
+      "children": "none",
+      "template": "<NumberField/>",
+      "properties": [
+        {"name": "min", "type": "number", "group": "behavior", "description": "Plus petite valeur.", "default": "0"},
+        {"name": "max", "type": "number", "group": "behavior", "description": "Plus grande valeur.", "default": "100"},
+        {"name": "step", "type": "number", "group": "behavior", "description": "Pas.", "default": "1"},
+        {"name": "value", "type": "number", "group": "behavior", "description": "Valeur.", "bindable": true},
+        {"name": "digits", "type": "integer", "group": "behavior", "description": "Décimales affichées.", "min": 0}
+      ],
+      "events": [
+        {"name": "change", "value": "number", "description": "L'utilisateur change la valeur."}
+      ]
+    },
+    {
+      "name": "ComboBox",
+      "category": "input",
+      "icon": "list",
+      "description": "Liste déroulante.",
+      "children": "items",
+      "template": "<ComboBox>\n  <Item>Premier</Item>\n  <Item>Second</Item>\n</ComboBox>",
+      "properties": [
+        {"name": "items", "type": "list", "group": "content", "description": "Choix, séparés par « ; »."},
+        {"name": "selected", "type": "integer", "group": "behavior", "description": "Choix courant, à partir de 0.", "min": 0, "bindable": true}
+      ],
+      "events": [
+        {"name": "change", "value": "index", "description": "L'utilisateur change de choix."}
+      ]
+    },
+    {
+      "name": "Segmented",
+      "category": "input",
+      "icon": "list",
+      "description": "Quelques choix côte à côte, un seul à la fois.",
+      "children": "items",
+      "template": "<Segmented>\n  <Item>Premier</Item>\n  <Item>Second</Item>\n</Segmented>",
+      "properties": [
+        {"name": "items", "type": "list", "group": "content", "description": "Choix, séparés par « ; »."},
+        {"name": "selected", "type": "integer", "group": "behavior", "description": "Choix courant, à partir de 0.", "min": 0, "bindable": true}
+      ],
+      "events": [
+        {"name": "change", "value": "index", "description": "L'utilisateur change de choix."}
+      ]
+    },
+    {
+      "name": "Item",
+      "category": "input",
+      "icon": "list",
+      "description": "Choix de ComboBox ou de Segmented.",
+      "children": "none",
+      "textContent": true,
+      "template": "<Item>Choix</Item>",
+      "properties": [
+        {"name": "text", "type": "text", "group": "content", "description": "Texte du choix."}
+      ],
+      "events": [],
+      "parents": ["ComboBox", "Segmented"]
+    },
+    {
+      "name": "DatePicker",
+      "category": "input",
+      "icon": "calendar",
+      "description": "Choix d'une date.",
+      "children": "none",
+      "template": "<DatePicker/>",
+      "properties": [],
+      "events": [
+        {"name": "change", "value": "text", "description": "L'utilisateur choisit une date (AAAA-MM-JJ)."}
+      ]
+    },
+    {
+      "name": "List",
+      "category": "collection",
+      "icon": "list",
+      "description": "Liste de lignes, remplie par l'application.",
+      "children": "none",
+      "template": "<List id=\"list\"/>",
+      "properties": [],
+      "events": [
+        {"name": "change", "value": "index", "description": "L'utilisateur change de ligne."}
+      ]
+    },
+    {
+      "name": "Tree",
+      "category": "collection",
+      "icon": "folder",
+      "description": "Arborescence, remplie par l'application.",
+      "children": "none",
+      "template": "<Tree id=\"tree\"/>",
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "Icon",
+      "category": "display",
+      "icon": "photo",
+      "description": "Icône du système.",
+      "children": "none",
+      "template": "<Icon icon=\"info\"/>",
+      "properties": [
+        {"name": "icon", "type": "icon", "group": "content", "description": "Icône.", "default": "info"},
+        {"name": "size", "type": "integer", "group": "size", "description": "Taille, en pixels logiques.", "min": 1}
+      ],
+      "events": []
+    },
+    {
+      "name": "Image",
+      "category": "display",
+      "icon": "photo",
+      "description": "Image, fournie par l'application.",
+      "children": "none",
+      "template": "<Image id=\"image\"/>",
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "ProgressBar",
+      "category": "display",
+      "icon": "activity",
+      "description": "Avancement.",
+      "children": "none",
+      "template": "<ProgressBar value=\"0.5\"/>",
+      "properties": [
+        {"name": "min", "type": "number", "group": "behavior", "description": "Plus petite valeur.", "default": "0"},
+        {"name": "max", "type": "number", "group": "behavior", "description": "Plus grande valeur.", "default": "1"},
+        {"name": "value", "type": "number", "group": "behavior", "description": "Valeur.", "bindable": true}
+      ],
+      "events": []
+    },
+    {
+      "name": "Spinner",
+      "category": "display",
+      "icon": "refresh",
+      "description": "Activité en cours.",
+      "children": "none",
+      "template": "<Spinner/>",
+      "properties": [
+        {"name": "active", "type": "bool", "group": "behavior", "description": "Tourne.", "default": "true", "bindable": true}
+      ],
+      "events": []
+    },
+    {
+      "name": "InfoBar",
+      "category": "display",
+      "icon": "info",
+      "description": "Bandeau d'information.",
+      "children": "none",
+      "textContent": true,
+      "template": "<InfoBar title=\"Information\">Texte</InfoBar>",
+      "properties": [
+        {"name": "title", "type": "text", "group": "content", "description": "Titre.", "bindable": true},
+        {"name": "text", "type": "text", "group": "content", "description": "Texte affiché.", "bindable": true},
+        {"name": "closable", "type": "bool", "group": "behavior", "description": "Montre un bouton de fermeture."}
+      ],
+      "events": [
+        {"name": "close", "value": "none", "description": "L'utilisateur ferme le bandeau."}
+      ]
+    },
+    {
+      "name": "Separator",
+      "category": "display",
+      "icon": "list",
+      "description": "Trait de séparation.",
+      "children": "none",
+      "template": "<Separator/>",
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "Canvas",
+      "category": "display",
+      "icon": "edit",
+      "description": "Zone dessinée par l'application.",
+      "children": "none",
+      "template": "<Canvas id=\"canvas\"/>",
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "Spacer",
+      "category": "layout",
+      "icon": "list",
+      "description": "Espace qui pousse les autres éléments ; fixe si size est donné.",
+      "children": "none",
+      "template": "<Spacer/>",
+      "properties": [
+        {"name": "size", "type": "integer", "group": "size", "description": "Taille fixe, en pixels logiques.", "min": 0}
+      ],
+      "events": []
+    },
+    {
+      "name": "Slot",
+      "category": "layout",
+      "icon": "extensions",
+      "description": "Emplacement rempli par l'application.",
+      "children": "none",
+      "template": "<Slot id=\"slot\"/>",
+      "properties": [],
+      "events": [],
+      "requiresId": true
+    }
+  ],
+  "commonProperties": [
+    {"name": "id", "type": "name", "group": "identity", "description": "Nom unique dans la vue ; sert au code et aux styles (#nom)."},
+    {"name": "class", "type": "names", "group": "identity", "description": "Classes de style, séparées par des espaces."},
+    {"name": "style", "type": "style", "group": "appearance", "description": "Déclarations de style propres à cet élément."},
+    {"name": "tooltip", "type": "text", "group": "accessibility", "description": "Bulle d'aide."},
+    {"name": "enabled", "type": "bool", "group": "behavior", "description": "Utilisable.", "default": "true", "bindable": true}
+  ],
+  "styleProperties": [
+    {"name": "margin", "type": "sides", "group": "spacing", "description": "Marge autour de l'élément : 1 à 4 nombres (haut, droite, bas, gauche)."},
+    {"name": "margin-top", "type": "integer", "group": "spacing", "description": "Marge autour de l'élément, en haut."},
+    {"name": "margin-right", "type": "integer", "group": "spacing", "description": "Marge autour de l'élément, à droite."},
+    {"name": "margin-bottom", "type": "integer", "group": "spacing", "description": "Marge autour de l'élément, en bas."},
+    {"name": "margin-left", "type": "integer", "group": "spacing", "description": "Marge autour de l'élément, à gauche."},
+    {"name": "padding", "type": "sides", "group": "spacing", "description": "Marge intérieure : 1 à 4 nombres (haut, droite, bas, gauche)."},
+    {"name": "padding-top", "type": "integer", "group": "spacing", "description": "Marge intérieure, en haut."},
+    {"name": "padding-right", "type": "integer", "group": "spacing", "description": "Marge intérieure, à droite."},
+    {"name": "padding-bottom", "type": "integer", "group": "spacing", "description": "Marge intérieure, en bas."},
+    {"name": "padding-left", "type": "integer", "group": "spacing", "description": "Marge intérieure, à gauche."},
+    {"name": "spacing", "type": "integer", "group": "spacing", "description": "Espace entre les enfants.", "appliesTo": ["VBox", "HBox", "Flow", "Grid"], "min": 0},
+    {"name": "row-spacing", "type": "integer", "group": "spacing", "description": "Espace entre les lignes.", "appliesTo": ["Grid", "Flow"], "min": 0},
+    {"name": "column-spacing", "type": "integer", "group": "spacing", "description": "Espace entre les colonnes.", "appliesTo": ["Grid", "Flow"], "min": 0},
+    {"name": "homogeneous", "type": "bool", "group": "layout", "description": "Même taille pour tous les enfants.", "appliesTo": ["VBox", "HBox", "Grid", "Flow"]},
+    {"name": "min-width", "type": "integer", "group": "size", "description": "Largeur minimale."},
+    {"name": "min-height", "type": "integer", "group": "size", "description": "Hauteur minimale."},
+    {"name": "max-width", "type": "length", "group": "size", "description": "Largeur maximale, ou none."},
+    {"name": "expand", "type": "enum", "group": "layout", "description": "Prend la place libre.", "values": ["none", "horizontal", "vertical", "both"]},
+    {"name": "h-expand", "type": "bool", "group": "layout", "description": "Prend la largeur libre."},
+    {"name": "v-expand", "type": "bool", "group": "layout", "description": "Prend la hauteur libre."},
+    {"name": "align", "type": "align", "group": "layout", "description": "Place dans l'espace reçu : horizontale, puis verticale."},
+    {"name": "h-align", "type": "enum", "group": "layout", "description": "Place horizontale.", "values": ["fill", "start", "center", "end"]},
+    {"name": "v-align", "type": "enum", "group": "layout", "description": "Place verticale.", "values": ["fill", "start", "center", "end"]},
+    {"name": "visible", "type": "bool", "group": "behavior", "description": "Montré.", "bindable": true},
+    {"name": "text-style", "type": "enum", "group": "appearance", "description": "Style de texte du système.", "values": ["large-title", "title", "heading", "body", "caption", "numeric", "monospace", "display", "strong"], "appliesTo": ["Label", "RichText"]},
+    {"name": "tone", "type": "enum", "group": "appearance", "description": "Couleur donnée par le sens, selon le thème du système.", "values": ["neutral", "accent", "success", "warning", "error", "dim"], "appliesTo": ["Label", "RichText", "Badge", "Icon", "InfoBar", "ProgressBar"]},
+    {"name": "button-style", "type": "enum", "group": "appearance", "description": "Style de bouton du système.", "values": ["standard", "accent", "flat", "destructive", "glass", "link", "tonal"], "appliesTo": ["Button"]},
+    {"name": "compact", "type": "bool", "group": "appearance", "description": "Présentation plus serrée."},
+    {"name": "wrap", "type": "bool", "group": "behavior", "description": "Passe à la ligne.", "appliesTo": ["Label", "RichText", "TextEdit"]},
+    {"name": "framed", "type": "bool", "group": "appearance", "description": "Encadré.", "appliesTo": ["ScrollArea", "List", "Tree", "TextEdit"]},
+    {"name": "icon-size", "type": "integer", "group": "appearance", "description": "Taille de l'icône.", "appliesTo": ["Button", "Icon"], "min": 1},
+    {"name": "material", "type": "enum", "group": "appearance", "description": "Matériau du système.", "values": ["solid", "glass", "clear-glass", "surface", "sidebar"]},
+    {"name": "tint", "type": "color", "group": "appearance", "description": "Teinte du matériau, ou none."},
+    {"name": "background", "type": "color", "group": "appearance", "description": "Couleur de fond, ou none."},
+    {"name": "color", "type": "color", "group": "appearance", "description": "Couleur du texte, ou none."},
+    {"name": "border", "type": "border", "group": "appearance", "description": "none, ou une épaisseur et une couleur."},
+    {"name": "corner-radius", "type": "integer", "group": "appearance", "description": "Rayon des coins.", "min": 0},
+    {"name": "opacity", "type": "number", "group": "appearance", "description": "Opacité, de 0 à 1.", "min": 0},
+    {"name": "translate", "type": "pair", "group": "appearance", "description": "Décalage, sans changer la disposition."},
+    {"name": "scale", "type": "pair", "group": "appearance", "description": "Échelle."},
+    {"name": "transform-origin", "type": "pair", "group": "appearance", "description": "Point fixe des transformations, de 0 à 1."},
+    {"name": "font", "type": "font", "group": "appearance", "description": "Police d'une zone dessinée : monospace, ui ou \"Nom\", puis la taille.", "appliesTo": ["Canvas"]},
+    {"name": "font-family", "type": "font", "group": "appearance", "description": "Police d'une zone dessinée.", "appliesTo": ["Canvas"]},
+    {"name": "font-size", "type": "number", "group": "appearance", "description": "Taille de la police d'une zone dessinée.", "appliesTo": ["Canvas"], "min": 1},
+    {"name": "cursor", "type": "enum", "group": "behavior", "description": "Pointeur de la souris.", "values": ["default", "text", "pointer"]},
+    {"name": "follow-end", "type": "bool", "group": "behavior", "description": "Reste en bas quand le contenu grandit.", "appliesTo": ["ScrollArea", "TextEdit"]},
+    {"name": "animated-children", "type": "bool", "group": "behavior", "description": "Anime l'arrivée et le départ des enfants.", "appliesTo": ["VBox", "HBox", "List"]},
+    {"name": "page-transition", "type": "enum", "group": "behavior", "description": "Transition entre les pages.", "values": ["platform", "none", "crossfade", "slide-forward", "slide-back"], "appliesTo": ["Stack"]},
+    {"name": "native-class", "type": "names", "group": "appearance", "description": "Classe propre au toolkit, sans effet sur les autres systèmes.", "platforms": ["linux"]}
+  ]
+}

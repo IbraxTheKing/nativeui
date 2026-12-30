@@ -19,6 +19,10 @@ application
            └── nativeui-backend-*  GTK 4 · WinUI 3 · AppKit · Android · UIKit
 ```
 
+À côté, `nativeui-tooling` sert les éditeurs et la CI : elle lit les vues et les projets
+à partir de Core et de Platform, et aucune application n'en dépend
+([outils](outils.md)).
+
 ## Qui fait quoi
 
 | Couche | Crate | Responsable de | N'a pas à |
@@ -29,6 +33,7 @@ application
 | **Services** | `nativeui`, modules `system` et `clipboard` | presse-papiers, dialogues, fichiers, notifications, adresses | dépendre d'un widget (une fenêtre parente est facultative) |
 | **Backends** | `nativeui-backend-*` | traduire `Mutation` en objets natifs et leurs signaux en `UiEvent` | se connaître entre eux, ou connaître le Core |
 | **Modules** | `nativeui-editor`, `nativeui-mobile`, fonctionnalités Cargo de `nativeui` | ce dont toutes les applications n'ont pas besoin | être requis par une couche plus basse |
+| **Outils** | `nativeui-tooling` | le registre des composants, la lecture et la modification des vues, le serveur de langage | ouvrir une fenêtre, ou être requise par une application |
 
 ### Où ranger une nouveauté
 

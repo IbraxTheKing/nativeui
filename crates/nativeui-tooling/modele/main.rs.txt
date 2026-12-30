@@ -1,0 +1,25 @@
+// Pas de console à côté de la fenêtre sous Windows, sauf en développement.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use nativeui::prelude::*;
+
+fn main() {
+    let app = Application::new("com.example.{{name}}");
+    nativeui::markup::load_style("app", nativeui::include_ui!("ui/app.nuis")).expect("ui/app.nuis");
+    let view = View::from_source(nativeui::include_ui!("ui/main_window.nuiv")).expect("ui/main_window.nuiv");
+
+    // Les noms viennent de la vue : bind:text="greeting", on:click="greet".
+    let name = Property::new(String::new());
+    let greeting = Property::new("Bonjour !".to_string());
+    view.bind("name", &name).expect("bind name");
+    view.bind("greeting", &greeting).expect("bind greeting");
+    view.on("greet", move |_| {
+        let name = name.get();
+        let name = name.trim();
+        greeting.set(if name.is_empty() { "Bonjour !".into() } else { format!("Bonjour {name} !") });
+    });
+
+    let window = view.create_window().expect("<Window> à la racine de la vue");
+    window.show();
+    app.exec();
+}
