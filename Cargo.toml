@@ -26,7 +26,8 @@ authors = ["ib - IbraxTheKing"]
 repository = "https://github.com/IbraxTheKing/nativeui"
 
 [workspace.dependencies]
-nativeui = { version = "1.0.0-rc.1", path = "crates/nativeui" }
+# Sans les parties facultatives : `nativeui-mobile` ne les impose pas.
+nativeui = { version = "1.0.0-rc.1", path = "crates/nativeui", default-features = false }
 nativeui-platform = { version = "1.0.0-rc.1", path = "crates/nativeui-platform" }
 nativeui-editor = { version = "1.0.0-rc.1", path = "crates/nativeui-editor" }
 nativeui-core = { version = "1.0.0-rc.1", path = "crates/nativeui-core" }

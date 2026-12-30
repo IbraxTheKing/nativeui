@@ -114,6 +114,7 @@ impl RichText {
         Self { id, spans: Rc::new(RefCell::new(Vec::new())) }
     }
 
+    #[cfg(feature = "markdown")]
     /// Paragraphe écrit en Markdown en ligne (`**gras**`, `` `code` ``…).
     pub fn from_markdown(text: &str) -> Self {
         let t = Self::new();
@@ -130,6 +131,7 @@ impl RichText {
         ctx().set(self.id, Prop::Spans(spans));
     }
 
+    #[cfg(feature = "markdown")]
     /// Remplace le contenu par du Markdown en ligne (gras, italique, code, liens).
     pub fn set_markdown(&self, text: &str) {
         self.set_spans(crate::markdown::inline(text));

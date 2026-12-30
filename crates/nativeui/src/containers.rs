@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use nativeui_core::{Material, Property, Signal};
 use nativeui_platform::{
-    ActionRole, Margins, NavItem, Prop, Shortcut, StackTransition, StandardIcon, SwipeDirection, SwipePages, Tone, ToolbarAction, UiEvent, WidgetId,
+    ActionRole, LifecycleEvent, Margins, NavItem, Prop, Shortcut, StackTransition, StandardIcon, SwipeDirection, SwipePages, Tone, ToolbarAction, UiEvent, WidgetId,
     WidgetKind,
 };
 
@@ -127,6 +127,7 @@ pub struct MainWindow {
     sidebar_visible: Rc<Cell<bool>>,
     close_requested: Signal<()>,
     resized: Signal<(i32, i32)>,
+    active_changed: Signal<bool>,
     /// Dernière largeur connue (demandée par `resize` ou signalée par l'OS).
     width: Rc<Cell<i32>>,
     breakpoints: Rc<RefCell<Vec<Rc<Breakpoint>>>>,
@@ -150,6 +151,7 @@ impl MainWindow {
             sidebar_visible: Rc::new(Cell::new(true)),
             close_requested: Signal::new(),
             resized: Signal::new(),
+            active_changed: Signal::new(),
             width: Rc::new(Cell::new(0)),
             breakpoints: Rc::new(RefCell::new(Vec::new())),
             current_page_changed: Signal::new(),
@@ -170,6 +172,7 @@ impl MainWindow {
                     me.update_width(*width);
                     me.resized.emit(&(*width, *height));
                 }
+                UiEvent::Lifecycle(LifecycleEvent::WindowActivated(_, on)) => me.active_changed.emit(on),
                 UiEvent::NavigationSelected(_, page) => me.set_current_page(page),
                 UiEvent::SidebarToggled(_, v) => {
                     me.sidebar_visible.set(*v);
@@ -636,6 +639,13 @@ impl MainWindow {
     /// Nouvelle taille, en pixels logiques.
     pub fn resized(&self) -> &Signal<(i32, i32)> {
         &self.resized
+    }
+
+    /// La fenêtre devient (`true`) ou cesse d'être (`false`) la fenêtre
+    /// active, celle qui reçoit le clavier
+    /// ([`Capability::WindowFocusEvents`](crate::Capability::WindowFocusEvents)).
+    pub fn active_changed(&self) -> &Signal<bool> {
+        &self.active_changed
     }
 
     /// Capture le contenu de la fenêtre en PNG (`QWidget::grab`).

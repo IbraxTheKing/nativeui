@@ -11,7 +11,7 @@
 //! let app = Application::new("com.exemple.bonjour");
 //! let window = MainWindow::new();
 //! window.set_window_title("Bonjour");
-//! window.set_material(Material::Glass); // Liquid Glass / Acrylic / émulation
+//! window.set_material(Material::Glass); // Liquid Glass, Acrylic, ou rien sous GNOME
 //!
 //! let layout = VBoxLayout::new();
 //! let label = Label::new("Cliquez sur le bouton");
@@ -28,18 +28,33 @@
 //! app.exec();
 //! ```
 
+//! ## Fonctionnalités Cargo
+//!
+//! Les composants, fenêtres, services et canaux sont toujours là. Trois
+//! parties facultatives, activées par défaut, s'enlèvent avec
+//! `default-features = false` :
+//!
+//! | Fonctionnalité | Apporte |
+//! |---|---|
+//! | `markdown` | `Markdown`, `RichText::set_markdown` |
+//! | `views` | vues `.nuiv` et feuilles `.nuis` (`include_ui!`, `View`, `markup`) ; active `markdown` |
+//! | `editor` | `CodeEditorView` et son moteur, `nativeui::editor` |
+
 #![warn(missing_docs)]
 
 mod animation;
 mod app;
 mod canvas;
+#[cfg(feature = "editor")]
 mod code_editor;
 mod extra;
 mod containers;
 mod inputs;
 mod layout;
 mod list_view;
+#[cfg(feature = "markdown")]
 pub mod markdown;
+#[cfg(feature = "views")]
 pub mod markup;
 pub mod system;
 mod timer;
@@ -57,9 +72,11 @@ pub use extra::{
     TreeView,
 };
 pub use canvas::{clipboard, Canvas};
+#[cfg(feature = "editor")]
 pub use code_editor::CodeEditorView;
 /// Moteur d'édition de [`CodeEditorView`] : commandes, sélections,
 /// coloration, thèmes, diagnostics.
+#[cfg(feature = "editor")]
 pub use nativeui_editor as editor;
 pub use containers::{Action, Card, MainWindow, ScrollArea, StackedWidget};
 pub use inputs::{ComboBox, ImageView, ListWidget, SegmentedControl, TextEdit};
@@ -69,13 +86,15 @@ pub use virtual_list::{RowState, VirtualListView};
 pub use virtual_tree::{TreeRow, TreeRowState, VirtualTreeView};
 pub use timer::Timer;
 pub use widget::{Widget, WidgetExt};
+#[cfg(feature = "views")]
 pub use markup::{AnyWidget, View};
 pub use nativeui_core::{InlineStyle, StyleError, StyleSheet, StyleValue};
 pub use workbench::{Menu, Splitter, TabWidget};
+#[cfg(feature = "markdown")]
 pub use markdown::Markdown;
 pub use widgets::{Badge, Icon, Label, LineEdit, ProgressBar, PushButton, RichText, Separator, Switch};
 
-pub use nativeui_core::{batch_channel, bounded_channel, channel, latest_channel, Connection, TrySendError, MAX_PER_WAKE, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
+pub use nativeui_core::{batch_channel, bounded_channel, channel, latest_channel, Connection, ScopedConnection, SendError, TrySendError, MAX_PER_WAKE, ListChange, ListModel, Material, Property, Receiver, Sender, Signal};
 pub use nativeui_platform::{
     Align, ButtonStyle, CanvasAppearance, CanvasFont, CanvasMetrics, Capabilities, Color, CursorShape, DrawOp, FontFamily, Key, KeyEvent,
     Modifiers, MouseButton, PointerEvent, PointerPhase, Preedit, ColorScheme, GlassStyle, ListItem, Margins, NativeMaterial, NavItem,

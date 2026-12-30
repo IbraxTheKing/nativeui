@@ -123,3 +123,32 @@ fn backend_validation_levels_are_ordered() {
     assert!(Validation::Compiles < Validation::Starts);
     assert!(Validation::Conformance < Validation::RealHardware);
 }
+
+/// Ce que `docs/architecture/cycle-de-vie-et-threads.md` promet de pouvoir
+/// préparer dans un thread de travail.
+#[test]
+fn data_and_senders_cross_threads() {
+    fn send<T: Send>() {}
+    send::<nativeui::Sender<u32>>();
+    send::<Arc<dyn Dispatcher>>();
+    send::<(Color, nativeui::Rect, nativeui::ListItem, nativeui::ImageData, nativeui::DrawOp, nativeui::Drawing)>();
+}
+
+#[test]
+fn instance_is_the_running_application() {
+    let app = nativeui::Application::with_backend("org.exemple.app", nativeui_core::testing::RecordingBackend::new(nativeui_core::testing::presets::linux_gtk()));
+    let window = nativeui::MainWindow::new();
+    let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let s = seen.clone();
+    window.active_changed().connect(move |on| s.borrow_mut().push(*on));
+    let same = nativeui::Application::instance().expect("application en service");
+    assert_eq!(same.app_id(), "org.exemple.app");
+    let hits = Rc::new(std::cell::Cell::new(0));
+    let h = hits.clone();
+    same.lifecycle().connect(move |_| h.set(h.get() + 1));
+    let ctx = nativeui_core::Context::current();
+    ctx.dispatch(UiEvent::Lifecycle(LifecycleEvent::ApplicationSuspended));
+    ctx.dispatch(UiEvent::Lifecycle(LifecycleEvent::WindowActivated(nativeui::Widget::widget_id(&window), true)));
+    assert_eq!((hits.get(), seen.borrow().clone()), (1, vec![true]));
+    drop(app);
+}
