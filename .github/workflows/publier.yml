@@ -1,0 +1,55 @@
+# Publication sur crates.io, seulement à la main : Actions → Publier sur
+# crates.io → Run workflow. Sans cocher « publier », c'est un essai à blanc.
+#
+# Une version publiée ne se retire pas : voir docs/publication.md avant.
+name: Publier sur crates.io
+
+on:
+  workflow_dispatch:
+    inputs:
+      etiquette:
+        description: Étiquette de la release à publier
+        required: true
+      publier:
+        description: Publier pour de bon (irréversible)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publier
+
+env:
+  CARGO_TERM_COLOR: always
+  ETIQUETTE: ${{ inputs.etiquette }}
+
+jobs:
+  crates:
+    name: ${{ inputs.publier && 'Publication' || 'Essai à blanc' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.publier && 'crates-io' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.etiquette }}
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Version
+        run: |
+          python3 tools/versionner.py "$ETIQUETTE"
+          cargo update --workspace
+      - name: Essai à blanc
+        run: cargo publish --workspace --dry-run --allow-dirty
+      # Cargo publie dans l'ordre des dépendances et saute ce qui a
+      # `publish = false`.
+      - name: Publier
+        if: inputs.publier
+        run: cargo publish --workspace --allow-dirty
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
