@@ -1225,6 +1225,66 @@ fn cases() -> Vec<Case> {
         }),
     );
 
+    // Une vue dessinée doit se lire comme le contrôle natif qu'elle imite.
+    let mut made: Option<[WidgetId; 4]> = None;
+    let (mut waited, mut before) = (0, None::<String>);
+    add(
+        "accessibilite.relue",
+        60,
+        Box::new(move |s| {
+            if !s.caps.supports(Capability::AccessibilityInspection) {
+                return Poll::Done(Outcome::Skipped("AccessibilityInspection non déclarée".into()));
+            }
+            let checked = |on| Prop::AccessibleState(AccessibleState { checked: Some(on), ..Default::default() });
+            let ids = *made.get_or_insert_with(|| {
+                let ids = [WidgetKind::Button, WidgetKind::CheckBox, WidgetKind::Canvas, WidgetKind::Canvas].map(|k| s.create(k));
+                s.set(ids[0], Prop::Text("Natif".into()));
+                s.set(ids[1], Prop::Text("Case".into()));
+                for (id, role, name) in [(ids[2], AccessibleRole::Button, "Dessiné"), (ids[3], AccessibleRole::CheckBox, "Case dessinée")] {
+                    s.set(id, Prop::AccessibleRole(role));
+                    s.set(id, Prop::AccessibleName(name.into()));
+                    s.set(id, Prop::AccessibleDescription("Aide".into()));
+                }
+                s.set(ids[3], checked(false));
+                ids.iter().for_each(|id| s.insert(s.root(), *id, 0));
+                ids
+            });
+            // Le système peut ne décrire un widget qu'une fois affiché.
+            waited += 1;
+            if waited < 10 {
+                return Poll::Wait;
+            }
+            let read = ids.map(|id| s.backend.accessible_info(id));
+            let [Ok(Some(button)), Ok(Some(check)), Ok(Some(drawn)), Ok(Some(drawn_check))] = read else {
+                return Poll::Done(Outcome::Failed(format!("illisible : {read:?}")));
+            };
+            let mut wrong = Vec::new();
+            for (what, native, drawn, name) in [("bouton", &button, &drawn, "Dessiné"), ("case", &check, &drawn_check, "Case dessinée")] {
+                if native.role != drawn.role || drawn.role.is_empty() {
+                    wrong.push(format!("{what} : rôle {:?}, natif {:?}", drawn.role, native.role));
+                }
+                if (drawn.name.as_str(), drawn.description.as_str(), drawn.hidden) != (name, "Aide", false) {
+                    wrong.push(format!("{what} : {drawn:?}"));
+                }
+            }
+            if button.name != "Natif" || button.hidden {
+                wrong.push(format!("bouton natif : {button:?}"));
+            }
+            match &before {
+                None if wrong.is_empty() => {
+                    before = Some(drawn_check.value);
+                    s.set(ids[3], checked(true));
+                    waited = 5;
+                    return Poll::Wait;
+                }
+                Some(b) if *b == drawn_check.value => wrong.push(format!("cocher ne change pas la valeur lue : {b:?}")),
+                _ => {}
+            }
+            ids.iter().for_each(|id| s.remove_destroy(Some(s.root()), *id));
+            Poll::Done(if wrong.is_empty() { Outcome::Passed } else { Outcome::Failed(wrong.join(" ; ")) })
+        }),
+    );
+
     let mut fields: Vec<WidgetId> = Vec::new();
     add(
         "clavier.champ",

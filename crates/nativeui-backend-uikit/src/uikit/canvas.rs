@@ -4,8 +4,9 @@
 //! élan ; l'appui long ouvre le menu contextuel (`menus.rs`). Un widget qui
 //! demande les contacts bruts (`Prop::ReportTouch`) les reçoit à la place.
 //!
-//! Clavier : `UIKeyInput`. Le texte arrive validé ; la composition (japonais,
-//! chinois…) demanderait `UITextInput`, pas encore écrit.
+//! Clavier : `UITextInput`. La composition en cours (japonais, chinois,
+//! coréen, touches mortes, dictée) part en `TextPreedit`, le texte validé en
+//! `TextInput` ; ce qu'UIKit voit du texte est décrit dans `saisie.rs`.
 
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
@@ -13,16 +14,17 @@ use std::sync::Arc;
 
 use block2::RcBlock;
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{NSObjectProtocol};
+use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGColorSpace, CGContext, CGGradient, CGGradientDrawingOptions};
-use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes, NSSet, NSString, NSTimer};
+use objc2_foundation::{NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSRange, NSRunLoop, NSRunLoopCommonModes, NSSet, NSString, NSTimer};
 use objc2_ui_kit::*;
 
 use nativeui_platform::*;
 
 use super::emit;
+use super::saisie::{self, offset, offsets};
 use super::style::{self, ns};
 
 pub struct Ivars {
@@ -34,6 +36,13 @@ pub struct Ivars {
     /// Un rectangle de curseur a été donné : c'est un éditeur de texte.
     editor: Cell<bool>,
     raw_touch: Cell<bool>,
+    /// Composition en cours.
+    marked: RefCell<Preedit>,
+    /// Curseur dans la vue, donné par l'application.
+    caret: Cell<CGRect>,
+    /// Le clavier, prévenu quand la composition cesse sans lui.
+    input_delegate: RefCell<Option<Weak<ProtocolObject<dyn UITextInputDelegate>>>>,
+    tokenizer: RefCell<Option<Retained<UITextInputStringTokenizer>>>,
     last_tap: Cell<f64>,
     taps: Cell<u8>,
     fling: RefCell<Option<Retained<NSTimer>>>,
@@ -85,6 +94,7 @@ define_class!(
 
         #[unsafe(method(resignFirstResponder))]
         fn resign_first_responder(&self) -> bool {
+            self.finish_composition();
             let ok: bool = unsafe { msg_send![super(self), resignFirstResponder] };
             if ok {
                 emit(UiEvent::FocusChanged(self.ivars().id, false));
@@ -112,6 +122,8 @@ define_class!(
         fn tap(&self, g: &UITapGestureRecognizer) {
             let iv = self.ivars();
             let p = g.locationInView(Some(self));
+            // Le curseur s'en va : la composition est validée où elle est.
+            self.finish_composition();
             self.becomeFirstResponder();
             let now = objc2_foundation::NSProcessInfo::processInfo().systemUptime();
             let clicks = if now - iv.last_tap.replace(now) < 0.35 { iv.taps.get() % 3 + 1 } else { 1 };
@@ -139,7 +151,39 @@ define_class!(
 
     unsafe impl NSObjectProtocol for Canvas {}
 
-    unsafe impl UITextInputTraits for Canvas {}
+    /// Du code ou un texte dont l'application a la charge : rien n'est
+    /// corrigé ni remplacé dans son dos.
+    unsafe impl UITextInputTraits for Canvas {
+        #[unsafe(method(autocapitalizationType))]
+        fn autocapitalization(&self) -> UITextAutocapitalizationType {
+            UITextAutocapitalizationType::None
+        }
+
+        #[unsafe(method(autocorrectionType))]
+        fn autocorrection(&self) -> UITextAutocorrectionType {
+            UITextAutocorrectionType::No
+        }
+
+        #[unsafe(method(spellCheckingType))]
+        fn spell_checking(&self) -> UITextSpellCheckingType {
+            UITextSpellCheckingType::No
+        }
+
+        #[unsafe(method(smartQuotesType))]
+        fn smart_quotes(&self) -> UITextSmartQuotesType {
+            UITextSmartQuotesType::No
+        }
+
+        #[unsafe(method(smartDashesType))]
+        fn smart_dashes(&self) -> UITextSmartDashesType {
+            UITextSmartDashesType::No
+        }
+
+        #[unsafe(method(smartInsertDeleteType))]
+        fn smart_insert_delete(&self) -> UITextSmartInsertDeleteType {
+            UITextSmartInsertDeleteType::No
+        }
+    }
 
     unsafe impl UIKeyInput for Canvas {
         #[unsafe(method(hasText))]
@@ -150,20 +194,184 @@ define_class!(
 
         #[unsafe(method(insertText:))]
         fn insert_text(&self, text: &NSString) {
-            let id = self.ivars().id;
-            for (i, line) in text.to_string().split('\n').enumerate() {
-                if i > 0 {
-                    emit(UiEvent::KeyPressed(id, KeyEvent { key: Key::Enter, modifiers: Modifiers::default() }));
-                }
-                if !line.is_empty() {
-                    emit(UiEvent::TextInput(id, line.into()));
-                }
-            }
+            // Le texte validé remplace la composition.
+            self.set_marked(Preedit::default());
+            self.send_text(&text.to_string());
         }
 
         #[unsafe(method(deleteBackward))]
         fn delete_backward(&self) {
-            emit(UiEvent::KeyPressed(self.ivars().id, KeyEvent { key: Key::Backspace, modifiers: Modifiers::default() }));
+            let at = self.caret_offset();
+            self.replace(at.saturating_sub(1), at, "");
+        }
+    }
+
+    unsafe impl UITextInput for Canvas {
+        #[unsafe(method_id(textInRange:))]
+        fn text_in_range(&self, range: &UITextRange) -> Option<Retained<NSString>> {
+            let (a, b) = offsets(range);
+            let units: Vec<u16> = saisie::BEFORE.encode_utf16().chain(self.ivars().marked.borrow().text.encode_utf16()).collect();
+            let b = b.min(units.len());
+            Some(ns(&String::from_utf16_lossy(&units[a.min(b)..b])))
+        }
+
+        #[unsafe(method(replaceRange:withText:))]
+        fn replace_range(&self, range: &UITextRange, text: &NSString) {
+            let (a, b) = offsets(range);
+            self.replace(a, b, &text.to_string());
+        }
+
+        #[unsafe(method_id(selectedTextRange))]
+        fn selected_text_range(&self) -> Option<Retained<UITextRange>> {
+            let at = self.caret_offset();
+            Some(saisie::range(self.mtm(), at, at))
+        }
+
+        /// Hors composition, le curseur appartient à l'application.
+        #[unsafe(method(setSelectedTextRange:))]
+        fn set_selected_text_range(&self, range: Option<&UITextRange>) {
+            if let (Some(r), true) = (range, self.composing()) {
+                let text = self.ivars().marked.borrow().text.clone();
+                self.set_marked(Preedit::from_utf16(text, offsets(r).1.saturating_sub(1)));
+            }
+        }
+
+        #[unsafe(method_id(markedTextRange))]
+        fn marked_text_range(&self) -> Option<Retained<UITextRange>> {
+            self.composing().then(|| saisie::range(self.mtm(), 1, self.end()))
+        }
+
+        #[unsafe(method_id(markedTextStyle))]
+        fn marked_text_style(&self) -> Option<Retained<NSDictionary<NSAttributedStringKey, AnyObject>>> {
+            None
+        }
+
+        /// L'application dessine la composition à sa façon.
+        #[unsafe(method(setMarkedTextStyle:))]
+        fn set_marked_text_style(&self, _style: Option<&NSDictionary<NSAttributedStringKey, AnyObject>>) {}
+
+        #[unsafe(method(setMarkedText:selectedRange:))]
+        fn set_marked_text(&self, text: Option<&NSString>, selected: NSRange) {
+            let text = text.map(|t| t.to_string()).unwrap_or_default();
+            self.set_marked(Preedit::from_utf16(text, selected.location.saturating_add(selected.length)));
+        }
+
+        /// Le système valide la composition telle quelle.
+        #[unsafe(method(unmarkText))]
+        fn unmark_text(&self) {
+            self.commit_marked();
+        }
+
+        #[unsafe(method_id(beginningOfDocument))]
+        fn beginning_of_document(&self) -> Retained<UITextPosition> {
+            saisie::position(self.mtm(), 0)
+        }
+
+        #[unsafe(method_id(endOfDocument))]
+        fn end_of_document(&self) -> Retained<UITextPosition> {
+            saisie::position(self.mtm(), self.end())
+        }
+
+        #[unsafe(method_id(textRangeFromPosition:toPosition:))]
+        fn range_between(&self, from: &UITextPosition, to: &UITextPosition) -> Option<Retained<UITextRange>> {
+            Some(saisie::range(self.mtm(), offset(from), offset(to)))
+        }
+
+        #[unsafe(method_id(positionFromPosition:offset:))]
+        fn position_from(&self, from: &UITextPosition, by: NSInteger) -> Option<Retained<UITextPosition>> {
+            self.shifted(from, by)
+        }
+
+        #[unsafe(method_id(positionFromPosition:inDirection:offset:))]
+        fn position_toward(&self, from: &UITextPosition, toward: UITextLayoutDirection, by: NSInteger) -> Option<Retained<UITextPosition>> {
+            match toward {
+                UITextLayoutDirection::Right => self.shifted(from, by),
+                UITextLayoutDirection::Left => self.shifted(from, -by),
+                // Une seule ligne aux yeux d'UIKit.
+                _ => None,
+            }
+        }
+
+        #[unsafe(method(comparePosition:toPosition:))]
+        fn compare(&self, a: &UITextPosition, b: &UITextPosition) -> NSComparisonResult {
+            offset(a).cmp(&offset(b)).into()
+        }
+
+        #[unsafe(method(offsetFromPosition:toPosition:))]
+        fn offset_between(&self, from: &UITextPosition, to: &UITextPosition) -> NSInteger {
+            offset(to) as NSInteger - offset(from) as NSInteger
+        }
+
+        #[unsafe(method_id(inputDelegate))]
+        fn input_delegate(&self) -> Option<Retained<ProtocolObject<dyn UITextInputDelegate>>> {
+            self.keyboard()
+        }
+
+        #[unsafe(method(setInputDelegate:))]
+        fn set_input_delegate(&self, delegate: Option<&ProtocolObject<dyn UITextInputDelegate>>) {
+            *self.ivars().input_delegate.borrow_mut() = delegate.map(|d| Weak::from_retained(&d.retain()));
+        }
+
+        #[unsafe(method_id(tokenizer))]
+        fn tokenizer(&self) -> Retained<ProtocolObject<dyn UITextInputTokenizer>> {
+            let mut kept = self.ivars().tokenizer.borrow_mut();
+            // SAFETY : `self` est un `UITextInput` ; le découpeur ne le retient
+            // pas, et ne lui survit pas puisqu'il lui appartient.
+            let t = kept.get_or_insert_with(|| unsafe { UITextInputStringTokenizer::initWithTextInput(UITextInputStringTokenizer::alloc(self.mtm()), self) });
+            ProtocolObject::from_retained(t.clone())
+        }
+
+        #[unsafe(method_id(positionWithinRange:farthestInDirection:))]
+        fn farthest(&self, range: &UITextRange, toward: UITextLayoutDirection) -> Option<Retained<UITextPosition>> {
+            let (a, b) = offsets(range);
+            let start = matches!(toward, UITextLayoutDirection::Left | UITextLayoutDirection::Up);
+            Some(saisie::position(self.mtm(), if start { a } else { b }))
+        }
+
+        #[unsafe(method_id(characterRangeByExtendingPosition:inDirection:))]
+        fn extend(&self, from: &UITextPosition, toward: UITextLayoutDirection) -> Option<Retained<UITextRange>> {
+            let start = matches!(toward, UITextLayoutDirection::Left | UITextLayoutDirection::Up);
+            Some(saisie::range(self.mtm(), offset(from), if start { 0 } else { self.end() }))
+        }
+
+        #[unsafe(method(baseWritingDirectionForPosition:inDirection:))]
+        fn writing_direction(&self, _at: &UITextPosition, _toward: UITextStorageDirection) -> NSWritingDirection {
+            NSWritingDirection::Natural
+        }
+
+        #[unsafe(method(setBaseWritingDirection:forRange:))]
+        fn set_writing_direction(&self, _direction: NSWritingDirection, _range: &UITextRange) {}
+
+        /// Où ouvrir la liste des candidats.
+        #[unsafe(method(firstRectForRange:))]
+        fn first_rect(&self, _range: &UITextRange) -> CGRect {
+            self.ivars().caret.get()
+        }
+
+        #[unsafe(method(caretRectForPosition:))]
+        fn caret_rect(&self, _at: &UITextPosition) -> CGRect {
+            self.ivars().caret.get()
+        }
+
+        #[unsafe(method_id(selectionRectsForRange:))]
+        fn selection_rects(&self, _range: &UITextRange) -> Retained<NSArray<UITextSelectionRect>> {
+            NSArray::new()
+        }
+
+        #[unsafe(method_id(closestPositionToPoint:))]
+        fn closest(&self, _point: CGPoint) -> Option<Retained<UITextPosition>> {
+            Some(saisie::position(self.mtm(), self.caret_offset()))
+        }
+
+        #[unsafe(method_id(closestPositionToPoint:withinRange:))]
+        fn closest_within(&self, _point: CGPoint, range: &UITextRange) -> Option<Retained<UITextPosition>> {
+            let (a, b) = offsets(range);
+            Some(saisie::position(self.mtm(), self.caret_offset().clamp(a, b)))
+        }
+
+        #[unsafe(method_id(characterRangeAtPoint:))]
+        fn character_at(&self, _point: CGPoint) -> Option<Retained<UITextRange>> {
+            None
         }
     }
 );
@@ -178,6 +386,10 @@ impl Canvas {
             size: Cell::new((0.0, 0.0)),
             editor: Cell::new(false),
             raw_touch: Cell::new(false),
+            marked: RefCell::default(),
+            caret: Cell::new(CGRect::ZERO),
+            input_delegate: RefCell::default(),
+            tokenizer: RefCell::default(),
             last_tap: Cell::new(0.0),
             taps: Cell::new(0),
             fling: RefCell::new(None),
@@ -243,7 +455,93 @@ impl Canvas {
         *self.ivars().captured.borrow_mut() = list;
     }
 
-    pub fn set_editor(&self) {
+    // ── Composition ─────────────────────────────────────────────────────
+
+    fn composing(&self) -> bool {
+        !self.ivars().marked.borrow().is_empty()
+    }
+
+    /// Fin du texte vu par UIKit.
+    fn end(&self) -> usize {
+        1 + self.ivars().marked.borrow().text.encode_utf16().count()
+    }
+
+    fn shifted(&self, from: &UITextPosition, by: isize) -> Option<Retained<UITextPosition>> {
+        let at = offset(from).checked_add_signed(by)?;
+        (at <= self.end()).then(|| saisie::position(self.mtm(), at))
+    }
+
+    fn keyboard(&self) -> Option<Retained<ProtocolObject<dyn UITextInputDelegate>>> {
+        self.ivars().input_delegate.borrow().as_ref().and_then(Weak::load)
+    }
+
+    /// Curseur dans le texte vu par UIKit.
+    fn caret_offset(&self) -> usize {
+        let m = self.ivars().marked.borrow();
+        1 + m.text[..m.cursor].encode_utf16().count()
+    }
+
+    /// Remplace la composition ; renvoie l'ancien texte.
+    fn set_marked(&self, new: Preedit) -> String {
+        let old = self.ivars().marked.replace(new.clone());
+        if old != new {
+            emit(UiEvent::TextPreedit(self.ivars().id, new));
+        }
+        old.text
+    }
+
+    fn commit_marked(&self) {
+        let text = self.set_marked(Preedit::default());
+        self.send_text(&text);
+    }
+
+    /// Valide la composition sans que le clavier l'ait demandé : il faut l'en
+    /// prévenir, sinon il continue l'ancienne.
+    fn finish_composition(&self) {
+        if !self.composing() {
+            return;
+        }
+        let keyboard = self.keyboard();
+        let this = ProtocolObject::from_ref(self);
+        if let Some(k) = &keyboard {
+            k.textWillChange(Some(this));
+        }
+        self.commit_marked();
+        if let Some(k) = &keyboard {
+            k.textDidChange(Some(this));
+        }
+    }
+
+    /// Remplacement demandé par le clavier : dans la composition il la
+    /// modifie ; ailleurs, c'est une frappe ou un effacement.
+    fn replace(&self, a: usize, b: usize, with: &str) {
+        if self.composing() && a >= 1 {
+            let (text, cursor) = saisie::splice(&self.ivars().marked.borrow().text, a - 1, b - 1, with);
+            self.set_marked(Preedit::from_utf16(text, cursor));
+            return;
+        }
+        if a < 1 && b > a {
+            self.commit_marked();
+            emit(UiEvent::KeyPressed(self.ivars().id, KeyEvent { key: Key::Backspace, modifiers: Modifiers::default() }));
+        }
+        self.send_text(with);
+    }
+
+    /// Texte validé ; un retour à la ligne est la touche Entrée.
+    fn send_text(&self, text: &str) {
+        let id = self.ivars().id;
+        for (i, line) in text.split('\n').enumerate() {
+            if i > 0 {
+                emit(UiEvent::KeyPressed(id, KeyEvent { key: Key::Enter, modifiers: Modifiers::default() }));
+            }
+            if !line.is_empty() {
+                emit(UiEvent::TextInput(id, line.into()));
+            }
+        }
+    }
+
+    pub fn set_caret(&self, [x, y, w, h]: [f64; 4]) {
+        self.ivars().caret.set(CGRect::new(CGPoint::new(x, y), CGSize::new(w, h)));
         if !self.ivars().editor.replace(true) && self.isFirstResponder() {
             self.reloadInputViews();
         }
@@ -299,6 +597,10 @@ impl Canvas {
     /// Touche de navigation ou raccourci gardé. Le reste arrive par
     /// `insertText:`.
     fn key(&self, k: &UIKey) -> bool {
+        // Flèches, Entrée et Échap servent d'abord à choisir un candidat.
+        if self.composing() {
+            return false;
+        }
         let modifiers = super::keys::modifiers(k.modifierFlags());
         let Some(key) = super::keys::special(k.keyCode()).or_else(|| {
             let c = k.charactersIgnoringModifiers().to_string().chars().next()?;
@@ -310,7 +612,7 @@ impl Canvas {
         if modifiers.primary && !self.ivars().captured.borrow().iter().any(kept) {
             return false;
         }
-        // Effacer et Entrée passent déjà par `UIKeyInput`.
+        // Effacer et Entrée passent déjà par `UITextInput`.
         if !modifiers.primary && matches!(key, Key::Backspace | Key::Enter | Key::Space) {
             return false;
         }

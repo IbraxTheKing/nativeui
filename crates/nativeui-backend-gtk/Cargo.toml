@@ -24,3 +24,7 @@ nativeui-conformance.workspace = true
 [[test]]
 name = "conformite"
 harness = false
+
+[[test]]
+name = "atspi"
+harness = false

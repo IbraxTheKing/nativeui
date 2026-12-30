@@ -57,16 +57,14 @@ impl AppKitBackend {
         menu.setAutoenablesItems(false);
     }
 
-    /// Volets dont la poignée attendait une taille (volet gardé en fin).
+    /// Volets dont la poignée attendait une taille .
     pub(crate) fn place_pending_splits(&self, w: &MacWindow) {
         if let Some(c) = w.window.contentView() {
             c.layoutSubtreeIfNeeded();
         }
-        for e in self.entries.borrow_mut().values_mut() {
-            if let (Some((keep, Some(px))), Some(sv)) = (e.split, e.view.downcast_ref::<NSSplitView>()) {
-                if workbench::place(sv, keep, px) {
-                    e.split = Some((keep, None));
-                }
+        for e in self.entries.borrow().values() {
+            if let Some(sv) = e.view.downcast_ref::<workbench::SplitView>() {
+                sv.place_pending();
             }
         }
     }

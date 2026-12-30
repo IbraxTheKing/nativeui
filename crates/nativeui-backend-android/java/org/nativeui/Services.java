@@ -26,6 +26,7 @@ import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.MimeTypeMap;
 import android.widget.Button;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -84,6 +85,7 @@ final class Services {
             case "setClipboard": clipboard().setPrimaryClip(ClipData.newPlainText("", (String) a)); return null;
             case "getClipboard": return clipboardText();
             case "bounds": return bounds(((Number) a).longValue());
+            case "accessible": return accessible(((Number) a).longValue());
             case "openUri": if (!openUri((String) a)) throw new Refused("aucune application pour ouvrir " + a); return null;
             case "notify": notifyUser(list.getString(0), list.getString(1)); return null;
             case "print": print(list.getLong(0), list.getJSONArray(1)); return null;
@@ -194,6 +196,32 @@ final class Services {
         host.root.getLocationInWindow(origin);
         Theme t = host.theme;
         return Node.array(t.dp(at[0] - origin[0]), t.dp(at[1] - origin[1]), t.dp(n.view.getWidth()), t.dp(n.view.getHeight()));
+    }
+
+    /** Ce que lit TalkBack : le nœud que la vue donne au système. */
+    private JSONArray accessible(long id) throws JSONException {
+        Node n = host.node(id);
+        if (n == null) {
+            return null;
+        }
+        AccessibilityNodeInfo info = n.view.createAccessibilityNodeInfo();
+        String name = string(info.getContentDescription());
+        if (name.isEmpty()) {
+            name = string(n.view instanceof EditText ? info.getHintText() : info.getText());
+        }
+        String value = info.isCheckable() ? (info.isChecked() ? "1" : "0") : "";
+        String state = string(info.getStateDescription());
+        if (!state.isEmpty()) {
+            value += (value.isEmpty() ? "" : ", ") + state;
+        }
+        int important = n.view.getImportantForAccessibility();
+        boolean hidden = important == View.IMPORTANT_FOR_ACCESSIBILITY_NO || important == View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS;
+        JSONArray a = new JSONArray();
+        return a.put(string(info.getClassName())).put(name).put(string(info.getTooltipText())).put(value).put(hidden);
+    }
+
+    private static String string(CharSequence s) {
+        return s == null ? "" : s.toString();
     }
 
     private void softKeyboard(boolean on) {

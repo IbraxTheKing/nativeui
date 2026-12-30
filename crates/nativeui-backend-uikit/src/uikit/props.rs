@@ -522,17 +522,11 @@ impl UiKitBackend {
                     let t = v.accessibilityTraits(mtm);
                     v.setAccessibilityTraits(if on { t | selected } else { t & !selected }, mtm);
                 }
-                let value = match (s.checked, s.expanded) {
-                    (Some(true), _) => Some(super::label("coché", "checked")),
-                    (Some(false), _) => Some(super::label("non coché", "not checked")),
-                    (_, Some(true)) => Some(super::label("déplié", "expanded")),
-                    (_, Some(false)) => Some(super::label("replié", "collapsed")),
-                    _ => None,
-                };
-                if let Some(t) = value {
-                    v.setAccessibilityValue(Some(&ns(&t)), mtm);
+                // UIKit n'a que « sélectionné » : le reste se lit comme valeur.
+                let text = AccessibleState { selected: None, ..*s }.text(super::french());
+                if !text.is_empty() || e.kind == WidgetKind::Canvas {
+                    v.setAccessibilityValue(Some(&ns(&text)), mtm);
                 }
-                return !(s.busy || s.invalid || s.required);
             }
             _ => return false,
         }
@@ -767,7 +761,7 @@ impl UiKitBackend {
                     Prop::DrawOps(ops) => c.set_ops(ops.clone()),
                     Prop::CanvasFont(f) => c.set_font(f),
                     Prop::CapturedShortcuts(s) => c.set_captured(s.clone()),
-                    Prop::CaretRect(..) => c.set_editor(),
+                    Prop::CaretRect(x, y, w, h) => c.set_caret([*x, *y, *w, *h].map(f64::from)),
                     // Le pointeur d'un iPad garde sa forme.
                     _ => {}
                 }
