@@ -14,6 +14,7 @@
 //! souris sur un `Canvas`. Voir `docs/architecture/mobile.md`.
 
 #![warn(missing_docs)]
+#![forbid(unsafe_code)]
 
 pub mod adaptive;
 pub mod entry;

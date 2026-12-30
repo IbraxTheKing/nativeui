@@ -91,6 +91,7 @@ impl Rows {
             on_select: Box::new(on_select),
             on_toggle: Box::new(on_toggle),
         });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 
@@ -165,7 +166,7 @@ impl Rows {
         t.setSeparatorStyle(UITableViewCellSeparatorStyle::None);
         // `dataSource` et `delegate` sont des références faibles : l'entrée du
         // widget retient la source.
-        // SAFETY : voir ci-dessus.
+        // SAFETY: voir ci-dessus.
         unsafe {
             t.setDataSource(Some(ProtocolObject::from_ref(self)));
             t.setDelegate(Some(ProtocolObject::from_ref(self)));

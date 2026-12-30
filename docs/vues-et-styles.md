@@ -90,6 +90,97 @@ Les icônes portent le nom de `StandardIcon` en kebab-case (`folder-open`,
 Une erreur (élément ou attribut inconnu, id en double, `<Splitter>` sans deux
 enfants…) est signalée avec le fichier, la ligne et la colonne.
 
+### Fenêtre
+
+Une vue peut décrire la fenêtre entière. `<Window>` n'est permis qu'à la racine et
+contient un élément :
+
+```xml
+<Window title="Profil" width="480" height="320">
+  <VBox>…</VBox>
+</Window>
+```
+
+```rust
+let window = view.create_window().unwrap(); // une fenêtre par vue, pas encore affichée
+window.show();
+```
+
+### Évènements
+
+`on:…="nom"` donne un nom à ce que fait l'utilisateur. Le code s'y abonne sans
+connaître l'élément :
+
+```xml
+<LineEdit id="name" on:submit="save"/>
+<Button on:click="save">Enregistrer</Button>
+```
+
+```rust
+view.on("save", |e| println!("{} : {:?}", e.element, e.value));
+```
+
+| Évènement | Éléments | Valeur |
+|---|---|---|
+| `click` | `Button` | — |
+| `change` | champs de texte, `TextEdit` | texte |
+| | `Switch`, `CheckBox`, `Expander` | booléen |
+| | `Slider`, `NumberField` | nombre |
+| | `ComboBox`, `Segmented`, `List`, `Tabs` | index |
+| | `DatePicker` | date `AAAA-MM-JJ`, vide si elle est effacée |
+| `submit` | `LineEdit`, `PasswordField`, `SearchField` | texte |
+| `close` | `InfoBar` | — |
+
+### Liaisons
+
+`bind:…="nom"` relie un attribut à une donnée de l'application. La valeur écrite à
+côté sert d'exemple dans les outils, et d'affichage tant que rien n'est relié :
+
+```xml
+<Label bind:text="user.name">Camille</Label>
+<LineEdit bind:text="user.name"/>
+```
+
+```rust
+let name = Property::new("Ada".to_string());
+view.bind("user.name", &name)?; // les deux ; le champ met aussi `name` à jour
+```
+
+| Attribut | Type | Éléments |
+|---|---|---|
+| `text`, `title` | `String` | ceux qui ont cet attribut ; dans les deux sens pour les champs de saisie |
+| `checked`, `expanded` | `bool` | `Switch`, `CheckBox`, `Expander`, dans les deux sens |
+| `value` | `f64` | `Slider`, `NumberField` dans les deux sens ; `ProgressBar` |
+| `selected` | `Option<usize>` | `ComboBox`, `Segmented`, dans les deux sens |
+| `active` | `bool` | `Spinner` |
+| `visible`, `enabled` | `bool` | tous |
+
+Un nom absent de la vue ou un type qui ne convient pas est une erreur de `bind`.
+`View::bindings` donne la liste, pour vérifier que tout est relié.
+
+La vue ne contient que des noms : ni expression, ni code. Le même fichier peut servir
+à une application écrite dans un autre langage.
+
+### Composants d'un module
+
+```rust
+nativeui::markup::register_element("Rating", &["max"], |el| {
+    let max = el.attr("max").unwrap_or("5").parse().map_err(|_| "max : nombre attendu")?;
+    Ok(Rating::new(max))
+});
+// <Rating id="note" max="3"/>
+let note: Rating = view.custom("note").unwrap();
+```
+
+L'enregistrement précède la construction des vues. Un composant ajouté ainsi n'a pas
+d'enfants. Pour qu'un éditeur le connaisse, le décrire dans un
+[fichier de composants](architecture/outils.md#composants-dun-module).
+
+### Notes des outils
+
+Les attributs `design:…` sont ignorés par l'application : un concepteur graphique y
+garde ses réglages (`design:platform="windows"`).
+
 ### Emplacements
 
 `<Slot id="x"/>` réserve une place pour un widget construit en Rust (éditeur
@@ -197,8 +288,9 @@ relus depuis le disque et surveillés :
   règle ne règle plus revient à sa valeur neutre quand elle en a une) ;
   une feuille en erreur est signalée et l'ancienne reste ;
 - une vue `.nuiv` dont seuls les attributs changent (textes, classes, styles,
-  icônes, info-bulles…) est mise à jour sur place ; si sa structure change,
-  il faut relancer l'application.
+  icônes, info-bulles, évènements…) est mise à jour sur place ; si sa structure, une
+  liaison ou un attribut d'un composant de module change, il faut relancer
+  l'application.
 
 `load_style_file` surveille toujours son fichier (thème de l'utilisateur).
 
@@ -207,8 +299,9 @@ relus depuis le disque et surveillés :
 - **Balisage pour la structure, feuille pour l'apparence** : la même vue
   s'adapte à chaque OS par des blocs `@platform` plutôt que par des vues
   différentes.
-- **Pas de liaison de données dans le balisage** : les `Property`/`Signal`
-  restent en Rust, typés et vérifiés par le compilateur.
+- **Des noms, pas de code dans le balisage** : une vue dit quelle donnée elle montre
+  et quel évènement elle déclenche. Les `Property` et les fonctions restent dans
+  l'application, et leur type est vérifié quand on les relie.
 - **Le code gagne** sur le style, comme un attribut explicite : un état
   dynamique (`set_tone(Tone::Error)`) n'est jamais écrasé par un rechargement.
 - **Fautes signalées tôt** : propriété, élément, attribut ou icône inconnus

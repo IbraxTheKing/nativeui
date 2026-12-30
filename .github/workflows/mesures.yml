@@ -1,0 +1,56 @@
+# Mesures de performances sur les vrais toolkits : Actions → Mesures → Run
+# workflow. Rien n'échoue sur un temps ; les chiffres sont dans le journal.
+# Voir docs/architecture/performances.md.
+name: Mesures
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  mesures:
+    name: ${{ matrix.systeme }}
+    runs-on: ${{ matrix.systeme }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-24.04, windows-2022, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Dépendances (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev xvfb dbus-x11 dbus
+      - name: Windows App Runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $url = "https://aka.ms/windowsappsdk/2.7/latest/windowsappruntimeinstall-x64.exe"
+          Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\wasr.exe"
+          & "$env:RUNNER_TEMP\wasr.exe" --quiet --force
+      - name: Compilation
+        run: cargo build --release -p nativeui --example mesures
+      - name: Core
+        run: cargo bench -p nativeui-core --bench notifications
+      # Trois passages : le premier lit tout depuis le disque.
+      - name: Toolkit
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          for i in 1 2 3; do
+            echo "── passage $i"
+            if [ "$RUNNER_OS" = Linux ]; then
+              GTK_A11Y=none xvfb-run -a dbus-run-session -- target/release/examples/mesures
+            else
+              target/release/examples/mesures
+            fi
+          done

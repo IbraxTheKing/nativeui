@@ -100,6 +100,9 @@ Monter `Validation` au fur et à mesure : `Compiles`, `Starts`, `CoreFeatures`,
 
 ## 5. L'utiliser
 
+Le présenter, le faire connaître, ou le proposer comme officiel :
+[backends.md](../architecture/backends.md).
+
 ```rust
 let app = Application::with_backend("org.exemple.app", MonBackend::new());
 ```

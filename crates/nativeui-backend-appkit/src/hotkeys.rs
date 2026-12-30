@@ -64,7 +64,7 @@ thread_local! {
 /// Code de la touche qui produit `c` avec la disposition de l'utilisateur : « A »
 /// n'est pas au même endroit en AZERTY et en QWERTY.
 fn char_code(c: char) -> Option<u32> {
-    // SAFETY : la disposition vit tant que la source est retenue ; les
+    // SAFETY: la disposition vit tant que la source est retenue ; les
     // tampons ont la taille annoncée.
     unsafe {
         let source = TISCopyCurrentKeyboardLayoutInputSource();
@@ -132,7 +132,7 @@ pub(crate) fn register(shortcut: &Shortcut, pressed: Rc<dyn Fn()>) -> PlatformRe
     let code = key_code(shortcut.key).ok_or("cette touche n'existe pas sur le clavier actuel")?;
     let modifiers = [(shortcut.primary, 0x100), (shortcut.shift, 0x200), (shortcut.alt, 0x800)].iter().filter(|m| m.0).map(|m| m.1).sum();
     let id = NEXT.replace(NEXT.get() + 1);
-    // SAFETY : thread principal ; le gestionnaire est une fonction statique et
+    // SAFETY: thread principal ; le gestionnaire est une fonction statique et
     // reste installé jusqu'à la fin du processus.
     let key = unsafe {
         let target = GetApplicationEventTarget();
@@ -154,7 +154,7 @@ pub(crate) fn register(shortcut: &Shortcut, pressed: Rc<dyn Fn()>) -> PlatformRe
 pub(crate) fn unregister(token: GlobalShortcutToken) {
     let a = ACTIVE.with(|a| a.borrow_mut().remove(&(token.0 as u32)));
     if let Some(a) = a {
-        // SAFETY : rendu une seule fois, il vient d'être retiré.
+        // SAFETY: rendu une seule fois, il vient d'être retiré.
         unsafe { UnregisterEventHotKey(a.key) };
     }
 }

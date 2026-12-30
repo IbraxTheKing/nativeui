@@ -35,7 +35,8 @@ mod style;
     dead_code,
     unused_imports,
     unused_qualifications,
-    clippy::all
+    clippy::all,
+    clippy::undocumented_unsafe_blocks
 )]
 mod bindings;
 #[cfg(windows)]

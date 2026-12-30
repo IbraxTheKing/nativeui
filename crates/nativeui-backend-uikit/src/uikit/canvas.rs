@@ -18,7 +18,7 @@ use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGColorSpace, CGContext, CGGradient, CGGradientDrawingOptions};
-use objc2_foundation::{NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSRange, NSRunLoop, NSRunLoopCommonModes, NSSet, NSString, NSTimer};
+use objc2_foundation::{NSArray, NSAttributedStringKey, NSComparisonResult, NSCopying, NSDictionary, NSInteger, NSRange, NSRunLoop, NSRunLoopCommonModes, NSSet, NSString, NSTimer};
 use objc2_ui_kit::*;
 
 use nativeui_platform::*;
@@ -35,6 +35,8 @@ pub struct Ivars {
     size: Cell<(f64, f64)>,
     /// Un rectangle de curseur a été donné : c'est un éditeur de texte.
     editor: Cell<bool>,
+    /// État donné par l'application aux lecteurs d'écran (« coché »).
+    value: RefCell<Option<Retained<NSString>>>,
     raw_touch: Cell<bool>,
     /// Composition en cours.
     marked: RefCell<Preedit>,
@@ -63,6 +65,7 @@ define_class!(
 
         #[unsafe(method(layoutSubviews))]
         fn layout_subviews(&self) {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), layoutSubviews] };
             let s = self.bounds().size;
             if self.ivars().size.replace((s.width, s.height)) != (s.width, s.height) {
@@ -73,6 +76,7 @@ define_class!(
 
         #[unsafe(method(traitCollectionDidChange:))]
         fn traits_changed(&self, old: Option<&UITraitCollection>) {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), traitCollectionDidChange: old] };
             self.send_appearance();
         }
@@ -84,6 +88,7 @@ define_class!(
 
         #[unsafe(method(becomeFirstResponder))]
         fn become_first_responder(&self) -> bool {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let ok: bool = unsafe { msg_send![super(self), becomeFirstResponder] };
             if ok {
                 emit(UiEvent::FocusChanged(self.ivars().id, true));
@@ -95,6 +100,7 @@ define_class!(
         #[unsafe(method(resignFirstResponder))]
         fn resign_first_responder(&self) -> bool {
             self.finish_composition();
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let ok: bool = unsafe { msg_send![super(self), resignFirstResponder] };
             if ok {
                 emit(UiEvent::FocusChanged(self.ivars().id, false));
@@ -110,10 +116,23 @@ define_class!(
             (!self.ivars().editor.get()).then(|| UIView::new(self.mtm()))
         }
 
+        /// Pour un `UITextInput`, UIKit lirait le texte de la saisie, un
+        /// caractère invisible, à la place de l'état donné.
+        #[unsafe(method_id(accessibilityValue))]
+        fn accessibility_value(&self) -> Option<Retained<NSString>> {
+            self.ivars().value.borrow().clone()
+        }
+
+        #[unsafe(method(setAccessibilityValue:))]
+        fn set_accessibility_value(&self, value: Option<&NSString>) {
+            self.ivars().value.replace(value.map(|v| v.copy()));
+        }
+
         #[unsafe(method(pressesBegan:withEvent:))]
         fn presses_began(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
             let handled = presses.iter().filter_map(|p| p.key(self.mtm())).filter(|k| self.key(k)).count() > 0;
             if !handled {
+                // SAFETY: méthode héritée, appelée avec les arguments reçus.
                 let _: () = unsafe { msg_send![super(self), pressesBegan: presses, withEvent: event] };
             }
         }
@@ -315,7 +334,7 @@ define_class!(
         #[unsafe(method_id(tokenizer))]
         fn tokenizer(&self) -> Retained<ProtocolObject<dyn UITextInputTokenizer>> {
             let mut kept = self.ivars().tokenizer.borrow_mut();
-            // SAFETY : `self` est un `UITextInput` ; le découpeur ne le retient
+            // SAFETY: `self` est un `UITextInput` ; le découpeur ne le retient
             // pas, et ne lui survit pas puisqu'il lui appartient.
             let t = kept.get_or_insert_with(|| unsafe { UITextInputStringTokenizer::initWithTextInput(UITextInputStringTokenizer::alloc(self.mtm()), self) });
             ProtocolObject::from_retained(t.clone())
@@ -385,6 +404,7 @@ impl Canvas {
             captured: RefCell::default(),
             size: Cell::new((0.0, 0.0)),
             editor: Cell::new(false),
+            value: RefCell::new(None),
             raw_touch: Cell::new(false),
             marked: RefCell::default(),
             caret: Cell::new(CGRect::ZERO),
@@ -394,11 +414,12 @@ impl Canvas {
             taps: Cell::new(0),
             fling: RefCell::new(None),
         });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         this.setBackgroundColor(Some(&UIColor::clearColor()));
         this.setContentMode(UIViewContentMode::Redraw);
         this.setIsAccessibilityElement(true, mtm);
-        // SAFETY : les méthodes visées sont définies ci-dessus ; UIKit ne
+        // SAFETY: les méthodes visées sont définies ci-dessus ; UIKit ne
         // retient pas la cible.
         unsafe {
             let tap = UITapGestureRecognizer::initWithTarget_action(UITapGestureRecognizer::alloc(mtm), Some(&this), Some(sel!(nuiTap:)));
@@ -419,7 +440,7 @@ impl Canvas {
     fn send_metrics(&self) {
         let f = self.ivars().font.borrow().clone();
         let width = style::attributed(&"0".repeat(64), &f, &UIColor::labelColor()).size().width / 64.0;
-        // SAFETY : simples lectures.
+        // SAFETY: simples lectures.
         let (line, ascent) = unsafe { (f.lineHeight(), f.ascender()) };
         emit(UiEvent::CanvasMetrics(
             self.ivars().id,
@@ -580,11 +601,11 @@ impl Canvas {
             speed.set(speed.get() * 0.998f64.powf(1000.0 * STEP));
             match view.load() {
                 Some(v) if speed.get().abs() > 10.0 => v.scroll(0.0, speed.get() * STEP),
-                // SAFETY : le minuteur est valide pendant son appel.
+                // SAFETY: le minuteur est valide pendant son appel.
                 _ => unsafe { timer.as_ref().invalidate() },
             }
         });
-        // SAFETY : le minuteur et la vue vivent sur le thread principal.
+        // SAFETY: le minuteur et la vue vivent sur le thread principal.
         unsafe {
             let timer = NSTimer::timerWithTimeInterval_repeats_block(STEP, true, &block);
             NSRunLoop::currentRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes);
@@ -642,7 +663,7 @@ impl Canvas {
                 }
                 DrawOp::Path { path, fill, stroke } => draw_path(&ctx, path, fill.as_ref(), stroke.as_ref()),
                 DrawOp::TextAt { x, y, text, size, weight, color, align, baseline, tabular } => {
-                    // SAFETY : constantes d'UIKit.
+                    // SAFETY: constantes d'UIKit.
                     let weight = unsafe {
                         match weight {
                             FontWeight::Regular => UIFontWeightRegular,
@@ -716,7 +737,7 @@ fn draw_path(ctx: &CGContext, path: &Path, fill: Option<&Paint>, stroke: Option<
         LineJoin::Bevel => objc2_core_graphics::CGLineJoin::Bevel,
     });
     if !s.dash.is_empty() {
-        // SAFETY : UIKit copie le motif.
+        // SAFETY: UIKit copie le motif.
         unsafe { b.setLineDash_count_phase(s.dash.as_ptr(), s.dash.len() as isize, 0.0) };
     }
     match &s.paint {
@@ -744,7 +765,7 @@ fn draw_gradient(ctx: &CGContext, paint: &Paint) {
         components.extend([c.r, c.g, c.b, c.a].map(|v| v as f64 / 255.0));
     }
     let locations: Vec<f64> = stops.iter().map(|(o, _)| *o as f64).collect();
-    // SAFETY : quatre composantes par couleur, une position par couleur.
+    // SAFETY: quatre composantes par couleur, une position par couleur.
     let gradient = unsafe { CGGradient::with_color_components(CGColorSpace::new_device_rgb().as_deref(), components.as_ptr(), locations.as_ptr(), stops.len()) };
     CGContext::draw_linear_gradient(
         Some(ctx),
@@ -793,6 +814,7 @@ define_class!(
 
         #[unsafe(method(reset))]
         fn reset(&self) {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), reset] };
             self.ivars().1.set(0);
         }
@@ -802,7 +824,7 @@ define_class!(
 impl Touches {
     pub fn new(mtm: MainThreadMarker, id: WidgetId) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars((id, Cell::new(0)));
-        // SAFETY : une cible nulle est permise.
+        // SAFETY: une cible nulle est permise.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithTarget: None::<&objc2::runtime::AnyObject>, action: None::<objc2::runtime::Sel>] };
         this.setCancelsTouchesInView(false);
         this

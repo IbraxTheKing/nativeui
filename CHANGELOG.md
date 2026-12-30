@@ -16,6 +16,16 @@ Les règles de version sont dans
   exceptions et asyncio ([guide](docs/ffi/python.md)). Pas encore sur PyPI.
 - `Application::try_new` : rend une erreur quand l'interface du système est indisponible,
   là où `new` panique.
+- Vues `.nuiv` : évènements `on:click="save"` (`View::on`, `event_triggered`),
+  liaisons `bind:text="user.name"` (`View::bind`, `View::bindings`), racine
+  `<Window title width height>` (`View::create_window`) et attributs `design:…`
+  réservés aux outils.
+- `markup::register_element` : un module ou une application ajoute ses composants
+  aux vues ; `View::custom` les rend avec leur type.
+- `markup::elements` : ce que chaque élément d'une vue accepte.
+- Crate `nativeui-tooling` et programme `nativeui-tools` : registre des composants,
+  lecture et modification des vues sans perte, vérification, projets, serveur de
+  langage ([docs/architecture/outils.md](docs/architecture/outils.md)).
 - `Component` : composants assemblés avec un état partagé, des abonnements sans boucle
   de références et une fin de vie claire.
 - `WidgetExt` : `on_focus_changed`, `has_focus`, `set_focusable`, `on_destroy`,
@@ -42,6 +52,11 @@ Les règles de version sont dans
 - `WidgetExt::accessible_info` : ce qu'un lecteur d'écran lira vraiment, pour les tests
   d'une application. Capacité `AccessibilityInspection`.
 - iOS : composition du texte (japonais, chinois, coréen) dans un `Canvas`.
+- Guides : [état et événements](docs/guides/etat-et-evenements.md),
+  [changer de version](docs/guides/migration.md). Exemples `fenetres` (plusieurs fenêtres)
+  et `mesures` (performances).
+- [Contribuer](CONTRIBUTING.md), [politique de sécurité](SECURITY.md),
+  [backends officiels et communautaires](docs/architecture/backends.md).
 - Capacités `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`.
 
 ### Modifié
@@ -79,6 +94,11 @@ Les règles de version sont dans
 - GNOME : un widget caché aux lecteurs d'écran avant son affichage restait lu.
 - Windows, macOS et iOS : les états d'une vue dessinée (occupé, invalide, coché…) et son
   rôle n'étaient pas tous annoncés.
+- macOS : une zone défilante, un `FlowBox`, un popover ou une fenêtre à raccourcis
+  restaient en mémoire après leur destruction, et les raccourcis d'une fenêtre détruite
+  pouvaient encore répondre.
+- Windows : lire un texte du presse-papiers sans zéro final, posé par une autre
+  application, pouvait lire au-delà de sa fin.
 - macOS : la position d'un `Splitter` donnée avant son affichage pouvait être perdue.
 - macOS : changer la taille d'un volet masqué pouvait le faire réapparaître.
 - Windows : `bounds()` d'un texte ignorait sa taille minimale.

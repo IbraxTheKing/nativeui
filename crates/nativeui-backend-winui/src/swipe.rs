@@ -125,10 +125,13 @@ fn listen(id: WidgetId, host: &Grid) -> Result<()> {
 #[derive(Clone)]
 struct Delegate(PointerEventHandler);
 
-// SAFETY : même représentation que le délégué, qui ne contient qu'un
+// SAFETY: même représentation que le délégué, qui ne contient qu'un
 // identifiant de widget et que XAML n'appelle que sur le fil de l'interface.
 unsafe impl Send for Delegate {}
+// SAFETY: comme ci-dessus.
 unsafe impl Sync for Delegate {}
+// SAFETY: `repr(transparent)` sur un délégué dont la table et l'identifiant sont
+// repris tels quels.
 unsafe impl Interface for Delegate {
     type Vtable = <PointerEventHandler as Interface>::Vtable;
     const IID: windows_core::GUID = <PointerEventHandler as Interface>::IID;

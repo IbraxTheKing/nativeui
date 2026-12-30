@@ -42,7 +42,7 @@ mod essai {
 
     fn send(flags: u32, data: i32) {
         let i = Input { kind: 0, _pad: 0, dx: 0, dy: 0, data, flags, time: 0, _pad2: 0, extra: 0 };
-        // SAFETY : une seule entrée, à la taille d'INPUT sur 64 bits.
+        // SAFETY: une seule entrée, à la taille d'INPUT sur 64 bits.
         let n = unsafe { SendInput(1, &i, std::mem::size_of::<Input>() as i32) };
         assert_eq!(n, 1, "SendInput refusé");
     }
@@ -98,7 +98,7 @@ mod essai {
         steps.push((60, Box::new(|b, _| {
             let title: Vec<u16> = "NativeUI gestes\0".encode_utf16().collect();
             let mut r = [0i32; 4];
-            // SAFETY : chaîne terminée par zéro, rectangle à nous.
+            // SAFETY: chaîne terminée par zéro, rectangle à nous.
             unsafe {
                 let mut w = FindWindowW(std::ptr::null(), title.as_ptr());
                 if w == 0 {
@@ -113,7 +113,7 @@ mod essai {
             println!("fenêtre : {r:?}");
             // Un vrai déplacement, relatif : le pointeur entre dans la page.
             let i = Input { kind: 0, _pad: 0, dx: 7, dy: 7, data: 0, flags: 1, time: 0, _pad2: 0, extra: 0 };
-            // SAFETY : voir `send`.
+            // SAFETY: voir `send`.
             unsafe { SendInput(1, &i, std::mem::size_of::<Input>() as i32) };
             assert_eq!(shown(b), [false, true, false]);
         })));

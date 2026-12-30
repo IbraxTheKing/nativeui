@@ -34,6 +34,7 @@ pub(crate) fn apply(kind: WidgetKind, view: &NSView, prop: &Prop, label: Option<
                 view.setAccessibilityRoleDescription(Some(&NSString::from_str("heading")));
             }
         }
+        // SAFETY: l'objet a le type attendu par cette propriété.
         Prop::AccessibleLabelledBy(_) => unsafe {
             view.setAccessibilityTitleUIElement(label.map(|l| l as &AnyObject));
         },
@@ -47,6 +48,7 @@ pub(crate) fn apply(kind: WidgetKind, view: &NSView, prop: &Prop, label: Option<
         }
         Prop::AccessibleState(s) => {
             if let Some(c) = s.checked {
+                // SAFETY: l'objet a le type attendu par cette propriété.
                 unsafe { view.setAccessibilityValue(Some(&NSNumber::new_bool(c))) };
             }
             if let Some(e) = s.expanded {
@@ -102,6 +104,8 @@ pub(crate) fn announce(mtm: MainThreadMarker, source: Option<&NSView>, text: &st
         Politeness::Polite => 50,     // NSAccessibilityPriorityMedium
         Politeness::Assertive => 90,  // NSAccessibilityPriorityHigh
     };
+    // SAFETY: constantes d'AppKit ; le texte et la priorité ont les types
+    // attendus par ces deux clés.
     unsafe {
         let keys = [objc2_app_kit::NSAccessibilityAnnouncementKey, objc2_app_kit::NSAccessibilityPriorityKey];
         let text = NSString::from_str(text);
