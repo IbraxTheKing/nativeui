@@ -72,6 +72,10 @@ pub struct RecordingBackend {
     pub shared: RefCell<Vec<ShareContent>>,
     /// Raccourcis globaux actifs, par jeton.
     pub global_shortcuts: RefCell<std::collections::BTreeMap<u64, GlobalShortcutEntry>>,
+    /// Schéma demandé par l'application.
+    pub scheme: Cell<ColorScheme>,
+    /// Accent demandé par l'application.
+    pub accent: Cell<Option<Color>>,
     /// Minuteurs démarrés et pas encore arrêtés.
     timers: RefCell<Vec<(TimerToken, Box<dyn FnMut() -> bool>)>>,
 }
@@ -79,7 +83,9 @@ pub struct RecordingBackend {
 impl RecordingBackend {
     /// Backend qui annonce ces capacités.
     pub fn new(caps: Capabilities) -> Rc<Self> {
-        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), soft_keyboard: Cell::new(None), orientation_lock: Cell::new(None), permissions: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()), prints: RefCell::default(), shared: RefCell::default(), global_shortcuts: RefCell::default() })
+        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), soft_keyboard: Cell::new(None), orientation_lock: Cell::new(None), permissions: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), scheme: Cell::new(ColorScheme::System),
+            accent: Cell::new(None),
+            timers: RefCell::new(Vec::new()), prints: RefCell::default(), shared: RefCell::default(), global_shortcuts: RefCell::default() })
     }
 
     /// Simule l'appui sur un raccourci global. `false` : personne ne l'a réservé.
@@ -192,8 +198,12 @@ impl Backend for RecordingBackend {
     fn apply(&self, mutation: Mutation) {
         self.log.borrow_mut().push(mutation);
     }
-    fn set_color_scheme(&self, _: ColorScheme) {}
-    fn set_accent_color(&self, _: Option<Color>) {}
+    fn set_color_scheme(&self, scheme: ColorScheme) {
+        self.scheme.set(scheme);
+    }
+    fn set_accent_color(&self, color: Option<Color>) {
+        self.accent.set(color);
+    }
     fn run(&self) {}
     fn quit(&self) {}
     fn start_timer(&self, _: u64, cb: Box<dyn FnMut() -> bool>) -> TimerToken {

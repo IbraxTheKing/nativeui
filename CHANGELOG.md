@@ -21,6 +21,15 @@ Les règles de version sont dans
 - `WidgetExt::set_drag_files` : glisser des fichiers vers une autre application.
 - Modules `nativeui-data`, `nativeui-charts` et `nativeui-workspace` (0.1.0), et le
   [contrat des modules tiers](docs/guides/modules.md).
+- `Theme` : thèmes distribuables, un fichier `.nuis` avec un bloc `@theme`, appliqués et
+  retirés à chaud ([guide](docs/guides/themes.md)). `theme::style_changed`.
+- `view!`, `Container` et `WidgetExt::configure` : écrire un arbre de widgets comme il se
+  lit.
+- Liaisons dans les deux sens sur tous les widgets de saisie : `bind_checked`,
+  `bind_text`, `bind_plain_text`, `bind_value`, `bind_current_index`, `bind_date`,
+  `bind_expanded`.
+- `Card::set_widget`, `StackedWidget::remove_widget`, `VirtualListView::set_row_height`.
+- Styles : `@platform android` et `@platform ios`.
 - Capacités `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`.
 
 ### Modifié
@@ -46,6 +55,11 @@ Les règles de version sont dans
   dérivées dont plus personne ne se servait.
 - GNOME : une fonction confiée au `Dispatcher` depuis le thread de l'interface
   s'exécutait au milieu du code appelant.
+- `Switch::bind_checked`, `Slider::bind_value` et `NumberField::bind_value` : la valeur lue
+  sur le widget ne suivait pas la propriété liée.
+- `ScrollArea::set_widget` et `Expander::set_widget` ajoutaient un deuxième contenu au
+  lieu de remplacer le premier.
+- Une feuille de style surveillée continuait de l'être après son remplacement.
 - Windows : un volet masqué dans un `Splitter` laissait un vide à sa place.
 - macOS : changer la taille d'un volet masqué pouvait le faire réapparaître.
 - Windows : `bounds()` d'un texte ignorait sa taille minimale.

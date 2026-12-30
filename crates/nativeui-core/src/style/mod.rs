@@ -18,8 +18,9 @@ use std::collections::HashMap;
 use std::fmt;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use nativeui_platform::{Appearance, Color, Orientation, Platform, WidgetKind};
+use nativeui_platform::{Appearance, Color, ColorScheme, Orientation, Platform, WidgetKind};
 
 pub use props::{known_property, PROPERTIES};
 pub(crate) use props::{compute_props, neutral, Eval};
@@ -159,11 +160,38 @@ pub(crate) struct VarDecl {
     pub line: u32,
 }
 
+/// Ce qu'un thème dit de lui : le bloc `@theme` d'une feuille `.nuis`.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ThemeInfo {
+    /// Nom montré à l'utilisateur.
+    pub name: String,
+    /// Auteur.
+    pub author: Option<String>,
+    /// Version du thème.
+    pub version: Option<String>,
+    /// Clair ou sombre, si le thème n'est fait que pour l'un des deux.
+    pub scheme: Option<ColorScheme>,
+    /// Couleur d'accent.
+    pub accent: Option<Color>,
+}
+
+pub(crate) fn next_watch() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
+/// Couche du thème choisi par l'utilisateur : toujours après les autres.
+pub const THEME_LAYER: &str = "nativeui-theme";
+
 /// Feuille de style `.nuis` analysée.
 #[derive(Clone, Debug, Default)]
 pub struct StyleSheet {
     pub(crate) rules: Vec<Rule>,
     pub(crate) vars: Vec<VarDecl>,
+    pub(crate) theme: Option<ThemeInfo>,
+    /// Surveillance de fichier qui a posé cette feuille.
+    pub(crate) watch: Option<u64>,
     pub(crate) file: Option<PathBuf>,
 }
 
@@ -205,6 +233,11 @@ impl StyleSheet {
     /// Fichier d'origine.
     pub fn file(&self) -> Option<&std::path::Path> {
         self.file.as_deref()
+    }
+
+    /// Le bloc `@theme`, si la feuille est un thème.
+    pub fn theme(&self) -> Option<&ThemeInfo> {
+        self.theme.as_ref()
     }
 
     /// Nombre de règles.

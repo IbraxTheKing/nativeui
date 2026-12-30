@@ -57,6 +57,9 @@ impl<T> Column<T> {
 }
 
 /// Ligne recyclée : ses cellules, et l'indice qu'elle montre en ce moment.
+/// Hauteur d'une ligne, sauf avis du style (`--row-height`).
+const ROW_HEIGHT: i32 = 32;
+
 #[derive(Clone)]
 struct Row {
     root: HBoxLayout,
@@ -204,7 +207,7 @@ impl<T: Clone + 'static> Table<T> {
             row
         };
         let cols = columns.clone();
-        let list = VirtualListView::new(data.view(), 32, create, move |row: &Row, item: &T, state| {
+        let list = VirtualListView::new(data.view(), ROW_HEIGHT, create, move |row: &Row, item: &T, state| {
             row.index.set(state.index);
             for (l, c) in row.cells.iter().zip(cols.iter()) {
                 l.set_text((c.text)(item));
@@ -235,6 +238,22 @@ impl<T: Clone + 'static> Table<T> {
                 });
             }
         }
+        // `--row-height` : la densité choisie par le style ou le thème.
+        let density = |me: &Component<State<T>>| {
+            if let Some(h) = me.style_number("--row-height") {
+                me.list.set_row_height(h as i32);
+            } else {
+                me.list.set_row_height(ROW_HEIGHT);
+            }
+        };
+        me.on(&nativeui::theme::style_changed(), move |me, _| density(me));
+        // Le style n'est connu qu'une fois le tableau placé dans la fenêtre.
+        let weak = me.downgrade();
+        Timer::single_shot(0, move || {
+            if let Some(me) = weak.upgrade() {
+                density(&me);
+            }
+        });
         me.on(me.sort.changed(), |me, sort| Self(me.clone()).apply_sort(*sort));
         Self(me)
     }

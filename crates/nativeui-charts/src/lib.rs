@@ -158,10 +158,11 @@ impl Chart {
 
         let weak = me.downgrade();
         canvas.on_draw(move |w, h| match weak.upgrade() {
-            Some(me) => draw::draw(&me.data.borrow(), w, h, me.canvas.appearance().dark, me.current.get(), false),
+            Some(me) => draw::draw(&me.data.borrow(), w, h, &draw::Inks::styled(&me.canvas, me.canvas.appearance().dark), me.current.get(), false),
             None => Drawing::new(),
         });
         me.on(canvas.appearance_changed(), |me, _| me.canvas.update());
+        me.on(&nativeui::theme::style_changed(), |me, _| me.canvas.update());
         me.on(canvas.pointer(), |me, e| {
             let (w, h) = me.canvas.size();
             let at = match e.phase {
@@ -259,6 +260,6 @@ impl Chart {
     /// Le graphique aux dimensions données, en clair, avec son titre : pour
     /// l'imprimer (`nativeui::print`).
     pub fn drawing(&self, width: f64, height: f64) -> Drawing {
-        draw::draw(&self.0.data.borrow(), width, height, false, None, true)
+        draw::draw(&self.0.data.borrow(), width, height, &draw::Inks::new(false), None, true)
     }
 }

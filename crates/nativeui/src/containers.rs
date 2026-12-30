@@ -12,7 +12,7 @@ use nativeui_platform::{
 
 use crate::workbench::Menu;
 
-use crate::widget::{bind, ctx, impl_widget, Widget};
+use crate::widget::{bind, ctx, impl_widget, set_only_child, Widget};
 
 // ── Action ──────────────────────────────────────────────────────────────
 
@@ -698,6 +698,17 @@ impl StackedWidget {
         c.children(self.id).len() - 1
     }
 
+    /// Retire une page sans la détruire. La page affichée le reste ; si c'est
+    /// elle, la suivante prend sa place, ou la dernière.
+    pub fn remove_widget(&self, w: &impl Widget) {
+        let c = ctx();
+        let Some(i) = c.children(self.id).iter().position(|p| *p == w.widget_id()) else { return };
+        c.remove(self.id, w.widget_id());
+        let (now, left) = (self.current.get(), c.children(self.id).len());
+        let next = if i < now { now - 1 } else { now }.min(left.saturating_sub(1));
+        self.set_current_index(next);
+    }
+
     /// Affiche la page `i`.
     pub fn set_current_index(&self, i: usize) {
         self.current.set(i);
@@ -763,13 +774,14 @@ impl Card {
         c
     }
 
-    /// Contenu de la carte.
+    /// Contenu de la carte, à la place du précédent.
+    pub fn set_widget(&self, w: &impl Widget) {
+        set_only_child(self.id, w);
+    }
+
+    /// Comme [`Card::set_widget`], pour une disposition (lisibilité Qt).
     pub fn set_layout(&self, l: &impl Widget) {
-        let c = ctx();
-        for child in c.children(self.id) {
-            c.remove(self.id, child);
-        }
-        c.append(self.id, l.widget_id());
+        self.set_widget(l);
     }
 
     /// Marge intérieure, égale des quatre côtés.
@@ -810,7 +822,7 @@ impl ScrollArea {
 
     /// Contenu à faire défiler.
     pub fn set_widget(&self, w: &impl Widget) {
-        ctx().append(self.id, w.widget_id());
+        set_only_child(self.id, w);
     }
 
     /// Fait défiler jusqu'à `offset` pixels logiques depuis le haut.

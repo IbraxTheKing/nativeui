@@ -157,6 +157,29 @@ impl<T: Clone + 'static, W: Widget + Clone + 'static> VirtualListView<T, W> {
         self.refresh(false);
     }
 
+    /// Change la hauteur des lignes (densité de l'affichage). La première ligne
+    /// visible le reste.
+    pub fn set_row_height(&self, height: i32) {
+        let (rows, target) = {
+            let mut s = self.state.borrow_mut();
+            let height = height.max(1) as f64;
+            if s.row_height == height {
+                return;
+            }
+            let target = s.viewport.0 / s.row_height * height;
+            s.row_height = height;
+            if s.viewport.1.is_finite() {
+                s.viewport.0 = target;
+            }
+            (s.slots.iter().map(|sl| sl.id).collect::<Vec<_>>(), target)
+        };
+        for id in rows {
+            ctx().set(id, Prop::MinSize { width: -1, height });
+        }
+        self.refresh(false);
+        ctx().set(self.id, Prop::ScrollOffset(target));
+    }
+
     /// Identifie les éléments pour garder la sélection après un `Reset`
     /// (`ListModel::replace_all`).
     pub fn set_key(&self, key: impl Fn(&T) -> u64 + 'static) {
