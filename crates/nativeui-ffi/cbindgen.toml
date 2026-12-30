@@ -1,0 +1,54 @@
+# Réglages de l'en-tête : voir tools/entete_c.py.
+language = "C"
+cpp_compat = true
+include_guard = "NATIVEUI_H"
+documentation_style = "c99"
+documentation_length = "full"
+style = "type"
+tab_width = 4
+line_length = 100
+usize_is_size_t = true
+no_includes = true
+sys_includes = ["stddef.h", "stdint.h"]
+header = """
+/*
+ * NativeUI, interface C.
+ *
+ * Règles communes (docs/ffi/contrat.md) :
+ *
+ * - Les chaînes sont en UTF-8 et finissent par un octet nul. NativeUI copie
+ *   celles qu'elle reçoit. Un `char *` rendu se libère par nui_string_free ;
+ *   un `const char *` ne se libère pas.
+ * - Un handle est un numéro, pas une adresse. Se servir d'un objet détruit
+ *   donne NUI_ERROR_INVALID_HANDLE, jamais un plantage.
+ * - Un widget appartient à son parent, une fenêtre à l'application.
+ * - Une fonction rend un NuiStatus, ou un pointeur qui vaut NULL en cas
+ *   d'erreur : nui_last_error et nui_last_error_message disent alors laquelle.
+ * - Tout s'appelle depuis le thread de l'interface, sauf nui_application_post,
+ *   nui_object_release, nui_string_free, nui_is_ui_thread, nui_last_error,
+ *   nui_last_error_message, nui_version et nui_abi_version.
+ *
+ * Fichier généré par tools/entete_c.py : ne pas le modifier.
+ */
+"""
+after_includes = """
+/* Voir un objet comme un widget, ou comme un objet quelconque. Le type réel est
+ * vérifié à chaque appel : une erreur donne NUI_ERROR_WRONG_TYPE. */
+#define NUI_WIDGET(object) ((NuiWidget *)(object))
+#define NUI_OBJECT(object) ((NuiObject *)(object))
+"""
+
+[defines]
+
+[export]
+include = []
+
+[const]
+allow_static_const = false
+allow_constexpr = false
+
+[fn]
+args = "auto"
+sort_by = "None"
+
+[layout]

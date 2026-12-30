@@ -18,6 +18,7 @@ on:
       - .github/workflows/release.yml
       - tools/versionner.py
       - tools/empaqueter.sh
+      - tools/empaqueter_c.py
 
 permissions:
   contents: read
@@ -62,6 +63,59 @@ jobs:
           name: release
           path: ${{ runner.temp }}/release
           if-no-files-found: error
+
+  # Chaque système joint le sien : une machine indisponible ne retient pas les
+  # autres fichiers.
+  bibliotheque-c:
+    name: Bibliothèque C (${{ matrix.systeme }})
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.systeme }}
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name != 'pull_request' && format('refs/tags/{0}', github.event.release.tag_name || inputs.etiquette) || '' }}
+      # Une version antérieure à l'interface C n'a rien à construire.
+      - id: presente
+        run: if [ -f tools/empaqueter_c.py ]; then echo "oui=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Dépendances système
+        if: runner.os == 'Linux' && steps.presente.outputs.oui
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.presente.outputs.oui
+      - name: Fabriquer et essayer le paquet
+        if: steps.presente.outputs.oui
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python=$(command -v python3 || command -v python)
+          version="$("$python" tools/versionner.py "$ETIQUETTE")"
+          cargo update --workspace
+          "$python" tools/empaqueter_c.py release "$version"
+      - uses: actions/upload-artifact@v4
+        if: steps.presente.outputs.oui
+        with:
+          name: bibliotheque-c-${{ matrix.systeme }}
+          path: release
+          if-no-files-found: error
+      - name: Joindre à la release
+        if: github.event_name != 'pull_request' && steps.presente.outputs.oui
+        run: |
+          cd release
+          for f in *; do (sha256sum "$f" 2>/dev/null || shasum -a 256 "$f") > "$f.sha256"; done
+          gh release upload "$ETIQUETTE" ./* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   joindre:
     name: Joindre à la release

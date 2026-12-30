@@ -21,6 +21,7 @@ celle de la 1.0, sauf défaut trouvé d'ici là, noté « rupture » au
 | [`Backend`, `Mutation`, `Prop`, `UiEvent`, `WidgetKind`](#contrat-des-backends), `nativeui_core::Context` | **Contrat des backends** : règle à part |
 | `CodeEditorView`, `nativeui::editor` | **Expérimental** : peut changer dans une version mineure, noté au journal |
 | `nativeui::native` | **Expérimental** : suit les versions des toolkits (`gtk4`, `objc2`, `windows`, `jni`) |
+| `nativeui.h`, bibliothèque `nativeui_c` | **Provisoire** (ABI 0.x) : versionnée à part, voir [versions.md](../ffi/versions.md) |
 | `nativeui_core::testing`, `nativeui-conformance`, éléments `#[doc(hidden)]` | **Interne** : aucune garantie |
 
 Le comportement compte aussi : ce que décrit la documentation d'un élément

@@ -49,6 +49,8 @@ fn main() {
   [Changer de version](docs/guides/migration.md) ·
   [Vues et styles](docs/vues-et-styles.md) ·
   [Architecture](docs/architecture/)
+- Sans Rust : [NativeUI en C](docs/ffi/c.md), et le [contrat](docs/ffi/contrat.md) pour les
+  autres langages.
 - [Contribuer](CONTRIBUTING.md) · [Signaler une faille](SECURITY.md)
 - Référence de l'API : `cargo doc --open -p nativeui`.
 

@@ -1,0 +1,46 @@
+# Conformité des liaisons
+
+Chaque langage rejoue les mêmes scénarios, sous les mêmes noms. Le programme de
+référence est [`conformite.c`](../../crates/nativeui-ffi/tests/c/conformite.c).
+
+| Scénario | Vérifie |
+|---|---|
+| `sans-application` | versions ; appels avant la création ; `destroy` appelée quand même |
+| `fenetres` | création, contenu, affichage ; fermer détruit le contenu |
+| `fermeture` | confirmation avant de fermer ; la dernière fenêtre arrête la boucle |
+| `widgets` | valeurs lues et écrites, bornes, texte non latin, styles, accessibilité |
+| `evenements` | bon type, bonne source, bonnes données ; le programme n'en émet pas |
+| `commandes` | barres d'outils, menus, sous-menus, raccourcis, pages, menus contextuels |
+| `erreurs` | chaque code ; mauvais type ; UTF-8 invalide ; panique arrêtée ; capacités |
+| `propriete` | parents, déplacement, cycles refusés, rendre et détruire, handles périmés |
+| `rappels` | détruire l'objet ou sa fenêtre pendant son rappel ; se désabonner ; minuteurs |
+| `threads` | appels refusés, 500 tâches confiées, boucle réveillée, objet rendu d'ailleurs |
+| `services` | messages, saisie, fichiers, presse-papiers, apparence |
+| `dialogues` | boutons, refermé par l'utilisateur, réaffiché, rendu pendant qu'il est ouvert |
+| `arret` | fermer avec un minuteur, une tâche et un dialogue en attente ; chaque `destroy` une fois |
+
+## Deux façons de les lancer
+
+**Sans affichage**, avec `nui_test_application_create` : une vraie boucle, des dialogues
+et un presse-papiers simulés. Tourne partout, tout de suite.
+
+```sh
+cargo test -p nativeui-ffi
+```
+
+**Avec l'interface du système**, pour vérifier la chaîne entière jusqu'au toolkit. Le
+scénario `services` n'y tourne pas : personne ne répondrait aux dialogues.
+
+```sh
+NATIVEUI_CONFORMANCE=1 cargo test -p nativeui-ffi --test conformite            # écran nécessaire
+NATIVEUI_CONFORMANCE=1 xvfb-run -a dbus-run-session -- cargo test -p nativeui-ffi --test conformite
+```
+
+La CI lance les deux sous Linux, Windows et macOS.
+
+## Simuler l'utilisateur
+
+`nui_test_click`, `nui_test_type`, `nui_test_action`, `nui_test_close`,
+`nui_test_answer_dialog`… font passer un geste par le même chemin qu'un vrai. Elles sont
+dans la bibliothèque livrée, pour que les liaisons et les applications testent sans
+Rust, mais hors de l'[ABI garantie](versions.md).

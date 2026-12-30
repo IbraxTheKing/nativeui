@@ -26,6 +26,8 @@ AUTORISEES = {
     # Modules : comme ceux de tiers, ils ne connaissent que l'API publique.
     **{m: {"nativeui"} for m in ("nativeui-data", "nativeui-charts", "nativeui-workspace")},
     "nativeui-conformance": {"nativeui-platform"},
+    # Frontière des autres langages : elle traduit, sans rien ajouter.
+    "nativeui-ffi": {"nativeui", "nativeui-core", "nativeui-platform"},
     # Outils : ni fenêtre ni toolkit ; `nativeui` n'est lue que par leurs tests.
     "nativeui-tooling": {"nativeui-platform", "nativeui-core"},
 }

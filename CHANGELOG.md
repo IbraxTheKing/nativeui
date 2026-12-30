@@ -7,6 +7,11 @@ Les règles de version sont dans
 
 ### Ajouté
 
+- Interface C, pour se servir de NativeUI sans Rust : `nativeui.h`, bibliothèque
+  `nativeui_c` pour Linux, Windows et macOS, exemples ([guide](docs/ffi/c.md)). Elle est
+  la base des autres langages ([contrat](docs/ffi/contrat.md)). ABI 0.1, provisoire.
+- `Application::try_new` : rend une erreur quand l'interface du système est indisponible,
+  là où `new` panique.
 - Vues `.nuiv` : évènements `on:click="save"` (`View::on`, `event_triggered`),
   liaisons `bind:text="user.name"` (`View::bind`, `View::bindings`), racine
   `<Window title width height>` (`View::create_window`) et attributs `design:…`
@@ -65,6 +70,8 @@ Les règles de version sont dans
 
 ### Corrigé
 
+- Windows : l'application s'arrêtait avec sa dernière fenêtre, même après
+  `set_quit_on_last_window_closed(false)`.
 - Une `Property` changée par l'un de ses abonnés envoyait l'ancienne valeur aux
   suivants, après la nouvelle.
 - Un abonné retiré pendant l'émission d'un signal était quand même appelé.

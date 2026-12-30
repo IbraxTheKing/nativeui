@@ -23,8 +23,21 @@ pub struct Application {
 
 impl Application {
     /// Crée l'application avec le backend natif de l'OS courant.
+    ///
+    /// # Panics
+    /// Si l'interface du système est indisponible (aucun affichage, par
+    /// exemple) ; [`Application::try_new`] rend l'erreur.
     pub fn new(app_id: &str) -> Self {
-        Self::with_backend(app_id, default_backend())
+        match Self::try_new(app_id) {
+            Ok(app) => app,
+            Err(e) => panic!("NativeUI : {e}"),
+        }
+    }
+
+    /// Comme [`Application::new`], mais rend l'erreur du système au lieu de
+    /// paniquer.
+    pub fn try_new(app_id: &str) -> PlatformResult<Self> {
+        Ok(Self::with_backend(app_id, default_backend()?))
     }
 
     /// Crée l'application avec un backend fourni (tests, backend tiers).
@@ -188,51 +201,33 @@ impl Application {
 }
 
 #[cfg(any(target_os = "android", feature = "android-hote"))]
-fn default_backend() -> Rc<dyn Backend> {
-    match nativeui_backend_android::AndroidBackend::new() {
-        Ok(b) => b,
-        Err(e) => panic!("NativeUI : {e}"),
-    }
+fn default_backend() -> PlatformResult<Rc<dyn Backend>> {
+    Ok(nativeui_backend_android::AndroidBackend::new()?)
 }
 
 #[cfg(all(target_os = "linux", not(feature = "android-hote")))]
-fn default_backend() -> Rc<dyn Backend> {
-    match nativeui_backend_gtk::GtkBackend::new() {
-        Ok(b) => b,
-        Err(e) => panic!("NativeUI : {e}"),
-    }
+fn default_backend() -> PlatformResult<Rc<dyn Backend>> {
+    Ok(nativeui_backend_gtk::GtkBackend::new()?)
 }
 
 #[cfg(all(target_os = "macos", not(feature = "android-hote")))]
-fn default_backend() -> Rc<dyn Backend> {
-    match nativeui_backend_appkit::AppKitBackend::new() {
-        Ok(b) => b,
-        Err(e) => panic!("NativeUI : {e}"),
-    }
+fn default_backend() -> PlatformResult<Rc<dyn Backend>> {
+    Ok(nativeui_backend_appkit::AppKitBackend::new()?)
 }
 
 #[cfg(all(target_os = "ios", not(feature = "android-hote")))]
-fn default_backend() -> Rc<dyn Backend> {
-    match nativeui_backend_uikit::UiKitBackend::new() {
-        Ok(b) => b,
-        Err(e) => panic!("NativeUI : {e}"),
-    }
+fn default_backend() -> PlatformResult<Rc<dyn Backend>> {
+    Ok(nativeui_backend_uikit::UiKitBackend::new()?)
 }
 
 #[cfg(all(windows, not(feature = "android-hote")))]
-fn default_backend() -> Rc<dyn Backend> {
-    match nativeui_backend_winui::WinUiBackend::new() {
-        Ok(b) => b,
-        Err(e) => panic!("NativeUI : {e}"),
-    }
+fn default_backend() -> PlatformResult<Rc<dyn Backend>> {
+    Ok(nativeui_backend_winui::WinUiBackend::new()?)
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows, target_os = "android", target_os = "ios", feature = "android-hote")))]
-fn default_backend() -> Rc<dyn Backend> {
-    panic!(
-        "NativeUI : le backend natif de cette plateforme n'est pas encore disponible \
-         (utilisez Application::with_backend)"
-    )
+fn default_backend() -> PlatformResult<Rc<dyn Backend>> {
+    Err("le backend natif de cette plateforme n'est pas encore disponible (utilisez Application::with_backend)".into())
 }
 
 /// Clair / sombre / système, depuis n'importe quel point de l'application

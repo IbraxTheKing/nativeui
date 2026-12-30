@@ -704,6 +704,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nativeui-ffi"
+version = "1.0.0-rc.1"
+dependencies = [
+ "cc",
+ "nativeui",
+ "nativeui-core",
+ "nativeui-platform",
+]
+
+[[package]]
 name = "nativeui-mobile"
 version = "1.0.0-rc.1"
 dependencies = [
