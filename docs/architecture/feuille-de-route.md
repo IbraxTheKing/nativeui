@@ -61,7 +61,9 @@ NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
   CMake, mêmes scénarios de conformité ([guide](../ffi/cpp.md)).
 - ◐ 4, Python : `ctypes`, propriétés, exceptions, asyncio, paquet essayé mais non publié
   ([guide](../ffi/python.md)). Java : JNI, `AutoCloseable`, exceptions, `Executor`, paquets
-  Maven essayés mais non publiés ([guide](../ffi/java.md)). Reste Kotlin.
+  Maven essayés mais non publiés ([guide](../ffi/java.md)). Kotlin : propriétés,
+  constructeurs à bloc, coroutines ([guide](../ffi/kotlin.md)) ; Multiplatform étudié, pas
+  commencé.
 - ☐ 5, C# : NuGet, `async`.
 - ☐ 6, composants personnalisés depuis les autres langages.
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Fabrique les paquets Maven pour Java, avec la bibliothèque de la machine courante.
+"""Fabrique les paquets Maven pour Java et Kotlin, avec la bibliothèque de la machine courante.
 
     tools/empaqueter_jvm.py /tmp/release [version]
 
-Le résultat est un dépôt Maven dans une archive. Un projet Gradle neuf l'essaie avant
-qu'il soit rendu. Rien n'est publié. Il faut Java 17 et Gradle 8, ou plus récents. La
+Le résultat est un dépôt Maven dans une archive. Deux projets Gradle neufs, un par
+langage, l'essaient avant qu'il soit rendu. Rien n'est publié. Il faut Java 17 et Gradle 8, ou plus récents. La
 version est celle de Cargo.toml si elle n'est pas donnée.
 """
 
@@ -22,24 +22,29 @@ JVM = RACINE / "bindings/jvm"
 MACHINE = f"{SYSTEME}-{PROCESSEUR}"
 GROUPE = "io.github.ibraxtheking"
 
-PROJET = """plugins { `java-library` }
+PROJET = """plugins { %(greffon)s }
 repositories {
     maven(url = uri("%(depot)s"))
     mavenCentral()
 }
 dependencies {
-    implementation("%(groupe)s:nativeui:%(version)s")
+%(paquets)s
     runtimeOnly("%(groupe)s:nativeui:%(version)s:natives-%(machine)s")
 }
 tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
 tasks.register<JavaExec>("conformite") {
-    mainClass = "Conformite"
+    mainClass = "%(classe)s"
     classpath = sourceSets.main.get().runtimeClasspath
     if (System.getProperty("os.name") == "Linux") environment("LC_ALL", "C.UTF-8")
 }
 """
 
-LISEZMOI = """# NativeUI {version} pour Java
+LANGAGES = {
+    "java": {"greffon": "`java-library`", "paquets": ["nativeui"], "classe": "Conformite"},
+    "kotlin": {"greffon": 'kotlin("jvm") version "2.2.21"', "paquets": ["nativeui-kotlin", "nativeui-kotlin-coroutines"], "classe": "ConformiteKt"},
+}
+
+LISEZMOI = """# NativeUI {version} pour Java et Kotlin
 
 Ce dossier est un dépôt Maven, avec la bibliothèque native pour {machine}.
 
@@ -49,12 +54,14 @@ repositories {{
     mavenCentral()
 }}
 dependencies {{
-    implementation("{groupe}:nativeui:{version}")
+    implementation("{groupe}:nativeui:{version}")        // Java
+    implementation("{groupe}:nativeui-kotlin:{version}") // Kotlin
     runtimeOnly("{groupe}:nativeui:{version}:natives-{machine}")
 }}
 ```
 
-Guide : https://github.com/IbraxTheKing/nativeui/blob/main/docs/ffi/java.md
+Guides : https://github.com/IbraxTheKing/nativeui/blob/main/docs/ffi/java.md et
+https://github.com/IbraxTheKing/nativeui/blob/main/docs/ffi/kotlin.md
 
 Licence MIT ou Apache-2.0, au choix.
 """
@@ -78,16 +85,20 @@ def natives(dossier: Path) -> None:
 def essayer(archive: Path, nom: str, version: str) -> None:
     with tempfile.TemporaryDirectory() as t:
         shutil.unpack_archive(archive, t)
-        projet = Path(t) / "projet"
-        sources = projet / "src/main/java"
-        sources.mkdir(parents=True)
-        shutil.copy2(JVM / "java/src/test/java/Conformite.java", sources)
-        for exemple in (RACINE / "examples/java").glob("*.java"):
-            shutil.copy2(exemple, sources)
         depot = (Path(t) / nom / "depot").as_posix()
-        (projet / "settings.gradle.kts").write_text('rootProject.name = "essai"\n', encoding="utf-8")
-        (projet / "build.gradle.kts").write_text(PROJET % {"depot": depot, "groupe": GROUPE, "version": version, "machine": MACHINE}, encoding="utf-8")
-        gradle(projet, "conformite")
+        for langage, reglages in LANGAGES.items():
+            projet = Path(t) / langage
+            sources = projet / "src/main" / langage
+            sources.mkdir(parents=True)
+            fichiers = [*(JVM / langage / "src/test" / langage).iterdir(), *(RACINE / "examples" / langage).iterdir()]
+            for fichier in fichiers:
+                if fichier.suffix in (".java", ".kt"):
+                    shutil.copy2(fichier, sources)
+            paquets = "\n".join(f'    implementation("{GROUPE}:{p}:{version}")' for p in reglages["paquets"])
+            texte = PROJET % {**reglages, "paquets": paquets, "depot": depot, "groupe": GROUPE, "version": version, "machine": MACHINE}
+            (projet / "settings.gradle.kts").write_text('rootProject.name = "essai"\n', encoding="utf-8")
+            (projet / "build.gradle.kts").write_text(texte, encoding="utf-8")
+            gradle(projet, "conformite")
 
 
 def main() -> None:

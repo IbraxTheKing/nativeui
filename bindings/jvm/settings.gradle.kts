@@ -1,3 +1,3 @@
 rootProject.name = "nativeui-jvm"
 
-include("java")
+include("java", "kotlin", "coroutines")

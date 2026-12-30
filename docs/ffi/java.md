@@ -1,7 +1,7 @@
 # NativeUI en Java
 
 Des classes Java au-dessus de l'[interface C](contrat.md), par JNI. Java 11 ou plus
-récent. Kotlin s'en sert aussi.
+récent. [Kotlin](kotlin.md) a ses propres façons d'écrire au-dessus.
 
 ## Installer
 
