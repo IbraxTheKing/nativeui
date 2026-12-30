@@ -103,6 +103,9 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             xaml::append(&content, &icon)?;
             xaml::append(&content, &label)?;
             b.cast::<IContentControl>()?.SetContent(&content)?;
+            // Un bouton ne tire pas son nom d'un contenu composé : sans ce lien,
+            // le Narrateur lirait « bouton », sans son texte.
+            AutomationProperties::SetLabeledBy(&b.cast::<UIElement>()?, &label.cast::<UIElement>()?)?;
             let revoker = b.cast::<IButtonBase>()?.Click(move |_, _| {
                 emit(UiEvent::Clicked(id));
                 crate::backend::post(Box::new(move || crate::backend::open_button_menu(id)));

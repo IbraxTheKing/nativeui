@@ -107,6 +107,9 @@ pub(crate) fn list_row(n: usize, it: &ListItem) -> Result<StackPanel> {
         xaml::append(&col, &st)?;
     }
     xaml::append(&row, &col)?;
+    // Une ligne composée n'a pas de nom d'elle-même pour le Narrateur.
+    let name = it.subtitle.as_ref().map_or_else(|| it.title.clone(), |s| format!("{}, {s}", it.title));
+    AutomationProperties::SetName(&row.cast::<UIElement>()?, &name)?;
     Ok(row)
 }
 
