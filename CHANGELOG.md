@@ -64,6 +64,7 @@ Les règles de version sont dans
   lieu de remplacer le premier.
 - Une feuille de style surveillée continuait de l'être après son remplacement.
 - Windows : un volet masqué dans un `Splitter` laissait un vide à sa place.
+- Windows : le Narrateur lisait « bouton » sans le texte du bouton, et des lignes de liste sans nom.
 - GNOME : un widget caché aux lecteurs d'écran avant son affichage restait lu.
 - Windows, macOS et iOS : les états d'une vue dessinée (occupé, invalide, coché…) et son
   rôle n'étaient pas tous annoncés.
