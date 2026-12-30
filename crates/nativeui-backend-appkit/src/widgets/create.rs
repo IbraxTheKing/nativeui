@@ -217,6 +217,7 @@ impl AppKitBackend {
                 b.setBoxType(NSBoxType::Separator);
                 Entry::new(kind, Retained::into_super(b))
             }
+            WidgetKind::Native => Entry::new(kind, NSView::new(mtm)),
             WidgetKind::Spacer => Entry::new(kind, NSView::new(mtm)),
             WidgetKind::TextEdit
             | WidgetKind::Image

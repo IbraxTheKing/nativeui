@@ -14,12 +14,13 @@ impl Widget for Dial {
 
 ## Assembler des widgets
 
-C'est le cas courant : le composant garde ses widgets et rend celui qui les
-contient.
+C'est le cas courant. `Component` relie un widget extérieur et un état à vous :
 
 ```rust
+struct SettingState { switch: Switch, on: Property<bool> }
+
 #[derive(Clone)]
-struct Setting { root: HBoxLayout, switch: Switch }
+struct Setting(Component<SettingState>);
 
 impl Setting {
     fn new(title: &str, on: bool) -> Self {
@@ -30,15 +31,25 @@ impl Setting {
         switch.set_accessible_name(title);
         root.add_widget(&label);
         root.add_widget(&switch);
-        Self { root, switch }
+
+        let me = Component::new(&root, SettingState { switch, on: Property::new(on) });
+        me.on(me.switch.toggled(), |me, on| me.on.set(*on));
+        me.observe(&me.on, |me, on| me.switch.set_checked(*on));
+        Self(me)
     }
-    fn toggled(&self) -> &Signal<bool> { self.switch.toggled() }
+    fn on(&self) -> &Property<bool> { &self.0.on }
 }
 
 impl Widget for Setting {
-    fn widget_id(&self) -> WidgetId { self.root.widget_id() }
+    fn widget_id(&self) -> WidgetId { self.0.widget_id() }
 }
 ```
+
+- **État** : les clones partagent le même ; il vit autant que le widget.
+- **Abonnements** : `on` et `observe` donnent le composant à la fonction. Elle n'a pas à
+  en garder un clone, ce qui créerait une boucle que rien ne libère.
+- **Destruction** : `on_destroy(|| …)` libère le reste (fichier, tâche, minuteur). Les
+  enfants sont détruits avant, et la fonction n'est appelée qu'une fois.
 
 ## Dessiner
 
@@ -50,10 +61,13 @@ bout en bout. Les étapes :
    fonction est rappelée quand la taille change.
 2. **Redessiner** avec `canvas.update()` quand une valeur ou le thème change
    (`appearance_changed`). Prendre les couleurs dans `canvas.appearance()`.
-3. **Réagir** à `pointer()`, `key_pressed()` et, pour du texte, `text_input()`
+3. **Mesurer** avec `on_measure(|largeur| (largeur, hauteur))`, ou plus simplement
+   `set_minimum_size` si la taille ne change pas. Règles :
+   [mise-en-page.md](../architecture/mise-en-page.md).
+4. **Réagir** à `pointer()`, `key_pressed()` et, pour du texte, `text_input()`
    et `preedit_changed()`. Tout ce qui se fait à la souris doit se faire au
    clavier.
-4. **Décrire** le composant aux lecteurs d'écran : `set_accessible_role` et
+5. **Décrire** le composant aux lecteurs d'écran : `set_accessible_role` et
    `set_accessible_name`. Sans cela, il est invisible pour eux.
 
 ## Règles utiles
@@ -66,4 +80,5 @@ bout en bout. Les étapes :
 - Pour les styles `.nuis`, `add_class("cadran")` et `style_number("--epaisseur")`
   rendent un composant réglable de l'extérieur.
 - Un composant qui a besoin d'un vrai contrôle du système absent de NativeUI
-  passe par les [extensions natives](../architecture/extensions-natives.md).
+  se place avec `embed` ([extensions natives](../architecture/extensions-natives.md)).
+- Pour encadrer un groupe actif, `on_focus_changed` sur son conteneur suffit.

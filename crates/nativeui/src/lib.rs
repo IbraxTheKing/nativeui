@@ -45,6 +45,7 @@
 mod animation;
 mod app;
 mod canvas;
+mod component;
 #[cfg(feature = "editor")]
 mod code_editor;
 mod extra;
@@ -72,6 +73,7 @@ pub use extra::{
     TreeView,
 };
 pub use canvas::{clipboard, Canvas};
+pub use component::{Component, WeakComponent};
 #[cfg(feature = "editor")]
 pub use code_editor::CodeEditorView;
 /// Moteur d'édition de [`CodeEditorView`] : commandes, sélections,

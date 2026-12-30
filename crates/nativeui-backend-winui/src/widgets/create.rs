@@ -299,6 +299,7 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
             orient_separator(&b.cast()?, false)?;
             Entry::new(kind, b)?
         }
+        WidgetKind::Native => Entry::new(kind, Border::new()?)?,
         WidgetKind::Spacer => Entry::new(kind, Border::new()?)?,
         WidgetKind::Splitter(o) => {
             let (g, info, rv) = workbench::splitter(o, id)?;

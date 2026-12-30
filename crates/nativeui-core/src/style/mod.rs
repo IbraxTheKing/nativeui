@@ -294,6 +294,7 @@ pub fn kind_names(kind: WidgetKind) -> &'static [&'static str] {
         K::Splitter(Orientation::Vertical) => &["VSplitter", "Splitter"],
         K::TabView => &["Tabs"],
         K::Canvas => &["Canvas"],
+        K::Native => &["Native"],
         K::Spacer => &["Spacer"],
         K::Slider => &["Slider"],
         K::NumberField => &["NumberField"],

@@ -5,6 +5,17 @@ Les règles de version sont dans
 
 ## Non publié
 
+### Ajouté
+
+- `Component` : composants assemblés avec un état partagé, des abonnements sans boucle
+  de références et une fin de vie claire.
+- `WidgetExt` : `on_focus_changed`, `has_focus`, `set_focusable`, `on_destroy`,
+  `is_alive`. Capacité `FocusEvents`.
+- `Canvas::on_measure` et `update_measure` : la hauteur d'une vue dessinée peut suivre
+  sa largeur.
+- `nativeui::native::…::embed` : placer un contrôle du système dans l'interface, sur les
+  cinq plateformes.
+
 ### Modifié
 
 - **Rupture, avant la 1.0.0** : `Receiver` n'est plus `Send`. Branché sur un autre

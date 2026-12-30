@@ -19,7 +19,7 @@ use nativeui_platform::{ButtonRole, Dialog, DialogKind, DialogResponse, FileDial
 use crate::util::ns;
 
 /// Rappelle `f` au tour suivant de la boucle d'évènements.
-fn later(f: impl FnOnce() + 'static) {
+pub(crate) fn later(f: impl FnOnce() + 'static) {
     let f = RefCell::new(Some(f));
     let block = RcBlock::new(move |_t: NonNull<NSTimer>| {
         if let Some(f) = f.borrow_mut().take() {

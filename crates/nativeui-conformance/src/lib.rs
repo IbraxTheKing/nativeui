@@ -396,6 +396,7 @@ const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::Splitter(Orientation::Horizontal),
     WidgetKind::TabView,
     WidgetKind::Canvas,
+    WidgetKind::Native,
     WidgetKind::Spacer,
     WidgetKind::Slider,
     WidgetKind::NumberField,
@@ -770,6 +771,63 @@ fn cases() -> Vec<Case> {
                 s.remove_destroy(Some(s.root()), id);
             }
             Poll::Done(outcome)
+        }),
+    );
+
+    let mut pair: Option<[WidgetId; 2]> = None;
+    let mut waited = 0;
+    let mut step = 0;
+    add(
+        "focus.clavier",
+        120,
+        Box::new(move |s| {
+            if !s.caps.supports(Capability::FocusEvents) {
+                return Poll::Done(Outcome::Skipped("FocusEvents non déclarée".into()));
+            }
+            let [first, second] = *pair.get_or_insert_with(|| {
+                let fields = [s.create(WidgetKind::LineEdit), s.create(WidgetKind::LineEdit)];
+                for (i, f) in fields.into_iter().enumerate() {
+                    s.insert(s.root(), f, i);
+                }
+                fields
+            });
+            waited += 1;
+            let seen: Vec<Option<WidgetId>> =
+                s.events.borrow().iter().filter_map(|e| if let UiEvent::KeyboardFocus { window, widget } = e { (Some(*window) == s.window.get()).then_some(*widget) } else { None }).collect();
+            if seen.windows(2).any(|w| w[0] == w[1]) {
+                return Poll::Done(Outcome::Failed(format!("le même focus annoncé deux fois : {seen:?}")));
+            }
+            let last = seen.last().copied().flatten();
+            match step {
+                0 if waited == 4 => {
+                    step = 1;
+                    s.set(first, Prop::Focus);
+                }
+                1 if last == Some(first) => {
+                    step = 2;
+                    s.set(second, Prop::Focus);
+                }
+                2 if last == Some(second) => {
+                    step = 3;
+                    s.remove_destroy(Some(s.root()), second);
+                }
+                3 if last != Some(second) => {
+                    s.remove_destroy(Some(s.root()), first);
+                    return Poll::Done(Outcome::Passed);
+                }
+                _ => {}
+            }
+            if waited < 80 {
+                return Poll::Wait;
+            }
+            for id in [first, second] {
+                s.remove_destroy(Some(s.root()), id);
+            }
+            Poll::Done(if step < 3 && !s.activations().last().copied().unwrap_or(false) {
+                Outcome::Skipped("fenêtre de test inactive : pas de focus à donner".into())
+            } else {
+                Outcome::Failed(format!("étape {step} : KeyboardFocus reçus {seen:?}, champs {first:?} puis {second:?}"))
+            })
         }),
     );
 

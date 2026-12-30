@@ -24,6 +24,9 @@ use crate::style::{self, InlineStyle, StyleError, StyleSheet, StyleTree, StyleVa
 /// Abonné aux événements d'un widget.
 pub type EventHandler = Rc<dyn Fn(&UiEvent)>;
 
+/// Abonné au focus d'un widget et de son contenu.
+pub type FocusHandler = Rc<dyn Fn(bool)>;
+
 struct Node {
     kind: WidgetKind,
     parent: Option<WidgetId>,
@@ -93,6 +96,9 @@ struct Inner {
     style_listeners: RefCell<Vec<Rc<dyn Fn()>>>,
     /// Erreurs de valeur déjà signalées (une fois chacune).
     style_reported: RefCell<HashSet<String>>,
+    /// Par fenêtre : du widget qui a le focus clavier jusqu'à la fenêtre.
+    focus: RefCell<HashMap<WidgetId, Vec<WidgetId>>>,
+    focus_handlers: RefCell<HashMap<WidgetId, Vec<FocusHandler>>>,
 }
 
 /// Arbre de widgets, styles, abonnés et backend de l'application. Se clone sans copier l'arbre ; ne quitte pas le thread de l'interface.
@@ -127,6 +133,8 @@ impl Context {
                 styling: Cell::new(false),
                 style_listeners: RefCell::new(Vec::new()),
                 style_reported: RefCell::new(HashSet::new()),
+                focus: RefCell::default(),
+                focus_handlers: RefCell::default(),
             }),
         };
         let weak = Rc::downgrade(&ctx.inner);
@@ -212,7 +220,7 @@ impl Context {
             let mut nodes = self.inner.nodes.borrow_mut();
             match nodes.get_mut(&id) {
                 Some(n) => {
-                    if !matches!(prop, Prop::DrawOps(_) | Prop::Focus | Prop::PopupMenu { .. } | Prop::StyleClass(_)) {
+                    if !matches!(prop, Prop::DrawOps(_) | Prop::Focus | Prop::Focusable(_) | Prop::PopupMenu { .. } | Prop::StyleClass(_)) {
                         let d = std::mem::discriminant(&prop);
                         if !n.style.pinned.contains(&d) {
                             n.style.pinned.push(d);
@@ -349,6 +357,8 @@ impl Context {
         let Some(node) = self.inner.nodes.borrow_mut().remove(&id) else { return };
         let handler = self.inner.handlers.borrow_mut().remove(&id);
         let extra = self.inner.extra_handlers.borrow_mut().remove(&id);
+        let focus = self.inner.focus_handlers.borrow_mut().remove(&id);
+        self.inner.focus.borrow_mut().remove(&id);
         self.inner.windows.borrow_mut().retain(|w| *w != id);
         self.inner.guarded.borrow_mut().retain(|w| *w != id);
         for c in node.owned {
@@ -357,7 +367,7 @@ impl Context {
         self.inner.backend.apply(Mutation::Destroy { id });
         // Hors de tout emprunt : ce que possèdent ces closures peut à son
         // tour toucher à l'arbre.
-        drop((handler, extra));
+        drop((handler, extra, focus));
     }
 
     fn is_ancestor(&self, maybe_ancestor: WidgetId, of: WidgetId) -> bool {
@@ -647,6 +657,9 @@ impl Context {
             }
             return;
         }
+        if let UiEvent::KeyboardFocus { window, widget } = &event {
+            self.focus_moved(*window, *widget);
+        }
         let handler = self.inner.handlers.borrow().get(&target).cloned();
         if let Some(h) = handler {
             h(&event);
@@ -670,6 +683,51 @@ impl Context {
                 // propriétaire décide (les rouvrir, les détruire).
                 Some(k) if k.is_toplevel() => self.inner.backend.apply(Mutation::Close { window: w }),
                 _ => {}
+            }
+        }
+    }
+
+    // ── Focus clavier ────────────────────────────────────────────────────
+
+    /// Prévient `handler` quand le focus clavier entre dans le widget ou son
+    /// contenu (`true`) et quand il en sort (`false`). Passer d'un enfant à
+    /// l'autre ne prévient pas leur parent.
+    pub fn on_focus(&self, id: WidgetId, handler: FocusHandler) {
+        if self.exists(id) {
+            self.inner.focus_handlers.borrow_mut().entry(id).or_default().push(handler);
+        }
+    }
+
+    /// Widget qui a le focus clavier dans `window`.
+    pub fn focused_widget(&self, window: WidgetId) -> Option<WidgetId> {
+        self.inner.focus.borrow().get(&window).and_then(|p| p.first().copied()).filter(|id| self.exists(*id))
+    }
+
+    /// Le focus clavier de sa fenêtre est-il dans ce widget ?
+    pub fn has_focus(&self, id: WidgetId) -> bool {
+        self.exists(id) && self.inner.focus.borrow().values().any(|p| p.contains(&id))
+    }
+
+    fn focus_moved(&self, window: WidgetId, widget: Option<WidgetId>) {
+        if !self.exists(window) {
+            return;
+        }
+        let mut path: Vec<WidgetId> = Vec::new();
+        let mut cur = widget.filter(|w| self.exists(*w));
+        while let Some(w) = cur {
+            path.push(w);
+            cur = self.parent(w);
+        }
+        let old = self.inner.focus.borrow_mut().insert(window, path.clone()).unwrap_or_default();
+        let left = old.iter().filter(|w| !path.contains(w)).map(|w| (*w, false));
+        let entered = path.iter().rev().filter(|w| !old.contains(w)).map(|w| (*w, true));
+        for (w, on) in left.chain(entered).collect::<Vec<_>>() {
+            let handlers = self.inner.focus_handlers.borrow().get(&w).cloned().unwrap_or_default();
+            for h in handlers {
+                // Un gestionnaire précédent a pu détruire le widget.
+                if self.exists(w) {
+                    h(on);
+                }
             }
         }
     }

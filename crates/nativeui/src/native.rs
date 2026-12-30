@@ -51,6 +51,33 @@ fn with_backend<B: 'static, R>(what: &'static str, f: impl FnOnce(&B) -> Option<
     f(b).ok_or_else(|| PlatformError::Failed(format!("{what} : widget inexistant ou détruit")))
 }
 
+/// Vue du toolkit fournie par l'application, placée comme un widget NativeUI :
+/// rendue par les fonctions `embed` de chaque module. Elle prend sa taille
+/// naturelle et remplit la place que la disposition lui donne. L'application
+/// reste propriétaire de la vue et de ses événements ; détruire le widget la
+/// retire de son parent.
+#[derive(Clone)]
+pub struct NativeView {
+    id: nativeui_platform::WidgetId,
+}
+
+crate::widget::impl_widget!(NativeView);
+
+/// Crée l'emplacement, puis y place la vue avec `f` ; rien ne reste si `f` échoue.
+#[allow(dead_code)]
+fn embedded<B: 'static>(what: &'static str, f: impl FnOnce(&B, nativeui_platform::WidgetId) -> PlatformResult<()>) -> PlatformResult<NativeView> {
+    // Avant de créer quoi que ce soit : le backend en est-il capable ?
+    with_backend::<B, _>(what, |_| Some(()))?;
+    let id = ctx().create(nativeui_platform::WidgetKind::Native);
+    match with_backend(what, |b: &B| Some(f(b, id))).and_then(|r| r) {
+        Ok(()) => Ok(NativeView { id }),
+        Err(e) => {
+            ctx().destroy(id);
+            Err(e)
+        }
+    }
+}
+
 /// Linux : objets GTK 4 / libadwaita.
 #[cfg(target_os = "linux")]
 pub mod gtk {
@@ -71,6 +98,13 @@ pub mod gtk {
     pub fn focus_widget(w: &dyn Widget) -> PlatformResult<gtk::Widget> {
         let id = w.widget_id();
         super::with_backend("native::gtk::focus_widget", |b: &GtkBackend| b.native_focus_widget(id))
+    }
+
+    /// Place un widget GTK créé par l'application (sans parent) dans
+    /// l'interface.
+    pub fn embed(widget: &impl gtk::glib::object::IsA<gtk::Widget>) -> PlatformResult<super::NativeView> {
+        let w = widget.as_ref().clone();
+        super::embedded("native::gtk::embed", |b: &GtkBackend, id| b.embed(id, &w))
     }
 
     /// Fenêtre libadwaita d'une `MainWindow`.
@@ -94,6 +128,12 @@ pub mod winui {
     pub fn element(w: &dyn Widget) -> PlatformResult<IInspectable> {
         let id = w.widget_id();
         super::with_backend("native::winui::element", |b: &WinUiBackend| b.native_element(id))
+    }
+
+    /// Place un `UIElement` XAML créé par l'application (sans parent) dans
+    /// l'interface.
+    pub fn embed(element: &IInspectable) -> PlatformResult<super::NativeView> {
+        super::embedded("native::winui::embed", |b: &WinUiBackend, id| b.embed(id, element))
     }
 
     /// `Microsoft.UI.Xaml.Window` d'une `MainWindow`.
@@ -124,6 +164,12 @@ pub mod appkit {
     pub fn view(w: &dyn Widget) -> PlatformResult<Retained<NSView>> {
         let id = w.widget_id();
         super::with_backend("native::appkit::view", |b: &AppKitBackend| b.native_view(id))
+    }
+
+    /// Place une vue AppKit créée par l'application dans l'interface. Sa
+    /// taille vient d'Auto Layout ou de `intrinsicContentSize`.
+    pub fn embed(view: &NSView) -> PlatformResult<super::NativeView> {
+        super::embedded("native::appkit::embed", |b: &AppKitBackend, id| b.embed(id, view))
     }
 
     /// Vue qui reçoit la saisie (`NSTextView`, `NSTableView`, surface d'un
@@ -160,6 +206,13 @@ pub mod android {
         super::with_backend("native::android::with_activity", |b: &AndroidBackend| Some(flat(b.with_activity(f))))?
     }
 
+    /// Place dans l'interface la vue que `f` crée ; `f` reçoit l'activité.
+    /// La même vue est reprise quand NativeUI recrée les siennes (thème,
+    /// taille des polices).
+    pub fn embed(f: impl for<'e> FnOnce(&mut JNIEnv<'e>, &JObject) -> JniResult<JObject<'e>>) -> PlatformResult<super::NativeView> {
+        super::embedded("native::android::embed", |b: &AndroidBackend, id| flat(b.embed(id, f)))
+    }
+
     /// Appelle `f` avec l'`android.view.View` d'un widget. La vue est
     /// **remplacée** quand le thème ou la taille des polices change.
     pub fn with_view<R>(w: &dyn Widget, f: impl FnOnce(&mut JNIEnv, &JObject) -> JniResult<R>) -> PlatformResult<R> {
@@ -183,6 +236,14 @@ pub mod uikit {
     pub fn view(w: &dyn Widget) -> PlatformResult<Retained<UIView>> {
         let id = w.widget_id();
         super::with_backend("native::uikit::view", |b: &UiKitBackend| b.view(id))
+    }
+
+    /// Place une vue UIKit créée par l'application dans l'interface ; sa
+    /// taille vient de `sizeThatFits:`. Après un changement de contenu,
+    /// rappeler `set_minimum_size` ou changer un widget voisin relance la
+    /// mise en page.
+    pub fn embed(view: &UIView) -> PlatformResult<super::NativeView> {
+        super::embedded("native::uikit::embed", |b: &UiKitBackend, id| b.embed(id, view))
     }
 
     /// `UIWindow` d'une `MainWindow`.

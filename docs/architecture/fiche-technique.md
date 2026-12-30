@@ -55,20 +55,19 @@ Couches, règles et vérification : [couches.md](couches.md).
 - ✅ Destruction correcte, gestion cohérente des erreurs (`PlatformResult`).
 - ◐ API des widgets uniformes : même vocabulaire pour les listes et les liaisons ;
   il reste une revue de tous les widgets (phase 2).
-- ◐ Règles de mesure et de disposition : appliquées par chaque toolkit, pas encore
-  décrites (phase 2).
-- ◐ Focus et clavier : `set_focus` partout ; ordre de tabulation explicite et
-  événement de focus hors `Canvas` à faire (phase 2).
-- ☐ Différences entre widgets natifs et spécialisés documentées (phase 2).
+- ✅ Règles de mesure et de disposition : [mise-en-page.md](mise-en-page.md).
+- ✅ Focus et clavier : `set_focus`, `has_focus`, `on_focus_changed` et `set_focusable`
+  sur tous les widgets ; l'ordre de tabulation est celui de l'arbre.
+- ✅ Différences entre widgets natifs, composés et dessinés :
+  [tableau](mise-en-page.md#widgets-natifs-composés-et-dessinés).
 
 **Composants personnalisés**, trois niveaux :
 
-- ◐ Composites : possibles, [guide](../guides/composants.md) ; pas de trait commun
-  pour l'initialisation, la destruction et l'état (phase 2).
-- ◐ Widgets personnalisés : `Canvas` avec événements, focus et accessibilité ; la
-  mesure se limite à une taille minimale (phase 2).
-- ◐ Intégrations natives : `nativeui::native` donne accès à l'objet du toolkit ;
-  insérer une vue native quelconque comme widget reste à faire (phase 2).
+- ✅ Composites : `Component` pour l'initialisation, l'état et la destruction
+  ([guide](../guides/composants.md)).
+- ✅ Widgets personnalisés : `Canvas` avec mesure, événements, focus et accessibilité.
+- ✅ Intégrations natives : accès à l'objet du toolkit, et `embed` pour placer une vue
+  native quelconque ([extensions-natives.md](extensions-natives.md)).
 
 ## 4. Services système — élevée
 
@@ -87,7 +86,7 @@ Couches, règles et vérification : [couches.md](couches.md).
 
 - ✅ Contrat strict, obligatoire séparé du facultatif, erreurs uniformes, cycle de vie
   des ressources natives.
-- ✅ Mêmes contrats partout : 24 cas de [conformité](conformite.md) sur les cinq
+- ✅ Mêmes contrats partout : 25 cas de [conformité](conformite.md) sur les cinq
   systèmes, en CI.
 - ✅ Capacités `Supported`, `Partial`, `Unsupported`, `NativeOnly`, et différences
   par système : [capacites.md](capacites.md), tableau vérifié en CI.
@@ -111,8 +110,7 @@ Couches, règles et vérification : [couches.md](couches.md).
 - ✅ Modèle commun : rôles, libellés, descriptions, états, annonces
   ([accessibilite.md](accessibilite.md)), sur les cinq systèmes.
 - ◐ États et rôles des vues dessinées sous Windows, macOS et iOS (phase 3).
-- ◐ Navigation au clavier : celle des widgets natifs ; ordre explicite à faire
-  (phase 3).
+- ✅ Navigation au clavier : ordre de l'arbre, `set_focusable`.
 - ☐ Tests des arbres d'accessibilité produits, essais avec les lecteurs d'écran
   (phase 3).
 - ☐ Étude d'AccessKit pour les vues dessinées (phase 3).

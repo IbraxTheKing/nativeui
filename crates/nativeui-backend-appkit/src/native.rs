@@ -27,6 +27,19 @@ impl AppKitBackend {
         })
     }
 
+    /// Place une vue de l'application dans un `WidgetKind::Native`.
+    pub fn embed(&self, id: WidgetId, view: &NSView) -> PlatformResult<()> {
+        let host = self.native_view(id).ok_or("emplacement inexistant")?;
+        // SAFETY : simple lecture du parent.
+        if unsafe { view.superview() }.is_some() {
+            return Err("cette vue AppKit a déjà un parent".into());
+        }
+        view.setTranslatesAutoresizingMaskIntoConstraints(false);
+        host.addSubview(view);
+        pin_edges(view, &host);
+        Ok(())
+    }
+
     /// `NSWindow` d'un `WidgetKind::Window`.
     pub fn native_window(&self, id: WidgetId) -> Option<Retained<NSWindow>> {
         self.entries.borrow().get(&id).and_then(|e| e.window.as_ref().map(|w| w.window.clone()))

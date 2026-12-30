@@ -129,6 +129,8 @@ pub enum Capability {
     /// revenir ou avancer d'une page. Sur mobile, le geste Retour est celui
     /// du système (`UiEvent::BackRequested`).
     SwipeNavigation,
+    /// `UiEvent::KeyboardFocus` : quel widget a le focus clavier.
+    FocusEvents,
 }
 
 impl Capability {
@@ -169,6 +171,7 @@ impl Capability {
         Capability::Permissions,
         Capability::NativeHandles,
         Capability::SwipeNavigation,
+        Capability::FocusEvents,
     ];
 
     /// Catégorie de la capacité.

@@ -51,6 +51,8 @@ struct CanvasState {
     last_ops: RefCell<Option<Arc<Vec<DrawOp>>>>,
     /// Dessin recalculé à chaque changement de taille ([`Canvas::on_draw`]).
     painter: RefCell<Option<Rc<dyn Fn(f64, f64) -> Drawing>>>,
+    measure: RefCell<Option<Rc<dyn Fn(f64) -> (f64, f64)>>>,
+    measured: Cell<Option<(i32, i32)>>,
 }
 
 impl Canvas {
@@ -66,6 +68,7 @@ impl Canvas {
                 UiEvent::CanvasResized(_, w, h) => {
                     if s.size.get() != (*w, *h) {
                         s.size.set((*w, *h));
+                        Canvas::measure(id, &s);
                         s.resized.emit(&(*w, *h));
                         Canvas::repaint(id, &s);
                     }
@@ -108,6 +111,17 @@ impl Canvas {
 
     /// Clic droit (ou touche Menu) : point visé ; répondre par
     /// [`Canvas::popup_menu`].
+    fn measure(id: WidgetId, s: &CanvasState) {
+        let f = s.measure.borrow().clone();
+        if let Some(f) = f {
+            let (w, h) = f(s.size.get().0 as f64);
+            let need = (w.ceil().max(0.0) as i32, h.ceil().max(0.0) as i32);
+            if s.measured.replace(Some(need)) != Some(need) {
+                ctx().set(id, Prop::MinSize { width: need.0, height: need.1 });
+            }
+        }
+    }
+
     fn repaint(id: WidgetId, s: &CanvasState) {
         let painter = s.painter.borrow().clone();
         if let Some(p) = painter {
@@ -125,6 +139,23 @@ impl Canvas {
     pub fn on_draw(&self, paint: impl Fn(f64, f64) -> Drawing + 'static) {
         *self.state.painter.borrow_mut() = Some(Rc::new(paint));
         self.update();
+    }
+
+    /// Mesure le contenu : `measure(largeur actuelle)` rend la largeur et la
+    /// hauteur dont il a besoin, en pixels logiques. La disposition ne donne
+    /// jamais moins. Rappelée quand la taille change et par
+    /// [`Canvas::update_measure`] : la hauteur peut donc suivre la largeur
+    /// (texte à la ligne, vignettes). La largeur rendue ne doit pas dépendre
+    /// de celle reçue. Remplace `set_minimum_size`.
+    pub fn on_measure(&self, measure: impl Fn(f64) -> (f64, f64) + 'static) {
+        *self.state.measure.borrow_mut() = Some(Rc::new(measure));
+        self.state.measured.set(None);
+        self.update_measure();
+    }
+
+    /// Le contenu a changé de taille : le mesurer à nouveau.
+    pub fn update_measure(&self) {
+        Canvas::measure(self.id, &self.state);
     }
 
     /// Redessine avec la fonction de [`Canvas::on_draw`].

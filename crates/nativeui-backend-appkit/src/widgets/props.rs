@@ -525,11 +525,17 @@ impl AppKitBackend {
                     t.setRowHeight(if on { 22.0 } else { 26.0 });
                 }
             }
+            Prop::Focusable(on) => match (&e.canvas, v.downcast_ref::<NSControl>()) {
+                (Some(c), _) => c.set_focusable(on),
+                (None, Some(c)) if !e.kind.is_container() => c.setRefusesFirstResponder(!on),
+                _ => nativeui_platform::report_unsupported_prop(Platform::MacOS, e.kind, &Prop::Focusable(on)),
+            },
             Prop::Focus => match &e.canvas {
                 Some(c) => c.focus(),
                 None => {
                     if let Some(w) = v.window() {
-                        w.makeFirstResponder(Some(&v));
+                        // La vue de saisie, pas le cadre qui la fait défiler.
+                        w.makeFirstResponder(Some(e.inner.as_deref().filter(|_| matches!(e.kind, WidgetKind::TextEdit | WidgetKind::ItemList)).unwrap_or(&v)));
                     }
                 }
             },

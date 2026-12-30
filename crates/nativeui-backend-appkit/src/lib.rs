@@ -20,6 +20,7 @@ mod look;
 mod canvas;
 mod classes;
 mod extra;
+mod focus;
 mod layouts;
 mod menus;
 mod more;
@@ -180,7 +181,8 @@ fn is_container(kind: WidgetKind) -> bool {
 pub struct AppKitBackend {
     mtm: MainThreadMarker,
     app: Retained<NSApplication>,
-    entries: RefCell<HashMap<WidgetId, Entry>>,
+    entries: Rc<RefCell<HashMap<WidgetId, Entry>>>,
+    focus: Rc<focus::Focus>,
     sink: Rc<RefCell<Option<EventSink>>>,
     /// Mutations en cours : leurs événements attendent le tour suivant.
     applying: Rc<Cell<u32>>,
@@ -256,7 +258,8 @@ impl AppKitBackend {
         Ok(Rc::new(Self {
             mtm,
             app,
-            entries: RefCell::new(HashMap::new()),
+            entries: Rc::default(),
+            focus: Rc::default(),
             sink: Rc::new(RefCell::new(None)),
             applying: Rc::new(Cell::new(0)),
             timers: Rc::new(RefCell::new(HashMap::new())),

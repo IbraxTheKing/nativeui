@@ -63,6 +63,9 @@ pub struct UiKitBackend {
     tree: RefCell<Tree>,
     sink: RefCell<Option<EventSink>>,
     busy: Cell<u32>,
+    /// Dernier focus signalé (fenêtre, widget), et lecture déjà demandée.
+    focus: Cell<Option<(WidgetId, Option<WidgetId>)>>,
+    focus_asked: Cell<bool>,
     waiting: RefCell<VecDeque<UiEvent>>,
     layout_asked: Cell<bool>,
     timers: Rc<RefCell<HashMap<u64, Retained<NSTimer>>>>,
@@ -144,6 +147,8 @@ impl UiKitBackend {
             tree: RefCell::default(),
             sink: RefCell::default(),
             busy: Cell::new(0),
+            focus: Cell::new(None),
+            focus_asked: Cell::new(false),
             waiting: RefCell::default(),
             layout_asked: Cell::new(false),
             timers: Rc::default(),
@@ -186,6 +191,36 @@ impl UiKitBackend {
     /// Vue native d'un widget.
     pub fn view(&self, id: WidgetId) -> Option<Retained<UIView>> {
         self.entries.borrow().get(&id).map(|e| e.view.clone())
+    }
+
+    /// Place une vue de l'application dans un `WidgetKind::Native`.
+    pub fn embed(&self, id: WidgetId, view: &UIView) -> PlatformResult<()> {
+        let host = self.view(id).ok_or("emplacement inexistant")?;
+        if view.superview().is_some() {
+            return Err("cette vue UIKit a déjà un parent".into());
+        }
+        view.setFrame(host.bounds());
+        view.setAutoresizingMask(UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight);
+        host.addSubview(view);
+        self.invalidate();
+        Ok(())
+    }
+
+    /// Le premier répondeur a pu changer : relu au tour suivant.
+    pub(crate) fn focus_may_move(&self) {
+        if self.focus_asked.replace(true) {
+            return;
+        }
+        DispatchQueue::main().exec_async(|| {
+            with(|b| {
+                b.focus_asked.set(false);
+                let found = b.entries.borrow().iter().find(|(_, e)| widgets::focus_view(e).isFirstResponder()).map(|(id, _)| *id);
+                let Some(window) = b.windows.borrow().last().copied() else { return };
+                if b.focus.replace(Some((window, found))) != Some((window, found)) {
+                    emit(UiEvent::KeyboardFocus { window, widget: found });
+                }
+            });
+        });
     }
 
     /// Fenêtre native de `id`, sinon la fenêtre au premier plan.

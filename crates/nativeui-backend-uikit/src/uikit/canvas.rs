@@ -78,6 +78,7 @@ define_class!(
             let ok: bool = unsafe { msg_send![super(self), becomeFirstResponder] };
             if ok {
                 emit(UiEvent::FocusChanged(self.ivars().id, true));
+                super::with(|b| b.focus_may_move());
             }
             ok
         }
@@ -87,6 +88,7 @@ define_class!(
             let ok: bool = unsafe { msg_send![super(self), resignFirstResponder] };
             if ok {
                 emit(UiEvent::FocusChanged(self.ivars().id, false));
+                super::with(|b| b.focus_may_move());
             }
             ok
         }

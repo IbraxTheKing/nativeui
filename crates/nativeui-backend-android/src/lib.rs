@@ -97,6 +97,7 @@ fn capabilities(sdk: u32, version: &str) -> Capabilities {
             C::ContextMenus,
             C::RichText,
             C::WindowFocusEvents,
+            C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
             C::Accessibility,
@@ -224,6 +225,15 @@ impl AndroidBackend {
     /// Appelle `f` avec la vue native d'un widget ; `None` s'il n'existe pas.
     pub fn with_view<R>(&self, id: WidgetId, f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) -> jni::errors::Result<Option<R>> {
         self.with_object("view", "(J)Landroid/view/View;", &[JValue::Long(id.0 as i64)], f)
+    }
+
+    /// Place dans un `WidgetKind::Native` la vue que `f` crée avec l'activité.
+    pub fn embed(&self, id: WidgetId, f: impl for<'e> FnOnce(&mut JNIEnv<'e>, &JObject) -> jni::errors::Result<JObject<'e>>) -> jni::errors::Result<()> {
+        self.with_activity(|env, activity| {
+            let view = f(env, activity)?;
+            env.call_method(&self.bridge.host, "embed", "(JLandroid/view/View;)V", &[JValue::Long(id.0 as i64), JValue::Object(&view)])?;
+            Ok(())
+        })
     }
 
     fn with_object<R>(&self, method: &str, sig: &str, args: &[JValue], f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) -> jni::errors::Result<Option<R>> {

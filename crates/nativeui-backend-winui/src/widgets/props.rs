@@ -621,6 +621,7 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 }
             }
         }
+        Prop::Focusable(on) if !e.kind.is_container() && el.cast::<IControl>().is_ok() => xaml::ui(&el)?.SetIsTabStop(on)?,
         Prop::Focus => match &e.canvas {
             Some(c) => c.focus()?,
             None => {

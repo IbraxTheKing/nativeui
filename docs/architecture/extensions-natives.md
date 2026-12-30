@@ -40,6 +40,24 @@ réexportées par chaque module : les utiliser garantit la même version que le
 backend. Sous Windows, `cast` convertit l'`IInspectable` vers les liaisons
 WinUI de l'application.
 
+## Placer une vue native
+
+`embed` fait l'inverse : il place dans l'interface une vue que l'application a créée,
+pour un contrôle du système que NativeUI n'a pas (carte, lecteur vidéo, calendrier).
+Le résultat, `NativeView`, est un widget comme un autre.
+
+| Module | Reçoit | Taille naturelle |
+|---|---|---|
+| `gtk::embed` | un `gtk::Widget` sans parent | celle du widget |
+| `winui::embed` | un `UIElement` sans parent, en `IInspectable` | celle de l'élément |
+| `appkit::embed` | une `NSView` sans parent | Auto Layout, `intrinsicContentSize` |
+| `android::embed` | une fonction qui crée la vue avec l'activité | `onMeasure` |
+| `uikit::embed` | une `UIView` sans parent | `sizeThatFits:` |
+
+La vue reste à l'application, avec ses événements. Détruire le widget la retire de
+l'écran. Exemple complet, avec repli sur un contrôle commun :
+[`vue_native.rs`](../../crates/nativeui/examples/vue_native.rs).
+
 ## Règles
 
 1. **Thread.** Uniquement sur le thread UI, comme tout NativeUI. Depuis un
@@ -54,7 +72,8 @@ WinUI de l'application.
    ce que NativeUI ne règle pas.
    Sous Android, la vue est même recréée quand le thème change : d'où les
    fonctions `with_…`, qui ne la prêtent que le temps d'un appel.
-4. **Arborescence.** Ne pas déplacer, détruire ni reparenter un objet rendu.
+4. **Arborescence.** Ne pas déplacer, détruire ni reparenter un objet rendu par
+   NativeUI.
 
 ## Erreurs
 
@@ -69,7 +88,8 @@ WinUI de l'application.
 
 Redéfinir `Backend::native()` pour renvoyer `Some(self)`, déclarer
 `Capability::NativeHandles` et offrir des méthodes publiques qui rendent des
-références comptées à partir d'un `WidgetId`. La suite de conformité vérifie
+références comptées à partir d'un `WidgetId`. Pour `embed`, le
+backend crée un emplacement vide pour `WidgetKind::Native`. La suite de conformité vérifie
 que la déclaration et la méthode concordent (cas `extensions_natives`).
 
 Ces modules suivent les versions des toolkits : ils sont **expérimentaux** au

@@ -67,7 +67,47 @@ public final class Host {
             }
             return WindowInsets.CONSUMED;
         });
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener((old, now) -> focusMoved(now));
         systemBars();
+    }
+
+    // ── Focus clavier ───────────────────────────────────────────────────
+
+    private View focused;
+    private boolean focusAsked;
+    private final Map<Long, Long> lastFocus = new HashMap<>();
+
+    /** Relu au tour suivant : Android passe par « aucun » entre deux vues. */
+    void focusMoved(View now) {
+        focused = now;
+        if (focusAsked) {
+            return;
+        }
+        focusAsked = true;
+        handler.post(() -> {
+            focusAsked = false;
+            Node top = top();
+            if (top == null) {
+                return;
+            }
+            Node found = null;
+            View v = focused != null && focused.isFocused() ? focused : root.findFocus();
+            while (v != null && found == null) {
+                if (v.getTag() instanceof Node && alive((Node) v.getTag())) {
+                    found = (Node) v.getTag();
+                }
+                v = v.getParent() instanceof View ? (View) v.getParent() : null;
+            }
+            Long id = found == null || found == top ? null : found.id;
+            if (!java.util.Objects.equals(lastFocus.put(top.id, id), id)) {
+                top.emit("KeyboardFocus", id);
+            }
+        });
+    }
+
+    /** Vue de l'application dans un emplacement {@code Native}. */
+    public void embed(long id, View v) {
+        nodes.get(id).embed(v);
     }
 
     void start() {
