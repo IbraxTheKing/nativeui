@@ -29,8 +29,8 @@ Les règles de version sont dans
 - GNOME : une fonction confiée au `Dispatcher` depuis le thread de l'interface
   s'exécutait au milieu du code appelant.
 - Windows : `bounds()` d'un texte ignorait sa taille minimale.
-- Android : un défilement demandé par le code renvoyait son événement pendant la
-  mutation.
+- macOS et Android : un changement demandé par le code (taille, défilement)
+  renvoyait son événement au milieu de ce code ; il arrive au tour suivant.
 - macOS : la molette et le pavé tactile au-dessus d'un `Canvas` vectoriel
   (graphique, cadran) font défiler la page, comme sur les autres systèmes.
 - macOS : le contenu d'une fenêtre sans navigation (`set_navigation`) gardait une

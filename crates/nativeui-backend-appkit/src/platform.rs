@@ -106,6 +106,7 @@ impl Backend for AppKitBackend {
     }
 
     fn apply(&self, mutation: Mutation) {
+        let _applying = Applying::enter(&self.applying);
         match mutation {
             Mutation::Create { id, kind } => self.create(id, kind),
             Mutation::Set { id, prop } => self.set_prop(id, prop),

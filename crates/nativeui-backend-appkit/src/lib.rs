@@ -34,7 +34,7 @@ mod system;
 mod workbench;
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::rc::Rc;
@@ -182,6 +182,8 @@ pub struct AppKitBackend {
     app: Retained<NSApplication>,
     entries: RefCell<HashMap<WidgetId, Entry>>,
     sink: Rc<RefCell<Option<EventSink>>>,
+    /// Mutations en cours : leurs événements attendent le tour suivant.
+    applying: Rc<Cell<u32>>,
     timers: Rc<RefCell<HashMap<u64, Retained<NSTimer>>>>,
     next_timer: Cell<u64>,
     major: u32,
@@ -199,6 +201,42 @@ thread_local! {
     /// un second menu.
     static OPENING: RefCell<Option<(WidgetId, Retained<NSMenu>)>> = const { RefCell::new(None) };
     static SINK: RefCell<Option<Rc<dyn Fn(UiEvent)>>> = const { RefCell::new(None) };
+    /// Événements nés d'une mutation (`windowDidResize:` après une nouvelle
+    /// taille, par exemple), livrés au tour de boucle suivant.
+    static WAITING: RefCell<VecDeque<(EventSink, UiEvent)>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// Livre les événements différés. Un seul passage est planifié par lot.
+fn defer(sink: EventSink, event: UiEvent) {
+    let first = WAITING.with(|w| {
+        let mut w = w.borrow_mut();
+        w.push_back((sink, event));
+        w.len() == 1
+    });
+    if first {
+        dispatch2::DispatchQueue::main().exec_async(|| {
+            let batch = WAITING.with(|w| std::mem::take(&mut *w.borrow_mut()));
+            for (sink, event) in batch {
+                sink(event);
+            }
+        });
+    }
+}
+
+/// Une mutation en cours, jusqu'à la fin de la portée.
+pub(crate) struct Applying(Rc<Cell<u32>>);
+
+impl Applying {
+    pub(crate) fn enter(count: &Rc<Cell<u32>>) -> Self {
+        count.set(count.get() + 1);
+        Self(count.clone())
+    }
+}
+
+impl Drop for Applying {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() - 1);
+    }
 }
 
 /// Appelé par le délégué du menu d'une liste juste avant son affichage.
@@ -220,6 +258,7 @@ impl AppKitBackend {
             app,
             entries: RefCell::new(HashMap::new()),
             sink: Rc::new(RefCell::new(None)),
+            applying: Rc::new(Cell::new(0)),
             timers: Rc::new(RefCell::new(HashMap::new())),
             next_timer: Cell::new(1),
             major: macos_major(),
@@ -244,9 +283,13 @@ impl AppKitBackend {
 
     fn emitter(&self) -> Rc<dyn Fn(UiEvent)> {
         let sink = self.sink.clone();
+        let applying = self.applying.clone();
         Rc::new(move |ev| {
             let s = sink.borrow().clone();
-            if let Some(s) = s {
+            let Some(s) = s else { return };
+            if applying.get() > 0 {
+                defer(s, ev);
+            } else {
                 s(ev);
             }
         })
