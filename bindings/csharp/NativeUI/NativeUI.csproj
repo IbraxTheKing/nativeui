@@ -14,10 +14,10 @@
 
   <!-- « NativeUI » est déjà pris sur nuget.org par un autre projet. -->
   <PropertyGroup>
-    <PackageId>IbraxTheKing.NativeUI</PackageId>
+    <PackageId>ax.ibr.NativeUI</PackageId>
     <Version>0.0.0-dev</Version>
     <Authors>ib - IbraxTheKing</Authors>
-    <Description>Interfaces natives sous Windows, Linux et macOS : WinUI 3, GTK 4 et AppKit. Ajouter le paquet IbraxTheKing.NativeUI.Runtime.* de chaque système à livrer.</Description>
+    <Description>Interfaces natives sous Windows, Linux et macOS : WinUI 3, GTK 4 et AppKit. Ajouter le paquet ax.ibr.NativeUI.Runtime.* de chaque système à livrer.</Description>
     <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/IbraxTheKing/nativeui</PackageProjectUrl>
     <RepositoryUrl>https://github.com/IbraxTheKing/nativeui</RepositoryUrl>

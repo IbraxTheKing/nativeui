@@ -29,8 +29,8 @@ SOURCES = """<configuration>
 </configuration>
 """
 REFERENCES = f"""  <ItemGroup>
-    <PackageReference Include="IbraxTheKing.NativeUI" Version="{{version}}" />
-    <PackageReference Include="IbraxTheKing.NativeUI.Runtime.{RID}" Version="{{version}}" />
+    <PackageReference Include="ax.ibr.NativeUI" Version="{{version}}" />
+    <PackageReference Include="ax.ibr.NativeUI.Runtime.{RID}" Version="{{version}}" />
   </ItemGroup>"""
 LISEZMOI = """# NativeUI {version} pour .NET
 
@@ -38,8 +38,8 @@ Ce dossier est une source NuGet, avec la bibliothèque native pour {rid}.
 
 ```sh
 dotnet nuget add source <ce dossier> --name nativeui
-dotnet add package IbraxTheKing.NativeUI --version {version}
-dotnet add package IbraxTheKing.NativeUI.Runtime.{rid} --version {version}
+dotnet add package ax.ibr.NativeUI --version {version}
+dotnet add package ax.ibr.NativeUI.Runtime.{rid} --version {version}
 ```
 
 Guide : https://github.com/IbraxTheKing/nativeui/blob/main/docs/ffi/csharp.md

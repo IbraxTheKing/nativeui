@@ -11,8 +11,8 @@ source NuGet, est jointe aux releases, ou se fabrique avec
 
 ```sh
 dotnet nuget add source <dossier de l'archive> --name nativeui
-dotnet add package IbraxTheKing.NativeUI --version <version>
-dotnet add package IbraxTheKing.NativeUI.Runtime.linux-x64 --version <version>
+dotnet add package ax.ibr.NativeUI --version <version>
+dotnet add package ax.ibr.NativeUI.Runtime.linux-x64 --version <version>
 ```
 
 Un paquet `Runtime` par système à livrer : `linux-x64`, `win-x64`, `osx-arm64`. L'espace de

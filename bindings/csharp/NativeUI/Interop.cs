@@ -48,7 +48,7 @@ internal static class Library
         catch (DllNotFoundException e)
         {
             string help = OperatingSystem.IsLinux() ? " et GTK 4.14 avec libadwaita 1.5 (Ubuntu 24.04 : apt install libgtk-4-1 libadwaita-1-0)" : "";
-            throw new DllNotFoundException($"Bibliothèque native de NativeUI introuvable ou incomplète. Il faut le paquet IbraxTheKing.NativeUI.Runtime.{RuntimeInformation.RuntimeIdentifier}{help}. {e.Message}", e);
+            throw new DllNotFoundException($"Bibliothèque native de NativeUI introuvable ou incomplète. Il faut le paquet ax.ibr.NativeUI.Runtime.{RuntimeInformation.RuntimeIdentifier}{help}. {e.Message}", e);
         }
     }
 }
