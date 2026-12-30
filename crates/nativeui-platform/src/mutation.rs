@@ -330,6 +330,10 @@ pub enum Prop {
     Spans(Vec<TextSpan>),
     /// Texte sélectionnable à la souris et au clavier (copier).
     Selectable(bool),
+    /// `Label` d'une ligne coupé par « … », qui ne demande aucune largeur : il
+    /// prend celle de `MinSize`, ou la place restante avec `HExpand`. Des
+    /// colonnes alignées quel que soit leur contenu.
+    Elided(bool),
 }
 
 /// Morceau de texte d'un [`WidgetKind::RichText`] avec sa mise en forme.

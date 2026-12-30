@@ -51,6 +51,8 @@ pub struct Look {
     pub cover: bool,
     /// Classes `group-*` : place d'une carte dans une liste groupée.
     pub group: Option<Place>,
+    /// Texte coupé par « … », sans largeur propre.
+    pub elided: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -474,6 +476,7 @@ pub fn measure(e: &Entry, room: Size) -> Size {
             let min = if e.look.compact { 32.0 } else { 44.0 };
             Size::new(s.w.max(min), s.h.max(min))
         }
+        WidgetKind::Label if e.look.elided => Size::new(0.0, up(fit()).h),
         WidgetKind::LineEdit | WidgetKind::PasswordField | WidgetKind::SearchField => Size::new(200.0, up(fit()).h.max(44.0)),
         WidgetKind::TextEdit => Size::new(200.0, 96.0),
         WidgetKind::Slider | WidgetKind::ProgressBar => Size::new(120.0, up(fit()).h),
