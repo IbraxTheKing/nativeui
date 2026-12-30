@@ -5,7 +5,7 @@ from ctypes import POINTER, c_char_p, c_double, c_int32, c_int64, c_size_t, c_ui
 from ._structs import NuiCallback, NuiColor, NuiDestroy, NuiFileFilter, NuiRect
 
 ABI_VERSION_MAJOR = 0
-ABI_VERSION_MINOR = 1
+ABI_VERSION_MINOR = 2
 NO_INDEX = -1
 EVENT_CLICKED = 1
 EVENT_TEXT_CHANGED = 2
@@ -27,6 +27,15 @@ EVENT_SPLIT_MOVED = 17
 EVENT_FOCUS_CHANGED = 18
 EVENT_DESTROYED = 19
 EVENT_TIMEOUT = 20
+EVENT_POINTER_DOWN = 21
+EVENT_POINTER_MOVED = 22
+EVENT_POINTER_UP = 23
+EVENT_POINTER_ENTERED = 24
+EVENT_POINTER_LEFT = 25
+EVENT_POINTER_CANCELLED = 26
+EVENT_SCROLLED = 27
+EVENT_KEY_PRESSED = 28
+EVENT_TEXT_INPUT = 29
 EVENT_STARTED = 40
 EVENT_SUSPENDED = 41
 EVENT_RESUMED = 42
@@ -73,6 +82,26 @@ FUNCTIONS = {
     "nui_timer_start": (c_int32, (c_void_p,), "status"),
     "nui_timer_stop": (c_int32, (c_void_p,), "status"),
     "nui_timer_set_interval": (c_int32, (c_void_p, c_uint32,), "status"),
+    "nui_canvas_create": (c_void_p, (), "handle"),
+    "nui_canvas_set_drawing": (c_int32, (c_void_p, c_void_p,), "status"),
+    "nui_canvas_size": (c_int32, (c_void_p, POINTER(c_int32), POINTER(c_int32),), "status"),
+    "nui_drawing_create": (c_void_p, (), "handle"),
+    "nui_drawing_clear": (c_int32, (c_void_p,), "status"),
+    "nui_drawing_move_to": (c_int32, (c_void_p, c_double, c_double,), "status"),
+    "nui_drawing_line_to": (c_int32, (c_void_p, c_double, c_double,), "status"),
+    "nui_drawing_cubic_to": (c_int32, (c_void_p, c_double, c_double, c_double, c_double, c_double, c_double,), "status"),
+    "nui_drawing_arc": (c_int32, (c_void_p, c_double, c_double, c_double, c_double, c_double,), "status"),
+    "nui_drawing_close_path": (c_int32, (c_void_p,), "status"),
+    "nui_drawing_rect": (c_int32, (c_void_p, c_double, c_double, c_double, c_double, c_double,), "status"),
+    "nui_drawing_circle": (c_int32, (c_void_p, c_double, c_double, c_double,), "status"),
+    "nui_drawing_paint": (c_int32, (c_void_p, POINTER(NuiColor), POINTER(NuiColor), c_double,), "status"),
+    "nui_drawing_text": (c_int32, (c_void_p, c_double, c_double, c_char_p, c_double, c_int32, POINTER(NuiColor), c_int32, c_int32,), "status"),
+    "nui_drawing_push_clip": (c_int32, (c_void_p, c_double, c_double, c_double, c_double,), "status"),
+    "nui_drawing_pop_clip": (c_int32, (c_void_p,), "status"),
+    "nui_test_canvas_resize": (c_int32, (c_void_p, c_int32, c_int32,), "status"),
+    "nui_test_canvas_pointer": (c_int32, (c_void_p, c_int32, c_double, c_double,), "status"),
+    "nui_test_canvas_key": (c_int32, (c_void_p, c_char_p,), "status"),
+    "nui_test_canvas_drawing": (c_void_p, (c_void_p,), "string"),
     "nui_object_connect": (c_void_p, (c_void_p, c_int32, NuiCallback, c_void_p, NuiDestroy,), "handle"),
     "nui_connection_disconnect": (c_int32, (c_void_p,), "status"),
     "nui_application_post": (c_int32, (NuiCallback, c_void_p, NuiDestroy,), "status"),

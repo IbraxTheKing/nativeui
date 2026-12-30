@@ -273,3 +273,16 @@ public enum ChoiceKind
     /// <summary>Segments, tous visibles.</summary>
     Segmented = 1,
 }
+
+/// <summary>Bouton de la souris.</summary>
+public enum PointerButton
+{
+    /// <summary>Aucun : simple survol.</summary>
+    None = 0,
+    /// <summary>Principal, gauche pour un droitier ; aussi le doigt et le stylet.</summary>
+    Primary = 1,
+    /// <summary>Celui du milieu.</summary>
+    Middle = 2,
+    /// <summary>Secondaire, droit pour un droitier.</summary>
+    Secondary = 3,
+}

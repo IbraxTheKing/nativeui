@@ -2,7 +2,7 @@
 
 from enum import IntEnum
 
-__all__ = ["Align", "Orientation", "TextStyle", "Tone", "ButtonStyle", "ButtonRole", "DialogKind", "FileDialogMode", "ColorScheme", "Material", "AccessibleRole", "Politeness", "Platform", "Support", "Capability", "LineEditKind", "ChoiceKind"]
+__all__ = ["Align", "Orientation", "TextStyle", "Tone", "ButtonStyle", "ButtonRole", "DialogKind", "FileDialogMode", "ColorScheme", "Material", "AccessibleRole", "Politeness", "Platform", "Support", "Capability", "LineEditKind", "ChoiceKind", "PointerButton"]
 
 
 class Align(IntEnum):
@@ -276,3 +276,16 @@ class ChoiceKind(IntEnum):
     COMBO = 0
     #: Segments, tous visibles.
     SEGMENTED = 1
+
+
+class PointerButton(IntEnum):
+    """Bouton de la souris."""
+
+    #: Aucun : simple survol.
+    NONE = 0
+    #: Principal, gauche pour un droitier ; aussi le doigt et le stylet.
+    PRIMARY = 1
+    #: Celui du milieu.
+    MIDDLE = 2
+    #: Secondaire, droit pour un droitier.
+    SECONDARY = 3

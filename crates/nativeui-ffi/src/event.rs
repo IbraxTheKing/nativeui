@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CString};
 use std::path::PathBuf;
 
+use crate::canvas::{key_name, pixels, pointer_data, pointer_kind};
 use nativeui::{Date, LifecycleEvent, Signal, WidgetExt};
 
 use crate::registry::{self, Choice, Object, Task};
@@ -37,7 +38,7 @@ pub const NUI_EVENT_ACTION: NuiEventType = 8;
 pub const NUI_EVENT_CLOSE_REQUESTED: NuiEventType = 9;
 /// Refermé par l'utilisateur (dialogue, bulle, bandeau).
 pub const NUI_EVENT_CLOSED: NuiEventType = 10;
-/// Nouvelle taille (fenêtre ; `width`, `height`).
+/// Nouvelle taille (fenêtre, surface ; `width`, `height`).
 pub const NUI_EVENT_RESIZED: NuiEventType = 11;
 /// La fenêtre devient ou cesse d'être active (`checked`).
 pub const NUI_EVENT_ACTIVE_CHANGED: NuiEventType = 12;
@@ -60,6 +61,25 @@ pub const NUI_EVENT_FOCUS_CHANGED: NuiEventType = 18;
 pub const NUI_EVENT_DESTROYED: NuiEventType = 19;
 /// Battement (minuteur).
 pub const NUI_EVENT_TIMEOUT: NuiEventType = 20;
+/// Bouton enfoncé, ou doigt posé (surface ; `x`, `y`, `button`, `clicks`).
+pub const NUI_EVENT_POINTER_DOWN: NuiEventType = 21;
+/// Déplacement, bouton enfoncé ou non (surface ; `x`, `y`, `button`).
+pub const NUI_EVENT_POINTER_MOVED: NuiEventType = 22;
+/// Bouton relâché (surface ; `x`, `y`, `button`).
+pub const NUI_EVENT_POINTER_UP: NuiEventType = 23;
+/// Le pointeur entre dans la surface (`x`, `y`).
+pub const NUI_EVENT_POINTER_ENTERED: NuiEventType = 24;
+/// Le pointeur en sort (`x`, `y`).
+pub const NUI_EVENT_POINTER_LEFT: NuiEventType = 25;
+/// Geste interrompu : ne pas attendre `NUI_EVENT_POINTER_UP` (surface).
+pub const NUI_EVENT_POINTER_CANCELLED: NuiEventType = 26;
+/// Molette ou défilement (surface ; `x`, `y` : déplacement, en pixels).
+pub const NUI_EVENT_SCROLLED: NuiEventType = 27;
+/// Touche qui n'écrit rien, ou raccourci (surface ; `text` : « Left »,
+/// « Primary+C », comme dans un menu).
+pub const NUI_EVENT_KEY_PRESSED: NuiEventType = 28;
+/// Texte tapé, déjà composé (surface ; `text`).
+pub const NUI_EVENT_TEXT_INPUT: NuiEventType = 29;
 
 /// La boucle d'événements tourne (application).
 pub const NUI_EVENT_STARTED: NuiEventType = 40;
@@ -69,7 +89,7 @@ pub const NUI_EVENT_SUSPENDED: NuiEventType = 41;
 pub const NUI_EVENT_RESUMED: NuiEventType = 42;
 /// La boucle est arrêtée, les widgets existent encore (application).
 pub const NUI_EVENT_CLOSING: NuiEventType = 43;
-/// Thème, accent ou réglage du système (application ; `checked` : sombre).
+/// Thème, accent ou réglage du système (application, surface ; `checked` : sombre).
 pub const NUI_EVENT_APPEARANCE_CHANGED: NuiEventType = 44;
 
 /// Fonction confiée à `nui_application_post`. Reçu par ce rappel seulement.
@@ -120,6 +140,14 @@ pub struct NuiEvent {
     pub paths: *const *const c_char,
     /// Nombre de chemins.
     pub path_count: usize,
+    /// Abscisse dans la surface, ou défilement, en pixels logiques.
+    pub x: f64,
+    /// Ordonnée dans la surface, ou défilement, en pixels logiques.
+    pub y: f64,
+    /// Bouton de la souris.
+    pub button: NuiPointerButton,
+    /// Nombre de clics : 2 pour un double-clic.
+    pub clicks: i32,
 }
 
 /// Fonction appelée pour un événement, toujours sur le thread de l'interface,
@@ -191,6 +219,9 @@ pub(crate) struct Data {
     pub size: (i32, i32),
     pub date: Option<Date>,
     pub paths: Vec<PathBuf>,
+    pub at: (f64, f64),
+    pub button: NuiPointerButton,
+    pub clicks: i32,
 }
 
 impl Data {
@@ -237,6 +268,10 @@ impl Payload {
             day: day as i32,
             paths: if pointers.is_empty() { std::ptr::null() } else { pointers.as_ptr() },
             path_count: pointers.len(),
+            x: d.at.0,
+            y: d.at.1,
+            button: d.button,
+            clicks: d.clicks,
         };
         Self { event, _text: text, _paths: paths, _pointers: pointers }
     }
@@ -305,6 +340,20 @@ fn hook(object: &Object, hub: &std::rc::Rc<Hub>, kind: i32) -> Res<()> {
         (NUI_EVENT_TAB_CLOSE_REQUESTED, O::Tabs(w)) => link!(hub, kind, w.close_requested(), |i| Data::index(Some(*i))),
         (NUI_EVENT_DATE_CHANGED, O::DatePicker(w)) => link!(hub, kind, w.date_changed(), |d| Data { date: *d, ..Data::default() }),
         (NUI_EVENT_SPLIT_MOVED, O::Splitter(w)) => link!(hub, kind, w.moved(), |px| Data { index: Some(i64::from(*px)), ..Data::default() }),
+
+        (NUI_EVENT_RESIZED, O::Canvas(w)) => link!(hub, kind, w.resized(), |s| Data { size: pixels(*s), ..Data::default() }),
+        (NUI_EVENT_POINTER_DOWN..=NUI_EVENT_POINTER_CANCELLED, O::Canvas(w)) => {
+            let hub = hub.clone();
+            w.pointer().connect(move |p| {
+                if pointer_kind(p.phase) == kind {
+                    hub.emit(kind, pointer_data(p));
+                }
+            });
+        }
+        (NUI_EVENT_SCROLLED, O::Canvas(w)) => link!(hub, kind, w.scrolled(), |(x, y)| Data { at: ((*x).into(), (*y).into()), ..Data::default() }),
+        (NUI_EVENT_KEY_PRESSED, O::Canvas(w)) => link!(hub, kind, w.key_pressed(), |k| Data::text(&key_name(k))),
+        (NUI_EVENT_TEXT_INPUT, O::Canvas(w)) => link!(hub, kind, w.text_input(), |t| Data::text(t)),
+        (NUI_EVENT_APPEARANCE_CHANGED, O::Canvas(w)) => link!(hub, kind, w.appearance_changed(), |a| Data::checked(a.dark)),
 
         (NUI_EVENT_CLOSE_REQUESTED, O::Window(w)) => link!(hub, kind, w.close_requested(), |_| Data::default()),
         (NUI_EVENT_RESIZED, O::Window(w)) => link!(hub, kind, w.resized(), |s| Data { size: *s, ..Data::default() }),

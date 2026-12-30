@@ -193,6 +193,190 @@ pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_timerSetInterval<'l>(mut 
 }
 
 #[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_canvasCreate<'l>(mut env: JNIEnv<'l>, class: JClass<'l>) -> jlong {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        Ok(handle(env, &class, nativeui_c::nui_canvas_create() as usize)?)
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_canvasSetDrawing<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, canvas: jlong, drawing: jlong) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_canvas_set_drawing(canvas as usize as *mut _, drawing as usize as *mut _))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_canvasSize<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, canvas: jlong) -> jintArray {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        let mut width = 0i32;
+        let mut height = 0i32;
+        status(env, &class, nativeui_c::nui_canvas_size(canvas as usize as *mut _, &mut width, &mut height))?;
+        Ok(ints(env, &[width, height])?)
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingCreate<'l>(mut env: JNIEnv<'l>, class: JClass<'l>) -> jlong {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        Ok(handle(env, &class, nativeui_c::nui_drawing_create() as usize)?)
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingClear<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_clear(drawing as usize as *mut _))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingMoveTo<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong, x: jdouble, y: jdouble) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_move_to(drawing as usize as *mut _, x, y))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingLineTo<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong, x: jdouble, y: jdouble) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_line_to(drawing as usize as *mut _, x, y))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingCubicTo<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong, x1: jdouble, y1: jdouble, x2: jdouble, y2: jdouble, x: jdouble, y: jdouble) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_cubic_to(drawing as usize as *mut _, x1, y1, x2, y2, x, y))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingArc<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong, center_x: jdouble, center_y: jdouble, radius: jdouble, start: jdouble, sweep: jdouble) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_arc(drawing as usize as *mut _, center_x, center_y, radius, start, sweep))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingClosePath<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_close_path(drawing as usize as *mut _))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingRect<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong, x: jdouble, y: jdouble, width: jdouble, height: jdouble, radius: jdouble) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_rect(drawing as usize as *mut _, x, y, width, height, radius))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingCircle<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong, center_x: jdouble, center_y: jdouble, radius: jdouble) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_circle(drawing as usize as *mut _, center_x, center_y, radius))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingPaint<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong, fill: jlong, stroke: jlong, stroke_width: jdouble) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        let fill = to_color(fill);
+        let stroke = to_color(stroke);
+        status(env, &class, nativeui_c::nui_drawing_paint(drawing as usize as *mut _, fill.as_ref().map_or(std::ptr::null(), |c| c), stroke.as_ref().map_or(std::ptr::null(), |c| c), stroke_width))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingText<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong, x: jdouble, y: jdouble, content: JByteArray<'l>, size: jdouble, bold: jboolean, foreground: jlong, horizontal: jint, vertical: jint) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        let content = to_text(env, &content)?;
+        let foreground = to_color(foreground);
+        status(env, &class, nativeui_c::nui_drawing_text(drawing as usize as *mut _, x, y, pointer(&content), size, i32::from(bold != 0), foreground.as_ref().map_or(std::ptr::null(), |c| c), horizontal, vertical))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingPushClip<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong, x: jdouble, y: jdouble, width: jdouble, height: jdouble) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_push_clip(drawing as usize as *mut _, x, y, width, height))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_drawingPopClip<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, drawing: jlong) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_drawing_pop_clip(drawing as usize as *mut _))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_testCanvasResize<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, canvas: jlong, width: jint, height: jint) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_test_canvas_resize(canvas as usize as *mut _, width, height))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_testCanvasPointer<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, canvas: jlong, kind: jint, x: jdouble, y: jdouble) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        status(env, &class, nativeui_c::nui_test_canvas_pointer(canvas as usize as *mut _, kind, x, y))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_testCanvasKey<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, canvas: jlong, key: JByteArray<'l>) {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        let key = to_text(env, &key)?;
+        status(env, &class, nativeui_c::nui_test_canvas_key(canvas as usize as *mut _, pointer(&key)))?;
+        Ok(())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_testCanvasDrawing<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, canvas: jlong) -> jstring {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        Ok(owned(env, &class, nativeui_c::nui_test_canvas_drawing(canvas as usize as *mut _))?)
+    })
+}
+
+#[no_mangle]
 pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_objectConnect<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, object: jlong, kind: jint, callback: JObject<'l>) -> jlong {
     // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
     guard(&mut env, |env| unsafe {

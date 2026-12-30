@@ -36,6 +36,7 @@ ENUMERATIONS = {
     "Capability": ("NUI_CAPABILITY_", "Ce qu'un système sait faire ou non."),
     "LineEditKind": ("NUI_LINE_EDIT_", "Sorte de champ de saisie."),
     "ChoiceKind": ("NUI_CHOICE_", "Forme d'un choix."),
+    "PointerButton": ("NUI_POINTER_BUTTON_", "Bouton de la souris."),
 }
 
 
@@ -293,7 +294,7 @@ def java(e: Entete) -> dict:
         for i, (court, _, valeur, doc) in enumerate(membres):
             lignes += [f"    /** {doc or court.capitalize().replace('_', ' ') + '.'} */", f"    {court}({valeur}){',' if i + 1 < len(membres) else ';'}"]
         lignes += ["", "    final int value;", "", f"    {nom}(int value) {{", "        this.value = value;", "    }"]
-        if nom in ("Platform", "Support"):
+        if nom in ("Platform", "Support", "PointerButton"):
             # Rendues par la bibliothèque, qui peut en connaître de nouvelles.
             lignes += ["", f"    static {nom} of(int value) {{", f"        for ({nom} v : values()) {{", "            if (v.value == value) return v;", "        }"]
             lignes += [f'        throw new IllegalArgumentException("{nom} inconnue : " + value);', "    }"]

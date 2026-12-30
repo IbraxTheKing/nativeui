@@ -487,6 +487,98 @@ public final class Conformite {
         void run(Application app) throws Exception;
     }
 
+    /** Un widget écrit par le programme, dessiné. */
+    static final class Gauge extends Canvas {
+        int value;
+
+        Gauge(int value) {
+            this.value = value;
+            onKeyPressed(key -> set(this.value + (key.equals("Right") ? 1 : key.equals("Left") ? -1 : 0)));
+            onPointerDown(e -> set((int) (e.x * 10 / getSize().width)));
+            update();
+        }
+
+        void set(int value) {
+            this.value = value;
+            update();
+        }
+
+        @Override
+        protected Size measure(int width) {
+            return new Size(100, 20);
+        }
+
+        @Override
+        protected void paint(Drawing d, int width, int height) {
+            d.rect(0, 0, width, height, 0).paint(new Color(224, 224, 224));
+            d.rect(0, 0, width * value / 10.0, height, 0).paint(new Color(53, 132, 228));
+            d.text(width / 2.0, height / 2.0, value * 10 + " %", 12, true, new Color(0, 0, 0), Align.CENTER, Align.CENTER);
+        }
+    }
+
+    /** Un composant fait d'autres widgets. */
+    static final class Setting extends Component {
+        final Switch toggle;
+
+        Setting(String title) {
+            this(new Label(title), new Switch());
+        }
+
+        private Setting(Label label, Switch toggle) {
+            super(new Row(label, toggle));
+            this.toggle = toggle;
+        }
+    }
+
+    static void components(Application app) throws Exception {
+        Gauge gauge = new Gauge(4);
+        HeadlessApplication.resize(gauge, 100, 20);
+        check(HeadlessApplication.drawing(gauge).equals(
+                "path M 0 0 L 100 0 L 100 20 L 0 20 Z fill #e0e0e0ff\n"
+                        + "path M 0 0 L 40 0 L 40 20 L 0 20 Z fill #3584e4ff\n"
+                        + "text 50 10 \"40 %\" 12 Bold #000000ff Center Middle\n"));
+        HeadlessApplication.key(gauge, "Right");
+        check(gauge.value == 5);
+        List<String> seen = new ArrayList<>();
+        gauge.onPointerMoved(e -> seen.add(e.x + " " + e.y + " " + e.button + " " + e.clicks));
+        gauge.onPointerUp(e -> seen.add(e.button + " " + e.clicks));
+        HeadlessApplication.pointerDown(gauge, 75, 10);
+        HeadlessApplication.pointerMove(gauge, 80, 11);
+        HeadlessApplication.pointerUp(gauge, 80, 11);
+        check(gauge.value == 7 && seen.equals(List.of("80.0 11.0 NONE 0", "PRIMARY 1")));
+
+        Canvas refused = new Canvas() {
+            @Override
+            protected void paint(Drawing d, int width, int height) {
+                fails(InvalidStateException.class, () -> d.lineTo(1, 1));
+                fails(InvalidStateException.class, d::popClip);
+                fails(InvalidArgumentException.class, () -> d.circle(0, 0, -1));
+                fails(InvalidArgumentException.class, () -> d.moveTo(Double.NaN, 0));
+                throw new ArithmeticException("dans paint");
+            }
+        };
+        if (!nativeUi) fails(ArithmeticException.class, () -> HeadlessApplication.resize(refused, 10, 10));
+        refused.destroy();
+
+        Setting setting = new Setting("Son");
+        List<Boolean> changes = new ArrayList<>();
+        setting.toggle.onToggled(changes::add);
+        HeadlessApplication.toggle(setting.toggle, true);
+        check(changes.equals(List.of(true)));
+        Window w = new Window("Jauge");
+        w.setChild(new Column(gauge, setting));
+        w.show();
+        // Placée : Java peut l'oublier, elle continue.
+        WeakReference<Gauge> kept = new WeakReference<>(gauge);
+        then(() -> {
+            System.gc();
+            Gauge g = kept.get();
+            check(g != null && HeadlessApplication.drawing(g).contains("\"70 %\"") && (!nativeUi || g.getSize().width >= 100));
+            w.close();
+            check(!g.isAlive());
+        });
+    }
+
     static final Map<String, Scenario> SCENARIOS = new java.util.LinkedHashMap<>();
 
     static {
@@ -501,6 +593,7 @@ public final class Conformite {
         SCENARIOS.put("threads", Conformite::threads);
         SCENARIOS.put("services", Conformite::services);
         SCENARIOS.put("dialogues", Conformite::dialogs);
+        SCENARIOS.put("composants", Conformite::components);
     }
 
     static int before;

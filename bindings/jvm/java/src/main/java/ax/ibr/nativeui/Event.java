@@ -17,8 +17,14 @@ final class Event {
     final int height;
     private final int date;
     private final String[] paths;
+    final double x;
+    final double y;
+    private final int button;
+    private final int clicks;
 
-    Event(@Nullable String text, long index, double value, boolean checked, int width, int height, int date, String[] paths) {
+    Event(
+            @Nullable String text, long index, double value, boolean checked, int width, int height, int date, String[] paths,
+            double x, double y, int button, int clicks) {
         this.text = text;
         this.index = index;
         this.value = value;
@@ -27,6 +33,10 @@ final class Event {
         this.height = height;
         this.date = date;
         this.paths = paths;
+        this.x = x;
+        this.y = y;
+        this.button = button;
+        this.clicks = clicks;
     }
 
     String text() {
@@ -47,6 +57,10 @@ final class Event {
 
     @Nullable LocalDate date() {
         return date == 0 ? null : LocalDate.of(date / 10_000, date / 100 % 100, date % 100);
+    }
+
+    PointerEvent pointer() {
+        return new PointerEvent(x, y, PointerButton.of(button), clicks);
     }
 
     List<Path> paths() {

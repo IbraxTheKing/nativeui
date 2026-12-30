@@ -6,12 +6,16 @@ Les gestes lèvent l'exception sortie d'un rappel. Sans garantie de version.
 import ctypes
 from typing import Optional, Sequence
 
+from . import _abi
 from ._application import Application
 from ._native import index, lib, optional, path, rethrow, text
-from ._objects import PathLike, Widget
+from ._objects import Canvas, PathLike, Widget
 
 
-__all__ = ["HeadlessApplication", "activate", "action", "answer_dialog", "answer_files", "click", "close", "panic", "select", "set_value", "toggle", "type_text"]
+__all__ = [
+    "HeadlessApplication", "activate", "action", "answer_dialog", "answer_files", "click", "close", "drawing", "key", "panic", "pointer_down",
+    "pointer_move", "pointer_up", "resize", "select", "set_value", "toggle", "type_text",
+]
 
 
 class HeadlessApplication(Application):
@@ -70,6 +74,34 @@ def answer_dialog(button: Optional[int], value: str = "") -> None:
 def answer_files(files: Sequence[PathLike]) -> None:
     data = [path(f) for f in files]
     _done("nui_test_answer_files", (ctypes.c_char_p * len(data))(*data), len(data))
+
+
+def resize(canvas: Canvas, width: int, height: int) -> None:
+    """Donne cette taille à une surface."""
+    _done("nui_test_canvas_resize", canvas._h, width, height)
+
+
+def pointer_down(canvas: Canvas, x: float, y: float) -> None:
+    _done("nui_test_canvas_pointer", canvas._h, _abi.EVENT_POINTER_DOWN, x, y)
+
+
+def pointer_move(canvas: Canvas, x: float, y: float) -> None:
+    _done("nui_test_canvas_pointer", canvas._h, _abi.EVENT_POINTER_MOVED, x, y)
+
+
+def pointer_up(canvas: Canvas, x: float, y: float) -> None:
+    _done("nui_test_canvas_pointer", canvas._h, _abi.EVENT_POINTER_UP, x, y)
+
+
+def key(canvas: Canvas, name: str) -> None:
+    """Touche, écrite comme un raccourci : « Left », « Primary+S »."""
+    _done("nui_test_canvas_key", canvas._h, text(name))
+
+
+def drawing(canvas: Canvas) -> str:
+    """Ce que montre une surface, une opération par ligne."""
+    result: str = lib.nui_test_canvas_drawing(canvas._h)
+    return result
 
 
 def panic() -> None:

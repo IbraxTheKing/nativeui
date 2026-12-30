@@ -42,7 +42,7 @@ un handle opaque : `NuiButton *`, `NuiWindow *`…
 | widget placé | son parent | avec son parent |
 | widget sans parent | le programme | par `nui_object_destroy` ou `nui_object_release` |
 | page de fenêtre | la fenêtre | avec elle : ni retrait ni destruction à part |
-| menu | le programme | par `nui_object_destroy` ; fenêtres et widgets en ont pris une copie |
+| menu, dessin | le programme | par `nui_object_destroy` ; fenêtres et widgets en ont pris une copie |
 | minuteur | le programme | idem ; rendu pendant qu'il bat, il vit jusqu'à son arrêt |
 | abonnement | l'objet écouté | avec l'objet, ou par `nui_connection_disconnect` |
 
@@ -182,7 +182,8 @@ Une liaison habille ces fonctions des habitudes de son langage. Ce qu'elle doit 
 L'interface C couvre l'essentiel d'une application de bureau. Manquent encore :
 
 - `TreeView`, listes virtualisées et modèles partagés ;
-- `Canvas`, dessin et composants personnalisés depuis un autre langage (phase 6) ;
+- une partie du dessin : `Canvas` est à l'essai en C, Python, Java et Kotlin
+  ([composants](composants.md)) ;
 - vues `.nuiv`, thèmes, `Markdown`, éditeur de code ;
 - impression, partage, raccourcis globaux ;
 - applications Android et iOS : leur point d'entrée n'est pas exposé.

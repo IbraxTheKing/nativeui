@@ -15,7 +15,7 @@ use crate::text::opt_text;
 /// encore tout changer.
 pub const NUI_ABI_VERSION_MAJOR: u32 = 0;
 /// Version mineure de l'ABI. Change à chaque ajout.
-pub const NUI_ABI_VERSION_MINOR: u32 = 1;
+pub const NUI_ABI_VERSION_MINOR: u32 = 2;
 
 /// Booléen : 0 est faux, toute autre valeur est vraie. NativeUI rend 0 ou 1.
 pub type NuiBool = i32;
@@ -87,6 +87,10 @@ pub struct NuiStack(());
 pub struct NuiTabs(());
 /// Deux volets séparés par une poignée.
 pub struct NuiSplitter(());
+/// Surface dessinée par le programme.
+pub struct NuiCanvas(());
+/// Dessin, à donner à une surface.
+pub struct NuiDrawing(());
 /// Dialogue dont le contenu est un widget.
 pub struct NuiDialog(());
 /// Bulle attachée à un widget.
@@ -188,6 +192,17 @@ pub const NUI_ALIGN_CENTER: NuiAlign = 2;
 /// À droite, ou en bas.
 pub const NUI_ALIGN_END: NuiAlign = 3;
 convert!(align, NuiAlign, Align, { NUI_ALIGN_FILL => Align::Fill, NUI_ALIGN_START => Align::Start, NUI_ALIGN_CENTER => Align::Center, NUI_ALIGN_END => Align::End });
+
+/// Bouton d'un événement de souris.
+pub type NuiPointerButton = i32;
+/// Aucun : simple survol.
+pub const NUI_POINTER_BUTTON_NONE: NuiPointerButton = 0;
+/// Principal, gauche pour un droitier ; aussi le doigt et le stylet.
+pub const NUI_POINTER_BUTTON_PRIMARY: NuiPointerButton = 1;
+/// Celui du milieu.
+pub const NUI_POINTER_BUTTON_MIDDLE: NuiPointerButton = 2;
+/// Secondaire, droit pour un droitier.
+pub const NUI_POINTER_BUTTON_SECONDARY: NuiPointerButton = 3;
 
 /// Sens d'une disposition.
 pub type NuiOrientation = i32;

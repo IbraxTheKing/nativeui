@@ -13,9 +13,9 @@ final class Callback {
     }
 
     /** Appelée par la bibliothèque. Une exception ne traverse pas le C. */
-    void call(@Nullable String text, long index, double value, boolean checked, int width, int height, int date, String[] paths) {
+    void call(@Nullable String text, long index, double value, boolean checked, int width, int height, int date, String[] paths, double x, double y, int button, int clicks) {
         try {
-            function.accept(new Event(text, index, value, checked, width, height, date, paths));
+            function.accept(new Event(text, index, value, checked, width, height, date, paths, x, y, button, clicks));
         } catch (Throwable t) {
             Application.fail(t);
         }

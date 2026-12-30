@@ -487,6 +487,64 @@ fun dialogs() {
     }
 }
 
+/** Un widget écrit par le programme, dessiné. */
+class Gauge(value: Int) : Canvas() {
+    var value = value
+        set(v) {
+            field = v
+            update()
+        }
+
+    init {
+        onKeyPressed { if (it == "Right") this.value++ else if (it == "Left") this.value-- }
+        onPointerDown { this.value = (it.x * 10 / size.width).toInt() }
+        update()
+    }
+
+    override fun measure(width: Int) = Size(100, 20)
+
+    override fun paint(drawing: Drawing, width: Int, height: Int) {
+        drawing.rect(0.0, 0.0, width.toDouble(), height.toDouble(), 0.0).paint(Color(224, 224, 224))
+        drawing.rect(0.0, 0.0, width * value / 10.0, height.toDouble(), 0.0).paint(Color(53, 132, 228))
+        drawing.text(width / 2.0, height / 2.0, "${value * 10} %", 12.0, true, Color(0, 0, 0), Align.CENTER, Align.CENTER)
+    }
+}
+
+/** Un composant fait d'autres widgets. */
+class Setting private constructor(label: Label, val toggle: Switch) : Component(Row(label, toggle)) {
+    constructor(title: String) : this(Label(title), Switch())
+}
+
+fun components() {
+    val gauge = Gauge(4)
+    resize(gauge, 100, 20)
+    check(
+        drawing(gauge) == """
+            path M 0 0 L 100 0 L 100 20 L 0 20 Z fill #e0e0e0ff
+            path M 0 0 L 40 0 L 40 20 L 0 20 Z fill #3584e4ff
+            text 50 10 "40 %" 12 Bold #000000ff Center Middle
+
+        """.trimIndent(),
+    )
+    key(gauge, "Right")
+    check(gauge.value == 5)
+    pointerDown(gauge, 75.0, 10.0)
+    check(gauge.value == 7)
+    val setting = Setting("Son")
+    val w = Window("Jauge") {
+        child = Column {
+            add(gauge)
+            add(setting)
+        }
+        show()
+    }
+    then {
+        check("\"70 %\"" in drawing(gauge) && (!nativeUi || gauge.size.width >= 100))
+        w.close()
+        check(!gauge.isAlive && !setting.isAlive)
+    }
+}
+
 val scenarios: Map<String, (Application) -> Unit> = linkedMapOf(
     "fenetres" to { _ -> windows() },
     "fermeture" to ::closing,
@@ -499,6 +557,7 @@ val scenarios: Map<String, (Application) -> Unit> = linkedMapOf(
     "threads" to ::threads,
     "services" to ::services,
     "dialogues" to { _ -> dialogs() },
+    "composants" to { _ -> components() },
 )
 
 fun report() = println((if (failures == before) "ok " else "ÉCHEC ") + scenario)

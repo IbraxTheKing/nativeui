@@ -17,6 +17,7 @@
 #![allow(clippy::missing_safety_doc, clippy::too_many_arguments)]
 
 mod application;
+mod canvas;
 mod event;
 mod headless;
 mod layout;
@@ -34,6 +35,7 @@ mod window;
 mod windows;
 
 pub use application::*;
+pub use canvas::*;
 pub use event::*;
 pub use layout::*;
 pub use menu::*;

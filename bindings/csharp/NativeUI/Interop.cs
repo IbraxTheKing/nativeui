@@ -149,6 +149,10 @@ internal struct NativeEvent
     internal int Day;
     internal nint Paths;
     internal nuint PathCount;
+    internal double X;
+    internal double Y;
+    internal int Button;
+    internal int Clicks;
 }
 
 /// <summary>Un événement, à lire pendant le rappel seulement.</summary>

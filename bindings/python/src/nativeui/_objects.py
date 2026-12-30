@@ -7,7 +7,7 @@ from typing import Any, Callable, Generic, Iterable, List as ListOf, NamedTuple,
 
 from . import _abi, _events
 from ._enums import (
-    AccessibleRole, Align, ButtonRole, ButtonStyle, ChoiceKind, LineEditKind, Material, Orientation, TextStyle, Tone,
+    AccessibleRole, Align, ButtonRole, ButtonStyle, ChoiceKind, LineEditKind, Material, Orientation, PointerButton, TextStyle, Tone,
 )
 from ._native import DestroyedError, give, index, lib, optional, path, text, texts
 from ._structs import NuiColor, NuiRect
@@ -33,6 +33,15 @@ class Rect(NamedTuple):
     y: float
     width: float
     height: float
+
+
+class PointerEvent(NamedTuple):
+    """Souris, doigt ou stylet dans une `Canvas`, en pixels logiques."""
+
+    x: float
+    y: float
+    button: PointerButton
+    clicks: int
 
 
 class ListItem(NamedTuple):
@@ -933,3 +942,172 @@ class Popover(Widget):
 
     def on_closed(self, function: Callable[[], Any]) -> Connection:
         return connect(self._h, _abi.EVENT_CLOSED, function, _events.nothing)
+
+
+# ── Composants dessinés ─────────────────────────────────────────────────
+
+
+class Drawing(Object):
+    """Dessin d'une `Canvas`. Un tracé se compose (`rect`, `move_to`…), puis `paint`
+    le peint et en commence un autre. En pixels logiques, depuis le coin haut gauche."""
+
+    def __init__(self) -> None:
+        super().__init__(lib.nui_drawing_create())
+
+    def clear(self) -> "Drawing":
+        lib.nui_drawing_clear(self._h)
+        return self
+
+    def move_to(self, x: float, y: float) -> "Drawing":
+        """Commence une ligne."""
+        lib.nui_drawing_move_to(self._h, x, y)
+        return self
+
+    def line_to(self, x: float, y: float) -> "Drawing":
+        lib.nui_drawing_line_to(self._h, x, y)
+        return self
+
+    def cubic_to(self, x1: float, y1: float, x2: float, y2: float, x: float, y: float) -> "Drawing":
+        """Courbe de Bézier jusqu'à (x, y), par deux points de contrôle."""
+        lib.nui_drawing_cubic_to(self._h, x1, y1, x2, y2, x, y)
+        return self
+
+    def arc(self, center_x: float, center_y: float, radius: float, start: float, sweep: float) -> "Drawing":
+        """Arc de cercle, relié à ce qui précède. En radians : 0 à droite, dans le sens
+        des aiguilles d'une montre."""
+        lib.nui_drawing_arc(self._h, center_x, center_y, radius, start, sweep)
+        return self
+
+    def close_path(self) -> "Drawing":
+        """Relie le dernier point au premier."""
+        lib.nui_drawing_close_path(self._h)
+        return self
+
+    def rect(self, x: float, y: float, width: float, height: float, radius: float = 0) -> "Drawing":
+        """`radius` : rayon des coins."""
+        lib.nui_drawing_rect(self._h, x, y, width, height, radius)
+        return self
+
+    def circle(self, center_x: float, center_y: float, radius: float) -> "Drawing":
+        lib.nui_drawing_circle(self._h, center_x, center_y, radius)
+        return self
+
+    def paint(self, fill: Optional[Tuple[int, ...]] = None, stroke: Optional[Tuple[int, ...]] = None, stroke_width: float = 1) -> "Drawing":
+        """Peint l'intérieur et le trait du tracé ; None : sans."""
+        lib.nui_drawing_paint(self._h, _color(fill), _color(stroke), stroke_width)
+        return self
+
+    def text(
+        self, x: float, y: float, content: str, size: float, color: Tuple[int, ...], bold: bool = False,
+        horizontal: Align = Align.START, vertical: Align = Align.CENTER,
+    ) -> "Drawing":
+        """Écrit une ligne dans la police de l'interface. `horizontal` et `vertical` : ce
+        que (x, y) désigne dans le texte, son début, son milieu ou sa fin."""
+        lib.nui_drawing_text(self._h, x, y, text(content), size, bold, _color(color), horizontal, vertical)
+        return self
+
+    def push_clip(self, x: float, y: float, width: float, height: float) -> "Drawing":
+        """Limite la suite du dessin à un rectangle, jusqu'à `pop_clip`."""
+        lib.nui_drawing_push_clip(self._h, x, y, width, height)
+        return self
+
+    def pop_clip(self) -> "Drawing":
+        lib.nui_drawing_pop_clip(self._h)
+        return self
+
+
+class Canvas(Widget):
+    """Surface dessinée par le programme : la classe à étendre pour écrire son
+    propre widget.
+
+        class Gauge(Canvas):
+            def __init__(self, value):
+                super().__init__()
+                self.value = value
+                self.update()
+
+            def measure(self, width):
+                return 120, 24
+
+            def paint(self, drawing, width, height):
+                drawing.rect(0, 0, width * self.value, height, 4).paint((53, 132, 228))
+
+    `__init__` finit par `update`, qui donne la première taille. La surface se tient
+    en vie elle-même jusqu'à sa destruction : une qui n'est jamais placée se détruit
+    par `destroy`. Provisoire, comme toute l'interface 0.x."""
+
+    def __init__(self) -> None:
+        super().__init__(lib.nui_canvas_create())
+        self._drawing: Optional[Drawing] = None
+        self._measured: Optional[Tuple[int, int]] = None
+        connect(self._h, _abi.EVENT_RESIZED, self.update, _events.nothing)
+
+    def paint(self, drawing: Drawing, width: int, height: int) -> None:
+        """Dessine le contenu. Appelée quand la taille change et par `update`."""
+
+    def measure(self, width: int) -> Optional[Tuple[int, int]]:
+        """Taille dont le contenu a besoin, pour la largeur actuelle (0 au départ) ;
+        None : celle de `minimum_size`. La largeur rendue ne doit pas dépendre de celle
+        reçue."""
+        return None
+
+    def update(self) -> None:
+        """Mesure et dessine à nouveau : à appeler quand le contenu change."""
+        width, height = self.size
+        need = self.measure(width)
+        if need is not None and need != self._measured:
+            self._measured = need
+            lib.nui_widget_set_minimum_size(self._h, *need)
+        if not width or not height:
+            return
+        if self._drawing is None:
+            self._drawing = Drawing()
+        self._drawing.clear()
+        self.paint(self._drawing, width, height)
+        lib.nui_canvas_set_drawing(self._h, self._drawing._h)
+
+    @property
+    def size(self) -> Tuple[int, int]:
+        """Taille actuelle ; 0 tant que la surface n'est pas à l'écran."""
+        width, height = ctypes.c_int32(), ctypes.c_int32()
+        lib.nui_canvas_size(self._h, ctypes.byref(width), ctypes.byref(height))
+        return width.value, height.value
+
+    def on_pointer_down(self, function: Callable[[PointerEvent], Any]) -> Connection:
+        """Bouton enfoncé, ou doigt posé."""
+        return connect(self._h, _abi.EVENT_POINTER_DOWN, function, _events.pointer)
+
+    def on_pointer_moved(self, function: Callable[[PointerEvent], Any]) -> Connection:
+        """Déplacement, bouton enfoncé ou non."""
+        return connect(self._h, _abi.EVENT_POINTER_MOVED, function, _events.pointer)
+
+    def on_pointer_up(self, function: Callable[[PointerEvent], Any]) -> Connection:
+        return connect(self._h, _abi.EVENT_POINTER_UP, function, _events.pointer)
+
+    def on_pointer_entered(self, function: Callable[[PointerEvent], Any]) -> Connection:
+        """Le pointeur entre dans la surface."""
+        return connect(self._h, _abi.EVENT_POINTER_ENTERED, function, _events.pointer)
+
+    def on_pointer_left(self, function: Callable[[], Any]) -> Connection:
+        """Le pointeur sort de la surface."""
+        return connect(self._h, _abi.EVENT_POINTER_LEFT, function, _events.nothing)
+
+    def on_pointer_cancelled(self, function: Callable[[], Any]) -> Connection:
+        """Geste interrompu : `on_pointer_up` ne viendra pas."""
+        return connect(self._h, _abi.EVENT_POINTER_CANCELLED, function, _events.nothing)
+
+    def on_scrolled(self, function: Callable[[float, float], Any]) -> Connection:
+        """Molette ou défilement, en pixels."""
+        return connect(self._h, _abi.EVENT_SCROLLED, function, _events.scroll)
+
+    def on_key_pressed(self, function: Callable[[str], Any]) -> Connection:
+        """Touche qui n'écrit rien, ou raccourci : « Left », « Primary+C »."""
+        return connect(self._h, _abi.EVENT_KEY_PRESSED, function, _events.text)
+
+    def on_text_input(self, function: Callable[[str], Any]) -> Connection:
+        """Texte tapé, déjà composé."""
+        return connect(self._h, _abi.EVENT_TEXT_INPUT, function, _events.text)
+
+    def on_appearance_changed(self, function: Callable[[bool], Any]) -> Connection:
+        """Autre thème du système ; vrai s'il est sombre."""
+        return connect(self._h, _abi.EVENT_APPEARANCE_CHANGED, function, _events.checked)

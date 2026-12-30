@@ -698,6 +698,110 @@ static void dialogs_closed(NuiApplication *app) {
     OK(nui_window_close(dlg.w));
 }
 
+/* Un widget écrit par le programme : une jauge de 0 à 10, dessinée. */
+typedef struct { NuiCanvas *canvas; NuiDrawing *drawing; int value, destroyed; } Gauge;
+static struct { Gauge gauge; NuiWindow *w; Log pointer; } own;
+
+static void gauge_paint(Gauge *g) {
+    const NuiColor track = {224, 224, 224, 255}, bar = {53, 132, 228, 255}, ink = {0, 0, 0, 255};
+    int32_t w = -1, h = -1;
+    char label[16];
+    OK(nui_canvas_size(g->canvas, &w, &h));
+    snprintf(label, sizeof label, "%d %%", g->value * 10);
+    OK(nui_drawing_clear(g->drawing));
+    OK(nui_drawing_rect(g->drawing, 0, 0, w, h, 0));
+    OK(nui_drawing_paint(g->drawing, &track, NULL, 0));
+    OK(nui_drawing_rect(g->drawing, 0, 0, w * g->value / 10.0, h, 0));
+    OK(nui_drawing_paint(g->drawing, &bar, NULL, 0));
+    OK(nui_drawing_text(g->drawing, w / 2.0, h / 2.0, label, 12, 1, &ink, NUI_ALIGN_CENTER, NUI_ALIGN_CENTER));
+    OK(nui_canvas_set_drawing(g->canvas, g->drawing));
+}
+
+static void gauge_event(const NuiEvent *e, void *data) {
+    Gauge *g = data;
+    int32_t w = 0, h = 0;
+    if (e->kind == NUI_EVENT_KEY_PRESSED) g->value += strcmp(e->text, "Right") == 0 ? 1 : strcmp(e->text, "Left") == 0 ? -1 : 0;
+    if (e->kind == NUI_EVENT_POINTER_DOWN && e->button == NUI_POINTER_BUTTON_PRIMARY && e->clicks == 1) {
+        OK(nui_canvas_size(g->canvas, &w, &h));
+        g->value = (int)(e->x * 10 / w);
+    }
+    gauge_paint(g);
+}
+
+static void gauge_gone(void *data) { ((Gauge *)data)->destroyed++; }
+
+static void components(NuiApplication *app) {
+    const NuiColor ink = {0, 0, 0, 255};
+    const NuiEventType kinds[] = {NUI_EVENT_RESIZED, NUI_EVENT_KEY_PRESSED, NUI_EVENT_POINTER_DOWN};
+    NuiCanvas *c = nui_canvas_create();
+    NuiDrawing *d = nui_drawing_create();
+    int i;
+    (void)app;
+    memset(&own, 0, sizeof own);
+    own.gauge.canvas = c;
+    own.gauge.drawing = d;
+    own.gauge.value = 4;
+    for (i = 0; i < 3; i++) CHECK(nui_object_connect(NUI_OBJECT(c), kinds[i], gauge_event, &own.gauge, gauge_gone) != NULL);
+    OK(nui_widget_set_minimum_size(NUI_WIDGET(c), 100, 20));
+    OK(nui_test_canvas_resize(c, 100, 20));
+    CHECK(equals(nui_test_canvas_drawing(c),
+                 "path M 0 0 L 100 0 L 100 20 L 0 20 Z fill #e0e0e0ff\n"
+                 "path M 0 0 L 40 0 L 40 20 L 0 20 Z fill #3584e4ff\n"
+                 "text 50 10 \"40 %\" 12 Bold #000000ff Center Middle\n"));
+    OK(nui_test_canvas_key(c, "Right"));
+    CHECK(own.gauge.value == 5);
+    OK(nui_test_canvas_pointer(c, NUI_EVENT_POINTER_DOWN, 75, 10));
+    CHECK(own.gauge.value == 7);
+    watch(c, NUI_EVENT_POINTER_LEFT, &own.pointer);
+    OK(nui_test_canvas_pointer(c, NUI_EVENT_POINTER_MOVED, 80, 10));
+    CHECK(own.pointer.calls == 0);
+    OK(nui_test_canvas_pointer(c, NUI_EVENT_POINTER_LEFT, 101, 10));
+    CHECK(own.pointer.calls == 1);
+
+    /* Tracés, et ce qui est refusé. */
+    OK(nui_drawing_clear(d));
+    FAILS(nui_drawing_line_to(d, 1, 1), NUI_ERROR_INVALID_STATE);
+    FAILS(nui_drawing_paint(d, &ink, NULL, 0), NUI_ERROR_INVALID_STATE);
+    FAILS(nui_drawing_pop_clip(d), NUI_ERROR_INVALID_STATE);
+    FAILS(nui_drawing_circle(d, 0, 0, -1), NUI_ERROR_INVALID_ARGUMENT);
+    FAILS(nui_drawing_text(d, 0, 0, "x", 12, 0, NULL, NUI_ALIGN_START, NUI_ALIGN_START), NUI_ERROR_NULL_ARGUMENT);
+    FAILS(nui_drawing_text(d, 0, 0, "x", 12, 0, &ink, NUI_ALIGN_FILL, NUI_ALIGN_START), NUI_ERROR_INVALID_ARGUMENT);
+    OK(nui_drawing_push_clip(d, 0, 0, 10, 10));
+    OK(nui_drawing_move_to(d, 0, 0));
+    OK(nui_drawing_cubic_to(d, 1, 2, 3, 4, 5, 6));
+    OK(nui_drawing_line_to(d, 0.5, 9));
+    OK(nui_drawing_close_path(d));
+    OK(nui_drawing_paint(d, NULL, &ink, 1.5));
+    OK(nui_drawing_circle(d, 5, 5, 2));
+    OK(nui_drawing_arc(d, 5, 5, 2, 0, 1));
+    OK(nui_canvas_set_drawing(c, d));
+    /* La limite oubliée est levée ; le cercle, jamais peint, n'y est pas. */
+    CHECK(equals(nui_test_canvas_drawing(c),
+                 "clip 0 0 10 10\npath M 0 0 C 1 2 3 4 5 6 L 0.5 9 Z stroke #000000ff 1.5\nunclip\n"));
+    FAILS(nui_canvas_set_drawing((NuiCanvas *)d, d), NUI_ERROR_WRONG_TYPE);
+    gauge_paint(&own.gauge);
+
+    own.w = nui_window_create("Jauge");
+    OK(nui_window_set_child(own.w, NUI_WIDGET(c)));
+    OK(nui_window_show(own.w));
+}
+
+static void components_shown(NuiApplication *app) {
+    char *drawing = nui_test_canvas_drawing(own.gauge.canvas);
+    (void)app;
+    CHECK(drawing && strstr(drawing, "\"70 %\"") != NULL);
+    nui_string_free(drawing);
+    if (native) {
+        /* La vraie disposition a donné sa taille. */
+        int32_t w = 0, h = 0;
+        OK(nui_canvas_size(own.gauge.canvas, &w, &h));
+        CHECK(w >= 100 && h >= 20 && (w != 100 || h != 20));
+    }
+    OK(nui_window_close(own.w));
+    CHECK(own.gauge.destroyed == 3 && !nui_object_is_alive(NUI_OBJECT(own.gauge.canvas)));
+    OK(nui_object_destroy(NUI_OBJECT(own.gauge.drawing)));
+}
+
 /* À la fin : ce qui n'a pas servi est libéré, rien ne répond plus. */
 static struct { Log life, kept, pending, dialog; NuiObject *orphan; } end;
 
@@ -748,6 +852,7 @@ static const Step steps[] = {
     {"threads", threads},      {NULL, threads_waited}, {NULL, threads_woken},
     {"services", services},
     {"dialogues", dialogs},    {NULL, dialogs_shown},  {NULL, dialogs_closed},
+    {"composants", components}, {NULL, components_shown},
     {"arret", ending},
 };
 enum { STEPS = sizeof steps / sizeof *steps };
