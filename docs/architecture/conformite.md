@@ -21,6 +21,7 @@ d'événements, un cas par tour de boucle :
 | `mise_en_page.taille_minimale` | un widget reçoit au moins la taille demandée par `MinSize` (`WidgetBounds`) |
 | `fenetre.active` | `WindowActivated` à l'activation, jamais deux fois le même état (`WindowFocusEvents`) |
 | `focus.canvas` | `Prop::Focus` sur un canvas puis sur un champ : `FocusChanged` vrai, puis faux |
+| `focus.clavier` | `Prop::Focus` sur un champ, puis l'autre, puis sa destruction : `KeyboardFocus` suit, jamais deux fois le même (`FocusEvents`) |
 | `destruction.silence` | un sous-arbre détruit (défilement, saisie, dessin, valeur) n'émet plus rien |
 | `evenements.defilement` | `ScrollOffset` puis `ViewportChanged` (`ViewportEvents`) |
 | `minuteurs` | un minuteur s'arrête quand son rappel renvoie `false` ; `stop_timer` empêche le déclenchement |
@@ -84,7 +85,7 @@ Les rapports de conformité sont publiés comme artefacts de chaque exécution
 et affichés dans le journal. Les tests `conformite` n'utilisent pas le
 harnais de test (`harness = false`) : AppKit exige le thread principal.
 
-Une exécution complète compte 24 cas. Un cas est **sauté**, avec sa raison, quand
+Une exécution complète compte 25 cas. Un cas est **sauté**, avec sa raison, quand
 la capacité n'est pas déclarée, ou quand la session de test n'active aucune fenêtre
 (focus, fenêtre active).
 

@@ -54,6 +54,7 @@ pub struct CanvasIvars {
     /// Touche en cours d'examen par la méthode de saisie, rendue à
     /// l'application si celle-ci n'en veut pas (`doCommandBySelector:`).
     pending: Cell<Option<KeyEvent>>,
+    focusable: Cell<bool>,
 }
 
 define_class!(
@@ -70,7 +71,7 @@ define_class!(
 
         #[unsafe(method(acceptsFirstResponder))]
         fn accepts_first_responder(&self) -> bool {
-            true
+            self.ivars().focusable.get()
         }
 
         #[unsafe(method(becomeFirstResponder))]
@@ -290,6 +291,7 @@ impl NuiCanvas {
             captured: RefCell::new(Vec::new()),
             metrics: Cell::new(CanvasMetrics::default()),
             size: Cell::new((0.0, 0.0)),
+            focusable: Cell::new(true),
             cursor: Cell::new(CursorShape::Text),
             pressed: Cell::new(MouseButton::None),
             caret: Cell::new(NSRect::ZERO),
@@ -395,6 +397,10 @@ impl NuiCanvas {
         if !text.is_empty() {
             (self.ivars().emit)(UiEvent::TextInput(self.ivars().id, text));
         }
+    }
+
+    pub fn set_focusable(&self, on: bool) {
+        self.ivars().focusable.set(on);
     }
 
     pub fn focus(&self) {

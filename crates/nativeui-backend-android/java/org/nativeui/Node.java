@@ -359,6 +359,13 @@ final class Node {
                 return v;
             }
             case "DatePicker": return new DateButton(c, this, theme);
+            case "Native": {
+                LayerPane p = new LayerPane(c);
+                if (embedded != null) {
+                    embed(p, embedded);
+                }
+                return p;
+            }
             case "Canvas": return new CanvasView(c, this, theme);
             default: throw new IllegalArgumentException("type de widget inconnu : " + kind);
         }
@@ -747,6 +754,12 @@ final class Node {
                     return prop.equals("Background") || prop.equals("Tint") ? window.setBackgroundTint((Number) v) : false;
                 }
                 background();
+                return true;
+            case "Focusable":
+                if (view instanceof Pane && inner == null) {
+                    return false;
+                }
+                (inner != null ? inner : view).setFocusable((Boolean) v);
                 return true;
             case "Focus":
                 host.later(() -> {
@@ -1803,7 +1816,26 @@ final class Node {
         enable();
     }
 
+    /** Vue de l'application, gardée quand les nôtres sont recréées. */
+    private View embedded;
+
+    void embed(View v) {
+        embedded = v;
+        embed((LayerPane) view, v);
+    }
+
+    private static void embed(LayerPane place, View v) {
+        if (v.getParent() instanceof ViewGroup) {
+            ((ViewGroup) v.getParent()).removeView(v);
+        }
+        v.setLayoutParams(new Pane.Lp());
+        place.setOnly(v);
+    }
+
     void destroy() {
+        if (embedded != null) {
+            ((LayerPane) view).setOnly(null);
+        }
         if (popup != null) {
             popup.dismissQuietly();
         }

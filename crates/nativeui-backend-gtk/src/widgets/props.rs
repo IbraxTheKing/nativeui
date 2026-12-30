@@ -290,6 +290,10 @@ impl GtkBackend {
                 });
                 true
             }
+            Prop::Focusable(on) if !e.kind.is_container() => {
+                w.set_can_focus(*on);
+                true
+            }
             Prop::Clickable(v) => {
                 if *v && !e.clickable && e.kind != WidgetKind::Button {
                     e.clickable = true;

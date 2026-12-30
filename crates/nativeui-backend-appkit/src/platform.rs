@@ -92,6 +92,7 @@ impl Backend for AppKitBackend {
             C::SwipeNavigation,
             C::RichText,
             C::WindowFocusEvents,
+            C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
             C::AccessibilityAnnouncements,
@@ -103,10 +104,14 @@ impl Backend for AppKitBackend {
     fn set_event_sink(&self, sink: EventSink) {
         *self.sink.borrow_mut() = Some(sink);
         SINK.with(|s| *s.borrow_mut() = Some(self.emitter()));
+        self.watch_focus();
     }
 
     fn apply(&self, mutation: Mutation) {
         let _applying = Applying::enter(&self.applying);
+        if matches!(mutation, Mutation::Set { prop: Prop::Focus, .. } | Mutation::Remove { .. } | Mutation::Present { .. } | Mutation::Close { .. }) {
+            self.focus_may_move();
+        }
         match mutation {
             Mutation::Create { id, kind } => self.create(id, kind),
             Mutation::Set { id, prop } => self.set_prop(id, prop),

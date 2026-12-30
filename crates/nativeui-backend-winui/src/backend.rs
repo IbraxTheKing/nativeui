@@ -46,6 +46,20 @@ pub(crate) fn emit(ev: UiEvent) {
     }
 }
 
+/// Le focus a bougé quelque part : relu au tour suivant, une fois posé.
+pub(crate) fn focus_moved() {
+    if let Some(b) = current() {
+        if !b.focus_asked.replace(true) {
+            post(Box::new(|| {
+                if let Some(b) = current() {
+                    b.focus_asked.set(false);
+                    b.report_focus();
+                }
+            }));
+        }
+    }
+}
+
 /// Exécute `f` plus tard sur le thread UI (file du répartiteur).
 pub(crate) fn post(f: Box<dyn FnOnce() + Send + 'static>) {
     if let Some(b) = current() {
@@ -148,6 +162,9 @@ pub struct WinUiBackend {
     pub(crate) entries: RefCell<HashMap<WidgetId, Entry>>,
     sink: RefCell<Option<EventSink>>,
     applying: Cell<u32>,
+    /// Dernier focus signalé, par fenêtre, et lecture déjà demandée.
+    focus: RefCell<HashMap<WidgetId, WidgetId>>,
+    focus_asked: Cell<bool>,
     launched: Cell<bool>,
     queued: RefCell<Vec<Queued>>,
     quit_requested: Cell<bool>,
@@ -210,6 +227,7 @@ impl WinUiBackend {
             C::FileDrop,
             C::RichText,
             C::WindowFocusEvents,
+            C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
             C::AccessibilityAnnouncements,
@@ -221,6 +239,8 @@ impl WinUiBackend {
             entries: RefCell::new(HashMap::new()),
             sink: RefCell::new(None),
             applying: Cell::new(0),
+            focus: RefCell::default(),
+            focus_asked: Cell::new(false),
             launched: Cell::new(false),
             queued: RefCell::new(Vec::new()),
             quit_requested: Cell::new(false),
@@ -242,6 +262,29 @@ impl WinUiBackend {
         let sink = self.sink.borrow().clone();
         if let Some(s) = sink {
             s(ev);
+        }
+    }
+
+    fn report_focus(&self) {
+        let mut changes = Vec::new();
+        {
+            let entries = self.entries.borrow();
+            for (id, e) in entries.iter() {
+                let Some(w) = &e.window else { continue };
+                let focused = xaml::ui(w.root()).and_then(|r| r.XamlRoot()).and_then(|r| FocusManager::GetFocusedElementWithRoot(&r)).ok();
+                let widget = focused.and_then(|f| owner_of(&entries, f)).filter(|o| o != id);
+                let mut last = self.focus.borrow_mut();
+                let old = match widget {
+                    Some(o) => last.insert(*id, o),
+                    None => last.remove(id),
+                };
+                if old != widget {
+                    changes.push(UiEvent::KeyboardFocus { window: *id, widget });
+                }
+            }
+        }
+        for c in changes {
+            self.emit(c);
         }
     }
 
@@ -921,6 +964,21 @@ fn enqueue(queue: &DispatcherQueue, f: Box<dyn FnOnce() + Send + 'static>) {
     if let Ok(q) = queue.cast::<IDispatcherQueue>() {
         let _ = q.TryEnqueue(&handler);
     }
+}
+
+/// Widget NativeUI le plus proche qui contient `el`, en remontant l'arbre
+/// visuel (un contrôle prend le focus dans une partie de son modèle).
+fn owner_of(entries: &HashMap<WidgetId, Entry>, el: windows_core::IInspectable) -> Option<WidgetId> {
+    let mut cur = el.cast::<DependencyObject>().ok();
+    while let Some(d) = cur {
+        if let Ok(u) = d.cast::<UIElement>() {
+            if let Some((id, _)) = entries.iter().find(|(_, e)| e.element == u) {
+                return Some(*id);
+            }
+        }
+        cur = VisualTreeHelper::GetParent(&d).ok();
+    }
+    None
 }
 
 impl Dispatcher for WinUiDispatcher {

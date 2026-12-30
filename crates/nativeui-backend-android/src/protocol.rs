@@ -163,6 +163,7 @@ fn prop_value(p: &Prop) -> (Value, Option<Vec<u8>>) {
         | Prop::MaxWidth(n) => json!(n),
         Prop::Value(v) | Prop::ScrollOffset(v) | Prop::Opacity(v) => json!(v),
         Prop::Checked(b)
+        | Prop::Focusable(b)
         | Prop::Visible(b)
         | Prop::Enabled(b)
         | Prop::Homogeneous(b)
@@ -484,6 +485,7 @@ pub fn decode_event(json: &str) -> Option<UiEvent> {
             let cursor = text.char_indices().nth(a.index(3)?).map_or(text.len(), |(i, _)| i);
             UiEvent::TextPreedit(id, Preedit { text, cursor })
         }
+        "KeyboardFocus" => UiEvent::KeyboardFocus { window: id, widget: a.u(2).map(WidgetId) },
         "FocusChanged" => UiEvent::FocusChanged(id, a.b(2)?),
         "ValueChanged" => UiEvent::ValueChanged(id, a.f(2)?),
         "DateChanged" => UiEvent::DateChanged(id, a.f(2).and_then(|y| Some((y as i32, a.u(3)? as u32, a.u(4)? as u32)))),

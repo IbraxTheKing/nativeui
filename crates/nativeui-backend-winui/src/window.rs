@@ -244,6 +244,10 @@ impl WinWindow {
                 }
             }
         })?);
+        // Focus : ces événements remontent de tout le contenu de la fenêtre.
+        let root = xaml::ui(&self.root)?;
+        rv.push(root.GotFocus(|_, _| crate::backend::focus_moved())?);
+        rv.push(root.LostFocus(|_, _| crate::backend::focus_moved())?);
         rv.push(self.title_bar.cast::<ITitleBar>()?.BackRequested(move |_, _| crate::emit(UiEvent::BackRequested(id)))?);
         // Raccourcis de fenêtre : vus avant les contrôles (tunnel).
         let list = self.shortcuts.clone();

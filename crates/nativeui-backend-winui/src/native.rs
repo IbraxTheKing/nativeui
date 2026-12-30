@@ -9,14 +9,24 @@
 
 use windows_core::{IInspectable, Interface};
 
-use nativeui_platform::WidgetId;
+use nativeui_platform::{PlatformResult, WidgetId};
 
 use crate::backend::WinUiBackend;
+use crate::bindings::{IBorder, UIElement};
 
 impl WinUiBackend {
     /// Élément XAML de `id` (`UIElement`), `None` si `id` n'existe pas ou plus.
     pub fn native_element(&self, id: WidgetId) -> Option<IInspectable> {
         self.entries.borrow().get(&id).and_then(|e| e.element.cast::<IInspectable>().ok())
+    }
+
+    /// Place un élément de l'application dans un `WidgetKind::Native`.
+    pub fn embed(&self, id: WidgetId, element: &IInspectable) -> PlatformResult<()> {
+        let place = || -> windows_core::Result<()> {
+            let border = self.native_element(id).ok_or_else(windows_core::Error::empty)?.cast::<IBorder>()?;
+            border.SetChild(&element.cast::<UIElement>()?)
+        };
+        place().map_err(|e| format!("élément XAML refusé (a-t-il déjà un parent ?) : {e}").into())
     }
 
     /// `Microsoft.UI.Xaml.Window` d'un `WidgetKind::Window`.

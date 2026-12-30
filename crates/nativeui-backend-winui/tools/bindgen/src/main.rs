@@ -44,6 +44,7 @@ const FILTERS: &[&str] = &[
     "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider",
     "Microsoft.UI.Xaml.Input.KeyRoutedEventArgs",
     "Microsoft.UI.Xaml.Input.KeyEventHandler",
+    "Microsoft.UI.Xaml.Input.FocusManager::{GetFocusedElement,GetFocusedElementWithRoot}",
     // ── Accessibilité (UI Automation) ───────────────────────────────────
     "Microsoft.UI.Xaml.Automation.AutomationProperties",
     "Microsoft.UI.Xaml.Automation.Peers.AccessibilityView",

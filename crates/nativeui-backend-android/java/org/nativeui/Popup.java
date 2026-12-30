@@ -60,6 +60,8 @@ final class Popup {
         root = new LayerPane(c);
         root.setBackground(theme.shape(dialog ? theme.high : theme.container, dialog ? 28 : 12));
         root.setClipToOutline(true);
+        // Une fenêtre d'Android à part : son focus se suit à part.
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener((old, now) -> node.host.focusMoved(now));
     }
 
     boolean set(String prop, Object v) {

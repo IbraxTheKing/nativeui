@@ -87,6 +87,11 @@ pub enum WidgetKind {
     /// (`GtkLabel` à balisage Pango, `TextBlock` à `Inlines` WinUI,
     /// `NSTextField` à texte attribué).
     RichText,
+    /// Emplacement d'une vue du toolkit fournie par l'application
+    /// (`nativeui::native::…::embed`) : vide à la création, sans enfant
+    /// NativeUI ; la vue remplit l'emplacement et lui donne sa taille
+    /// naturelle.
+    Native,
 }
 
 impl WidgetKind {
@@ -251,6 +256,9 @@ pub enum Prop {
     AccessibleState(crate::AccessibleState),
     /// Donne le focus clavier au widget (action ponctuelle).
     Focus,
+    /// Le widget peut recevoir le focus clavier (Tab, clic). `true` pour les
+    /// contrôles interactifs par défaut ; `false` retire celui-ci du parcours.
+    Focusable(bool),
 
     // ── Menus contextuels ───────────────────────────────────
     /// Ouvre un menu contextuel natif au point `(x, y)` du widget, en pixels

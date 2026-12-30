@@ -57,7 +57,13 @@ pub enum UiEvent {
     TextInput(WidgetId, String),
     /// Composition IME en cours (vide : terminée). Voir [`crate::Preedit`].
     TextPreedit(WidgetId, crate::Preedit),
+    /// Un `Canvas` gagne ou perd le focus.
     FocusChanged(WidgetId, bool),
+    /// Le focus clavier d'une fenêtre passe à `widget` : le widget le plus
+    /// précis qui contient la vue native focalisée, `None` si aucun. Émis aux
+    /// changements seulement ; l'activation de la fenêtre n'y change rien
+    /// ([`Capability::FocusEvents`](crate::Capability::FocusEvents)).
+    KeyboardFocus { window: WidgetId, widget: Option<WidgetId> },
 
     // ── Ajouts (ThermoBox) ──
     /// Valeur d'un curseur ou d'un champ numérique.
@@ -169,7 +175,7 @@ impl UiEvent {
             UiEvent::SizeChanged { id, .. } | UiEvent::ViewportChanged { id, .. } | UiEvent::TreeMoved { id, .. } | UiEvent::TreeExpanded { id, .. } => *id,
             UiEvent::Appearance(_) => APP,
             UiEvent::Lifecycle(l) => l.target(),
-            UiEvent::Resized { window, .. } | UiEvent::ScreenChanged { window, .. } => *window,
+            UiEvent::Resized { window, .. } | UiEvent::ScreenChanged { window, .. } | UiEvent::KeyboardFocus { window, .. } => *window,
             UiEvent::ContextMenuRequested { id, .. } | UiEvent::FilesDropped { id, .. } | UiEvent::RowDropped { id, .. } => *id,
         }
     }

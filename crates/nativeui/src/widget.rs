@@ -236,6 +236,32 @@ pub trait WidgetExt: Widget {
     fn grab_focus(&self) {
         self.set_focus();
     }
+    /// Le widget prend-il part au parcours du focus (Tab, clic) ? `false`
+    /// pour un contrôle redondant ; un `Canvas` décoratif, par exemple.
+    /// Sans effet et signalé sous iOS, où le système décide.
+    fn set_focusable(&self, on: bool) {
+        ctx().set(self.widget_id(), Prop::Focusable(on));
+    }
+    /// Le focus clavier est-il dans ce widget ou dans son contenu ?
+    /// ([`Capability::FocusEvents`](nativeui_platform::Capability::FocusEvents))
+    fn has_focus(&self) -> bool {
+        ctx().has_focus(self.widget_id())
+    }
+    /// Appelle `f` quand le focus clavier entre dans le widget ou son contenu
+    /// (`true`), puis quand il en sort (`false`). Passer d'un enfant à
+    /// l'autre ne compte pas.
+    fn on_focus_changed(&self, f: impl Fn(bool) + 'static) {
+        ctx().on_focus(self.widget_id(), Rc::new(f));
+    }
+    /// Appelle `f` une fois, à la destruction du widget : libérer une
+    /// ressource, arrêter une tâche. Ses enfants sont déjà détruits.
+    fn on_destroy(&self, f: impl FnOnce() + 'static) {
+        ctx().own(self.widget_id(), nativeui_core::Connection::new(f));
+    }
+    /// `false` une fois le widget détruit ; toute opération est alors sans effet.
+    fn is_alive(&self) -> bool {
+        ctx().exists(self.widget_id())
+    }
     /// Rectangle du widget dans sa fenêtre, s'il est affiché.
     /// `Ok(None)` : widget non affiché ; `Err` : le backend ne sait pas
     /// mesurer ses widgets ([`Capability::WidgetBounds`](nativeui_platform::Capability::WidgetBounds)).

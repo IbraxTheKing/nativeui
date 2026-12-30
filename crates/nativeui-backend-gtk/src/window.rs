@@ -67,6 +67,19 @@ pub(crate) struct GtkWindow {
     tint: gtk::CssProvider,
 }
 
+/// Widget NativeUI le plus proche qui contient `w`, d'après la classe
+/// `nui-w<id>` que chacun porte.
+fn owner_of(w: gtk::Widget) -> Option<WidgetId> {
+    let mut cur = Some(w);
+    while let Some(w) = cur {
+        if let Some(id) = w.css_classes().iter().find_map(|c| c.strip_prefix("nui-w")?.parse().ok()) {
+            return Some(WidgetId(id));
+        }
+        cur = w.parent();
+    }
+    None
+}
+
 impl GtkWindow {
     pub fn new(id: WidgetId, emit: Emit) -> Rc<Self> {
         let title = adw::WindowTitle::new("", "");
@@ -95,6 +108,22 @@ impl GtkWindow {
         });
         let e = emit.clone();
         window.connect_is_active_notify(move |w| e(UiEvent::Lifecycle(LifecycleEvent::WindowActivated(id, w.is_active()))));
+        // Au tour suivant : GTK passe par « aucun » entre deux widgets.
+        let e = emit.clone();
+        let (last, asked) = (Rc::new(Cell::new(None)), Rc::new(Cell::new(false)));
+        window.connect_focus_widget_notify(move |w| {
+            if asked.replace(true) {
+                return;
+            }
+            let (e, last, asked, w) = (e.clone(), last.clone(), asked.clone(), w.downgrade());
+            glib::idle_add_local_once(move || {
+                asked.set(false);
+                let widget = w.upgrade().and_then(|w| gtk::prelude::GtkWindowExt::focus(&w)).and_then(owner_of).filter(|o| *o != id);
+                if last.replace(widget) != widget {
+                    e(UiEvent::KeyboardFocus { window: id, widget });
+                }
+            });
+        });
         // Taille de la fenêtre pour les points de rupture de la couche métier :
         // la surface signale chaque redimensionnement, la largeur allouée
         // (sans l'ombre des décorations) est lue une fois la mise en page faite.

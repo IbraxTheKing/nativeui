@@ -150,7 +150,7 @@ pub fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind) -> Entry {
             parts = Parts::Popup(p);
             v
         }
-        WidgetKind::Box(_) | WidgetKind::Grid | WidgetKind::Flow | WidgetKind::Stack | WidgetKind::Overlay | WidgetKind::Spacer => UIView::new(mtm),
+        WidgetKind::Box(_) | WidgetKind::Grid | WidgetKind::Flow | WidgetKind::Stack | WidgetKind::Overlay | WidgetKind::Spacer | WidgetKind::Native => UIView::new(mtm),
         WidgetKind::Card => {
             let v = UIView::new(mtm);
             v.layer().setCornerRadius(16.0);
@@ -507,6 +507,7 @@ pub fn measure(e: &Entry, room: Size) -> Size {
             let s = v.systemLayoutSizeFittingSize_withHorizontalFittingPriority_verticalFittingPriority(CGSize::new(limit(room.w).min(2000.0), 0.0), 999.0, 50.0);
             up(s)
         }
+        WidgetKind::Native => v.subviews().firstObject().map_or(Size::default(), |c| up(c.sizeThatFits(CGSize::new(limit(room.w), limit(room.h))))),
         WidgetKind::Canvas => Size::default(),
         _ => up(fit()),
     }

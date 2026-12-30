@@ -20,7 +20,8 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 
 ## Phase 2 — Extensibilité
 
-- ☐ API des composants personnalisés : cycle de vie, mesure, focus, vues natives.
+- ✅ API des composants personnalisés : cycle de vie (`Component`), mesure, focus, vues
+  natives ([guide](../guides/composants.md), [règles](mise-en-page.md)).
 - ☐ Modules officiels : données, tableaux, graphiques, espace de travail.
 - ☐ Services manquants : impression, raccourcis globaux, fichiers temporaires,
   partage, informations système.

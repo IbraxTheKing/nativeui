@@ -94,6 +94,8 @@ pub enum Capability {
     RichText,
     /// `LifecycleEvent::WindowActivated` émis par le backend.
     WindowFocusEvents,
+    /// `UiEvent::KeyboardFocus` : quel widget a le focus clavier.
+    FocusEvents,
     /// `UiEvent::ViewportChanged` et `Prop::ScrollOffset` sur une
     /// `ScrollArea` (listes virtualisées).
     ViewportEvents,
@@ -157,6 +159,7 @@ impl Capability {
         Capability::FileDrop,
         Capability::RichText,
         Capability::WindowFocusEvents,
+        Capability::FocusEvents,
         Capability::ViewportEvents,
         Capability::IncrementalLists,
         Capability::Accessibility,

@@ -21,6 +21,16 @@ impl GtkBackend {
         self.entries.borrow().get(&id).map(|e| e.inner.clone().unwrap_or_else(|| e.widget.clone()))
     }
 
+    /// Place un widget de l'application dans un `WidgetKind::Native`.
+    pub fn embed(&self, id: WidgetId, widget: &gtk::Widget) -> PlatformResult<()> {
+        if widget.parent().is_some() {
+            return Err("ce widget GTK a déjà un parent".into());
+        }
+        let bin = self.native_widget(id).and_then(|w| w.downcast::<adw::Bin>().ok()).ok_or("emplacement inexistant")?;
+        bin.set_child(Some(widget));
+        Ok(())
+    }
+
     /// Fenêtre libadwaita d'un `WidgetKind::Window`.
     pub fn native_window(&self, id: WidgetId) -> Option<adw::Window> {
         self.entries.borrow().get(&id).and_then(|e| e.window.as_ref().map(|w| w.window.clone()))

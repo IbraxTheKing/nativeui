@@ -50,6 +50,7 @@ impl Backend for GtkBackend {
             C::FileDrop,
             C::RichText,
             C::WindowFocusEvents,
+            C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
             C::Accessibility,

@@ -185,6 +185,7 @@ impl GtkBackend {
             WidgetKind::Separator => {
                 Entry::new(kind, gtk::Separator::new(gtk::Orientation::Horizontal).upcast())
             }
+            WidgetKind::Native => Entry::new(kind, adw::Bin::new().upcast()),
             WidgetKind::Spacer => Entry::new(kind, gtk::Box::new(gtk::Orientation::Horizontal, 0).upcast()),
             _ => unreachable!("géré par extra::create"),
         };

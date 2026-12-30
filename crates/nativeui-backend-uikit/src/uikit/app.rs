@@ -150,6 +150,17 @@ fn observe_keyboard() {
         let a = center.addObserverForName_object_queue_usingBlock(Some(UIKeyboardWillChangeFrameNotification), None, None, &changed);
         let b = center.addObserverForName_object_queue_usingBlock(Some(UIKeyboardWillHideNotification), None, None, &hidden);
         std::mem::forget((a, b));
+        let edited = RcBlock::new(|_: NonNull<NSNotification>| {
+            with(|b| b.focus_may_move());
+        });
+        for name in [
+            UITextFieldTextDidBeginEditingNotification,
+            UITextFieldTextDidEndEditingNotification,
+            UITextViewTextDidBeginEditingNotification,
+            UITextViewTextDidEndEditingNotification,
+        ] {
+            std::mem::forget(center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &edited));
+        }
     }
 }
 

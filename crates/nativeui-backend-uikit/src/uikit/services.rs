@@ -104,6 +104,7 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
             C::NativeHandles,
         ])
         .with(C::Accessibility, Support::partial("états occupé, invalide et obligatoire non exposés par UIKit"))
+        .with(C::FocusEvents, Support::partial("champs et vues dessinées ; les autres contrôles n'ont pas de focus clavier que l'application puisse lire"))
         .with(C::CanvasIme, Support::partial("texte validé seulement : UITextInput non implémenté"))
         .with(C::FileDialogs, Support::partial("ouverture seulement : iOS donne une copie du fichier choisi ; ni dossier, ni enregistrement"))
         .with(C::Trash, Support::unsupported("iOS n'a pas de corbeille pour les chemins de fichiers"))
