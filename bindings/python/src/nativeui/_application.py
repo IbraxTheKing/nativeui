@@ -85,7 +85,7 @@ class Application:
     à la sortie d'un bloc `with`.
     """
 
-    def __init__(self, id: str = "org.nativeui.application") -> None:
+    def __init__(self, id: str = "ax.ibr.nativeui.application") -> None:
         self._start(lib.nui_application_create(text(id)))
 
     def _start(self, handle: int) -> None:

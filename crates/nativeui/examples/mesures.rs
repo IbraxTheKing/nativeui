@@ -29,7 +29,7 @@ fn ms(d: Duration) -> String {
 
 fn main() {
     let start = Instant::now();
-    let app = Application::new("org.nativeui.mesures");
+    let app = Application::new("ax.ibr.nativeui.mesures");
     let ready = start.elapsed();
 
     let window = MainWindow::new();

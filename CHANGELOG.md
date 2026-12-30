@@ -14,7 +14,7 @@ Les règles de version sont dans
   ([guide](docs/ffi/cpp.md)).
 - Python 3.9 et plus : paquet `nativeui` sans dépendance, typé, avec propriétés,
   exceptions et asyncio ([guide](docs/ffi/python.md)). Pas encore sur PyPI.
-- Java 11 et plus : classes `org.nativeui`, exceptions, `Executor` de l'interface, paquets
+- Java 11 et plus : classes `ax.ibr.nativeui`, exceptions, `Executor` de l'interface, paquets
   Maven ([guide](docs/ffi/java.md)). Pas encore sur Maven Central.
 - Kotlin : propriétés, constructeurs à bloc, absences vérifiées, coroutines dans un paquet
   à part ([guide](docs/ffi/kotlin.md)).
@@ -67,6 +67,9 @@ Les règles de version sont dans
 
 ### Modifié
 
+- Android : les classes Java sont dans `ax.ibr.nativeui`, au lieu de `org.nativeui`. Dans le
+  manifeste d'une application, remplacer `org.nativeui.NativeUiActivity` et
+  `org.nativeui.library`.
 - **Rupture, avant la 1.0.0** : `Receiver` n'est plus `Send`. Branché sur un autre
   thread, il ne recevait rien.
 - **Rupture, avant la 1.0.0** : `Receiver::attach` et `attach_batch` rendent une

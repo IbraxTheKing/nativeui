@@ -15,8 +15,8 @@ repositories {
     mavenCentral()
 }
 dependencies {
-    implementation("io.github.ibraxtheking:nativeui:<version>")
-    runtimeOnly("io.github.ibraxtheking:nativeui:<version>:natives-linux-x86_64")
+    implementation("ax.ibr:nativeui:<version>")
+    runtimeOnly("ax.ibr:nativeui:<version>:natives-linux-x86_64")
 }
 ```
 
@@ -33,7 +33,7 @@ La bibliothèque est copiée du paquet dans un dossier temporaire au premier usa
 ## Première fenêtre
 
 ```java
-import org.nativeui.*;
+import ax.ibr.nativeui.*;
 
 public final class Bonjour {
     public static void main(String[] args) {
@@ -108,7 +108,7 @@ Les noms sont ceux de l'interface C : `nui_label_set_text(label, …)` devient
 `label.setText(…)`, `NUI_EVENT_CLICKED` devient `onClicked`, `NUI_BUTTON_ACCENT` devient
 `ButtonStyle.ACCENT`. Deux exceptions, pour ne pas gêner `java.util` et `Object` : la
 liste s'appelle `ListView`, l'objet de base `NativeObject`. Une position absente est `-1`,
-une date ou un texte absents `null`. `java.util.Timer` et `org.nativeui.Timer` se
+une date ou un texte absents `null`. `java.util.Timer` et `ax.ibr.nativeui.Timer` se
 distinguent par un import explicite.
 
 `setX` sans `getX` : seule une valeur que l'utilisateur peut changer se relit.

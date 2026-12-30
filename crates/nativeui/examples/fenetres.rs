@@ -113,7 +113,7 @@ impl Desk {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.fenetres");
+    let app = Application::new("ax.ibr.nativeui.fenetres");
     let window = MainWindow::new();
     window.set_window_title("Notes");
     window.resize(360, 420);

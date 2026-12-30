@@ -8,7 +8,7 @@ use nativeui::prelude::*;
 use nativeui_charts::{Chart, ChartKind, Series};
 
 fn main() {
-    let app = Application::new("org.nativeui.graphiques");
+    let app = Application::new("ax.ibr.nativeui.graphiques");
     let window = MainWindow::new();
     window.set_window_title("Graphiques");
     window.resize(980, 680);

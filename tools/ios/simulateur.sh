@@ -15,7 +15,7 @@ binary=$1
 shift
 # cargo ajoute une empreinte au nom des tests : conformite-0a1b2c3d4e5f6a7b.
 name=$(basename "$binary" | sed -E 's/-[0-9a-f]{16}$//')
-bundle=org.nativeui.${name//_/-}
+bundle=ax.ibr.nativeui.${name//_/-}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

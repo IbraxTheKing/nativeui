@@ -1,7 +1,7 @@
 /** Ce que Java écrit `setX(…)`, en propriétés : `button.icon = "save"`. */
-package org.nativeui.kotlin
+package ax.ibr.nativeui.kotlin
 
-import org.nativeui.*
+import ax.ibr.nativeui.*
 
 private const val WRITE_ONLY = "NativeUI ne relit que ce que l'utilisateur peut changer"
 

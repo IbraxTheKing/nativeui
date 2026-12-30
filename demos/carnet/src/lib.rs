@@ -16,7 +16,7 @@ use nativeui::prelude::*;
 use nativeui_mobile::{AdaptiveTabs, SafeArea, ScreenInfo};
 
 pub fn app() {
-    let app = Application::new("org.nativeui.carnet");
+    let app = Application::new("ax.ibr.nativeui.carnet");
     let window = MainWindow::new();
     window.resize(400, 800);
     let info = ScreenInfo::of(&window);

@@ -8,9 +8,9 @@
  * ) { spacing = 12 }
  * ```
  */
-package org.nativeui.kotlin
+package ax.ibr.nativeui.kotlin
 
-import org.nativeui.*
+import ax.ibr.nativeui.*
 
 /** Dans un bloc, seul l'objet le plus proche se règle sans le nommer. */
 @DslMarker

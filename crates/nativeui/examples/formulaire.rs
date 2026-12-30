@@ -19,7 +19,7 @@ fn row(grid: &GridLayout, line: i32, title: &str, field: &impl Widget) {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.formulaire");
+    let app = Application::new("ax.ibr.nativeui.formulaire");
     let window = MainWindow::new();
     window.set_window_title("Inscription");
     window.resize(460, 380);

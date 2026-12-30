@@ -32,7 +32,7 @@ fn key(n: &Node) -> u64 {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.grand-arbre");
+    let app = Application::new("ax.ibr.nativeui.grand-arbre");
     let window = MainWindow::new();
     window.set_window_title("Grande arborescence");
     window.resize(520, 640);

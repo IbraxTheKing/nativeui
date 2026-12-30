@@ -35,7 +35,7 @@ fn level(_value: f64) -> PlatformResult<NativeView> {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.vue-native");
+    let app = Application::new("ax.ibr.nativeui.vue-native");
     let window = MainWindow::new();
     window.set_window_title("Vue native");
     window.resize(360, 160);

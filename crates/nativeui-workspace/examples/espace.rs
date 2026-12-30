@@ -20,7 +20,7 @@ fn editor(workspace: &Workspace, id: &str, text: &str) -> TextEdit {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.espace");
+    let app = Application::new("ax.ibr.nativeui.espace");
     let window = MainWindow::new();
     window.set_window_title("Espace de travail");
     window.resize(900, 560);

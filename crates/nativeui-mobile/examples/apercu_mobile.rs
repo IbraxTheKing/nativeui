@@ -76,7 +76,7 @@ fn note(nav: &Navigator, id: &str) -> Screen {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.apercu-mobile");
+    let app = Application::new("ax.ibr.nativeui.apercu-mobile");
     let window = MainWindow::new();
     window.set_window_title("Notes");
     window.resize(390, 760);

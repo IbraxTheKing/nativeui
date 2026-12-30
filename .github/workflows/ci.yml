@@ -350,7 +350,7 @@ jobs:
           cargo run -p carnet --target aarch64-apple-ios-sim &
           sleep 40
           xcrun simctl io booted screenshot "$RUNNER_TEMP/carnet-ios.png"
-          xcrun simctl terminate booted org.nativeui.carnet
+          xcrun simctl terminate booted ax.ibr.nativeui.carnet
       - uses: actions/upload-artifact@v4
         if: always()
         with:

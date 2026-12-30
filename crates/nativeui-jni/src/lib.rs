@@ -177,7 +177,7 @@ fn doubles(env: &mut JNIEnv, values: &[jdouble]) -> Res<jdoubleArray> {
 
 struct Callback {
     vm: JavaVM,
-    /// Un `org.nativeui.Callback`, tenu jusqu'à `drop_data`.
+    /// Un `ax.ibr.nativeui.Callback`, tenu jusqu'à `drop_data`.
     target: GlobalRef,
 }
 

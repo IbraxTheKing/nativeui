@@ -29,7 +29,7 @@ fn files() -> Result<Vec<File>, String> {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.tableau");
+    let app = Application::new("ax.ibr.nativeui.tableau");
     let window = MainWindow::new();
     window.set_window_title("Tableau");
     window.resize(720, 520);

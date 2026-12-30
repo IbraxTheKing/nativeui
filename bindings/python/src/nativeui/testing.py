@@ -17,7 +17,7 @@ __all__ = ["HeadlessApplication", "activate", "action", "answer_dialog", "answer
 class HeadlessApplication(Application):
     """Application sans affichage, avec une vraie boucle. Se recrée après `close`."""
 
-    def __init__(self, id: str = "org.nativeui.essais") -> None:
+    def __init__(self, id: str = "ax.ibr.nativeui.essais") -> None:
         self._start(lib.nui_test_application_create(text(id)))
 
 

@@ -8,7 +8,7 @@
 use nativeui::prelude::*;
 
 fn main() {
-    let app = Application::new("org.nativeui.grande-liste");
+    let app = Application::new("ax.ibr.nativeui.grande-liste");
     let window = MainWindow::new();
     window.set_window_title("Grande liste");
     window.resize(520, 640);
