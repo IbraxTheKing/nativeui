@@ -24,6 +24,41 @@ fn main() {
         }
     }));
     let (window, stack) = (WidgetId(1), WidgetId(2));
+    let look = |when: &str, w: &nativeui_backend_appkit::objc2_app_kit::NSWindow| {
+        let f = w.frame().size;
+        println!("## {when} : fenêtre {:.0}x{:.0} visible {}", f.width, f.height, w.isVisible());
+        let mut v = w.contentView();
+        while let Some(x) = v {
+            let f = x.frame();
+            let mask: usize = unsafe { msg_send![&x, autoresizingMask] };
+            let t: bool = unsafe { msg_send![&x, translatesAutoresizingMaskIntoConstraints] };
+            let amb: bool = unsafe { msg_send![&x, hasAmbiguousLayout] };
+            let class: Retained<nativeui_backend_appkit::objc2_foundation::NSString> = unsafe { msg_send![&x, className] };
+            println!("   {} {:.0},{:.0} {:.0}x{:.0} masque {mask} traduit {t} ambigu {amb}", class, f.origin.x, f.origin.y, f.size.width, f.size.height);
+            for o in 0..2isize {
+                let c: Retained<nativeui_backend_appkit::objc2_foundation::NSArray> = unsafe { msg_send![&x, constraintsAffectingLayoutForOrientation: o] };
+                println!("      {o}: {c:?}");
+            }
+            v = x.subviews().iter().next();
+        }
+    };
+    // Une fenêtre au contenu vide, sans pile : le défaut vient-il de la pile ?
+    for (n, kind) in [WidgetKind::Box(Orientation::Vertical), WidgetKind::Stack, WidgetKind::Label].into_iter().enumerate() {
+        let (w, c) = (WidgetId(100 + 10 * n as u64), WidgetId(101 + 10 * n as u64));
+        backend.apply(Mutation::Create { id: w, kind: WidgetKind::Window });
+        backend.apply(Mutation::Set { id: w, prop: Prop::DefaultSize { width: 500, height: 300 } });
+        backend.apply(Mutation::Create { id: c, kind });
+        backend.apply(Mutation::Insert { parent: w, child: c, index: 0 });
+        let win = backend.native_focus_view(c).unwrap().window().unwrap();
+        look(&format!("{kind:?} posé"), &win);
+        backend.apply(Mutation::Present { window: w });
+        look(&format!("{kind:?} présenté"), &win);
+        let _: () = unsafe { msg_send![&win, layoutIfNeeded] };
+        look(&format!("{kind:?} mis en page"), &win);
+        win.setContentSize(nativeui_backend_appkit::objc2_foundation::NSSize::new(600.0, 400.0));
+        look(&format!("{kind:?} redimensionné"), &win);
+        win.orderOut(None);
+    }
     backend.apply(Mutation::Create { id: window, kind: WidgetKind::Window });
     backend.apply(Mutation::Set { id: window, prop: Prop::DefaultSize { width: 500, height: 300 } });
     backend.apply(Mutation::Create { id: stack, kind: WidgetKind::Stack });

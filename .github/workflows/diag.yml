@@ -1,0 +1,12 @@
+name: Diagnostic AppKit
+on:
+  push:
+    branches: [essai/appkit-pages]
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test -p nativeui-backend-appkit --test pages -- --nocapture
