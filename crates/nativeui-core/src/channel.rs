@@ -37,20 +37,34 @@
 //! - **Thread UI jamais bloqué** : chaque réveil traite au plus
 //!   [`MAX_PER_WAKE`] valeurs (ou un lot) puis rend la main ; la suite est
 //!   traitée au tour de boucle suivant.
-//! - `send` sur un canal borné plein **bloque le thread appelant** : ne
-//!   l'appelez jamais depuis le thread UI (utilisez `try_send`).
-//! - Quand tous les `Sender` sont libérés et le canal vidé, le closure est
-//!   libéré ; `send` renvoie `Err` dès que le `Receiver` n'existe plus.
+//! - `send` sur un canal borné plein **bloque le thread appelant**. Depuis le
+//!   thread UI, seul à vider le canal, l'attente n'aurait pas de fin : `send`
+//!   y panique avec un message clair au lieu de figer l'application
+//!   (utilisez `try_send`).
+//! - **Fin normale** : quand tous les `Sender` sont libérés et le canal vidé,
+//!   le closure est libéré.
+//! - **Annulation** : [`Receiver::attach`] rend une
+//!   [`Connection`](crate::Connection). La déconnecter arrête la réception
+//!   tout de suite : les valeurs en attente sont abandonnées, un `send` qui
+//!   attendait une place se réveille, et tout envoi suivant renvoie `Err`, ce
+//!   qui dit au thread de travail de s'arrêter. Avec `widget.own(…)`, la
+//!   destruction du widget suffit.
+//! - **Panique** dans le closure : elle remonte dans la boucle native, et
+//!   Rust arrête alors le programme. Un échec attendu se traite dans le
+//!   closure.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
+use std::fmt;
+use std::marker::PhantomData;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::thread::ThreadId;
 
 use nativeui_platform::Dispatcher;
 
-use crate::Context;
+use crate::{Connection, Context};
 
 /// Nombre maximal de valeurs livrées par réveil du thread UI.
 pub const MAX_PER_WAKE: usize = 256;
@@ -67,7 +81,7 @@ enum Drain {
     Idle,
     /// Il reste des valeurs : re-planifier un réveil.
     More,
-    /// File vide et plus aucun `Sender` : détacher.
+    /// File vide et plus aucun `Sender`, ou réception annulée : détacher.
     Closed,
 }
 
@@ -89,6 +103,8 @@ struct Shared<T> {
     state: Mutex<State<T>>,
     not_full: Condvar,
     dispatcher: Arc<dyn Dispatcher>,
+    /// Thread qui a créé le canal, seul à le vider.
+    ui_thread: ThreadId,
     key: u64,
     wake_pending: AtomicBool,
 }
@@ -107,9 +123,7 @@ impl<T: Send + 'static> Shared<T> {
                 match d() {
                     Drain::Idle => {}
                     Drain::More => me.notify(),
-                    Drain::Closed => {
-                        RECEIVERS.with(|r| r.borrow_mut().remove(&me.key));
-                    }
+                    Drain::Closed => detach(me.key),
                 }
             }
         }));
@@ -120,7 +134,9 @@ impl<T: Send + 'static> Shared<T> {
         let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let n = st.items.len().min(max);
         let out: Vec<T> = st.items.drain(..n).collect();
-        let drain = if !st.items.is_empty() {
+        let drain = if !st.receiver_alive {
+            Drain::Closed
+        } else if !st.items.is_empty() {
             Drain::More
         } else if st.senders == 0 {
             Drain::Closed
@@ -133,20 +149,75 @@ impl<T: Send + 'static> Shared<T> {
         }
         (out, drain)
     }
+
+    fn receiver_alive(&self) -> bool {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).receiver_alive
+    }
+}
+
+/// Oublie un closure attaché. Le `Receiver` qu'il possède ferme le canal en
+/// disparaissant. Libéré hors de l'emprunt : il peut posséder un autre canal.
+fn detach(key: u64) {
+    // `try_with` : le thread peut être en train de finir.
+    let closure = RECEIVERS.try_with(|r| r.borrow_mut().remove(&key));
+    drop(closure);
 }
 
 /// Le `Receiver` n'existe plus : la valeur est rendue.
-#[derive(Debug)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct SendError<T>(pub T);
 
+impl<T> fmt::Debug for SendError<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SendError(..)")
+    }
+}
+
+impl<T> fmt::Display for SendError<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("canal fermé : plus personne ne reçoit")
+    }
+}
+
+impl<T> std::error::Error for SendError<T> {}
+
 /// Échec de [`Sender::try_send`].
-#[derive(Debug)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum TrySendError<T> {
     /// Canal borné plein : réessayer plus tard, ou regrouper.
     Full(T),
     /// Le `Receiver` n'existe plus.
     Disconnected(T),
 }
+
+impl<T> TrySendError<T> {
+    /// Reprend la valeur qui n'est pas partie.
+    pub fn into_inner(self) -> T {
+        match self {
+            TrySendError::Full(v) | TrySendError::Disconnected(v) => v,
+        }
+    }
+}
+
+impl<T> fmt::Debug for TrySendError<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            TrySendError::Full(_) => "Full(..)",
+            TrySendError::Disconnected(_) => "Disconnected(..)",
+        })
+    }
+}
+
+impl<T> fmt::Display for TrySendError<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            TrySendError::Full(_) => "canal plein",
+            TrySendError::Disconnected(_) => "canal fermé : plus personne ne reçoit",
+        })
+    }
+}
+
+impl<T> std::error::Error for TrySendError<T> {}
 
 /// Extrémité d'envoi d'un canal ; se clone et passe d'un thread à l'autre.
 pub struct Sender<T: Send + 'static> {
@@ -177,6 +248,11 @@ impl<T: Send + 'static> Drop for Sender<T> {
 impl<T: Send + 'static> Sender<T> {
     /// Envoie `value`. Sur un canal borné plein, attend qu'il y ait de la
     /// place (backpressure) : à n'utiliser que hors du thread UI.
+    ///
+    /// # Panics
+    ///
+    /// Sur un canal borné plein, depuis le thread UI : il est seul à vider le
+    /// canal, l'attente n'aurait pas de fin.
     pub fn send(&self, value: T) -> Result<(), SendError<T>> {
         let mut st = self.shared.state.lock().unwrap_or_else(|e| e.into_inner());
         loop {
@@ -185,6 +261,10 @@ impl<T: Send + 'static> Sender<T> {
             }
             match self.shared.mode {
                 Mode::Bounded(cap) if st.items.len() >= cap => {
+                    if std::thread::current().id() == self.shared.ui_thread {
+                        drop(st);
+                        panic!("NativeUI : `send` sur un canal plein ({cap}) depuis le thread UI, seul à le vider : utilisez `try_send`");
+                    }
                     st = self.shared.not_full.wait(st).unwrap_or_else(|e| e.into_inner());
                 }
                 _ => break,
@@ -233,58 +313,86 @@ impl<T: Send + 'static> Sender<T> {
     }
 }
 
-/// Extrémité de réception, à relier au thread de l'interface par [`Receiver::attach`].
+/// Extrémité de réception, à relier au thread de l'interface par
+/// [`Receiver::attach`]. Reste sur le thread qui l'a créée.
+///
+/// ```compile_fail
+/// fn send<T: Send>() {}
+/// send::<nativeui_core::Receiver<u32>>(); // refusé : elle n'y recevrait rien
+/// ```
 pub struct Receiver<T: Send + 'static> {
     shared: Arc<Shared<T>>,
-    attached: bool,
+    /// Ni `Send` ni `Sync` : attachée ailleurs, elle ne recevrait rien.
+    _ui_thread: PhantomData<Rc<()>>,
 }
 
 impl<T: Send + 'static> Drop for Receiver<T> {
     fn drop(&mut self) {
-        if !self.attached {
-            self.shared.state.lock().unwrap_or_else(|e| e.into_inner()).receiver_alive = false;
-            self.shared.not_full.notify_all();
-        }
+        let abandoned = {
+            let mut st = self.shared.state.lock().unwrap_or_else(|e| e.into_inner());
+            st.receiver_alive = false;
+            std::mem::take(&mut st.items)
+        };
+        self.shared.not_full.notify_all();
+        drop(abandoned);
     }
 }
 
 impl<T: Send + 'static> Receiver<T> {
-    /// Branche le traitement côté UI, une valeur à la fois. Le receveur vit
-    /// jusqu'à ce que tous les `Sender` soient libérés et le canal vidé.
-    pub fn attach(self, f: impl Fn(T) + 'static) {
+    /// Branche le traitement côté UI, une valeur à la fois.
+    ///
+    /// La réception dure jusqu'à ce que tous les `Sender` soient libérés et
+    /// le canal vidé, ou jusqu'à la déconnexion de la [`Connection`] rendue.
+    /// `widget.own(rx.attach(…))` la lie à un widget.
+    pub fn attach(self, f: impl Fn(T) + 'static) -> Connection {
         let shared = self.shared.clone();
-        self.install(Rc::new(move || {
+        self.install(move || {
             let (items, drain) = shared.take(MAX_PER_WAKE);
             for v in items {
                 f(v);
+                if !shared.receiver_alive() {
+                    return Drain::Closed;
+                }
             }
             drain
-        }));
+        })
     }
 
     /// Branche le traitement côté UI **par lots** : `f` reçoit toutes les
     /// valeurs arrivées depuis le dernier passage (au plus `max_batch`),
     /// dans l'ordre. Idéal pour mettre à jour une vue une seule fois par
-    /// tour de boucle (diagnostics, résultats de recherche, journal).
-    pub fn attach_batch(self, max_batch: usize, f: impl Fn(Vec<T>) + 'static) {
+    /// tour de boucle (diagnostics, résultats de recherche, journal). Durée
+    /// de vie : voir [`Receiver::attach`].
+    pub fn attach_batch(self, max_batch: usize, f: impl Fn(Vec<T>) + 'static) -> Connection {
         let shared = self.shared.clone();
         let max = max_batch.max(1);
-        self.install(Rc::new(move || {
+        self.install(move || {
             let (items, drain) = shared.take(max);
             if !items.is_empty() {
                 f(items);
             }
             drain
-        }));
+        })
     }
 
-    fn install(mut self, drain: Rc<dyn Fn() -> Drain>) {
-        self.attached = true;
-        let key = self.shared.key;
-        RECEIVERS.with(|r| r.borrow_mut().insert(key, drain));
+    fn install(self, drain: impl Fn() -> Drain + 'static) -> Connection {
+        let shared = self.shared.clone();
+        let key = shared.key;
+        // Le closure possède le `Receiver` : l'oublier ferme le canal.
+        let receiver = self;
+        let drain = move || {
+            let _ = &receiver;
+            drain()
+        };
+        RECEIVERS.with(|r| r.borrow_mut().insert(key, Rc::new(drain)));
         // Valeurs envoyées avant `attach`.
-        self.shared.wake_pending.store(false, Ordering::Release);
-        self.shared.notify();
+        shared.wake_pending.store(false, Ordering::Release);
+        shared.notify();
+        // Fermé ici : un passage en cours tient encore le closure.
+        Connection::new(move || {
+            shared.state.lock().unwrap_or_else(|e| e.into_inner()).receiver_alive = false;
+            detach(key);
+        })
     }
 }
 
@@ -303,11 +411,12 @@ fn make<T: Send + 'static>(mode: Mode) -> (Sender<T>, Receiver<T>) {
         state: Mutex::new(State { items: VecDeque::new(), senders: 1, receiver_alive: true }),
         not_full: Condvar::new(),
         dispatcher,
+        ui_thread: std::thread::current().id(),
         key,
         // Pas de réveil avant `attach` : les valeurs attendent dans la file.
         wake_pending: AtomicBool::new(true),
     });
-    (Sender { shared: shared.clone() }, Receiver { shared, attached: false })
+    (Sender { shared: shared.clone() }, Receiver { shared, _ui_thread: PhantomData })
 }
 
 /// Canal non borné (*UnboundedChannel*) ; à créer sur le thread UI (après

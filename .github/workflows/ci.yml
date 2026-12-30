@@ -86,6 +86,14 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-semver-checks
+      - name: Dépendances entre couches
+        run: tools/verifier_couches.py
+      - name: Sans les parties facultatives, puis chacune seule
+        run: |
+          cargo check -p nativeui --no-default-features --all-targets
+          for partie in markdown views editor; do
+            cargo check -p nativeui --no-default-features --features "$partie"
+          done
       - name: Compatibilité de l'API
         run: tools/verifier_api.sh
       - name: Rust minimal annoncé

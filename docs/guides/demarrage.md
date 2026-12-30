@@ -75,7 +75,8 @@ C'est le moyen le plus court de garder l'interface à jour.
 lignes) ou `VirtualListView` (des milliers). Modifier le modèle suffit.
 
 **Un seul thread pour l'interface.** Un calcul long part dans un
-`thread::spawn` et répond par un `channel()`. Le compilateur refuse qu'un widget
+`thread::spawn` et répond par un `channel()` ; `widget.own(rx.attach(…))` arrête
+l'écoute quand le widget disparaît. Le compilateur refuse qu'un widget
 change de thread.
 
 **Le système décide de l'apparence.** On demande une intention

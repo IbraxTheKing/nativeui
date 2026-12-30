@@ -18,6 +18,8 @@ const FILTERS: &[&str] = &[
     "!Windows.ApplicationModel.Activation",
     "Microsoft.UI.Xaml.Window",
     "Microsoft.UI.Xaml.WindowSizeChangedEventArgs",
+    "Microsoft.UI.Xaml.WindowActivatedEventArgs",
+    "Microsoft.UI.Xaml.WindowActivationState",
     "Microsoft.UI.Xaml.ResourceDictionary",
     "Microsoft.UI.Xaml.Style",
     "Microsoft.UI.Xaml.UIElement",

@@ -17,7 +17,7 @@ use std::rc::Rc;
 use windows_core::{EventRevoker, IInspectable, Interface, Result};
 
 use nativeui_platform::{
-    ActionRole, ColorScheme, Margins, Menu, NativeMaterial, NavItem, ToolbarAction, UiEvent, WidgetId,
+    ActionRole, ColorScheme, LifecycleEvent, Margins, Menu, NativeMaterial, NavItem, ToolbarAction, UiEvent, WidgetId,
 };
 
 use crate::bindings::*;
@@ -232,6 +232,16 @@ impl WinWindow {
                     width: size.width as i32,
                     height: size.height as i32,
                 });
+            }
+        })?);
+        // `Activated` se répète (clavier, puis souris) : le changement seul.
+        let active = std::sync::atomic::AtomicBool::new(false);
+        rv.push(self.window.cast::<IWindow>()?.Activated(move |_, args| {
+            if let Ok(state) = args.ok().and_then(|a| a.cast::<IWindowActivatedEventArgs>()?.WindowActivationState()) {
+                let on = state != WindowActivationState::Deactivated;
+                if active.swap(on, std::sync::atomic::Ordering::Relaxed) != on {
+                    crate::emit(UiEvent::Lifecycle(LifecycleEvent::WindowActivated(id, on)));
+                }
             }
         })?);
         rv.push(self.title_bar.cast::<ITitleBar>()?.BackRequested(move |_, _| crate::emit(UiEvent::BackRequested(id)))?);

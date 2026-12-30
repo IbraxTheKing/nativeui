@@ -345,16 +345,19 @@ impl Context {
         for c in self.children(id) {
             self.destroy_subtree(c);
         }
-        let node = self.inner.nodes.borrow_mut().remove(&id);
-        self.inner.handlers.borrow_mut().remove(&id);
-        self.inner.extra_handlers.borrow_mut().remove(&id);
+        // Une connexion libérée plus bas a pu détruire ce widget entre-temps.
+        let Some(node) = self.inner.nodes.borrow_mut().remove(&id) else { return };
+        let handler = self.inner.handlers.borrow_mut().remove(&id);
+        let extra = self.inner.extra_handlers.borrow_mut().remove(&id);
         self.inner.windows.borrow_mut().retain(|w| *w != id);
-        if let Some(node) = node {
-            for c in node.owned {
-                c.disconnect();
-            }
+        self.inner.guarded.borrow_mut().retain(|w| *w != id);
+        for c in node.owned {
+            c.disconnect();
         }
         self.inner.backend.apply(Mutation::Destroy { id });
+        // Hors de tout emprunt : ce que possèdent ces closures peut à son
+        // tour toucher à l'arbre.
+        drop((handler, extra));
     }
 
     fn is_ancestor(&self, maybe_ancestor: WidgetId, of: WidgetId) -> bool {
@@ -368,7 +371,9 @@ impl Context {
         false
     }
 
-    /// Lie la durée de vie d'une connexion à celle d'un widget.
+    /// Lie la durée de vie d'une connexion à celle d'un widget : elle est
+    /// défaite à sa destruction, juste avant celle de l'objet natif, après
+    /// celle de ses enfants.
     pub fn own(&self, id: WidgetId, connection: Connection) {
         let mut nodes = self.inner.nodes.borrow_mut();
         match nodes.get_mut(&id) {
@@ -648,6 +653,10 @@ impl Context {
         }
         let extra = self.inner.extra_handlers.borrow().get(&target).cloned().unwrap_or_default();
         for h in extra {
+            // Détruit par un gestionnaire précédent : les suivants se taisent.
+            if !self.exists(target) {
+                break;
+            }
             h(&event);
         }
         if let UiEvent::CloseRequested(w) = event {

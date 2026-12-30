@@ -1,11 +1,16 @@
-use std::rc::Rc;
-
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use nativeui_core::{Context, Signal};
 use nativeui_platform::{Appearance, Backend, Capabilities, Color, ColorScheme, FileDialog, FileDialogMode, FileFilter, LifecycleEvent, PlatformResult, UiEvent};
 
 use crate::widget::Widget;
+
+thread_local! {
+    /// Application en service, pour [`Application::instance`].
+    static INSTANCE: RefCell<Option<Application>> = const { RefCell::new(None) };
+}
 
 /// Équivalent de `QApplication` : doit être créée avant tout widget.
 #[derive(Clone)]
@@ -39,19 +44,23 @@ impl Application {
                 l.emit(ev)
             }
         }));
-        Self { ctx, app_id: app_id.into(), appearance_changed, lifecycle }
+        let app = Self { ctx, app_id: app_id.into(), appearance_changed, lifecycle };
+        let previous = INSTANCE.with(|i| i.replace(Some(app.clone())));
+        drop(previous);
+        app
     }
 
     /// Étapes du cycle de vie de l'application (démarrage, arrêt, et sur
-    /// mobile suspension/reprise) — seulement sur l'instance rendue par
-    /// [`Application::new`]. Garanties : `docs/architecture/cycle-de-vie-et-threads.md`.
+    /// mobile suspension/reprise). Fenêtre active : `MainWindow::active_changed`.
+    /// Garanties : `docs/architecture/cycle-de-vie-et-threads.md`.
     pub fn lifecycle(&self) -> &Signal<LifecycleEvent> {
         &self.lifecycle
     }
 
-    /// Application courante (comme `qApp`).
+    /// Application courante (comme `qApp`) : la même que celle rendue par
+    /// [`Application::new`], signaux et identifiant compris.
     pub fn instance() -> Option<Self> {
-        Context::try_current().map(|ctx| Self { ctx, app_id: "".into(), appearance_changed: Signal::new(), lifecycle: Signal::new() })
+        INSTANCE.with(|i| i.borrow().clone())
     }
 
     /// Thème affiché, accent et réglages d'accessibilité du système.
@@ -59,8 +68,7 @@ impl Application {
         self.ctx.appearance()
     }
 
-    /// Émis quand le thème, l'accent ou les réglages du système changent
-    /// (seulement sur l'instance rendue par [`Application::new`]).
+    /// Émis quand le thème, l'accent ou les réglages du système changent.
     pub fn appearance_changed(&self) -> &Signal<Appearance> {
         &self.appearance_changed
     }

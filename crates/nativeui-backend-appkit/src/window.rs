@@ -23,7 +23,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSIndexSet, NSPoint, NSRect, NSSize};
 
-use nativeui_platform::{ActionRole, Menu, NavItem, Shortcut, StandardIcon, Tone, ToolbarAction, UiEvent, WidgetId};
+use nativeui_platform::{ActionRole, LifecycleEvent, Menu, NavItem, Shortcut, StandardIcon, Tone, ToolbarAction, UiEvent, WidgetId};
 
 use crate::classes::{SidebarSource, ToolbarDelegate, ToolbarEntry, WindowDelegate};
 use crate::util::{activate, deactivate, ns};
@@ -96,11 +96,12 @@ impl MacWindow {
         unsafe { window.setReleasedWhenClosed(false) };
         window.setToolbarStyle(NSWindowToolbarStyle::Unified);
 
-        let (e1, e2) = (emit.clone(), emit.clone());
+        let (e1, e2, e5) = (emit.clone(), emit.clone(), emit.clone());
         let delegate = WindowDelegate::new(
             mtm,
             move || e1(UiEvent::CloseRequested(id)),
             move |w, h| e2(UiEvent::Resized { window: id, width: w as i32, height: h as i32 }),
+            move |on| e5(UiEvent::Lifecycle(LifecycleEvent::WindowActivated(id, on))),
         );
         window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
 

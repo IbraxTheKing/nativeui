@@ -15,7 +15,7 @@ use gtk::{gio, glib};
 
 use std::collections::HashMap;
 
-use nativeui_platform::{ActionRole, Color, Menu, MenuEntry, NavItem, Shortcut, Tone, ToolbarAction, UiEvent, WidgetId};
+use nativeui_platform::{ActionRole, Color, LifecycleEvent, Menu, MenuEntry, NavItem, Shortcut, Tone, ToolbarAction, UiEvent, WidgetId};
 
 type Emit = Rc<dyn Fn(UiEvent)>;
 
@@ -93,6 +93,8 @@ impl GtkWindow {
             e(UiEvent::CloseRequested(id));
             glib::Propagation::Stop
         });
+        let e = emit.clone();
+        window.connect_is_active_notify(move |w| e(UiEvent::Lifecycle(LifecycleEvent::WindowActivated(id, w.is_active()))));
         // Taille de la fenêtre pour les points de rupture de la couche métier :
         // la surface signale chaque redimensionnement, la largeur allouée
         // (sans l'ombre des décorations) est lue une fois la mise en page faite.

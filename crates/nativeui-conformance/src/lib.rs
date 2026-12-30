@@ -10,7 +10,9 @@
 //!   widget, propriétés communes et propres à chaque type ;
 //! - mises à jour des modèles (listes, arborescences, incrémentales) ;
 //! - événements (défilement), mise en page (positions des widgets) ;
-//! - minuteurs, exécution sur le thread UI depuis un autre thread ;
+//! - minuteurs, exécution sur le thread UI depuis un autre thread, dans
+//!   l'ordre et jamais au milieu d'une mutation ;
+//! - focus, fenêtre active, silence d'un widget détruit ;
 //! - erreurs explicites : une capacité absente renvoie `Unsupported` ;
 //! - presse-papiers, accessibilité, apparence, cycle de vie des fenêtres.
 //!
@@ -58,6 +60,8 @@ pub struct CaseResult {
 pub struct Report {
     pub platform: Platform,
     pub declared: Validation,
+    /// Capacités déclarées par le backend.
+    pub capabilities: Capabilities,
     pub results: Vec<CaseResult>,
 }
 
@@ -112,6 +116,57 @@ pub fn requested() -> bool {
     matches!(std::env::var("NATIVEUI_CONFORMANCE").as_deref(), Ok("1") | Ok("true"))
 }
 
+/// Tableau des capacités des backends officiels.
+const DOCUMENTED: &str = include_str!("../../../docs/architecture/capacites.md");
+
+/// Écarts entre ce que déclare un backend **officiel** et le tableau de
+/// `docs/architecture/capacites.md`. Un backend tiers n'y figure pas : ne pas
+/// l'appeler.
+pub fn check_documented(report: &Report) -> Vec<String> {
+    let caps = &report.capabilities;
+    let column = match caps.platform {
+        Platform::Linux => 1,
+        Platform::Windows => 2,
+        Platform::MacOS => 3,
+        Platform::Android => 4,
+        Platform::IOS => 5,
+        other => return vec![format!("{other:?} n'a pas de colonne")],
+    };
+    let mut out = Vec::new();
+    for c in Capability::ALL {
+        let expected = match caps.support(*c) {
+            Support::Supported => "✅",
+            Support::Partial { .. } => "◐",
+            Support::Unsupported { .. } => "❌",
+            _ => "NativeOnly",
+        };
+        let row = DOCUMENTED.lines().find(|l| l.starts_with(&format!("| `{c:?}` |")));
+        match row.and_then(|l| l.split('|').nth(column + 1)).map(str::trim) {
+            None => out.push(format!("`{c:?}` manque au tableau")),
+            Some("↕") => {}
+            Some(cell) if cell == expected => {}
+            Some(cell) => out.push(format!("`{c:?}` : {cell} dans le tableau, {expected} déclaré")),
+        }
+    }
+    out
+}
+
+/// Affiche le rapport d'un backend officiel, l'écrit si c'est demandé, et dit
+/// si tout est bon : aucun cas en échec, tableau des capacités à jour.
+pub fn conclude(report: &Report) -> bool {
+    println!("{}", report.to_markdown());
+    report.write_if_requested();
+    let drift = check_documented(report);
+    for d in &drift {
+        eprintln!("docs/architecture/capacites.md : {d}");
+    }
+    let failures = report.failures().len();
+    if failures > 0 {
+        eprintln!("conformité {} : {failures} cas en échec", report.capabilities.toolkit);
+    }
+    failures == 0 && drift.is_empty()
+}
+
 enum Poll {
     Done(Outcome),
     /// Rappeler au prochain tour de boucle.
@@ -137,6 +192,10 @@ pub struct Suite {
     root: Cell<Option<WidgetId>>,
     notes: RefCell<Vec<String>>,
     ui_thread: ThreadId,
+    /// Une mutation est en cours : aucun événement ne doit arriver.
+    applying: Cell<bool>,
+    /// Manquements au contrat des threads, relevés pendant toute la suite.
+    violations: RefCell<Vec<String>>,
 }
 
 impl Suite {
@@ -147,7 +206,9 @@ impl Suite {
     }
 
     fn apply(&self, m: Mutation) {
+        self.applying.set(true);
         self.backend.apply(m);
+        self.applying.set(false);
     }
 
     fn create(&self, kind: WidgetKind) -> WidgetId {
@@ -179,6 +240,18 @@ impl Suite {
         self.notes.borrow_mut().push(text);
     }
 
+    /// États successifs de la fenêtre de test (`WindowActivated`).
+    fn activations(&self) -> Vec<bool> {
+        self.events
+            .borrow()
+            .iter()
+            .filter_map(|e| match e {
+                UiEvent::Lifecycle(LifecycleEvent::WindowActivated(w, on)) if Some(*w) == self.window.get() => Some(*on),
+                _ => None,
+            })
+            .collect()
+    }
+
     fn has_event(&self, f: impl Fn(&UiEvent) -> bool) -> bool {
         self.events.borrow().iter().any(f)
     }
@@ -207,10 +280,15 @@ impl Runner {
             root: Cell::new(None),
             notes: RefCell::new(Vec::new()),
             ui_thread: std::thread::current().id(),
+            applying: Cell::new(false),
+            violations: RefCell::default(),
         });
         let s = Rc::downgrade(&suite);
         backend.set_event_sink(Rc::new(move |e| {
             if let Some(s) = s.upgrade() {
+                if s.applying.get() {
+                    s.violations.borrow_mut().push(format!("événement reçu pendant une mutation : {e:?}"));
+                }
                 s.events.borrow_mut().push(e);
             }
         }));
@@ -249,7 +327,7 @@ impl Runner {
     }
 
     pub fn report(&self) -> Report {
-        Report { platform: self.suite.caps.platform, declared: self.suite.caps.validation, results: self.results.borrow().clone() }
+        Report { platform: self.suite.caps.platform, declared: self.suite.caps.validation, capabilities: self.suite.caps.clone(), results: self.results.borrow().clone() }
     }
 }
 
@@ -371,6 +449,11 @@ fn specific_props(kind: WidgetKind) -> Vec<Prop> {
         WidgetKind::RichText => vec![Prop::Spans(vec![TextSpan { text: "riche".into(), ..Default::default() }])],
         _ => vec![],
     }
+}
+
+/// Noms des cas, dans l'ordre où ils tournent.
+pub fn case_names() -> Vec<&'static str> {
+    cases().iter().map(|c| c.name).collect()
 }
 
 fn cases() -> Vec<Case> {
@@ -597,6 +680,157 @@ fn cases() -> Vec<Case> {
         }),
     );
 
+    let mut sized: Option<WidgetId> = None;
+    add(
+        "mise_en_page.taille_minimale",
+        60,
+        Box::new(move |s| {
+            if !s.caps.supports(Capability::WidgetBounds) {
+                return Poll::Done(Outcome::Skipped("WidgetBounds non déclarée".into()));
+            }
+            let id = *sized.get_or_insert_with(|| {
+                let id = s.create(WidgetKind::Label);
+                s.set(id, Prop::Text("Petit".into()));
+                s.set(id, Prop::MinSize { width: 180, height: 60 });
+                s.insert(s.root(), id, 0);
+                id
+            });
+            let r = match s.backend.bounds(id) {
+                Ok(Some(r)) if r.height > 0.0 => r,
+                Err(e) => return Poll::Done(Outcome::Failed(format!("bounds : {e}"))),
+                _ => return Poll::Wait,
+            };
+            s.remove_destroy(Some(s.root()), id);
+            if r.width + 1.0 < 180.0 || r.height + 1.0 < 60.0 {
+                return Poll::Done(Outcome::Failed(format!("au moins 180 × 60 demandés, obtenu {r:?}")));
+            }
+            Poll::Done(Outcome::Passed)
+        }),
+    );
+
+    let mut waited = 0;
+    add(
+        "fenetre.active",
+        40,
+        Box::new(move |s| {
+            if !s.caps.supports(Capability::WindowFocusEvents) {
+                return Poll::Done(Outcome::Skipped("WindowFocusEvents non déclarée".into()));
+            }
+            let states: Vec<bool> = s.activations();
+            if states.windows(2).any(|w| w[0] == w[1]) {
+                return Poll::Done(Outcome::Failed(format!("le même état annoncé deux fois : {states:?}")));
+            }
+            waited += 1;
+            match states.last() {
+                Some(true) => Poll::Done(Outcome::Passed),
+                // Une session de CI peut n'activer aucune fenêtre.
+                _ if waited > 20 => Poll::Done(Outcome::Skipped("le système n'a pas activé la fenêtre de test".into())),
+                _ => Poll::Wait,
+            }
+        }),
+    );
+
+    let mut pair: Option<(WidgetId, WidgetId)> = None;
+    let mut waited = 0;
+    let mut away = false;
+    add(
+        "focus.canvas",
+        80,
+        Box::new(move |s| {
+            let (canvas, field) = *pair.get_or_insert_with(|| {
+                let canvas = s.create(WidgetKind::Canvas);
+                s.set(canvas, Prop::MinSize { width: 80, height: 40 });
+                let field = s.create(WidgetKind::LineEdit);
+                s.insert(s.root(), canvas, 0);
+                s.insert(s.root(), field, 1);
+                (canvas, field)
+            });
+            waited += 1;
+            // Affichés d'abord : un widget qui n'a pas encore de place ne
+            // prend pas le focus partout.
+            if waited == 4 {
+                s.set(canvas, Prop::Focus);
+            }
+            let states: Vec<bool> = s.events.borrow().iter().filter_map(|e| if let UiEvent::FocusChanged(id, on) = e { (*id == canvas).then_some(*on) } else { None }).collect();
+            if states.last() == Some(&true) && !away {
+                away = true;
+                s.set(field, Prop::Focus);
+                return Poll::Wait;
+            }
+            let outcome = if away && states.last() == Some(&false) {
+                Outcome::Passed
+            } else if waited < 40 {
+                return Poll::Wait;
+            } else if !s.activations().last().copied().unwrap_or(false) {
+                Outcome::Skipped("fenêtre de test inactive : pas de focus à donner".into())
+            } else {
+                Outcome::Failed(format!("Prop::Focus sur un canvas, puis sur un champ : FocusChanged reçus {states:?}"))
+            };
+            for id in [canvas, field] {
+                s.remove_destroy(Some(s.root()), id);
+            }
+            Poll::Done(outcome)
+        }),
+    );
+
+    let mut phase = 0;
+    let mut gone: Vec<WidgetId> = Vec::new();
+    let mut before = 0;
+    add(
+        "destruction.silence",
+        60,
+        Box::new(move |s| {
+            phase += 1;
+            match phase {
+                1 => {
+                    // Un sous-arbre qui a de quoi parler : défilement, texte,
+                    // dessin, valeur.
+                    let scroll = s.create(WidgetKind::ScrollArea);
+                    s.set(scroll, Prop::MinSize { width: 200, height: 100 });
+                    let column = s.create(WidgetKind::Box(Orientation::Vertical));
+                    s.set(column, Prop::MinSize { width: 100, height: 3000 });
+                    s.insert(scroll, column, 0);
+                    gone.extend([scroll, column]);
+                    for (i, kind) in [WidgetKind::LineEdit, WidgetKind::TextEdit, WidgetKind::Canvas, WidgetKind::Slider, WidgetKind::ItemList].into_iter().enumerate() {
+                        let id = s.create(kind);
+                        s.insert(column, id, i);
+                        for p in specific_props(kind) {
+                            s.set(id, p);
+                        }
+                        gone.push(id);
+                    }
+                    s.insert(s.root(), scroll, 0);
+                    s.set(scroll, Prop::ReportViewport(true));
+                    Poll::Wait
+                }
+                2..=4 => Poll::Wait,
+                5 => {
+                    // De quoi mettre des événements en file, puis destruction
+                    // comme le Core la fait : les enfants d'abord.
+                    s.set(gone[0], Prop::ScrollOffset(500.0));
+                    s.set(gone[2], Prop::Text("dernier".into()));
+                    s.set(gone[2], Prop::Focus);
+                    s.apply(Mutation::Remove { parent: s.root(), child: gone[0] });
+                    for id in gone.iter().rev() {
+                        s.apply(Mutation::Destroy { id: *id });
+                    }
+                    Poll::Wait
+                }
+                // Déjà en file au moment de la destruction : le Core les ignore.
+                6 | 7 => Poll::Wait,
+                8 => {
+                    before = s.events.borrow().len();
+                    Poll::Wait
+                }
+                9..=16 => Poll::Wait,
+                _ => {
+                    let late: Vec<String> = s.events.borrow()[before..].iter().filter(|e| gone.contains(&e.target())).map(|e| format!("{e:?}")).collect();
+                    Poll::Done(if late.is_empty() { Outcome::Passed } else { Outcome::Failed(format!("un widget détruit parle encore : {}", late.join(", "))) })
+                }
+            }
+        }),
+    );
+
     let mut scroll: Option<WidgetId> = None;
     let mut seen_offsets = 0;
     add(
@@ -692,6 +926,45 @@ fn cases() -> Vec<Case> {
                 Some(t) if t == s.ui_thread => Poll::Done(Outcome::Passed),
                 Some(t) => Poll::Done(Outcome::Failed(format!("closure exécutée sur {t:?}, pas sur le thread UI"))),
             }
+        }),
+    );
+
+    let order: Arc<Mutex<Vec<u32>>> = Arc::default();
+    let mut sent = false;
+    add(
+        "thread_ui.ordre",
+        200,
+        Box::new(move |s| {
+            const N: u32 = 500;
+            if !sent {
+                sent = true;
+                let d = s.backend.dispatcher();
+                let o = order.clone();
+                d.invoke(Box::new(move || o.lock().unwrap().push(0)));
+                if !order.lock().unwrap().is_empty() {
+                    return Poll::Done(Outcome::Failed("invoke depuis le thread UI : exécuté tout de suite, au lieu de plus tard".into()));
+                }
+                let order = order.clone();
+                std::thread::spawn(move || {
+                    for i in 1..=N {
+                        let o = order.clone();
+                        d.invoke(Box::new(move || o.lock().unwrap().push(i)));
+                    }
+                });
+                return Poll::Wait;
+            }
+            let seen = order.lock().unwrap();
+            if seen.len() <= N as usize {
+                drop(seen);
+                // Du temps réel : dans une JVM de test, celui des minuteurs est
+                // simulé et passe plus vite que le thread qui envoie.
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                return Poll::Wait;
+            }
+            Poll::Done(match seen.windows(2).find(|w| w[0] > w[1]) {
+                None => Outcome::Passed,
+                Some(w) => Outcome::Failed(format!("{} exécutée après {}", w[1], w[0])),
+            })
         }),
     );
 
@@ -890,6 +1163,19 @@ fn cases() -> Vec<Case> {
                 6..=8 => Poll::Wait,
                 _ => Poll::Done(Outcome::Passed),
             }
+        }),
+    );
+
+    // En dernier : porte sur toute la suite.
+    add(
+        "thread_ui.sans_reentrance",
+        1,
+        Box::new(|s| {
+            let v = s.violations.borrow();
+            Poll::Done(match v.first() {
+                None => Outcome::Passed,
+                Some(first) => Outcome::Failed(format!("{} fois, dont : {first}", v.len())),
+            })
         }),
     );
 

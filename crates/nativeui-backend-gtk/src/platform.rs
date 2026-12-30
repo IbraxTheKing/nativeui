@@ -49,6 +49,7 @@ impl Backend for GtkBackend {
             C::ContextMenus,
             C::FileDrop,
             C::RichText,
+            C::WindowFocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
             C::Accessibility,
@@ -268,7 +269,15 @@ struct GlibDispatcher;
 
 impl Dispatcher for GlibDispatcher {
     fn invoke(&self, f: Box<dyn FnOnce() + Send + 'static>) {
-        glib::MainContext::default().invoke(f);
+        // Pas `MainContext::invoke` : depuis le thread UI, elle exécute tout de
+        // suite, au milieu du code appelant.
+        let mut f = Some(f);
+        glib::idle_add_full(glib::Priority::DEFAULT, move || {
+            if let Some(f) = f.take() {
+                f();
+            }
+            glib::ControlFlow::Break
+        });
     }
 }
 

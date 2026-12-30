@@ -8,8 +8,8 @@ introduit en phase 1 (fiche d'évolution, § 3).
 | Catégorie | Sens | Exemples (`Capability::…`) |
 |---|---|---|
 | **Core** | Garantie par l'API commune sur chaque plateforme officielle. Un backend officiel qui ne la fournit pas est non conforme (`Capabilities::missing_core()`). | `Widgets`, `Windows`, `MessageDialogs`, `FileDialogs`, `ClipboardWrite`, `ClipboardRead`, `OpenUri`, `SystemAppearance`, `Timers`, `Canvas` |
-| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements`, et pour le mobile `ScreenMetrics`, `Touch`, `SoftKeyboard`, `OrientationLock`, `Permissions` |
-| **Native** | Seulement par une extension propre à la plateforme (phase 4). | `NativeHandles` |
+| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements`, `SwipeNavigation`, et pour le mobile `ScreenMetrics`, `Touch`, `SoftKeyboard`, `OrientationLock`, `Permissions` |
+| **Native** | Seulement par une extension propre à la plateforme. | `NativeHandles` |
 
 `Capability::tier()` donne la catégorie, `Capability::ALL` la liste complète.
 
@@ -76,21 +76,68 @@ propriété qu'il ne sait pas appliquer à un type de widget, il appelle
 
 ## Déclarations actuelles des backends
 
-| Capacité | GTK 4 | WinUI 3 | AppKit |
-|---|---|---|---|
-| Core (toutes) | ✅ | ✅ | ✅ |
-| `NativeBlur` | ❌ GNOME n'en propose pas | ✅ Mica / Acrylic | ✅ Vibrancy / Liquid Glass |
-| `SystemNotifications` | ✅ | ✅ | ✅ |
-| `Trash`, `RevealInFileManager` | ✅ | ✅ | ✅ |
-| `WidgetBounds` | ✅ | ✅ | ✅ |
-| `WindowCapture` | ✅ | ✅ | ✅ |
-| `CanvasIme` | ✅ | ◐ texte final seulement | ✅ |
-| `NativeAnimations` | ✅ | ✅ | ✅ |
-| `SwipeNavigation` (pavé tactile) | ✅ | ✅ | ✅ |
-| `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText` | ✅ | ✅ | ✅ |
-| `ViewportEvents`, `IncrementalLists` | ✅ | ✅ | ✅ |
-| `Accessibility` | ✅ | ◐ rôle par `LocalizedControlType`, états des contrôles natifs seulement | ◐ `AccessibleHidden` sur la vue seule ; occupé/invalide non exposés |
-| `AccessibilityAnnouncements` | ✅ | ✅ | ✅ |
-| `WindowFocusEvents`, `AppSuspendResume` | ❌ | ❌ | ❌ |
-| `NativeHandles` | ❌ (phase 4) | ❌ | ❌ |
-| **Validation** (§ 12.1) | `Conformance` (15/15) | `Conformance` (14/15, 1 sauté) | `Conformance` (14/15, 1 sauté) |
+✅ `Supported` · ◐ `Partial` · ❌ `Unsupported` · ↕ selon la version du système.
+
+La suite de conformité relit ce tableau sur chaque système et échoue s'il ne dit
+pas la même chose que le backend (`nativeui_conformance::check_documented`).
+
+| Capacité | GTK 4 | WinUI 3 | AppKit | Android | UIKit |
+|---|---|---|---|---|---|
+| `Widgets` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `Windows` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `MessageDialogs` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `FileDialogs` | ✅ | ✅ | ✅ | ◐ | ◐ |
+| `ClipboardWrite` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `ClipboardRead` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `OpenUri` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `SystemAppearance` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `Timers` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `Canvas` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `NativeBlur` | ❌ | ↕ | ✅ | ❌ | ✅ |
+| `SystemNotifications` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `Trash` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `RevealInFileManager` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `WidgetBounds` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `WindowCapture` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `CanvasIme` | ✅ | ◐ | ✅ | ✅ | ◐ |
+| `NativeAnimations` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `AdaptiveSidebar` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `ContextMenus` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `FileDrop` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `RichText` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `WindowFocusEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `ViewportEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `IncrementalLists` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `Accessibility` | ✅ | ◐ | ◐ | ✅ | ◐ |
+| `AccessibilityAnnouncements` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `AppSuspendResume` | ❌ | ❌ | ❌ | ✅ | ✅ |
+| `ScreenMetrics` | ❌ | ❌ | ❌ | ✅ | ✅ |
+| `Touch` | ❌ | ❌ | ❌ | ✅ | ✅ |
+| `SoftKeyboard` | ❌ | ❌ | ❌ | ✅ | ✅ |
+| `OrientationLock` | ❌ | ❌ | ❌ | ✅ | ✅ |
+| `Permissions` | ❌ | ❌ | ❌ | ✅ | ✅ |
+| `NativeHandles` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `SwipeNavigation` | ✅ | ✅ | ✅ | ❌ | ❌ |
+
+Limites et raisons, telles que les backends les donnent :
+
+- WinUI 3, `NativeBlur` ↕ : Mica et Acrylic, selon la version de Windows et la
+  carte graphique ; déduit des matériaux déclarés.
+- Android, `FileDialogs` ◐ : ouverture seulement : le fichier choisi est copié dans le cache de l'application ; ni dossier, ni enregistrement.
+- UIKit, `FileDialogs` ◐ : ouverture seulement : iOS donne une copie du fichier choisi ; ni dossier, ni enregistrement.
+- GTK 4, `NativeBlur` ❌ : GNOME ne propose pas de matériau translucide.
+- Android, `NativeBlur` ❌ : Android réserve le flou de fenêtre à certains appareils.
+- Android, `Trash` ❌ : Android n'a pas de corbeille pour les chemins de fichiers.
+- UIKit, `Trash` ❌ : iOS n'a pas de corbeille pour les chemins de fichiers.
+- Android, `RevealInFileManager` ❌ : Android n'a pas de gestionnaire de fichiers commun.
+- UIKit, `RevealInFileManager` ❌ : iOS ne permet pas d'ouvrir Fichiers sur un chemin.
+- WinUI 3, `CanvasIme` ◐ : texte final seulement : composition (CoreTextEditContext) non reliée.
+- UIKit, `CanvasIme` ◐ : texte validé seulement : UITextInput non implémenté.
+- Android, `FileDrop` ❌ : glisser-déposer de fichiers non implémenté.
+- UIKit, `FileDrop` ❌ : glisser-déposer de fichiers non implémenté.
+- WinUI 3, `Accessibility` ◐ : rôle donné par LocalizedControlType et HeadingLevel ; états coché/déplié/sélectionné/occupé/invalide seulement ceux des contrôles natifs (pas de pair d'automatisation personnalisé).
+- AppKit, `Accessibility` ◐ : AccessibleHidden ne retire que la vue (pas son sous-arbre) ; états occupé et invalide non exposés.
+- UIKit, `Accessibility` ◐ : états occupé, invalide et obligatoire non exposés par UIKit.
+
+Le niveau de validation de chaque backend est dans
+[conformite.md](conformite.md#états-de-validation-121).

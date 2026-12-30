@@ -15,8 +15,8 @@ fn main() {
     nativeui_backend_uikit::launch(|| {
         let backend = nativeui_backend_uikit::UiKitBackend::new().expect("UIKit ne démarre pas");
         nativeui_conformance::start(backend, |report| {
-            report.write_if_requested();
-            finish(&report.to_markdown(), i32::from(!report.failures().is_empty()));
+            let ok = nativeui_conformance::conclude(&report);
+            finish("", i32::from(!ok));
         });
     })
 }

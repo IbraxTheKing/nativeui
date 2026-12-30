@@ -69,6 +69,8 @@ pub struct AndroidBackend {
     timers: RefCell<HashMap<u64, TimerFn>>,
     replies: RefCell<HashMap<u64, Reply>>,
     next_token: Cell<u64>,
+    /// Mutations en cours : leurs événements attendent le tour suivant.
+    applying: Cell<u32>,
     queue: Arc<Queue>,
 }
 
@@ -141,11 +143,22 @@ impl AndroidBackend {
             timers: RefCell::default(),
             replies: RefCell::default(),
             next_token: Cell::new(1),
+            applying: Cell::new(0),
             queue,
         })
     }
 
+    /// Un événement né d'une mutation (défilement demandé, focus…) est différé :
+    /// la couche métier n'en reçoit jamais au milieu de sa propre mutation.
     pub(crate) fn emit(&self, e: UiEvent) {
+        if self.applying.get() > 0 {
+            self.queue.invoke(Box::new(move || {
+                if let Some(b) = bridge::current() {
+                    b.emit(e);
+                }
+            }));
+            return;
+        }
         let sink = self.sink.borrow().clone();
         if let Some(s) = sink {
             s(e);
@@ -245,7 +258,10 @@ impl Backend for AndroidBackend {
             }
             _ => {}
         }
-        if !self.bridge.apply(&protocol::encode(&m)) {
+        self.applying.set(self.applying.get() + 1);
+        let applied = self.bridge.apply(&protocol::encode(&m));
+        self.applying.set(self.applying.get() - 1);
+        if !applied {
             if let Mutation::Set { id, prop } = &m {
                 if let Some(kind) = self.kinds.borrow().get(id) {
                     report_unsupported_prop(Platform::Android, *kind, prop);

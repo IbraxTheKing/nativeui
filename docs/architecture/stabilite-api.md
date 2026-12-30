@@ -1,8 +1,9 @@
 # Stabilité de l'API
 
 NativeUI suit le [versionnage sémantique](https://semver.org/lang/fr/) à partir
-de la version 1.0. La version en cours est la **1.0.0-rc.1** : l'API est celle
-de la 1.0, sauf défaut trouvé d'ici là.
+de la version 1.0. Les versions **1.0.0-rc** préparent la 1.0.0 : leur API est
+celle de la 1.0, sauf défaut trouvé d'ici là, noté « rupture » au
+[journal](../../CHANGELOG.md).
 
 | Version | Peut contenir |
 |---|---|
@@ -33,6 +34,7 @@ stable ne change pas dans la 1.x. L'apparence, elle, suit le système.
   (`Appearance`, `AccessibleState`, `Look`, `GestureSettings`…) : la construire
   avec `..Default::default()`.
 - Une nouvelle méthode sur un type ou sur `WidgetExt`.
+- Une nouvelle [fonctionnalité Cargo](couches.md#fondamental-et-facultatif).
 - Une capacité qui passe de `Unsupported` à `Supported`.
 - Une version de Rust plus récente exigée, dans une version mineure seulement,
   et publiée depuis au moins six mois. Aujourd'hui : **1.85**.
@@ -58,7 +60,7 @@ ce qu'il doit traiter, au lieu de le laisser l'ignorer.
   est celle du contrat.
 
 Un backend tiers dépend donc de `nativeui-platform = "~1.0"` (dès la 1.0.0 ;
-`"=1.0.0-rc.1"` d'ici là), et une application
+`"=1.0.0-rc.2"` d'ici là), et une application
 qui n'utilise que `nativeui` n'est pas concernée. Voir
 [Écrire un backend](../guides/ecrire-un-backend.md).
 

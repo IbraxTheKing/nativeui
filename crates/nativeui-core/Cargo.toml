@@ -13,3 +13,12 @@ categories = ["gui"]
 
 [dependencies]
 nativeui-platform.workspace = true
+
+[[bench]]
+name = "notifications"
+harness = false
+
+# Rupture voulue avant la 1.0.0 : `Receiver` n'est plus `Send` (voir
+# CHANGELOG.md). À retirer dès que la version de référence la contient.
+[package.metadata.cargo-semver-checks.lints]
+auto_trait_impl_removed = "warn"

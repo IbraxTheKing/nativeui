@@ -4,8 +4,8 @@
 crates `objc2`. Aucun fichier Swift ni Objective-C. Contrat commun :
 [mobile.md](mobile.md).
 
-**État : `Starts`.** Dans le simulateur d'iPhone, en CI : suite de conformité
-18/18, et `demos/carnet` démarre et s'affiche. Personne ne l'a encore parcourue
+**État : `Starts`.** Dans le simulateur d'iPhone, en CI : la suite de conformité
+passe, et `demos/carnet` démarre et s'affiche. Personne ne l'a encore parcourue
 à la main, et aucun iPhone ni iPad réel n'a servi. Sur un Mac avec Xcode :
 
 ```sh

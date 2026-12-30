@@ -99,6 +99,7 @@ impl TextDelegate {
 pub struct WindowIvars {
     on_close: Box<dyn Fn()>,
     on_resize: Box<dyn Fn(f64, f64)>,
+    on_active: Box<dyn Fn(bool)>,
     /// Fichiers déposés sur la fenêtre (NSWindow transmet le glisser-déposer
     /// à son délégué).
     pub on_files: RefCell<Option<Box<dyn Fn(Vec<std::path::PathBuf>)>>>,
@@ -126,6 +127,16 @@ define_class!(
                 let size = w.frame().size;
                 (self.ivars().on_resize)(size.width, size.height);
             }
+        }
+
+        #[unsafe(method(windowDidBecomeKey:))]
+        fn window_did_become_key(&self, _notification: &NSNotification) {
+            (self.ivars().on_active)(true);
+        }
+
+        #[unsafe(method(windowDidResignKey:))]
+        fn window_did_resign_key(&self, _notification: &NSNotification) {
+            (self.ivars().on_active)(false);
         }
     }
 
@@ -158,9 +169,10 @@ impl WindowDelegate {
         mtm: MainThreadMarker,
         on_close: impl Fn() + 'static,
         on_resize: impl Fn(f64, f64) + 'static,
+        on_active: impl Fn(bool) + 'static,
     ) -> Retained<Self> {
         let this = Self::alloc(mtm)
-            .set_ivars(WindowIvars { on_close: Box::new(on_close), on_resize: Box::new(on_resize), on_files: RefCell::new(None) });
+            .set_ivars(WindowIvars { on_close: Box::new(on_close), on_resize: Box::new(on_resize), on_active: Box::new(on_active), on_files: RefCell::new(None) });
         unsafe { msg_send![super(this), init] }
     }
 }

@@ -621,6 +621,7 @@ dependencies = [
  "gtk4",
  "libadwaita",
  "nativeui-conformance",
+ "nativeui-core",
  "nativeui-platform",
  "pangocairo",
 ]

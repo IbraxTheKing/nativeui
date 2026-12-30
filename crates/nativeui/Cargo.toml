@@ -14,12 +14,20 @@ categories = ["gui"]
 [dependencies]
 nativeui-platform.workspace = true
 nativeui-core.workspace = true
-nativeui-editor.workspace = true
+nativeui-editor = { workspace = true, optional = true }
 
 # Seulement avec `android-hote` ; sur Android, voir plus bas.
 nativeui-backend-android = { workspace = true, optional = true }
 
 [features]
+default = ["editor", "markdown", "views"]
+# Éditeur de code (`CodeEditorView`) et son moteur.
+editor = ["dep:nativeui-editor"]
+# Rendu Markdown avec des widgets natifs.
+markdown = []
+# Vues `.nuiv` et chargement des feuilles `.nuis` ; une vue peut contenir du
+# Markdown.
+views = ["markdown"]
 # Backend Android sur le poste de développement, dans une JVM qui fait tourner
 # le framework Android (Robolectric) : tests seulement.
 android-hote = ["dep:nativeui-backend-android"]
@@ -41,6 +49,14 @@ nativeui-backend-winui.workspace = true
 
 [[example]]
 name = "orbit"
+
+[[example]]
+name = "editeur"
+required-features = ["editor"]
+
+[[test]]
+name = "code_editor"
+required-features = ["editor"]
 
 [dev-dependencies]
 nativeui-core.workspace = true

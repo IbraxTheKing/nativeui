@@ -1,6 +1,7 @@
 # NativeUI — Fiche technique d'évolution et exigences architecturales
 
 > Document de référence rédigé par ib - IbraxTheKing (20 décembre 2026).
+> Faite. La cible en cours est la [fiche technique](fiche-technique.md).
 > L'avancement de chaque point est suivi dans [feuille-de-route.md](feuille-de-route.md).
 
 - **Projet** : NativeUI
