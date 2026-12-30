@@ -9,8 +9,8 @@
 
 use std::cell::Cell;
 
-use objc2::rc::Retained;
-use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly};
+use objc2::rc::{Retained, Weak};
+use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_app_kit::*;
 use objc2_foundation::{NSSize, NSString};
 
@@ -29,7 +29,13 @@ pub(crate) struct SplitIvars {
     /// Taille demandée, pas encore applicable : vue sans taille, volet absent
     /// ou masqué. `NSSplitView` l'oublierait.
     pending: Cell<Option<i32>>,
+    /// Essais restants, et essai déjà prévu ou en cours.
+    tries: Cell<u8>,
+    busy: Cell<bool>,
 }
+
+/// Tours de boucle laissés à la mise en page pour respecter la taille.
+const TRIES: u8 = 10;
 
 define_class!(
     /// `NSSplitView` qui place sa poignée dès que c'est possible.
@@ -43,21 +49,21 @@ define_class!(
         fn set_frame_size(&self, size: NSSize) {
             // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), setFrameSize: size] };
-            self.place_pending();
+            self.place_later(true);
         }
 
         #[unsafe(method(layout))]
         fn layout(&self) {
             // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), layout] };
-            self.place_pending();
+            self.place_later(false);
         }
     }
 );
 
 impl SplitView {
     pub fn new(mtm: MainThreadMarker, o: Orientation) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(SplitIvars { keep: Cell::new(SplitPane::Start), pending: Cell::new(None) });
+        let this = Self::alloc(mtm).set_ivars(SplitIvars { keep: Cell::new(SplitPane::Start), pending: Cell::new(None), tries: Cell::new(0), busy: Cell::new(false) });
         // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         let s: Retained<Self> = unsafe { msg_send![super(this), init] };
         s.setTranslatesAutoresizingMaskIntoConstraints(false);
@@ -93,7 +99,7 @@ impl SplitView {
 
     /// Taille du volet gardé, tout de suite ou dès que la vue le permet.
     pub fn set_position(&self, size: i32) {
-        self.ivars().pending.set(Some(size));
+        self.want(size);
         self.place_pending();
     }
 
@@ -106,7 +112,7 @@ impl SplitView {
         let kept = panes.objectAtIndex(if self.ivars().keep.get() == SplitPane::Start { 0 } else { 1 }).frame().size;
         let size = if self.isVertical() { kept.width } else { kept.height };
         if size > 0.0 {
-            self.ivars().pending.set(Some(size.round() as i32));
+            self.want(size.round() as i32);
         }
     }
 
@@ -116,21 +122,79 @@ impl SplitView {
         self.place_pending();
     }
 
+    fn want(&self, size: i32) {
+        self.ivars().pending.set(Some(size));
+        self.ivars().tries.set(TRIES);
+    }
+
+    /// Place la poignée si une taille attend, et relit le résultat.
     pub fn place_pending(&self) {
         let iv = self.ivars();
-        let (Some(size), b, panes) = (iv.pending.get(), self.bounds(), self.arrangedSubviews()) else { return };
-        let total = if self.isVertical() { b.size.width } else { b.size.height };
-        // Placer la poignée ferait réapparaître un volet masqué.
-        if total <= 0.0 || panes.count() != 2 || panes.iter().any(|v| v.isHidden()) {
+        if iv.pending.get().is_none() || iv.busy.replace(true) {
             return;
         }
-        // Avant de placer : `setPosition` peut redemander une mise en page.
-        iv.pending.set(None);
-        let pos = match iv.keep.get() {
-            SplitPane::Start => size as f64,
-            SplitPane::End => total - size as f64 - self.dividerThickness(),
-        };
-        self.setPosition_ofDividerAtIndex(pos.max(0.0), 0);
+        let done = self.try_place();
+        iv.busy.set(false);
+        if done {
+            iv.pending.set(None);
+        } else {
+            self.place_later(false);
+        }
+    }
+
+    /// Longueur à partager et volets, quand placer la poignée a un sens : la
+    /// vue a une taille et ses deux volets sont visibles (sinon, la placer
+    /// ferait réapparaître celui qui est masqué).
+    fn ready(&self) -> Option<(f64, Retained<objc2_foundation::NSArray<NSView>>)> {
+        let (b, panes) = (self.bounds(), self.arrangedSubviews());
+        let total = if self.isVertical() { b.size.width } else { b.size.height };
+        (total > 0.0 && panes.count() == 2 && !panes.iter().any(|v| v.isHidden())).then_some((total, panes))
+    }
+
+    fn try_place(&self) -> bool {
+        let iv = self.ivars();
+        let (Some(size), Some((total, panes))) = (iv.pending.get(), self.ready()) else { return false };
+        let room = (total - self.dividerThickness()).max(0.0);
+        let wanted = f64::from(size).clamp(0.0, room);
+        let start = iv.keep.get() == SplitPane::Start;
+        self.setPosition_ofDividerAtIndex(if start { wanted } else { room - wanted }, 0);
+        self.layoutSubtreeIfNeeded();
+        let got = panes.objectAtIndex(if start { 0 } else { 1 }).frame().size;
+        let got = if self.isVertical() { got.width } else { got.height };
+        // Une vue encore trop petite n'a pas sa taille définitive.
+        (got - wanted).abs() < 1.5 && wanted >= f64::from(size)
+    }
+
+    /// Au tour de boucle suivant : pendant une mise en page, `NSSplitView`
+    /// remettrait aussitôt les volets où il les avait calculés.
+    ///
+    /// Une vue plus petite que la taille demandée ne la satisfera qu'en
+    /// grandissant (`resized`) : inutile d'essayer entre-temps.
+    fn place_later(&self, resized: bool) {
+        let iv = self.ivars();
+        let (Some(size), Some((total, _)), false) = (iv.pending.get(), self.ready(), iv.busy.get()) else { return };
+        if total < f64::from(size) + self.dividerThickness() {
+            if !resized {
+                return;
+            }
+        } else {
+            let Some(left) = iv.tries.get().checked_sub(1) else {
+                // Un contenu refuse cette taille.
+                iv.pending.set(None);
+                return;
+            };
+            iv.tries.set(left);
+        }
+        iv.busy.set(true);
+        let me = Weak::from_retained(&self.retain());
+        let block = block2::RcBlock::new(move |_: std::ptr::NonNull<objc2_foundation::NSTimer>| {
+            if let Some(me) = me.load() {
+                me.ivars().busy.set(false);
+                me.place_pending();
+            }
+        });
+        // SAFETY: le bloc est appelé sur ce thread, le principal.
+        unsafe { objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
     }
 }
 
