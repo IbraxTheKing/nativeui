@@ -10,3 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test -p nativeui-backend-appkit --test pages -- --nocapture
+      - run: cargo test -p nativeui-backend-appkit --test conformite -- --nocapture
+        if: always()
+        env:
+          NATIVEUI_CONFORMANCE: "1"
