@@ -1,4 +1,4 @@
-//! Compile les programmes C du dépôt avec le compilateur du système et les
+//! Compile les programmes C et C++ du dépôt avec le compilateur du système et les
 //! relie à la vraie bibliothèque, comme le ferait une application.
 
 use std::path::{Path, PathBuf};
@@ -38,13 +38,16 @@ fn compile(source: &Path, cpp: bool) -> PathBuf {
     if compiler.is_like_msvc() {
         // Le fichier d'importation porte le nom que lui donne Cargo.
         c.args(["/nologo", "/utf-8", "/W3", "/WX", "/D_CRT_SECURE_NO_WARNINGS"]).arg(if cpp { "/std:c++17" } else { "/std:c11" });
-        c.arg(format!("/I{CRATE}/include")).arg(format!("/Fe{}", exe.display())).arg(lib.join("nativeui_c.dll.lib"));
+        if cpp {
+            c.args(["/EHsc", "/permissive-"]);
+        }
+        c.arg(format!("/I{CRATE}/include")).arg(format!("/I{CRATE}/../../bindings/cpp/include")).arg(format!("/Fe{}", exe.display())).arg(lib.join("nativeui_c.dll.lib"));
     } else {
-        c.args(["-Wall", "-Wextra", "-Werror", "-pthread"]).arg(if cpp { "-std=c++11" } else { "-std=c99" });
+        c.args(["-Wall", "-Wextra", "-Werror", "-pthread"]).arg(if cpp { "-std=c++17" } else { "-std=c99" });
         if !cpp {
             c.arg("-pedantic");
         }
-        c.arg(format!("-I{CRATE}/include")).arg("-o").arg(&exe).arg(format!("-L{}", lib.display())).arg("-lnativeui_c");
+        c.arg(format!("-I{CRATE}/include")).arg(format!("-I{CRATE}/../../bindings/cpp/include")).arg("-o").arg(&exe).arg(format!("-L{}", lib.display())).arg("-lnativeui_c");
         c.arg(format!("-Wl,-rpath,{}", out.display()));
         // Le nom que demande l'exécutable porte la version de l'ABI.
         let abi = nativeui_c::NUI_ABI_VERSION_MAJOR;
@@ -80,35 +83,57 @@ fn passes(r: Output) {
     assert!(r.status.success(), "{} :\n{out}", r.status);
 }
 
-/// Les scénarios de docs/ffi/conformite.md, sans affichage.
-#[test]
-fn scenarios_en_c() {
-    passes(run(&compile(&Path::new(CRATE).join("tests/c/conformite.c"), false), &[]));
-}
+const C: &str = "tests/c/conformite.c";
+const CPP: &str = "../../bindings/cpp/tests/conformite.cpp";
 
-/// Les mêmes avec l'interface du système. Sur demande : il faut un écran.
-#[test]
-fn scenarios_en_c_natifs() {
+fn conforms(source: &str, args: &[&str]) {
+    let source = Path::new(CRATE).join(source);
+    let cpp = source.extension().is_some_and(|e| e == "cpp");
+    if args.is_empty() {
+        return passes(run(&compile(&source, cpp), args));
+    }
     if std::env::var_os("NATIVEUI_CONFORMANCE").is_none() {
         println!("NATIVEUI_CONFORMANCE=1 pour lancer ce test (écran nécessaire)");
         return;
     }
-    let source = Path::new(CRATE).join("tests/c/conformite.c");
-    // Son propre dossier : les deux tests tournent en même temps.
-    let copy = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("conformite_native.c");
+    // Son propre dossier : les tests tournent en même temps.
+    let copy = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(if cpp { "conformite_native.cpp" } else { "conformite_native.c" });
     std::fs::copy(source, &copy).unwrap();
-    passes(run(&compile(&copy, false), &["natif"]));
+    passes(run(&compile(&copy, cpp), args));
 }
 
-/// Les exemples compilent, sans avertissement ; l'en-tête sert aussi en C++.
+/// Les scénarios de docs/ffi/conformite.md, sans affichage.
+#[test]
+fn scenarios_en_c() {
+    conforms(C, &[]);
+}
+
+#[test]
+fn scenarios_en_cpp() {
+    conforms(CPP, &[]);
+}
+
+/// Les mêmes avec l'interface du système. Sur demande : il faut un écran.
+#[test]
+fn natifs_en_c() {
+    conforms(C, &["natif"]);
+}
+
+#[test]
+fn natifs_en_cpp() {
+    conforms(CPP, &["natif"]);
+}
+
+/// Les exemples compilent sans avertissement.
 #[test]
 fn exemples() {
-    let dir = Path::new(CRATE).join("../../examples/c");
-    let mut sources: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "c")).collect();
-    sources.sort();
-    assert!(!sources.is_empty());
-    for s in sources {
-        compile(&s, false);
+    for (dir, ext) in [("c", "c"), ("cpp", "cpp")] {
+        let dir = Path::new(CRATE).join("../../examples").join(dir);
+        let mut sources: Vec<PathBuf> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == ext)).collect();
+        sources.sort();
+        assert!(!sources.is_empty());
+        for s in sources {
+            compile(&s, ext == "cpp");
+        }
     }
-    passes(run(&compile(&Path::new(CRATE).join("tests/c/entete.cpp"), true), &[]));
 }

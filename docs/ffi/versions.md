@@ -24,6 +24,9 @@ conception se corrige avant, pas après.
 | champ ajouté à une autre structure, ou retiré de n'importe laquelle | majeure |
 | comportement contraire à celui que décrit l'en-tête | majeure |
 
+`nativeui.hpp` ne fait pas partie de l'ABI : compilé avec l'application, il suit la
+bibliothèque avec laquelle il est livré.
+
 Une fonction remplacée reste jusqu'à la version majeure suivante, et l'en-tête dit par
 quoi la remplacer. Les fonctions `nui_test_*` servent aux essais : aucune garantie.
 

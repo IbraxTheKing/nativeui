@@ -1,0 +1,64 @@
+# find_package(NativeUI) : cibles NativeUI::NativeUI (C++17) et NativeUI::C.
+#
+#   find_package(NativeUI CONFIG REQUIRED)
+#   target_link_libraries(application PRIVATE NativeUI::NativeUI)
+#   nativeui_deploy(application)   # copie les bibliothèques à côté du programme
+
+if(TARGET NativeUI::C)
+    return()
+endif()
+
+get_filename_component(_nui_root "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+
+add_library(NativeUI::C SHARED IMPORTED)
+set_target_properties(NativeUI::C PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${_nui_root}/include")
+if(WIN32)
+    set_target_properties(NativeUI::C PROPERTIES
+        IMPORTED_LOCATION "${_nui_root}/lib/nativeui_c.dll"
+        IMPORTED_IMPLIB "${_nui_root}/lib/nativeui_c.lib")
+    set(_nui_files "${_nui_root}/lib/nativeui_c.dll" "${_nui_root}/lib/Microsoft.WindowsAppRuntime.Bootstrap.dll")
+elseif(APPLE)
+    set(_nui_files "${_nui_root}/lib/libnativeui_c.@NUI_ABI@.dylib")
+    set_target_properties(NativeUI::C PROPERTIES
+        IMPORTED_LOCATION "${_nui_files}"
+        IMPORTED_SONAME "@rpath/libnativeui_c.@NUI_ABI@.dylib")
+else()
+    set(_nui_files "${_nui_root}/lib/libnativeui_c.so.@NUI_ABI@")
+    set_target_properties(NativeUI::C PROPERTIES
+        IMPORTED_LOCATION "${_nui_files}"
+        IMPORTED_SONAME "libnativeui_c.so.@NUI_ABI@")
+endif()
+foreach(_nui_file IN LISTS _nui_files)
+    if(NOT EXISTS "${_nui_file}")
+        set(NativeUI_FOUND FALSE)
+        set(NativeUI_NOT_FOUND_MESSAGE "${_nui_file} manque : paquet incomplet, ou fait pour un autre système")
+        return()
+    endif()
+endforeach()
+set(NativeUI_RUNTIME_FILES "${_nui_files}")
+
+add_library(NativeUI::NativeUI INTERFACE IMPORTED)
+set_target_properties(NativeUI::NativeUI PROPERTIES INTERFACE_LINK_LIBRARIES NativeUI::C)
+target_compile_features(NativeUI::NativeUI INTERFACE cxx_std_17)
+if(MSVC)
+    # Les textes de NativeUI sont en UTF-8.
+    target_compile_options(NativeUI::NativeUI INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:/utf-8>")
+endif()
+
+# Copie ce que l'application livre avec elle, et l'y fait chercher.
+function(nativeui_deploy target)
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${NativeUI_RUNTIME_FILES} "$<TARGET_FILE_DIR:${target}>"
+        VERBATIM)
+    if(APPLE)
+        set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH "@loader_path")
+        set_property(TARGET ${target} APPEND PROPERTY INSTALL_RPATH "@loader_path")
+    elseif(NOT WIN32)
+        set_property(TARGET ${target} APPEND PROPERTY BUILD_RPATH "$ORIGIN")
+        set_property(TARGET ${target} APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
+    endif()
+endfunction()
+
+unset(_nui_file)
+unset(_nui_files)
+unset(_nui_root)
