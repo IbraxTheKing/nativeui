@@ -131,6 +131,14 @@ pub enum Capability {
     SwipeNavigation,
     /// `UiEvent::KeyboardFocus` : quel widget a le focus clavier.
     FocusEvents,
+    /// Impression d'un document PDF (`Backend::print_pdf`).
+    Printing,
+    /// Feuille de partage du système (`Backend::share`).
+    Share,
+    /// Raccourcis clavier actifs en arrière-plan.
+    GlobalShortcuts,
+    /// Fichiers glissés vers une autre application (`Prop::DragFiles`).
+    FileDrag,
 }
 
 impl Capability {
@@ -172,6 +180,10 @@ impl Capability {
         Capability::NativeHandles,
         Capability::SwipeNavigation,
         Capability::FocusEvents,
+        Capability::Printing,
+        Capability::Share,
+        Capability::GlobalShortcuts,
+        Capability::FileDrag,
     ];
 
     /// Catégorie de la capacité.

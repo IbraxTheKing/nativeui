@@ -16,6 +16,28 @@ pub type FileDialogDone = Box<dyn FnOnce(Vec<PathBuf>)>;
 /// Réponse attendue par une demande d'autorisation.
 pub type PermissionDone = Box<dyn FnOnce(PermissionStatus)>;
 
+/// Réponse attendue par une impression.
+pub type PrintDone = Box<dyn FnOnce(PlatformResult<bool>)>;
+
+/// Document confié à l'impression.
+pub struct PrintJob {
+    /// Titre du document.
+    pub title: String,
+    /// Contenu du PDF au moment de la demande.
+    pub pdf: Vec<u8>,
+    /// À appeler avec la réponse du système.
+    pub done: PrintDone,
+}
+
+/// Raccourci global réservé.
+pub struct GlobalShortcutEntry {
+    /// Combinaison demandée.
+    pub shortcut: Shortcut,
+    /// Description montrée à l'utilisateur.
+    pub description: String,
+    pressed: Rc<dyn Fn()>,
+}
+
 /// Backend sans affichage : enregistre tout ce qu'il reçoit.
 pub struct RecordingBackend {
     /// Capacités annoncées.
@@ -44,6 +66,12 @@ pub struct RecordingBackend {
     pub orientation_lock: Cell<Option<(WidgetId, OrientationLock)>>,
     /// Autorisations demandées, en attente de réponse.
     pub permissions: RefCell<Vec<(Permission, PermissionDone)>>,
+    /// Impressions demandées, en attente de réponse.
+    pub prints: RefCell<Vec<PrintJob>>,
+    /// Contenus partagés.
+    pub shared: RefCell<Vec<ShareContent>>,
+    /// Raccourcis globaux actifs, par jeton.
+    pub global_shortcuts: RefCell<std::collections::BTreeMap<u64, GlobalShortcutEntry>>,
     /// Minuteurs démarrés et pas encore arrêtés.
     timers: RefCell<Vec<(TimerToken, Box<dyn FnMut() -> bool>)>>,
 }
@@ -51,7 +79,13 @@ pub struct RecordingBackend {
 impl RecordingBackend {
     /// Backend qui annonce ces capacités.
     pub fn new(caps: Capabilities) -> Rc<Self> {
-        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), soft_keyboard: Cell::new(None), orientation_lock: Cell::new(None), permissions: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()) })
+        Rc::new(Self { caps, log: RefCell::new(Vec::new()), sink: RefCell::new(None), next_timer: Cell::new(1), clipboard: RefCell::new(None), dialogs: RefCell::new(Vec::new()), file_dialogs: RefCell::new(Vec::new()), trashed: RefCell::new(Vec::new()), announcements: RefCell::new(Vec::new()), opened_uris: RefCell::new(Vec::new()), soft_keyboard: Cell::new(None), orientation_lock: Cell::new(None), permissions: RefCell::new(Vec::new()), posted: Arc::new(QueueDispatcher::default()), timers: RefCell::new(Vec::new()), prints: RefCell::default(), shared: RefCell::default(), global_shortcuts: RefCell::default() })
+    }
+
+    /// Simule l'appui sur un raccourci global. `false` : personne ne l'a réservé.
+    pub fn press_global_shortcut(&self, shortcut: &Shortcut) -> bool {
+        let f = self.global_shortcuts.borrow().values().find(|e| e.shortcut == *shortcut).map(|e| e.pressed.clone());
+        f.map(|f| f()).is_some()
     }
 
     /// Simule une action utilisateur.
@@ -225,6 +259,38 @@ impl Backend for RecordingBackend {
         self.orientation_lock.set(Some((window, lock)));
         Ok(())
     }
+    fn print_pdf(&self, _parent: Option<WidgetId>, title: &str, pdf: &Path, done: PrintDone) -> PlatformResult<()> {
+        self.caps.require(Capability::Printing, "Backend::print_pdf")?;
+        self.prints.borrow_mut().push(PrintJob { title: title.into(), pdf: std::fs::read(pdf)?, done });
+        Ok(())
+    }
+    fn share(&self, _parent: Option<WidgetId>, content: &ShareContent) -> PlatformResult<()> {
+        self.caps.require(Capability::Share, "Backend::share")?;
+        self.shared.borrow_mut().push(content.clone());
+        Ok(())
+    }
+    fn register_global_shortcut(&self, shortcut: &Shortcut, description: &str, pressed: Rc<dyn Fn()>, ready: Box<dyn FnOnce(PlatformResult<()>)>) -> PlatformResult<GlobalShortcutToken> {
+        self.caps.require(Capability::GlobalShortcuts, "Backend::register_global_shortcut")?;
+        let mut all = self.global_shortcuts.borrow_mut();
+        if all.values().any(|e| e.shortcut == *shortcut) {
+            return Err("raccourci déjà pris".into());
+        }
+        let token = self.next_timer.replace(self.next_timer.get() + 1);
+        all.insert(token, GlobalShortcutEntry { shortcut: *shortcut, description: description.into(), pressed });
+        // Comme un vrai système : la réponse vient à un tour suivant.
+        let mut ready = Some(ready);
+        drop(all);
+        self.start_timer(0, Box::new(move || {
+            if let Some(f) = ready.take() {
+                f(Ok(()));
+            }
+            false
+        }));
+        Ok(GlobalShortcutToken(token))
+    }
+    fn unregister_global_shortcut(&self, token: GlobalShortcutToken) {
+        self.global_shortcuts.borrow_mut().remove(&token.0);
+    }
     fn request_permission(&self, permission: Permission, done: Box<dyn FnOnce(PermissionStatus)>) -> PlatformResult<()> {
         self.caps.require(Capability::Permissions, "Backend::request_permission")?;
         self.permissions.borrow_mut().push((permission, done));
@@ -242,7 +308,7 @@ pub mod presets {
 
     /// Fonctionnalités que [`RecordingBackend`](super::RecordingBackend) simule.
     pub fn headless_features() -> BTreeMap<C, Support> {
-        [C::Widgets, C::Windows, C::OpenUri, C::SystemAppearance, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents, C::IncrementalLists, C::Accessibility, C::AccessibilityAnnouncements]
+        [C::Widgets, C::Windows, C::OpenUri, C::SystemAppearance, C::MessageDialogs, C::FileDialogs, C::ClipboardWrite, C::ClipboardRead, C::Timers, C::Canvas, C::Trash, C::RevealInFileManager, C::ViewportEvents, C::IncrementalLists, C::Accessibility, C::AccessibilityAnnouncements, C::Printing, C::Share, C::GlobalShortcuts]
             .into_iter()
             .map(|c| (c, Support::Supported))
             .collect()

@@ -94,6 +94,8 @@ pub(crate) struct Entry {
     pub canvas: Option<std::rc::Rc<crate::canvas::WinCanvas>>,
     /// Glisser-déposer installé, suivi de la fin installé.
     drops: bool,
+    /// Fichiers à glisser vers une autre application.
+    drag_files: Option<crate::dnd::DragFiles>,
     follows: bool,
     /// `Prop::ReportViewport` installé.
     reports_viewport: bool,
@@ -146,6 +148,7 @@ impl Entry {
             tab_items: Vec::new(),
             canvas: None,
             drops: false,
+            drag_files: None,
             follows: false,
             reports_viewport: false,
             scroll_target: None,

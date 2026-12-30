@@ -502,6 +502,11 @@ impl AppKitBackend {
                 }
             }
             Prop::AcceptDrops(false) | Prop::FollowEnd(false) | Prop::ReportViewport(false) => {}
+            Prop::DragFiles(files) => match &e.file_drag {
+                Some(d) => d.set(files),
+                None if files.is_empty() => {}
+                None => e.file_drag = Some(drag::FileDrag::new(self.mtm, &v, files)),
+            },
             Prop::ReportViewport(true) => {
                 if let Some(s) = v.downcast_ref::<objc2_app_kit::NSScrollView>() {
                     if !e.reports_viewport {

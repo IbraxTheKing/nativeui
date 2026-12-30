@@ -23,8 +23,9 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 - ✅ API des composants personnalisés : cycle de vie (`Component`), mesure, focus, vues
   natives ([guide](../guides/composants.md), [règles](mise-en-page.md)).
 - ☐ Modules officiels : données, tableaux, graphiques, espace de travail.
-- ☐ Services manquants : impression, raccourcis globaux, fichiers temporaires,
-  partage, informations système.
+- ✅ Services manquants : impression, raccourcis globaux, fichiers temporaires,
+  partage, fichiers glissés vers une autre application, informations système
+  ([guide](../guides/services.md)).
 - ☐ Contrat des modules tiers.
 - ☐ Thèmes et personnalisation.
 

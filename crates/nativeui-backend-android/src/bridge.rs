@@ -183,6 +183,7 @@ pub fn start(mut env: JNIEnv, host: JObject, app: fn()) {
         let r = register(env).and_then(|()| Ok(Bridge { vm: env.get_java_vm()?, host: env.new_global_ref(&host)? }));
         let bridge = check(env, "démarrage", r);
         let backend = AndroidBackend::with_bridge(bridge);
+        backend.set_temp_dir();
         CURRENT.with(|c| *c.borrow_mut() = Some(backend));
         app();
     })

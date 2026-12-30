@@ -1,6 +1,7 @@
 //! Contrat `Backend` : capacités, boucle d'événements, minuteurs, services du
 //! système (presse-papiers, dialogues, corbeille, notifications, annonces).
 
+use nativeui_platform::{GlobalShortcutToken, Screen, ShareContent, Shortcut, SystemInfo};
 use super::*;
 
 impl Backend for AppKitBackend {
@@ -92,6 +93,10 @@ impl Backend for AppKitBackend {
             C::SwipeNavigation,
             C::RichText,
             C::WindowFocusEvents,
+            C::Printing,
+            C::Share,
+            C::GlobalShortcuts,
+            C::FileDrag,
             C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
@@ -258,6 +263,50 @@ impl Backend for AppKitBackend {
 
     fn dispatcher(&self) -> Arc<dyn Dispatcher> {
         Arc::new(MainQueue)
+    }
+
+    fn print_pdf(&self, parent: Option<WidgetId>, title: &str, pdf: &Path, done: Box<dyn FnOnce(PlatformResult<bool>)>) -> PlatformResult<()> {
+        let op = system::print_operation(self.mtm, title, pdf)?;
+        // Le panneau est modal et rend la main une fois fermé : l'ouvrir au
+        // tour suivant, pour ne pas bloquer l'appelant.
+        let _ = parent;
+        system::later(move || done(Ok(op.runOperation())));
+        Ok(())
+    }
+
+    fn share(&self, parent: Option<WidgetId>, content: &ShareContent) -> PlatformResult<()> {
+        let window = self.parent_window(parent).ok_or("aucune fenêtre d'où partager")?;
+        let view = parent.and_then(|id| self.native_view(id)).or_else(|| window.contentView()).ok_or("aucune vue d'où partager")?;
+        system::share(self.mtm, &view, content);
+        Ok(())
+    }
+
+    fn register_global_shortcut(&self, shortcut: &Shortcut, _description: &str, pressed: Rc<dyn Fn()>, ready: Box<dyn FnOnce(PlatformResult<()>)>) -> PlatformResult<GlobalShortcutToken> {
+        let token = hotkeys::register(shortcut, pressed)?;
+        system::later(move || ready(Ok(())));
+        Ok(token)
+    }
+
+    fn unregister_global_shortcut(&self, token: GlobalShortcutToken) {
+        hotkeys::unregister(token);
+    }
+
+    fn system_info(&self) -> SystemInfo {
+        let mut info = SystemInfo::basic("macOS");
+        info.device_model = system::device_model();
+        info.memory_bytes = Some(NSProcessInfo::processInfo().physicalMemory());
+        let screens = NSScreen::screens(self.mtm);
+        // Origine en haut à gauche de l'écran principal, comme ailleurs.
+        let top = screens.firstObject().map_or(0.0, |s| s.frame().size.height);
+        for s in screens.iter() {
+            let f = s.frame();
+            info.screens.push(Screen {
+                bounds: Rect::new(f.origin.x, top - f.origin.y - f.size.height, f.size.width, f.size.height),
+                scale: s.backingScaleFactor(),
+                refresh_rate: Some(s.maximumFramesPerSecond() as f64).filter(|r| *r > 0.0),
+            });
+        }
+        info
     }
 
     fn grab_to_png(&self, window: WidgetId, path: &Path) -> PlatformResult<()> {

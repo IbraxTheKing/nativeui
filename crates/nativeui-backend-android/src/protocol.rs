@@ -204,6 +204,7 @@ fn prop_value(p: &Prop) -> (Value, Option<Vec<u8>>) {
         Prop::Items(i) => json!(i),
         Prop::ListItems(i) => list_items(i),
         Prop::ListItemsSplice { index, remove, insert } => json!([index, remove, list_items(insert)]),
+        Prop::DragFiles(f) => json!(f),
         Prop::SelectedIndex(i) => json!(i),
         Prop::ImageData(None) => Value::Null,
         Prop::ImageData(Some(i)) => return (json!([i.width, i.height]), Some(premultiply(&i.rgba))),

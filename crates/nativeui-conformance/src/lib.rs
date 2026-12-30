@@ -1094,8 +1094,37 @@ fn cases() -> Vec<Case> {
             if !caps.supports(Capability::SystemNotifications) {
                 check(Capability::SystemNotifications, "notify", s.backend.notify("t", "b"));
             }
+            // Les services qui ouvrent une fenêtre du système ne sont sondés que
+            // là où ils doivent refuser ; un partage vide ou un PDF absent ne
+            // montrerait rien non plus.
+            let missing = std::path::Path::new("/nativeui/inexistant.pdf");
+            if !caps.supports(Capability::Printing) {
+                check(Capability::Printing, "print_pdf", s.backend.print_pdf(None, "t", missing, Box::new(|_| {})));
+            }
+            if !caps.supports(Capability::Share) {
+                check(Capability::Share, "share", s.backend.share(None, &ShareContent { text: Some("t".into()), ..Default::default() }));
+            }
+            if !caps.supports(Capability::GlobalShortcuts) {
+                let f12 = Shortcut::parse("Primary+F12").expect("raccourci valide");
+                check(Capability::GlobalShortcuts, "register_global_shortcut", s.backend.register_global_shortcut(&f12, "t", Rc::new(|| {}), Box::new(|_| {})).map(|_| ()));
+            } else if *caps.support(Capability::GlobalShortcuts) == Support::Supported {
+                // Pris puis rendu pour de vrai ; sous Linux, le bureau
+                // demanderait l'accord de l'utilisateur.
+                let rare = Shortcut::parse("Primary+Alt+Shift+F11").expect("raccourci valide");
+                for _ in 0..2 {
+                    let r = s.backend.register_global_shortcut(&rare, "Conformité", Rc::new(|| {}), Box::new(|_| {}));
+                    match r {
+                        Ok(token) => s.backend.unregister_global_shortcut(token),
+                        Err(e) => return Poll::Done(Outcome::Failed(format!("raccourci global libre refusé : {e}"))),
+                    }
+                }
+            }
             if !caps.supports(Capability::WindowCapture) {
                 check(Capability::WindowCapture, "grab_to_png", s.backend.grab_to_png(s.window.get().unwrap_or(probe), &std::env::temp_dir().join("nativeui-conformite.png")));
+            }
+            let info = s.backend.system_info();
+            if info.os_name.is_empty() || info.cpu_count == 0 || info.screens.iter().any(|s| s.scale <= 0.0 || s.bounds.width <= 0.0) {
+                errors.push(format!("system_info incohérent : {info:?}"));
             }
             s.remove_destroy(Some(s.root()), probe);
             if errors.is_empty() {

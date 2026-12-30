@@ -8,7 +8,7 @@ introduit en phase 1 (fiche d'évolution, § 3).
 | Catégorie | Sens | Exemples (`Capability::…`) |
 |---|---|---|
 | **Core** | Garantie par l'API commune sur chaque plateforme officielle. Un backend officiel qui ne la fournit pas est non conforme (`Capabilities::missing_core()`). | `Widgets`, `Windows`, `MessageDialogs`, `FileDialogs`, `ClipboardWrite`, `ClipboardRead`, `OpenUri`, `SystemAppearance`, `Timers`, `Canvas` |
-| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `FocusEvents`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements`, `SwipeNavigation`, et pour le mobile `ScreenMetrics`, `Touch`, `SoftKeyboard`, `OrientationLock`, `Permissions` |
+| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `FocusEvents`, `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements`, `SwipeNavigation`, et pour le mobile `ScreenMetrics`, `Touch`, `SoftKeyboard`, `OrientationLock`, `Permissions` |
 | **Native** | Seulement par une extension propre à la plateforme. | `NativeHandles` |
 
 `Capability::tier()` donne la catégorie, `Capability::ALL` la liste complète.
@@ -119,6 +119,10 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `NativeHandles` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `SwipeNavigation` | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `FocusEvents` | ✅ | ✅ | ✅ | ✅ | ◐ |
+| `Printing` | ✅ | ◐ | ✅ | ✅ | ✅ |
+| `Share` | ❌ | ❌ | ✅ | ◐ | ✅ |
+| `GlobalShortcuts` | ◐ | ✅ | ✅ | ❌ | ❌ |
+| `FileDrag` | ✅ | ✅ | ✅ | ❌ | ❌ |
 
 Limites et raisons, telles que les backends les donnent :
 
@@ -132,6 +136,15 @@ Limites et raisons, telles que les backends les donnent :
 - UIKit, `Trash` ❌ : iOS n'a pas de corbeille pour les chemins de fichiers.
 - Android, `RevealInFileManager` ❌ : Android n'a pas de gestionnaire de fichiers commun.
 - UIKit, `RevealInFileManager` ❌ : iOS ne permet pas d'ouvrir Fichiers sur un chemin.
+- WinUI 3, `Printing` ◐ : remis à l'application PDF par défaut, qui imprime sans dialogue.
+- GTK 4, `Share` ❌ : les bureaux Linux n'ont pas de feuille de partage.
+- WinUI 3, `Share` ❌ : feuille de partage de Windows non reliée.
+- Android, `Share` ◐ : texte et adresse ; pour des fichiers, l'application doit déclarer un ContentProvider et passer par une extension native.
+- GTK 4, `GlobalShortcuts` ◐ : par le portail du bureau (GNOME 48, KDE Plasma) ; l'utilisateur donne son accord et choisit les touches.
+- Android, `GlobalShortcuts` ❌ : Android ne donne pas le clavier aux applications en arrière-plan.
+- UIKit, `GlobalShortcuts` ❌ : iOS ne donne pas le clavier aux applications en arrière-plan.
+- Android, `FileDrag` ❌ : glisser-déposer de fichiers non implémenté.
+- UIKit, `FileDrag` ❌ : glisser-déposer de fichiers non implémenté.
 - WinUI 3, `CanvasIme` ◐ : texte final seulement : composition (CoreTextEditContext) non reliée.
 - UIKit, `FocusEvents` ◐ : champs et vues dessinées ; les autres contrôles n'ont pas de focus clavier que l'application puisse lire.
 - UIKit, `CanvasIme` ◐ : texte validé seulement : UITextInput non implémenté.

@@ -13,6 +13,7 @@ use nativeui_platform::{
     Backend, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, Mutation, NativeMaterial,
     Orientation, OsVersion, Platform, SidebarCollapse, TimerToken, UiEvent, WidgetId, WidgetKind,
 };
+use nativeui_platform::{GlobalShortcutToken, Shortcut, SystemInfo};
 use nativeui_platform::{Capability as C, PlatformError, PlatformResult, Prop, Support, Validation};
 
 use crate::bindings::*;
@@ -65,6 +66,18 @@ pub(crate) fn post(f: Box<dyn FnOnce() + Send + 'static>) {
     if let Some(b) = current() {
         b.dispatcher.invoke(f);
     }
+}
+
+/// Rappelle `f` au tour suivant de la boucle.
+pub(crate) fn later(f: impl FnOnce() + 'static) {
+    thread_local!(static LATER: RefCell<std::collections::VecDeque<Box<dyn FnOnce()>>> = RefCell::default());
+    LATER.with(|l| l.borrow_mut().push_back(Box::new(f)));
+    post(Box::new(|| {
+        let f = LATER.with(|l| l.borrow_mut().pop_front());
+        if let Some(f) = f {
+            f();
+        }
+    }));
 }
 
 pub(crate) fn window(id: WidgetId) -> Option<Rc<WinWindow>> {
@@ -227,6 +240,8 @@ impl WinUiBackend {
             C::FileDrop,
             C::RichText,
             C::WindowFocusEvents,
+            C::GlobalShortcuts,
+            C::FileDrag,
             C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
@@ -234,6 +249,8 @@ impl WinUiBackend {
             C::NativeHandles,
         ])
         .with(C::Accessibility, Support::partial("rôle donné par LocalizedControlType et HeadingLevel ; états coché/déplié/sélectionné/occupé/invalide seulement ceux des contrôles natifs (pas de pair d'automatisation personnalisé)"))
+        .with(C::Printing, Support::partial("remis à l'application PDF par défaut, qui imprime sans dialogue"))
+        .with(C::Share, Support::unsupported("feuille de partage de Windows non reliée"))
         .with(C::CanvasIme, Support::partial("texte final seulement : composition (CoreTextEditContext) non reliée"));
         let me = Rc::new(Self {
             entries: RefCell::new(HashMap::new()),
@@ -798,6 +815,32 @@ impl Backend for WinUiBackend {
 
     fn open_uri(&self, uri: &str) -> PlatformResult<()> {
         Ok(crate::services::open_uri(uri)?)
+    }
+
+    fn print_pdf(&self, _parent: Option<WidgetId>, _title: &str, pdf: &Path, done: Box<dyn FnOnce(PlatformResult<bool>)>) -> PlatformResult<()> {
+        crate::services::print(pdf)?;
+        later(move || done(Ok(true)));
+        Ok(())
+    }
+
+    fn register_global_shortcut(&self, shortcut: &Shortcut, _description: &str, pressed: Rc<dyn Fn()>, ready: Box<dyn FnOnce(PlatformResult<()>)>) -> PlatformResult<GlobalShortcutToken> {
+        let token = crate::hotkeys::register(shortcut, self.dispatcher.clone(), pressed)?;
+        later(move || ready(Ok(())));
+        Ok(token)
+    }
+
+    fn unregister_global_shortcut(&self, token: GlobalShortcutToken) {
+        crate::hotkeys::unregister(token);
+    }
+
+    fn system_info(&self) -> SystemInfo {
+        // Windows 11 s'annonce encore en version 10 : seul le numéro de
+        // construction le distingue.
+        let mut info = SystemInfo::basic(if os_version().build >= 22000 { "Windows 11" } else { "Windows 10" });
+        info.device_model = crate::services::device_model();
+        info.memory_bytes = crate::services::memory_bytes();
+        info.screens = crate::services::screens();
+        info
     }
 
     fn announce(&self, source: Option<WidgetId>, text: &str, politeness: nativeui_platform::Politeness) -> PlatformResult<()> {

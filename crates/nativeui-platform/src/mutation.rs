@@ -276,6 +276,9 @@ pub enum Prop {
     /// ses lignes peuvent aussi être glissées sur une autre
     /// (`UiEvent::RowDropped`).
     AcceptDrops(bool),
+    /// Fichiers que l'utilisateur emporte en glissant ce widget vers une autre
+    /// application (copie) ; vide : rien à glisser. Capacité `FileDrag`.
+    DragFiles(Vec<std::path::PathBuf>),
     /// `ScrollArea` qui suit la fin de son contenu quand il grandit (journal,
     /// sortie de programme), tant que l'utilisateur n'est pas remonté.
     FollowEnd(bool),

@@ -92,6 +92,8 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
             C::ContextMenus,
             C::RichText,
             C::WindowFocusEvents,
+            C::Printing,
+            C::Share,
             C::ViewportEvents,
             C::IncrementalLists,
             C::AccessibilityAnnouncements,
@@ -109,6 +111,8 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
         .with(C::FileDialogs, Support::partial("ouverture seulement : iOS donne une copie du fichier choisi ; ni dossier, ni enregistrement"))
         .with(C::Trash, Support::unsupported("iOS n'a pas de corbeille pour les chemins de fichiers"))
         .with(C::RevealInFileManager, Support::unsupported("iOS ne permet pas d'ouvrir Fichiers sur un chemin"))
+        .with(C::GlobalShortcuts, Support::unsupported("iOS ne donne pas le clavier aux applications en arrière-plan"))
+        .with(C::FileDrag, Support::unsupported("glisser-déposer de fichiers non implémenté"))
         .with(C::FileDrop, Support::unsupported("glisser-déposer de fichiers non implémenté"));
     caps.surface_materials = vec![N::Vibrancy(VibrancyKind::Sidebar), N::Vibrancy(VibrancyKind::Popover), N::Vibrancy(VibrancyKind::Menu), N::Vibrancy(VibrancyKind::HudWindow)];
     if v.majorVersion >= 26 {
@@ -358,6 +362,87 @@ impl Backend for UiKitBackend {
         // SAFETY : aucune option.
         unsafe { UIApplication::sharedApplication(self.mtm).openURL_options_completionHandler(&url, &NSDictionary::new(), None) };
         Ok(())
+    }
+
+    fn print_pdf(&self, parent: Option<WidgetId>, title: &str, pdf: &Path, done: Box<dyn FnOnce(PlatformResult<bool>)>) -> PlatformResult<()> {
+        let mtm = self.mtm;
+        let url = NSURL::fileURLWithPath(&ns(&pdf.to_string_lossy()));
+        if !UIPrintInteractionController::isPrintingAvailable(mtm) {
+            return Err("cet appareil n'imprime pas".into());
+        }
+        if !UIPrintInteractionController::canPrintURL(&url, mtm) {
+            return Err("PDF illisible".into());
+        }
+        let anchor = parent.and_then(|id| self.view(id)).or_else(|| self.top_controller()?.view()).ok_or("aucune fenêtre affichée")?;
+        let c = UIPrintInteractionController::sharedPrintController(mtm);
+        let info = UIPrintInfo::printInfo(mtm);
+        info.setJobName(&ns(title));
+        c.setPrintInfo(Some(&info));
+        // SAFETY : une adresse de fichier est un élément imprimable.
+        unsafe { c.setPrintingItem(Some(&url)) };
+        let done = Rc::new(Cell::new(Some(done)));
+        let slot = done.clone();
+        let end = RcBlock::new(move |_: NonNull<UIPrintInteractionController>, printed: Bool, error: *mut NSError| {
+            let Some(done) = slot.take() else { return };
+            // SAFETY : nul ou valide pendant l'appel.
+            done(match unsafe { error.as_ref() } {
+                Some(e) => Err(PlatformError::Failed(format!("impression : {}", e.localizedDescription()))),
+                None => Ok(printed.as_bool()),
+            });
+        });
+        // Sur iPad, le panneau est une bulle qui doit savoir d'où elle part.
+        // SAFETY : la vue est affichée, le bloc copié par UIKit.
+        let shown = unsafe {
+            if UIDevice::currentDevice(mtm).userInterfaceIdiom() == UIUserInterfaceIdiom::Pad {
+                c.presentFromRect_inView_animated_completionHandler(anchor.bounds(), &anchor, true, RcBlock::as_ptr(&end))
+            } else {
+                c.presentAnimated_completionHandler(true, RcBlock::as_ptr(&end))
+            }
+        };
+        if !shown {
+            done.take();
+            return Err("le panneau d'impression n'a pas pu s'ouvrir".into());
+        }
+        Ok(())
+    }
+
+    fn share(&self, parent: Option<WidgetId>, content: &ShareContent) -> PlatformResult<()> {
+        let top = self.top_controller().ok_or("aucune fenêtre affichée")?;
+        let mut items: Vec<Retained<objc2::runtime::AnyObject>> = Vec::new();
+        if let Some(t) = &content.text {
+            items.push(ns(t).into());
+        }
+        if let Some(u) = &content.url {
+            items.push(NSURL::URLWithString(&ns(u)).ok_or("adresse invalide")?.into());
+        }
+        items.extend(content.files.iter().map(|f| NSURL::fileURLWithPath(&ns(&f.to_string_lossy())).into()));
+        // SAFETY : textes et adresses, les types que la feuille accepte.
+        let c = unsafe { UIActivityViewController::initWithActivityItems_applicationActivities(UIActivityViewController::alloc(self.mtm), &NSArray::from_retained_slice(&items), None) };
+        if !content.title.is_empty() {
+            c.setTitle(Some(&ns(&content.title)));
+        }
+        if let (Some(p), Some(v)) = (c.popoverPresentationController(), parent.and_then(|id| self.view(id)).or_else(|| top.view())) {
+            p.setSourceView(Some(&v));
+            p.setSourceRect(v.bounds());
+        }
+        top.presentViewController_animated_completion(&c, true, None);
+        Ok(())
+    }
+
+    fn system_info(&self) -> SystemInfo {
+        let device = UIDevice::currentDevice(self.mtm);
+        let mut info = SystemInfo::basic(device.systemName().to_string());
+        info.device_model = Some(device.model().to_string());
+        info.memory_bytes = Some(NSProcessInfo::processInfo().physicalMemory());
+        if let Some(s) = self.window(None).map(|w| w.screen()) {
+            let r = s.bounds();
+            info.screens.push(Screen {
+                bounds: Rect::new(r.origin.x, r.origin.y, r.size.width, r.size.height),
+                scale: s.scale(),
+                refresh_rate: Some(s.maximumFramesPerSecond() as f64).filter(|r| *r > 0.0),
+            });
+        }
+        info
     }
 
     fn notify(&self, title: &str, body: &str) -> PlatformResult<()> {

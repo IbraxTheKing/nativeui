@@ -41,6 +41,7 @@ fn main() {
 - [Démarrer](docs/guides/demarrage.md) : installation par système, idées à
   connaître, exemples, limites.
 - [Écrire un composant](docs/guides/composants.md) ·
+  [Services du système](docs/guides/services.md) ·
   [Écrire un backend](docs/guides/ecrire-un-backend.md) ·
   [Vues et styles](docs/vues-et-styles.md) ·
   [Architecture](docs/architecture/)
