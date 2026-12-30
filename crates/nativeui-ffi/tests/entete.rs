@@ -80,6 +80,34 @@ fn java_covers_everything() {
     assert!(missing.is_empty(), "absents de la liaison Java : {missing:?}");
 }
 
+/// Chaque réglage que Java n'écrit qu'en `setX(…)` est une propriété en Kotlin. Ceux qui se
+/// relisent en sont déjà une.
+#[test]
+fn kotlin_covers_every_setter() {
+    let jvm = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bindings/jvm");
+    let kotlin = std::fs::read_to_string(format!("{jvm}/kotlin/src/main/kotlin/Properties.kt")).unwrap();
+    let mut missing = Vec::new();
+    for f in std::fs::read_dir(format!("{jvm}/java/src/main/java/org/nativeui")).unwrap() {
+        let f = f.unwrap().path();
+        let class = f.file_stem().unwrap().to_str().unwrap().to_string();
+        let java = std::fs::read_to_string(&f).unwrap();
+        for line in java.lines() {
+            let Some((name, rest)) = line.trim().strip_prefix("public void set").and_then(|l| l.split_once('(')) else { continue };
+            if name.is_empty() {
+                continue;
+            }
+            let one = rest.split(')').next().is_some_and(|p| !p.contains(','));
+            let read = java.contains(&format!(" get{name}()")) || java.contains(&format!(" is{name}()"));
+            let property = format!("public var {class}.{}{}:", name[..1].to_lowercase(), &name[1..]);
+            // `setOnError` reçoit une fonction, comme les `on…`.
+            if one && !read && name != "OnError" && !kotlin.contains(&property) {
+                missing.push(property);
+            }
+        }
+    }
+    assert!(missing.is_empty(), "absentes de Properties.kt : {missing:?}");
+}
+
 /// Chaque fonction exportée par les sources est déclarée, et inversement.
 #[test]
 fn functions() {

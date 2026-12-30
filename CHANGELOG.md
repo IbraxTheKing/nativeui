@@ -16,6 +16,8 @@ Les règles de version sont dans
   exceptions et asyncio ([guide](docs/ffi/python.md)). Pas encore sur PyPI.
 - Java 11 et plus : classes `org.nativeui`, exceptions, `Executor` de l'interface, paquets
   Maven ([guide](docs/ffi/java.md)). Pas encore sur Maven Central.
+- Kotlin : propriétés, constructeurs à bloc, absences vérifiées, coroutines dans un paquet
+  à part ([guide](docs/ffi/kotlin.md)).
 - `Application::try_new` : rend une erreur quand l'interface du système est indisponible,
   là où `new` panique.
 - Vues `.nuiv` : évènements `on:click="save"` (`View::on`, `event_triggered`),
