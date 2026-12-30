@@ -60,10 +60,15 @@ fn main() {
     };
     let b = backend.clone();
     let steps: Vec<(u64, Box<dyn Fn()>)> = vec![
-        // Sur un Mac chargé, la première mise en page peut tarder.
-        (3000, {
+        (400, {
             let (still, host) = (still.clone(), host.clone());
             Box::new(move || {
+                // Une machine de CI n'affiche pas la fenêtre : personne n'y
+                // demande la mise en page (comme `platform.rs` avant de mesurer).
+                println!("avant la mise en page : {:.0} de large", host.bounds().size.width);
+                if let Some(w) = host.window() {
+                    let _: () = unsafe { msg_send![&w, layoutIfNeeded] };
+                }
                 let mut v = Some(host.clone());
                 let mut chain = String::new();
                 while let Some(x) = v {
