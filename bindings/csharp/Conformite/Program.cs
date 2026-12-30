@@ -14,10 +14,20 @@ internal static class Program
     private static int s_before;
     private static string s_scenario = "";
 
-    /// <summary>La suite d'un scénario, une fois que la boucle a tourné un instant.</summary>
-    private static readonly Queue<Action> s_next = new();
+    private static readonly Queue<(Action Run, Func<bool> Ready)> s_next = new();
 
-    private static void Then(Action f) => s_next.Enqueue(f);
+    /// <summary>
+    /// La suite d'un scénario, une fois que la boucle a tourné un instant et que la condition est vraie.
+    /// Une machine chargée peut être lente : après dix secondes, la suite a lieu quand même, et ses
+    /// vérifications échouent.
+    /// </summary>
+    private static void Then(Action f, Func<bool>? ready = null) => s_next.Enqueue((f, Within(ready)));
+
+    private static Func<bool> Within(Func<bool>? ready)
+    {
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        return () => ready is null || ready() || elapsed.Elapsed.TotalSeconds > 10;
+    }
 
     private static void Check(bool ok, [CallerLineNumber] int line = 0)
     {
@@ -45,11 +55,15 @@ internal static class Program
         Console.WriteLine($"  ÉCHEC {s_scenario}:{line} : {typeof(T).Name} attendue, reçu : {got}");
     }
 
-    /// <summary>Laisse tourner la boucle un instant. Sans affichage seulement : celle du système ne tourne qu'une fois.</summary>
-    private static void Settle(Application app)
+    /// <summary>Laisse tourner la boucle un instant, et jusqu'à ce que la condition soit vraie. Sans affichage seulement : celle du système ne tourne qu'une fois.</summary>
+    private static void Settle(Application app, Func<bool>? ready = null)
     {
+        Func<bool> done = Within(ready);
         using var t = new UiTimer(TimeSpan.FromMilliseconds(50));
-        t.Tick += app.Quit;
+        t.Tick += () =>
+        {
+            if (done()) app.Quit();
+        };
         t.Start();
         app.Run();
     }
@@ -381,7 +395,7 @@ internal static class Program
             Fails<ArithmeticException>(() => Click(button));
             Application.Post(() => throw new ArithmeticException("dans la boucle"));
             Fails<ArithmeticException>(app.Run);
-        });
+        }, () => errors.Count >= 2);
 
         // Oublié, un minuteur en marche continue.
         int beats = 0;
@@ -392,7 +406,7 @@ internal static class Program
         {
             Check(beats >= 2);
             t.Stop();
-        });
+        }, () => beats >= 2);
     }
 
     private static void Threads(Application app)
@@ -427,7 +441,7 @@ internal static class Program
             label.Text = result;
         }
         Task done = Compute();
-        Then(() => Then(() =>
+        Then(() =>
         {
             Check(order.SequenceEqual(Enumerable.Range(0, 500)));
             Check(done.IsCompletedSuccessfully && label.Text == "calculé");
@@ -439,8 +453,8 @@ internal static class Program
                 if (!s_native) app.Quit();
             })).Start();
             if (!s_native) app.Run();
-            Then(() => Check(woken));
-        }));
+            Then(() => Check(woken), () => woken);
+        }, () => done.IsCompleted && order.Count >= 500);
     }
 
     private static void Services(Application app)
@@ -462,19 +476,19 @@ internal static class Program
         Task asking = Ask();
         Check(got.Count == 0);
         AnswerDialog(0);
-        Settle(app);
+        Settle(app, () => got.Count == 1);
         AnswerDialog(0, "b.txt");
-        Settle(app);
+        Settle(app, () => got.Count == 2);
         AnswerDialog(1);
-        Settle(app);
+        Settle(app, () => got.Count == 3);
         AnswerFiles(files);
-        Settle(app);
+        Settle(app, () => asking.IsCompleted);
         Check(asking.IsCompletedSuccessfully && got.SequenceEqual([0, "b.txt", null, string.Join('|', files), "copié"]));
         Fails<ArgumentException>(() => Dialogs.ShowMessageAsync(null, DialogKind.Info, "a\0b"));
         bool dark = false;
         app.AppearanceChanged += v => dark = v;
         app.ColorScheme = ColorScheme.Dark;
-        Settle(app);
+        Settle(app, () => dark);
         Check(dark && app.IsDark);
         app.ColorScheme = ColorScheme.System;
     }
@@ -537,9 +551,9 @@ internal static class Program
     /// <summary>Une étape ; faux quand il n'y en a plus.</summary>
     private static bool Step(Application app, ref int position)
     {
-        if (s_next.TryDequeue(out Action? next))
+        if (s_next.TryPeek(out var next))
         {
-            Attempt(next);
+            if (next.Ready()) Attempt(s_next.Dequeue().Run);
             return true;
         }
         if (position > 0) Report();
