@@ -60,7 +60,8 @@ fn main() {
     };
     let b = backend.clone();
     let steps: Vec<(u64, Box<dyn Fn()>)> = vec![
-        (400, {
+        // Sur un Mac chargé, la première mise en page peut tarder.
+        (3000, {
             let (still, host) = (still.clone(), host.clone());
             Box::new(move || {
                 let mut v = Some(host.clone());

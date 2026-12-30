@@ -118,7 +118,6 @@ pub enum StandardIcon {
     Pin,
     Tag,
     Sync,
-    Cloud,
     CloudDownload,
     Palette,
     Badge,
@@ -132,6 +131,8 @@ pub enum StandardIcon {
     Undo,
     PaneOpen,
     PaneClose,
+    /// Un nuage (météo).
+    Cloud,
 }
 
 
