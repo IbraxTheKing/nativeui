@@ -114,7 +114,7 @@ typedef void (*NuiDestroy)(void *user_data);
   Si la fonction échoue, elle l'est tout de suite, sur le thread appelant. Elle peut
   être `NULL`.
 - Tout est permis dans un rappel, y compris détruire l'objet qui l'a émis, se
-  désabonner ou fermer la fenêtre. Sont refusés : relancer la boucle et détruire
+  désabonner ou fermer la fenêtre. Sont refusés : lancer la boucle et détruire
   l'application.
 - Changer une valeur par le programme n'émet rien : seul l'utilisateur produit un
   événement. Exceptions : la page d'une fenêtre et la sélection des onglets.
@@ -138,6 +138,15 @@ Ces fonctions s'appellent de partout : `nui_application_post`, `nui_object_relea
 - elle n'attend pas, et réveille une boucle endormie ;
 - après la fermeture de l'application, elle échoue et `destroy` est appelée : rien ne
   se perd. Une tâche en attente à ce moment n'est pas exécutée, `destroy` l'est.
+
+## Boucle
+
+`nui_application_run` tourne jusqu'à `nui_application_quit` ou la fermeture de la
+dernière fenêtre, **une seule fois** : WinUI ne redémarre pas dans un processus, et la
+règle est la même partout. Un second appel donne `NUI_ERROR_INVALID_STATE`. Une
+application sans affichage se relance, pour les tests.
+
+Ce qui doit se passer après une erreur, comme la montrer, se fait donc dans la boucle.
 
 ## Fermeture
 

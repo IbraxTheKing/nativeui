@@ -2,7 +2,8 @@
 //! relie à la vraie bibliothèque, comme le ferait une application.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
+use std::time::{Duration, Instant};
 
 const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 
@@ -62,7 +63,9 @@ fn compile(source: &Path, cpp: bool) -> PathBuf {
     exe
 }
 
-fn run(exe: &Path, args: &[&str]) -> Output {
+/// Lance un programme, qui doit réussir. Il écrit directement, pour qu'on sache où
+/// il s'est arrêté s'il se bloque.
+fn passes(exe: &Path, args: &[&str]) {
     let mut c = Command::new(exe);
     c.args(args);
     if cfg!(windows) {
@@ -71,19 +74,25 @@ fn run(exe: &Path, args: &[&str]) -> Output {
         let dirs = lib.ancestors().take(5).map(Path::to_path_buf).chain(std::env::split_paths(&path));
         c.env("PATH", std::env::join_paths(dirs).unwrap());
     }
-    c.output().unwrap()
-}
-
-fn passes(r: Output) {
-    let out = format!("{}{}", String::from_utf8_lossy(&r.stdout), String::from_utf8_lossy(&r.stderr));
-    println!("{out}");
-    assert!(r.status.success(), "{} :\n{out}", r.status);
+    let mut child = c.spawn().unwrap();
+    let start = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(status.success(), "{} : {status}", exe.display());
+            return;
+        }
+        if start.elapsed() > Duration::from_secs(120) {
+            child.kill().unwrap();
+            panic!("{} : bloqué", exe.display());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// Les scénarios de docs/ffi/conformite.md, sans affichage.
 #[test]
 fn scenarios_en_c() {
-    passes(run(&compile(&Path::new(CRATE).join("tests/c/conformite.c"), false), &[]));
+    passes(&compile(&Path::new(CRATE).join("tests/c/conformite.c"), false), &[]);
 }
 
 /// Les mêmes avec l'interface du système. Sur demande : il faut un écran.
@@ -97,7 +106,7 @@ fn scenarios_en_c_natifs() {
     // Son propre dossier : les deux tests tournent en même temps.
     let copy = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("conformite_native.c");
     std::fs::copy(source, &copy).unwrap();
-    passes(run(&compile(&copy, false), &["natif"]));
+    passes(&compile(&copy, false), &["natif"]);
 }
 
 /// Les exemples compilent, sans avertissement ; l'en-tête sert aussi en C++.
@@ -110,5 +119,5 @@ fn exemples() {
     for s in sources {
         compile(&s, false);
     }
-    passes(run(&compile(&Path::new(CRATE).join("tests/c/entete.cpp"), true), &[]));
+    passes(&compile(&Path::new(CRATE).join("tests/c/entete.cpp"), true), &[]);
 }
