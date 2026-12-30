@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use nativeui::{MainWindow, PlatformResult, Signal, VBoxLayout, Widget, WidgetExt, WidgetId};
 use nativeui_core::Context;
-use nativeui_platform::{Capability, Margins, OrientationLock, Permission, PermissionStatus, Prop, ScreenMetrics, ScreenOrientation, UiEvent};
+use nativeui_platform::{Capability, Insets, Margins, OrientationLock, Permission, PermissionStatus, Prop, ScreenMetrics, ScreenOrientation, UiEvent};
 
 /// Classe de largeur, pour adapter la navigation et les colonnes. Elle dépend
 /// de la **fenêtre**, pas de l'appareil : une tablette en écran partagé peut
@@ -135,6 +135,16 @@ pub struct SafeArea {
 impl SafeArea {
     /// Tient `content` à l'écart des encoches et du clavier.
     pub fn new(info: &ScreenInfo, content: &impl Widget) -> Self {
+        Self::with(info, content, |m| m.insets())
+    }
+
+    /// Seulement les côtés et le clavier : le contenu passe sous les barres
+    /// du système (voir `AdaptiveTabs::use_system_bar`).
+    pub fn sides(info: &ScreenInfo, content: &impl Widget) -> Self {
+        Self::with(info, content, |m| Insets { top: 0.0, bottom: m.keyboard, ..m.safe_area })
+    }
+
+    fn with(info: &ScreenInfo, content: &impl Widget, insets: impl Fn(&ScreenMetrics) -> Insets + 'static) -> Self {
         let layout = VBoxLayout::with_spacing(0);
         content.set_vexpand(true);
         content.set_hexpand(true);
@@ -142,7 +152,7 @@ impl SafeArea {
         let c = Context::current();
         let id = layout.widget_id();
         let apply = move |m: &ScreenMetrics| {
-            let i = m.insets();
+            let i = insets(m);
             // Arrondi vers l'extérieur : jamais un pixel sous l'encoche.
             let [top, right, bottom, left] = [i.top, i.right, i.bottom, i.left].map(|v| v.max(0.0).ceil() as i32);
             Context::current().set(id, Prop::Margins(Margins { top, right, bottom, left }));

@@ -500,7 +500,13 @@ impl UiKitBackend {
                 }
             }
             // Fournis par l'application pour ses feuilles de style.
-            Prop::StyleClass(_) => {}
+            Prop::StyleClass(c) => match &e.parts {
+                Parts::Window(w) => return w.set(prop),
+                _ => {
+                    e.look.class(c);
+                    widgets::refresh(e, id);
+                }
+            },
             Prop::AcceptDrops(on) => return !on,
             Prop::AnimatedChildren(on) => e.animated = *on,
             Prop::Material(m) => return *m == NativeMaterial::Solid || material(e, *m),
@@ -740,7 +746,9 @@ impl UiKitBackend {
                     if let Some(v) = view.load() {
                         if let Some(s) = v.downcast_ref::<UIScrollView>() {
                             let end = (s.contentSize().height - UIView::bounds(s).size.height).max(0.0);
-                            s.setContentOffset(CGPoint::new(0.0, y.clamp(0.0, end)));
+                            // Compté depuis le bord visible, barres exclues.
+                            let i = s.contentInset();
+                            s.setContentOffset(CGPoint::new(0.0, y.clamp(0.0, (end + i.top + i.bottom).max(0.0)) - i.top));
                         }
                     }
                 });
@@ -807,7 +815,10 @@ fn material(e: &Entry, m: NativeMaterial) -> bool {
     let effect: objc2::rc::Retained<UIVisualEffect> = match m {
         NativeMaterial::LiquidGlass(s) if objc2::available!(ios = 26.0) => {
             let style = if s == GlassStyle::Clear { UIGlassEffectStyle::Clear } else { UIGlassEffectStyle::Regular };
-            objc2::rc::Retained::into_super(UIGlassEffect::effectWithStyle(style, mtm))
+            let g = UIGlassEffect::effectWithStyle(style, mtm);
+            // La teinte de la carte colore son verre.
+            g.setTintColor(e.look.background.or(e.look.tint).map(style::color).as_deref());
+            objc2::rc::Retained::into_super(g)
         }
         NativeMaterial::Vibrancy(k) => {
             let style = match k {
@@ -825,8 +836,7 @@ fn material(e: &Entry, m: NativeMaterial) -> bool {
     let v = UIVisualEffectView::initWithEffect(UIVisualEffectView::alloc(mtm), Some(&effect));
     v.setFrame(e.view.bounds());
     v.setAutoresizingMask(UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight);
-    v.layer().setCornerRadius(e.view.layer().cornerRadius());
-    v.setClipsToBounds(true);
+    widgets::round(&v, e.view.layer().cornerRadius());
     e.view.insertSubview_atIndex(&v, 0);
     e.view.setBackgroundColor(Some(&UIColor::clearColor()));
     true

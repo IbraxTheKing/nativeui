@@ -1,13 +1,14 @@
 //! Fenêtres (`UIWindow` et sa barre de navigation), dialogues et bulles.
 
 use std::cell::{Cell, RefCell};
+use std::ptr::NonNull;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{sel, MainThreadMarker, MainThreadOnly};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSArray, NSObjectProtocol};
+use objc2_foundation::{NSArray, NSInteger, NSObjectProtocol};
 use objc2_ui_kit::*;
 
 use nativeui_platform::*;
@@ -15,7 +16,7 @@ use nativeui_platform::*;
 use super::classes::{Delegate, Navigation, Page, Target};
 use super::rows::{Row, Rows};
 use super::style::{self, icon, ns, symbol};
-use super::{app, emit, label, menus};
+use super::{app, emit, label, menus, retain};
 use crate::layout::{Size, FREE};
 
 /// Largeur à partir de laquelle la navigation reste affichée.
@@ -28,6 +29,11 @@ struct Data {
     page_title: String,
     sidebar_title: String,
     items: Vec<NavItem>,
+    /// Classe native `tabs` : la navigation est la barre d'onglets d'iOS, et le
+    /// contenu passe sous les barres.
+    tabs: bool,
+    /// Entrée à part : le bouton de recherche de la barre d'onglets.
+    search_tab: Option<NavItem>,
     selected: String,
     actions: Vec<ToolbarAction>,
     menus: Vec<Menu>,
@@ -38,10 +44,24 @@ struct Data {
     sidebar: bool,
 }
 
+/// Barre d'onglets du système : flottante et en verre depuis iOS 26, en haut
+/// d'un iPad depuis iOS 18.
+struct TabBar {
+    controller: Retained<UITabBarController>,
+    /// Identifiant de chaque onglet et le contrôleur qui le remplit. La page
+    /// passe de l'un à l'autre : `StackedWidget` garde déjà l'état de chacun.
+    hosts: Vec<(String, Retained<Navigation>)>,
+    tabs: Vec<Retained<UITab>>,
+    built: Vec<NavItem>,
+}
+
 pub struct Window {
     id: WidgetId,
     pub window: Retained<UIWindow>,
-    nav: Retained<Navigation>,
+    /// Contrôleur qui porte la page : celui de l'onglet affiché, sinon `plain`.
+    nav: RefCell<Retained<Navigation>>,
+    plain: Retained<Navigation>,
+    tab_bar: RefCell<Option<TabBar>>,
     page: Retained<Page>,
     /// Zone de l'application, sous la barre et à côté de la navigation.
     pub content: Retained<UIView>,
@@ -108,7 +128,9 @@ impl Window {
         Self {
             id,
             window,
-            nav,
+            nav: RefCell::new(nav.clone()),
+            plain: nav,
+            tab_bar: RefCell::default(),
             page,
             content,
             side,
@@ -147,6 +169,156 @@ impl Window {
         self.window.setHidden(true);
     }
 
+    // ── Onglets ─────────────────────────────────────────────────────────
+
+    /// Vue de la page, bord à bord.
+    pub fn root(&self) -> Retained<UIView> {
+        self.page.view().expect("vue du contrôleur")
+    }
+
+    /// Barre du haut, onglets et bords de l'écran : ce que le contenu évite.
+    pub fn insets(&self) -> UIEdgeInsets {
+        self.root().safeAreaInsets()
+    }
+
+    pub fn has_tabs(&self) -> bool {
+        self.data.borrow().tabs
+    }
+
+    /// Le défilement que suivent les barres (fondu du contenu sous le verre).
+    pub fn follow(&self, s: Option<&UIScrollView>) {
+        self.page.setContentScrollView_forEdge(s, NSDirectionalRectEdge::Top);
+        self.page.setContentScrollView_forEdge(s, NSDirectionalRectEdge::Bottom);
+    }
+
+    /// Construit, remplace ou retire la barre d'onglets. Hors de tout emprunt :
+    /// changer de contrôleur relance la mise en page et l'apparence.
+    fn rebuild_tabs(&self) {
+        let mtm = self.window.mtm();
+        let (items, search, selected) = {
+            let d = self.data.borrow();
+            (if d.tabs { d.items.clone() } else { Vec::new() }, d.search_tab.clone(), d.selected.clone())
+        };
+        if items.is_empty() {
+            let old = self.tab_bar.borrow_mut().take();
+            if old.is_some() {
+                self.host(&self.plain);
+                self.window.setRootViewController(Some(&self.plain));
+            }
+            return;
+        }
+        let wanted: Vec<NavItem> = items.iter().chain(&search).cloned().collect();
+        let same = self.tab_bar.borrow().as_ref().is_some_and(|t| t.built == wanted);
+        if !same {
+            let blank = || Navigation::new(mtm, &UIViewController::new(mtm));
+            let hosts: Vec<_> = items.iter().map(|i| (i.id.clone(), blank())).collect();
+            let controller = UITabBarController::new(mtm);
+            let mut tabs = Vec::new();
+            if objc2::available!(ios = 18.0) {
+                for (item, (id, host)) in items.iter().zip(&hosts) {
+                    let host = host.clone();
+                    let give = RcBlock::new(move |_: NonNull<UITab>| given(&host));
+                    let image = item.icon.and_then(|i| icon(i, 20.0));
+                    // SAFETY : le bloc rend un contrôleur vivant, autoréférencé.
+                    let t = unsafe { UITab::initWithTitle_image_identifier_viewControllerProvider(UITab::alloc(mtm), &ns(&item.title), image.as_deref(), &ns(id), Some(&give)) };
+                    t.setBadgeValue(item.badge.as_deref().map(ns).as_deref());
+                    tabs.push(t);
+                }
+                if search.is_some() {
+                    let host = blank();
+                    let give = RcBlock::new(move |_: NonNull<UITab>| given(&host));
+                    // Titre et loupe du système : seule la loupe s'affiche, à
+                    // part des destinations.
+                    // SAFETY : idem.
+                    let t = unsafe { UISearchTab::initWithViewControllerProvider(UISearchTab::alloc(mtm), Some(&give)) };
+                    t.setPreferredPlacement(UITabPlacement::Pinned);
+                    tabs.push(Retained::into_super(t));
+                }
+                controller.setTabs(&NSArray::from_retained_slice(&tabs));
+            } else {
+                let mut list: Vec<Retained<UIViewController>> = Vec::new();
+                for (i, item) in wanted.iter().enumerate() {
+                    let host = hosts.get(i).map_or_else(blank, |h| h.1.clone());
+                    let image = item.icon.and_then(|i| icon(i, 20.0));
+                    let bar = UITabBarItem::initWithTitle_image_tag(UITabBarItem::alloc(mtm), Some(&ns(&item.title)), image.as_deref(), i as NSInteger);
+                    bar.setBadgeValue(item.badge.as_deref().map(ns).as_deref());
+                    // SAFETY : l'objet a le type attendu.
+                    unsafe { host.setTabBarItem(Some(&bar)) };
+                    list.push(Retained::into_super(Retained::into_super(host)));
+                }
+                controller.setViewControllers(Some(&NSArray::from_retained_slice(&list)));
+            }
+            controller.setDelegate(Some(ProtocolObject::from_ref(&*self.delegate)));
+            let old = self.tab_bar.replace(Some(TabBar { controller: controller.clone(), hosts, tabs, built: wanted }));
+            self.window.setRootViewController(Some(&controller));
+            // Un iPad ne surligne le bon onglet qu'une fois sa barre construite.
+            self.window.layoutIfNeeded();
+            drop(old);
+        }
+        self.select_tab(&selected);
+        super::with(|b| b.invalidate());
+    }
+
+    /// Montre l'onglet `id` et y met la page.
+    fn select_tab(&self, id: &str) {
+        let (controller, host, tab, at) = {
+            let bar = self.tab_bar.borrow();
+            let Some(t) = bar.as_ref() else { return };
+            let at = t.hosts.iter().position(|h| h.0 == id).unwrap_or(0);
+            (t.controller.clone(), t.hosts[at].1.clone(), t.tabs.get(at).cloned(), at)
+        };
+        self.host(&host);
+        match tab {
+            Some(t) => controller.setSelectedTab(Some(&t)),
+            None => controller.setSelectedIndex(at),
+        }
+    }
+
+    /// Met la page dans `nav`.
+    fn host(&self, nav: &Navigation) {
+        let old = self.nav.borrow().clone();
+        if std::ptr::eq(&*old, nav) {
+            return;
+        }
+        let blank = UIViewController::new(self.window.mtm());
+        old.setViewControllers(&NSArray::from_slice(&[&*blank]));
+        nav.setNavigationBarHidden(old.isNavigationBarHidden());
+        let page: &UIViewController = &self.page;
+        nav.setViewControllers(&NSArray::from_slice(&[page]));
+        *self.nav.borrow_mut() = retain(nav);
+    }
+
+    /// Onglet touché : la page le suit. Faux pour la recherche, qui n'est pas
+    /// une destination mais un bouton.
+    pub fn tab_tapped(&self, id: &str) -> bool {
+        let found = self.tab_bar.borrow().as_ref().and_then(|t| t.hosts.iter().find(|h| h.0 == id).map(|h| h.1.clone()));
+        if let Some(h) = &found {
+            self.data.borrow_mut().selected = id.into();
+            self.host(h);
+        }
+        emit(UiEvent::NavigationSelected(self.id, id.into()));
+        found.is_some()
+    }
+
+    pub fn search_tapped(&self) {
+        let id = self.data.borrow().search_tab.as_ref().map(|s| s.id.clone());
+        if let Some(id) = id {
+            emit(UiEvent::NavigationSelected(self.id, id));
+        }
+    }
+
+    /// Comme [`tab_tapped`](Self::tab_tapped), par le rang (avant iOS 18).
+    pub fn tab_at(&self, i: usize) -> bool {
+        let id = self.tab_bar.borrow().as_ref().and_then(|t| t.built.get(i).map(|n| n.id.clone()));
+        id.is_some_and(|id| self.tab_tapped(&id))
+    }
+
+    /// La navigation a changé : au tour de boucle suivant, voir `rebuild_tabs`.
+    fn tabs_changed(&self) {
+        let id = self.id;
+        super::with(|b| b.later(move || Self::with(id, |w| w.rebuild_tabs())));
+    }
+
     // ── Mise en page ────────────────────────────────────────────────────
 
     /// Place la navigation et la zone de l'application ; rend la taille de
@@ -155,7 +327,8 @@ impl Window {
         let root = self.page.view().expect("vue du contrôleur");
         let size = root.bounds().size;
         let safe = root.safeAreaInsets();
-        let bar = !self.nav.isNavigationBarHidden();
+        let under = self.has_tabs();
+        let bar = !under && !self.nav.borrow().isNavigationBarHidden();
         self.wide.set(size.width >= WIDE);
         let top = if bar { safe.top } else { 0.0 };
         let permanent = self.permanent();
@@ -218,6 +391,33 @@ impl Window {
                 return true;
             }
             Prop::SidebarTitle(t) => d.sidebar_title = t.clone(),
+            Prop::Navigation { items, footer } if d.tabs => {
+                d.items = items.clone();
+                d.search_tab = footer.first().cloned();
+                drop(d);
+                self.tabs_changed();
+                self.refresh();
+                return true;
+            }
+            Prop::SelectedNavigation(s) if d.tabs => {
+                if d.selected != *s {
+                    d.selected = s.clone();
+                    drop(d);
+                    self.tabs_changed();
+                }
+                return true;
+            }
+            Prop::StyleClass(c) => {
+                if c != "tabs" {
+                    return true;
+                }
+                // Déjà là : ne pas effacer le fond choisi par l'application.
+                if !d.tabs {
+                    d.tabs = true;
+                    style::set_grouped();
+                    self.root().setBackgroundColor(Some(&UIColor::systemGroupedBackgroundColor()));
+                }
+            }
             Prop::Navigation { items, footer } => d.items = items.iter().chain(footer).cloned().collect(),
             Prop::SelectedNavigation(s) => d.selected = s.clone(),
             Prop::SidebarVisible(on) => {
@@ -267,13 +467,14 @@ impl Window {
             left.push(bar_item(mtm, &label("Retour", "Back"), symbol("chevron.backward"), move || emit(UiEvent::BackRequested(id))));
         } else if self.over.get() {
             left.push(bar_item(mtm, &label("Fermer", "Close"), symbol("xmark"), move || emit(UiEvent::CloseRequested(id))));
-        } else if !d.items.is_empty() {
+        } else if !d.items.is_empty() && !d.tabs {
             left.push(bar_item(mtm, "Menu", symbol("sidebar.leading"), move || Self::with(id, |w| w.toggle_sidebar())));
         }
         self.edge.setEnabled(d.back == Some(true));
-        item.setLeftBarButtonItems(Some(&NSArray::from_retained_slice(&left)));
 
-        // Les actions principales en icônes ; le reste dans un menu.
+        // Les actions principales en icônes ; le reste dans un menu. Un écran
+        // d'onglet n'a rien à gauche : sa première action y va.
+        let apart = d.tabs && left.is_empty() && d.actions.len() > 1;
         let mut right = Vec::new();
         let mut more = Menu::new("");
         for a in &d.actions {
@@ -281,7 +482,11 @@ impl Window {
             if a.role == ActionRole::Primary && right.len() < 3 {
                 let b = bar_item(mtm, &a.title, a.icon.and_then(|i| icon(i, 18.0)), move || emit(UiEvent::ActionTriggered(id, name.clone())));
                 b.setEnabled(a.enabled);
-                right.push(b);
+                if apart && left.is_empty() {
+                    left.push(b);
+                } else {
+                    right.push(b);
+                }
             } else {
                 let mut i = MenuItem::new(&a.id, &a.title);
                 i.icon = a.icon;
@@ -298,6 +503,7 @@ impl Window {
             // `rightBarButtonItems` part du bord : le menu en premier.
             right.insert(0, b);
         }
+        item.setLeftBarButtonItems(Some(&NSArray::from_retained_slice(&left)));
         item.setRightBarButtonItems(Some(&NSArray::from_retained_slice(&right)));
 
         let mut search = self.search.borrow_mut();
@@ -321,7 +527,7 @@ impl Window {
         }
 
         let bar = !heading.is_empty() || !left.is_empty() || !right.is_empty() || d.search.is_some();
-        self.nav.setNavigationBarHidden(!bar);
+        self.nav.borrow().setNavigationBarHidden(!bar);
 
         let rows = std::iter::once(Row { title: d.sidebar_title.clone(), ..Row::default() })
             .filter(|r| !r.title.is_empty())
@@ -344,7 +550,7 @@ impl Window {
 
     fn permanent(&self) -> bool {
         let d = self.data.borrow();
-        !d.items.is_empty() && self.wide.get() && d.sidebar
+        !d.items.is_empty() && !d.tabs && self.wide.get() && d.sidebar
     }
 
     fn navigate(&self, row: usize) {
@@ -406,6 +612,12 @@ impl Window {
             mtm,
         );
     }
+}
+
+/// Contrôleur rendu à UIKit par un `UITab`.
+fn given(host: &Retained<Navigation>) -> NonNull<UIViewController> {
+    let c: Retained<UIViewController> = Retained::into_super(Retained::into_super(host.clone()));
+    NonNull::new(Retained::autorelease_ptr(c)).expect("contrôleur")
 }
 
 fn bar_item(mtm: MainThreadMarker, title: &str, image: Option<Retained<UIImage>>, f: impl Fn() + 'static) -> Retained<UIBarButtonItem> {

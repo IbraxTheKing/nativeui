@@ -28,6 +28,14 @@ Les règles de version sont dans
 
 ### Ajouté
 
+- iOS : `AdaptiveTabs::use_system_bar`, la barre d'onglets du système : en verre
+  et flottante depuis iOS 26, en haut d'un iPad depuis iOS 18, avec un bouton de
+  recherche à part (`set_search`). Retoucher l'onglet affiché ramène à son
+  premier écran. Le contenu passe sous les barres : classe native `edge-to-edge`
+  d'une `ScrollArea`, et `SafeArea::sides`.
+- iOS : classe native `cover` d'une image (remplit sa place sans s'étirer),
+  `group-first|middle|last` d'une carte, coins à courbure continue, et teinte
+  d'une carte en verre.
 - **Balayage à deux doigts sur le pavé tactile** pour revenir ou avancer d'une
   page : `MainWindow::set_swipe_pages` et `swiped` (aussi sur
   `StackedWidget`), capacité `SwipeNavigation`. La page suit les doigts sous

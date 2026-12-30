@@ -15,6 +15,7 @@ use nativeui_platform::{Color, IconSet, Path, PathSeg, StandardIcon, TextSpan, T
 
 thread_local! {
     static ACCENT: Cell<Option<Color>> = const { Cell::new(None) };
+    static GROUPED: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn set_accent(c: Option<Color>) {
@@ -30,9 +31,24 @@ pub fn color(c: Color) -> Retained<UIColor> {
     UIColor::colorWithRed_green_blue_alpha(f(c.r), f(c.g), f(c.b), f(c.a))
 }
 
+/// Fond d'une carte : blanche sur gris dans une fenêtre `tabs`, comme les
+/// réglages d'iOS ; grise sur blanc sinon.
+pub fn card() -> Retained<UIColor> {
+    if GROUPED.get() { UIColor::secondarySystemGroupedBackgroundColor() } else { UIColor::secondarySystemBackgroundColor() }
+}
+
+pub fn set_grouped() {
+    GROUPED.set(true);
+}
+
 /// Accent de l'application, sinon celui du système.
 pub fn accent() -> Retained<UIColor> {
     ACCENT.get().map_or_else(UIColor::systemBlueColor, color)
+}
+
+/// Texte posé sur l'accent : foncé sur un accent clair (thème sombre).
+pub fn on_accent() -> Retained<UIColor> {
+    if ACCENT.get().is_some_and(|c| c.luminance() > 0.45) { UIColor::colorWithWhite_alpha(0.07, 1.0) } else { UIColor::whiteColor() }
 }
 
 /// Couleur du système résolue en RVB, dans l'apparence du moment.
