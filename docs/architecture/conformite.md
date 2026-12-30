@@ -57,12 +57,13 @@ NATIVEUI_CONFORMANCE=1 cargo test -p nativeui-backend-appkit --test conformite -
 suite passe aussi sur le backend d'enregistrement (`cargo test -p
 nativeui-conformance`), ce qui teste la suite elle-même.
 
-Elle a déjà trouvé trois défauts :
+Elle a déjà trouvé quatre défauts :
 
 - un `ScrollOffset` envoyé avant la mise en page était perdu ; les backends le
   retiennent jusqu'à ce que le contenu soit assez haut ;
 - sous GTK, une closure postée depuis le thread UI s'exécutait tout de suite, au
   milieu du code appelant ;
+- sous Windows, `bounds` d'un texte ignorait sa taille minimale ;
 - sous Android, un `ScrollOffset` faisait revenir `ViewportChanged` pendant la
   mutation elle-même.
 

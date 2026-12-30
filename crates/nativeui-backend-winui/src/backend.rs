@@ -727,7 +727,9 @@ impl Backend for WinUiBackend {
             }
             let Some(e) = entries.get(&id) else { return Ok(None) };
             let el = e.element.cast::<IFrameworkElement>()?;
-            let (width, height) = (el.ActualWidth()?, el.ActualHeight()?);
+            // Pas `ActualWidth` : pour un texte, elle ignore la taille minimale.
+            let size = e.element.cast::<IUIElement>()?.RenderSize()?;
+            let (width, height) = (size.width as f64, size.height as f64);
             if !el.IsLoaded()? || width <= 0.0 || height <= 0.0 {
                 return Ok(None);
             }

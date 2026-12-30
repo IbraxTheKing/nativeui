@@ -28,6 +28,7 @@ Les règles de version sont dans
   dérivées dont plus personne ne se servait.
 - GNOME : une fonction confiée au `Dispatcher` depuis le thread de l'interface
   s'exécutait au milieu du code appelant.
+- Windows : `bounds()` d'un texte ignorait sa taille minimale.
 - Android : un défilement demandé par le code renvoyait son événement pendant la
   mutation.
 - macOS : la molette et le pavé tactile au-dessus d'un `Canvas` vectoriel
