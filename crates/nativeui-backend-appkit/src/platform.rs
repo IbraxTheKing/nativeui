@@ -91,6 +91,7 @@ impl Backend for AppKitBackend {
             C::NativeAnimations,
             C::SwipeNavigation,
             C::RichText,
+            C::WindowFocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
             C::AccessibilityAnnouncements,

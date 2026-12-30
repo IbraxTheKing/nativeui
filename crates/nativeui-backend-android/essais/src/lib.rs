@@ -16,8 +16,7 @@ fn conformance() {
         Err(e) => panic!("{e}"),
     };
     nativeui_conformance::start(backend, |report| {
-        report.write_if_requested();
-        let status = if report.failures().is_empty() { "" } else { "ÉCHEC\n" };
+        let status = if nativeui_conformance::conclude(&report) { "" } else { "ÉCHEC\n" };
         *REPORT.lock().unwrap() = Some(format!("{status}{}", report.to_markdown()));
     });
 }

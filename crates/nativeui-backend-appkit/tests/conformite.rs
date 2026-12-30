@@ -18,10 +18,7 @@ fn main() {
     }
     let backend = nativeui_backend_appkit::AppKitBackend::new().expect("AppKit ne démarre pas");
     let report = nativeui_conformance::run(backend);
-    println!("{}", report.to_markdown());
-    report.write_if_requested();
-    if !report.failures().is_empty() {
-        eprintln!("conformité AppKit : {} cas en échec", report.failures().len());
+    if !nativeui_conformance::conclude(&report) {
         std::process::exit(1);
     }
 }

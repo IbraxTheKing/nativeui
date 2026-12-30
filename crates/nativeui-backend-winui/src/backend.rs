@@ -209,6 +209,7 @@ impl WinUiBackend {
             C::ContextMenus,
             C::FileDrop,
             C::RichText,
+            C::WindowFocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
             C::AccessibilityAnnouncements,

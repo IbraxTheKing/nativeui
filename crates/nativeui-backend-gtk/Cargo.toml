@@ -18,6 +18,7 @@ adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }
 pangocairo = "0.20"
 
 [dev-dependencies]
+nativeui-core.workspace = true
 nativeui-conformance.workspace = true
 
 [[test]]
