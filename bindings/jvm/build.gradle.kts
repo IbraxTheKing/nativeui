@@ -15,6 +15,8 @@ allprojects {
 // n'est envoyé à Maven Central.
 subprojects {
     apply(plugin = "maven-publish")
+    // Aucun essai JUnit, ce que Gradle 9 refuse : les scénarios ont leurs tâches `conformite`.
+    tasks.withType<Test>().configureEach { enabled = false }
     configure<PublishingExtension> {
         repositories {
             maven {
