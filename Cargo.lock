@@ -714,6 +714,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "nativeui-jni"
+version = "1.0.0-rc.1"
+dependencies = [
+ "jni",
+ "nativeui-ffi",
+]
+
+[[package]]
 name = "nativeui-mobile"
 version = "1.0.0-rc.1"
 dependencies = [

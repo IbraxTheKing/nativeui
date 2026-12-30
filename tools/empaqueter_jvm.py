@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Fabrique les paquets Maven pour Java, avec la bibliothèque de la machine courante.
+
+    tools/empaqueter_jvm.py /tmp/release [version]
+
+Le résultat est un dépôt Maven dans une archive. Un projet Gradle neuf l'essaie avant
+qu'il soit rendu. Rien n'est publié. Il faut Java 17 et Gradle 8, ou plus récents. La
+version est celle de Cargo.toml si elle n'est pas donnée.
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from empaqueter_c import AMORCE, PROCESSEUR, RACINE, SYSTEME, construire, trouver
+
+JVM = RACINE / "bindings/jvm"
+MACHINE = f"{SYSTEME}-{PROCESSEUR}"
+GROUPE = "io.github.ibraxtheking"
+
+PROJET = """plugins { `java-library` }
+repositories {
+    maven(url = uri("%(depot)s"))
+    mavenCentral()
+}
+dependencies {
+    implementation("%(groupe)s:nativeui:%(version)s")
+    runtimeOnly("%(groupe)s:nativeui:%(version)s:natives-%(machine)s")
+}
+tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
+tasks.register<JavaExec>("conformite") {
+    mainClass = "Conformite"
+    classpath = sourceSets.main.get().runtimeClasspath
+    if (System.getProperty("os.name") == "Linux") environment("LC_ALL", "C.UTF-8")
+}
+"""
+
+LISEZMOI = """# NativeUI {version} pour Java
+
+Ce dossier est un dépôt Maven, avec la bibliothèque native pour {machine}.
+
+```kotlin
+repositories {{
+    maven(url = uri("<ce dossier>/depot"))
+    mavenCentral()
+}}
+dependencies {{
+    implementation("{groupe}:nativeui:{version}")
+    runtimeOnly("{groupe}:nativeui:{version}:natives-{machine}")
+}}
+```
+
+Guide : https://github.com/IbraxTheKing/nativeui/blob/main/docs/ffi/java.md
+
+Licence MIT ou Apache-2.0, au choix.
+"""
+
+
+def gradle(projet: Path, *arguments: str) -> None:
+    programme = shutil.which("gradle") or sys.exit("Gradle est introuvable")
+    env = {k: v for k, v in os.environ.items() if k != "NATIVEUI_JNI"}
+    subprocess.run([programme, "--quiet", "--console=plain", "-p", str(projet), *arguments], check=True, env=env)
+
+
+def natives(dossier: Path) -> None:
+    dossier.mkdir(parents=True)
+    fichiers = construire("nativeui-jni", "nativeui_jni")
+    nom = {"linux": "libnativeui_jni.so", "macos": "libnativeui_jni.dylib", "windows": "nativeui_jni.dll"}[SYSTEME]
+    shutil.copy2(trouver(fichiers, nom), dossier)
+    if SYSTEME == "windows":
+        shutil.copy2(trouver(fichiers, AMORCE), dossier)
+
+
+def essayer(archive: Path, nom: str, version: str) -> None:
+    with tempfile.TemporaryDirectory() as t:
+        shutil.unpack_archive(archive, t)
+        projet = Path(t) / "projet"
+        sources = projet / "src/main/java"
+        sources.mkdir(parents=True)
+        shutil.copy2(JVM / "java/src/test/java/Conformite.java", sources)
+        for exemple in (RACINE / "examples/java").glob("*.java"):
+            shutil.copy2(exemple, sources)
+        depot = (Path(t) / nom / "depot").as_posix()
+        (projet / "settings.gradle.kts").write_text('rootProject.name = "essai"\n', encoding="utf-8")
+        (projet / "build.gradle.kts").write_text(PROJET % {"depot": depot, "groupe": GROUPE, "version": version, "machine": MACHINE}, encoding="utf-8")
+        gradle(projet, "conformite")
+
+
+def main() -> None:
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__)
+    sortie = Path(sys.argv[1]).resolve()
+    sortie.mkdir(parents=True, exist_ok=True)
+    manifeste = (RACINE / "Cargo.toml").read_text(encoding="utf-8")
+    version = sys.argv[2] if len(sys.argv) == 3 else re.search(r'^version = "([^"]+)"', manifeste, re.M)[1]
+    nom = f"nativeui-jvm-{version}-{MACHINE}"
+    with tempfile.TemporaryDirectory() as t:
+        paquet = Path(t) / "paquet" / nom
+        paquet.mkdir(parents=True)
+        natives(Path(t) / "natives" / MACHINE)
+        gradle(JVM, "publishAllPublicationsToDossierRepository", f"-PnativeuiVersion={version}", f"-Pnatives={Path(t) / 'natives'}", f"-Pdepot={paquet / 'depot'}")
+        for licence in ("LICENSE-MIT", "LICENSE-APACHE"):
+            shutil.copy2(RACINE / licence, paquet)
+        (paquet / "LISEZMOI.md").write_text(LISEZMOI.format(version=version, machine=MACHINE, groupe=GROUPE), encoding="utf-8", newline="\n")
+        archive = Path(shutil.make_archive(str(sortie / nom), "zip", paquet.parent, nom))
+    essayer(archive, nom, version)
+    print(f"{archive} : {archive.stat().st_size / 1e6:.1f} Mo")
+
+
+if __name__ == "__main__":
+    main()

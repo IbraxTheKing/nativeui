@@ -69,6 +69,18 @@ jobs:
         run: xvfb-run -a dbus-run-session -- cargo test -p nativeui-ffi --test conformite natifs -- --nocapture
         env:
           NATIVEUI_CONFORMANCE: "1"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Java (sans affichage, puis interface réelle)
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          cargo build -p nativeui-jni
+          export NATIVEUI_JNI="$PWD/target/debug/libnativeui_jni.so"
+          gradle -p bindings/jvm check conformite
+          xvfb-run -a dbus-run-session -- gradle -p bindings/jvm conformiteNative
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -162,6 +174,18 @@ jobs:
         run: cargo test -p nativeui-ffi --test conformite natifs -- --nocapture
         env:
           NATIVEUI_CONFORMANCE: "1"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Java (sans affichage, puis interface réelle)
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          cargo build -p nativeui-jni
+          export NATIVEUI_JNI="$PWD/target/debug/nativeui_jni.dll"
+          gradle -p bindings/jvm check conformite
+          gradle -p bindings/jvm conformiteNative
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -194,6 +218,19 @@ jobs:
         run: cargo test -p nativeui-ffi --test conformite natifs -- --nocapture
         env:
           NATIVEUI_CONFORMANCE: "1"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Java (sans affichage, puis interface réelle)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          cargo build -p nativeui-jni
+          export NATIVEUI_JNI="$PWD/target/debug/libnativeui_jni.dylib"
+          gradle -p bindings/jvm check conformite
+          gradle -p bindings/jvm conformiteNative
       - uses: actions/upload-artifact@v4
         if: always()
         with:

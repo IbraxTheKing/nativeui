@@ -8,7 +8,7 @@ Relu en entier le 30 décembre 2026.
 |---|---|
 | `nativeui`, `nativeui-core`, `nativeui-platform`, `nativeui-editor`, `nativeui-mobile`, `nativeui-conformance`, modules `nativeui-data`, `nativeui-charts`, `nativeui-workspace` | `#![forbid(unsafe_code)]` : aucun, et le compilateur refuse d'en ajouter |
 | les cinq backends | permis pour appeler le système ; chaque bloc dit pourquoi il est correct |
-| `nativeui-ffi` | permis pour les pointeurs reçus d'un autre langage, vérifiés avant usage ([contrat](../ffi/contrat.md)) |
+| `nativeui-ffi`, `nativeui-jni` | permis pour les pointeurs reçus d'un autre langage, vérifiés avant usage ([contrat](../ffi/contrat.md)) |
 
 `tools/verifier_unsafe.sh`, lancé en CI, refuse un tel bloc sans son commentaire
 `// SAFETY: …`. Seules les liaisons WinRT générées en sont exemptées.

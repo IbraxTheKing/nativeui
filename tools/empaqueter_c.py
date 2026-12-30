@@ -89,10 +89,10 @@ avoir le Windows App Runtime 2.7 (https://aka.ms/windowsappsdk/2.7/latest/window
 }
 
 
-def construire() -> list[Path]:
+def construire(crate: str = "nativeui-ffi", nom: str = "nativeui_c") -> list[Path]:
     """Compile en version finale ; rend les fichiers produits par la crate."""
     r = subprocess.run(
-        ["cargo", "build", "--release", "-p", "nativeui-ffi", "--message-format=json-render-diagnostics"],
+        ["cargo", "build", "--release", "-p", crate, "--message-format=json-render-diagnostics"],
         cwd=RACINE,
         check=True,
         stdout=subprocess.PIPE,
@@ -101,7 +101,7 @@ def construire() -> list[Path]:
     )
     for ligne in r.stdout.splitlines():
         m = json.loads(ligne)
-        if m["reason"] == "compiler-artifact" and m["target"]["name"] == "nativeui_c":
+        if m["reason"] == "compiler-artifact" and m["target"]["name"] == nom:
             return [Path(f) for f in m["filenames"]]
     sys.exit("cargo n'a pas annoncé la bibliothèque")
 

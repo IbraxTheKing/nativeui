@@ -94,6 +94,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
       - uses: dtolnay/rust-toolchain@stable
         if: steps.presente.outputs.oui
+      - uses: actions/setup-java@v4
+        if: steps.presente.outputs.oui
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Fabriquer et essayer le paquet
         if: steps.presente.outputs.oui
         env:
@@ -104,6 +109,7 @@ jobs:
           cargo update --workspace
           "$python" tools/empaqueter_c.py release "$version"
           if [ -f tools/empaqueter_python.py ]; then "$python" tools/empaqueter_python.py release "$version"; fi
+          if [ -f tools/empaqueter_jvm.py ]; then "$python" tools/empaqueter_jvm.py release "$version"; fi
       - uses: actions/upload-artifact@v4
         if: steps.presente.outputs.oui
         with:

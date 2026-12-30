@@ -144,7 +144,164 @@ def python(e: Entete) -> dict:
     return {base + "_abi.py": "\n".join(abi), base + "_enums.py": "\n".join(enums)}
 
 
-LANGAGES = [python]
+# ── Java, et son passage par JNI ────────────────────────────────────────
+
+
+def camel(nom: str) -> str:
+    tete, *suite = nom.split("_")
+    return tete + "".join(m.capitalize() for m in suite)
+
+
+# Type C → type Java, type JNI, expression Rust.
+SIMPLES = {
+    "NuiBool": ("boolean", "jboolean", "i32::from({} != 0)"),
+    "int32_t": ("int", "jint", "{}"),
+    "uint32_t": ("int", "jint", "{} as u32"),
+    "size_t": ("long", "jlong", "{} as usize"),
+    "int64_t": ("long", "jlong", "{}"),
+    "double": ("double", "jdouble", "{}"),
+}
+# Type C → type Java, type JNI, conversion préalable, arguments. Le `size_t` qui
+# suit est la longueur : Java n'en a pas besoin.
+CONVERTIS = {
+    "const char*": ("byte[]", "JByteArray", "text", "pointer(&{0})"),
+    "const char*const*": ("byte[][]", "JObjectArray", "texts", "{0}.pointer(), {0}.len()"),
+    "const NuiFileFilter*": ("byte[][]", "JObjectArray", "filters", "{0}.pointer(), {0}.len()"),
+    "NuiMenu*const*": ("long[]", "JLongArray", "handles", "{0}.as_ptr().cast(), {0}.len()"),
+    "const uint8_t*": ("byte[]", "JByteArray", "bytes", "{0}.as_ptr(), {0}.len()"),
+    "const NuiButtonRole*": ("int[]", "JIntArray", "integers", "{0}.as_ptr()"),
+    "const NuiColor*": ("long", "jlong", "color", "{0}.as_ref().map_or(std::ptr::null(), |c| c)"),
+}
+AVEC_LONGUEUR = {"const char*const*", "const NuiFileFilter*", "NuiMenu*const*", "const uint8_t*"}
+RESULTATS = {
+    "NuiBool*": ("boolean", "jboolean", "0i32", "jboolean::from({} != 0)"),
+    "NuiPlatform*": ("int", "jint", "0i32", "{}"),
+    "NuiSupport*": ("int", "jint", "0i32", "{}"),
+    "int32_t*": ("int", "jint", "0i32", "{}"),
+    "int64_t*": ("long", "jlong", "0i64", "{}"),
+    "size_t*": ("long", "jlong", "0usize", "{} as jlong"),
+    "double*": ("double", "jdouble", "0f64", "{}"),
+}
+
+
+def java_methode(f: Fonction):
+    """Déclaration Java et fonction Rust correspondante."""
+    nom = camel(f.nom.removeprefix("nui_"))
+    java, rust, avant, appel, sorties = [], [], [], [], []
+    parametres = list(f.parametres)
+    while parametres:
+        t, n = parametres.pop(0)
+        if t == "NuiCallback":
+            java.append("Callback callback")
+            rust.append("callback: JObject<'l>")
+            avant.append("let data = callback_data(env, &callback)?;")
+            appel.append("Some(run), data, Some(drop_data)")
+            del parametres[:2]
+        elif t in SIMPLES or t in ENTIERS:
+            tj, tr, expression = SIMPLES.get(t, ("int", "jint", "{}"))
+            java.append(f"{tj} {camel(n)}")
+            rust.append(f"{n}: {tr}")
+            appel.append(expression.format(n))
+        elif t in CONVERTIS:
+            tj, tr, conversion, expression = CONVERTIS[t]
+            java.append(f"{tj} {camel(n)}")
+            rust.append(f"{n}: {tr}" + ("" if tr == "jlong" else "<'l>"))
+            avant.append(f"let {n} = to_{conversion}({n});" if tr == "jlong" else f"let {n} = to_{conversion}(env, &{n})?;")
+            longueur = None
+            if t in AVEC_LONGUEUR:
+                # Entre les textes et leur nombre peut venir un tableau de même taille.
+                suivant = 0 if parametres[0][0] == "size_t" else 1
+                assert parametres[suivant][0] == "size_t", f.nom
+                pointeur, longueur = expression.format(n).split(", ")
+                expression = pointeur
+                parametres[suivant] = ("=", longueur)
+            appel.append(expression.format(n))
+        elif t == "=":
+            appel.append(n)
+        elif t in RESULTATS or t == "NuiRect*":
+            sorties.append((t, n))
+            avant.append(f"let mut {n} = {RESULTATS[t][2] if t in RESULTATS else 'NuiRect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }'};")
+            appel.append(f"&mut {n}")
+        else:
+            assert re.fullmatch(r"(Nui\w+|char)\*", t), (f.nom, t)
+            # Un mot réservé.
+            java.append(f"long {'toggle' if camel(n) == 'switch' else camel(n)}")
+            rust.append(f"{n}: jlong")
+            appel.append(f"{n} as usize as *mut _")
+    brut = f"nativeui_c::{f.nom}({', '.join(appel)})"
+    if f.retour == "NuiStatus":
+        avant.append(f"status(env, &class, {brut})?;" if f.nom != "nui_last_error" else f"let code = {brut};")
+        if f.nom == "nui_last_error":
+            retour = ("int", "jint", "code")
+        elif not sorties:
+            retour = ("void", "()", "()")
+        elif len(sorties) == 1 and sorties[0][0] in RESULTATS:
+            tj, tr, _, expression = RESULTATS[sorties[0][0]]
+            retour = (tj, tr, expression.format(sorties[0][1]))
+        elif sorties[0][0] == "NuiRect*":
+            r = sorties[0][1]
+            retour = ("double[]", "jdoubleArray", f"doubles(env, &[{r}.x, {r}.y, {r}.width, {r}.height])?")
+        else:
+            assert all(t == "int32_t*" for t, _ in sorties), f.nom
+            retour = ("int[]", "jintArray", f"ints(env, &[{', '.join(n for _, n in sorties)}])?")
+    elif f.retour == "char*":
+        retour = ("String", "jstring", f"owned(env, &class, {brut})?")
+    elif f.retour == "const char*":
+        retour = ("String", "jstring", f"borrowed(env, {brut})?")
+    elif f.retour == "NuiBool":
+        retour = ("boolean", "jboolean", f"jboolean::from({brut} != 0)")
+    elif f.retour == "uint32_t":
+        retour = ("int", "jint", f"{brut} as jint")
+    elif f.retour == "void":
+        retour = ("void", "()", brut)
+    else:
+        retour = ("long", "jlong", f"handle(env, &class, {brut} as usize)?")
+    tj, tr, valeur = retour
+    signature = ", ".join(["mut env: JNIEnv<'l>", "class: JClass<'l>", *rust])
+    lignes = [
+        "#[no_mangle]",
+        f"pub unsafe extern \"system\" fn Java_org_nativeui_Abi_{nom}<'l>({signature})"
+        + ("" if tr == "()" else f" -> {tr}") + " {",
+        "    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.",
+        "    guard(&mut env, |env| unsafe {",
+        *(f"        {l}" for l in avant),
+        *([f"        {valeur};", "        Ok(())"] if tr == "()" and valeur != "()" else [f"        Ok({valeur})"]),
+        "    })",
+        "}",
+        "",
+    ]
+    return f"    static native {tj} {nom}({', '.join(java)});", lignes
+
+
+def java(e: Entete) -> dict:
+    enumerees = {c for n in ENUMERATIONS for _, c, _, _ in e.membres(n)}
+    abi = [f"// {AVIS}", "package org.nativeui;", "", "/** Interface C, une méthode par fonction. */", "final class Abi {", "    private Abi() {}", ""]
+    abi += [f"    static final int {n.removeprefix('NUI_')} = {v};" for n, (v, _) in e.constantes.items() if n not in enumerees]
+    abi += ["", "    static {", "        Library.load();", "    }", ""]
+    rust = [f"// {AVIS}", "use super::*;", ""]
+    for f in e.fonctions:
+        declaration, lignes = java_methode(f)
+        abi.append(declaration)
+        rust += lignes
+    abi += ["", "    /** Appelée par la bibliothèque quand une fonction échoue. */", "    static void fail(int code, String message) {", "        throw NativeUIException.of(code, message);", "    }", "}", ""]
+    fichiers = {"crates/nativeui-jni/src/generated.rs": "\n".join(rust)}
+    base = "bindings/jvm/java/src/main/java/org/nativeui/"
+    fichiers[base + "Abi.java"] = "\n".join(abi)
+    for nom, (_, role) in ENUMERATIONS.items():
+        lignes = [f"// {AVIS}", "package org.nativeui;", "", f"/** {role} */", f"public enum {nom} {{"]
+        membres = list(e.membres(nom))
+        for i, (court, _, valeur, doc) in enumerate(membres):
+            lignes += [f"    /** {doc or court.capitalize().replace('_', ' ') + '.'} */", f"    {court}({valeur}){',' if i + 1 < len(membres) else ';'}"]
+        lignes += ["", "    final int value;", "", f"    {nom}(int value) {{", "        this.value = value;", "    }"]
+        if nom in ("Platform", "Support"):
+            # Rendues par la bibliothèque, qui peut en connaître de nouvelles.
+            lignes += ["", f"    static {nom} of(int value) {{", f"        for ({nom} v : values()) {{", "            if (v.value == value) return v;", "        }"]
+            lignes += [f'        throw new IllegalArgumentException("{nom} inconnue : " + value);', "    }"]
+        fichiers[f"{base}{nom}.java"] = "\n".join(lignes + ["}", ""])
+    return fichiers
+
+
+LANGAGES = [python, java]
 
 
 def main(args: list) -> int:
