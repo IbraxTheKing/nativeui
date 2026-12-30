@@ -75,3 +75,10 @@ Le code est vérifié par le compilateur (cible Windows) mais n'a pas encore
 XAML (`style.rs`), la capture `PrintWindow`, la teinte des boutons de
 la barre de titre en thème sombre, et la couleur des `ProgressBar` à tonalité
 quand le thème change pendant l'exécution.
+
+## Livrer une application autonome
+
+`python tools/windows/autonome.py target/release/app.exe sortie/` met WinUI à
+côté de l'application (environ 50 Mo, 15 une fois compressés) et déclare ses
+classes dans le manifeste de l'exécutable. Rien n'est alors à installer sur le
+PC. Windows 10 1903 ou plus récent.

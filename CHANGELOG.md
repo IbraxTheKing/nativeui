@@ -28,6 +28,8 @@ Les règles de version sont dans
 
 ### Ajouté
 
+- Windows : `tools/windows/autonome.py` livre WinUI à côté de l'application, réduit
+  à ce dont NativeUI se sert : plus de Windows App Runtime à installer.
 - iOS : `AdaptiveTabs::use_system_bar`, la barre d'onglets du système : en verre
   et flottante depuis iOS 26, en haut d'un iPad depuis iOS 18, avec un bouton de
   recherche à part (`set_search`). Retoucher l'onglet affiché ramène à son
