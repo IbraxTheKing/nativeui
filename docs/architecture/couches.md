@@ -8,6 +8,8 @@ dépendance qui remonte ou qui saute de côté.
 application
    │
    ├── nativeui-mobile      écrans, gestes, zones sûres
+   ├── nativeui-data · nativeui-charts · nativeui-workspace
+   │       │                modules, comme ceux de tiers
    │       │
    └── nativeui             fenêtres, widgets, dispositions, services
            │  │  └───────── nativeui-editor   moteur d'édition (facultatif)
@@ -28,7 +30,7 @@ application
 | **Framework** | `nativeui` | les fenêtres, widgets, dispositions, événements et focus, avec une API agréable | appeler un toolkit |
 | **Services** | `nativeui`, modules `system` et `clipboard` | presse-papiers, dialogues, fichiers, notifications, adresses | dépendre d'un widget (une fenêtre parente est facultative) |
 | **Backends** | `nativeui-backend-*` | traduire `Mutation` en objets natifs et leurs signaux en `UiEvent` | se connaître entre eux, ou connaître le Core |
-| **Modules** | `nativeui-editor`, `nativeui-mobile`, fonctionnalités Cargo de `nativeui` | ce dont toutes les applications n'ont pas besoin | être requis par une couche plus basse |
+| **Modules** | `nativeui-editor`, `nativeui-mobile`, `nativeui-data`, `nativeui-charts`, `nativeui-workspace`, fonctionnalités Cargo de `nativeui` | ce dont toutes les applications n'ont pas besoin | être requis par une couche plus basse |
 
 ### Où ranger une nouveauté
 
@@ -43,6 +45,10 @@ application
 Une nouvelle crate se justifie par l'une de ces raisons : des dépendances que les
 autres ne doivent pas subir, un usage possible sans NativeUI, ou un rythme de
 version à part. Sinon, un module suffit.
+
+`nativeui-data`, `nativeui-charts` et `nativeui-workspace` ont leur rythme de version et
+ne dépendent que de `nativeui` : ils prouvent que l'API publique suffit à un module
+tiers ([contrat](../guides/modules.md)).
 
 ## Fondamental et facultatif
 

@@ -120,11 +120,12 @@ Couches, règles et vérification : [couches.md](couches.md).
 ## 8. Modules — élevée
 
 - ✅ Modules fondamentaux séparés des facultatifs ([couches.md](couches.md)).
-- ◐ Modules officiels : éditeur, Markdown, texte enrichi, `Canvas`, animations,
-  navigation, virtualisation existent ; données, tableaux, graphiques et espace de
-  travail manquent (phase 2).
-- ◐ Modules tiers : une crate qui dépend de `nativeui` suffit déjà ; contrat,
-  documentation, exemple et règle de version à écrire (phase 2).
+- ✅ Modules officiels : éditeur, Markdown, texte enrichi, `Canvas`, animations,
+  navigation, virtualisation ; données et tableaux (`nativeui-data`), graphiques
+  (`nativeui-charts`), espace de travail (`nativeui-workspace`).
+- ✅ Modules tiers : contrat, nommage, règle de version, tests
+  ([guide](../guides/modules.md)). Les trois crates ci-dessus le suivent sans accès
+  privilégié, vérifié en CI.
 
 Pas de greffons chargés à l'exécution : des crates Cargo, plus simples à maintenir et
 à sécuriser.

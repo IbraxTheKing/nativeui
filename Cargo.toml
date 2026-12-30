@@ -11,6 +11,9 @@ members = [
     "crates/nativeui-editor",
     "crates/nativeui",
     "crates/nativeui-mobile",
+    "crates/nativeui-data",
+    "crates/nativeui-charts",
+    "crates/nativeui-workspace",
     "crates/nativeui-conformance",
     "demos/carnet",
 ]

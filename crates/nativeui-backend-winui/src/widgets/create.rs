@@ -303,7 +303,7 @@ pub(crate) fn create(kind: WidgetKind, id: WidgetId) -> Result<Entry> {
         WidgetKind::Spacer => Entry::new(kind, Border::new()?)?,
         WidgetKind::Splitter(o) => {
             let (g, info, rv) = workbench::splitter(o, id)?;
-            workbench::apply_tracks(&g, o == Orientation::Horizontal, info.keep(), info.size.load(std::sync::atomic::Ordering::Relaxed))?;
+            workbench::apply_tracks(&g, o == Orientation::Horizontal, info.keep(), info.size.load(std::sync::atomic::Ordering::Relaxed), None)?;
             let mut e = Entry::new(kind, g.clone())?;
             e.host = Some(g);
             e.split = Some(info);

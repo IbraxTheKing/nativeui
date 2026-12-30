@@ -23,6 +23,8 @@ AUTORISEES = {
     **{b: {"nativeui-platform"} for b in BACKENDS},
     "nativeui": {"nativeui-platform", "nativeui-core", "nativeui-editor"} | BACKENDS,
     "nativeui-mobile": {"nativeui-platform", "nativeui-core", "nativeui"} | BACKENDS,
+    # Modules : comme ceux de tiers, ils ne connaissent que l'API publique.
+    **{m: {"nativeui"} for m in ("nativeui-data", "nativeui-charts", "nativeui-workspace")},
     "nativeui-conformance": {"nativeui-platform"},
 }
 # Crates extérieures admises hors des backends, qui choisissent les leurs.

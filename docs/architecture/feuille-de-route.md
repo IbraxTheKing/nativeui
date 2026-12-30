@@ -22,11 +22,11 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 
 - ✅ API des composants personnalisés : cycle de vie (`Component`), mesure, focus, vues
   natives ([guide](../guides/composants.md), [règles](mise-en-page.md)).
-- ☐ Modules officiels : données, tableaux, graphiques, espace de travail.
+- ✅ Modules officiels : `nativeui-data`, `nativeui-charts`, `nativeui-workspace`.
 - ✅ Services manquants : impression, raccourcis globaux, fichiers temporaires,
   partage, fichiers glissés vers une autre application, informations système
   ([guide](../guides/services.md)).
-- ☐ Contrat des modules tiers.
+- ✅ Contrat des modules tiers ([guide](../guides/modules.md)).
 - ☐ Thèmes et personnalisation.
 
 ## Phase 3 — Multiplateforme et accessibilité

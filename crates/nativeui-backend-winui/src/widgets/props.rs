@@ -302,11 +302,10 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             }
             _ => {}
         },
-        Prop::Visible(v) => xaml::ui(&el)?.SetVisibility(if v {
-            Visibility::Visible
-        } else {
-            Visibility::Collapsed
-        })?,
+        Prop::Visible(v) => {
+            xaml::ui(&el)?.SetVisibility(if v { Visibility::Visible } else { Visibility::Collapsed })?;
+            return Ok(Effect::ResizeSplit);
+        }
         Prop::Enabled(v) => match el.cast::<IControl>() {
             Ok(c) => c.SetIsEnabled(v)?,
             Err(_) => {
@@ -415,16 +414,15 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
         }
         Prop::Tabs(tabs) => workbench::set_tabs(&e.tab_items, &tabs)?,
         Prop::SplitPosition(px) => {
-            if let (Some(info), Some(g)) = (&e.split, &e.host) {
+            if let Some(info) = &e.split {
                 info.size.store(px, std::sync::atomic::Ordering::Relaxed);
-                workbench::apply_tracks(g, e.orientation == Orientation::Horizontal, info.keep(), px)?;
+                return Ok(Effect::RelayoutSelf);
             }
         }
         Prop::SplitKeep(keep) => {
-            if let (Some(info), Some(g)) = (&e.split, &e.host) {
+            if let Some(info) = &e.split {
                 info.set_keep(keep);
-                let px = info.size.load(std::sync::atomic::Ordering::Relaxed);
-                workbench::apply_tracks(g, e.orientation == Orientation::Horizontal, keep, px)?;
+                return Ok(Effect::RelayoutSelf);
             }
         }
         Prop::Framed(f) if e.kind == WidgetKind::TextEdit => {

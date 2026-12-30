@@ -47,8 +47,12 @@ pub(crate) fn set_keep(s: &NSSplitView, keep: SplitPane) {
     }
 }
 
-/// Place la poignée ; renvoie `false` tant que la vue n'a pas de taille.
+/// Place la poignée ; renvoie `false` tant que la vue n'a pas de taille ou
+/// qu'un volet est masqué (placer la poignée le ferait réapparaître).
 pub(crate) fn place(s: &NSSplitView, keep: SplitPane, size: i32) -> bool {
+    if s.arrangedSubviews().iter().any(|v| v.isHidden()) {
+        return false;
+    }
     let b = s.bounds();
     let total = if s.isVertical() { b.size.width } else { b.size.height };
     let pos = match keep {

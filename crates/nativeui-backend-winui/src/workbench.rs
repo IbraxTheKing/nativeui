@@ -44,7 +44,13 @@ pub(crate) fn pixel(v: f64) -> GridLength {
 }
 
 /// Pistes (début, poignée, fin) selon le volet gardé.
-pub(crate) fn split_tracks(keep: SplitPane, size: i32) -> [GridLength; 3] {
+/// Un volet masqué laisse toute la place à l'autre, poignée comprise.
+pub(crate) fn split_tracks(keep: SplitPane, size: i32, hidden: Option<SplitPane>) -> [GridLength; 3] {
+    match hidden {
+        Some(SplitPane::Start) => return [pixel(0.0), pixel(0.0), xaml::star(1.0)],
+        Some(SplitPane::End) => return [xaml::star(1.0), pixel(0.0), pixel(0.0)],
+        None => {}
+    }
     let size = pixel(size.max(0) as f64);
     match keep {
         SplitPane::Start => [size, pixel(HANDLE), xaml::star(1.0)],
@@ -118,7 +124,7 @@ pub(crate) fn splitter(o: Orientation, id: WidgetId) -> Result<(Grid, SplitInfo,
             let kept = kept.max(0.0).round() as i32;
             sz.store(kept, Ordering::Relaxed);
             let keep = if ke.load(Ordering::Relaxed) { SplitPane::End } else { SplitPane::Start };
-            apply_tracks(&grid, horizontal, keep, kept)
+            apply_tracks(&grid, horizontal, keep, kept, None)
         })();
     })?);
 
@@ -141,9 +147,9 @@ pub(crate) fn splitter(o: Orientation, id: WidgetId) -> Result<(Grid, SplitInfo,
     Ok((grid, SplitInfo { keep_end, size }, rv))
 }
 
-pub(crate) fn apply_tracks(grid: &Grid, horizontal: bool, keep: SplitPane, size: i32) -> Result<()> {
+pub(crate) fn apply_tracks(grid: &Grid, horizontal: bool, keep: SplitPane, size: i32, hidden: Option<SplitPane>) -> Result<()> {
     let g = grid.cast::<IGrid>()?;
-    let t = split_tracks(keep, size);
+    let t = split_tracks(keep, size, hidden);
     if horizontal {
         let v: IVector<ColumnDefinition> = g.ColumnDefinitions()?.cast()?;
         if v.Size()? != 3 {

@@ -18,6 +18,7 @@ d'événements, un cas par tour de boucle :
 | `proprietes.communes` | visibilité, activation, info-bulle, tailles, marges, expansion, alignements sur chaque type |
 | `proprietes.specifiques_et_modeles` | texte, valeurs, styles ; listes (`ListItems`, `ListItemsSplice`), arborescences, dessin |
 | `mise_en_page.positions` | deux libellés d'une boîte verticale ne se chevauchent pas (`WidgetBounds`) |
+| `mise_en_page.volet_masque` | un volet masqué laisse toute la place à l'autre et retrouve sa taille en revenant (`WidgetBounds`) |
 | `mise_en_page.taille_minimale` | un widget reçoit au moins la taille demandée par `MinSize` (`WidgetBounds`) |
 | `fenetre.active` | `WindowActivated` à l'activation, jamais deux fois le même état (`WindowFocusEvents`) |
 | `focus.canvas` | `Prop::Focus` sur un canvas puis sur un champ : `FocusChanged` vrai, puis faux |
