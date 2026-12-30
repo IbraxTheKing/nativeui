@@ -131,6 +131,8 @@ pub enum StandardIcon {
     Undo,
     PaneOpen,
     PaneClose,
+    /// Un nuage (météo).
+    Cloud,
 }
 
 
@@ -235,6 +237,7 @@ impl StandardIcon {
         StandardIcon::Pin,
         StandardIcon::Tag,
         StandardIcon::Sync,
+        StandardIcon::Cloud,
         StandardIcon::CloudDownload,
         StandardIcon::Palette,
         StandardIcon::Badge,
@@ -350,6 +353,7 @@ impl StandardIcon {
             Pin => "pin",
             Tag => "tag",
             Sync => "sync",
+            Cloud => "cloud",
             CloudDownload => "cloud-download",
             Palette => "palette",
             Badge => "badge",
@@ -528,6 +532,7 @@ impl StandardIcon {
             Pin => "view-pin-symbolic",
             Tag => "nativeui-tag-symbolic",
             Sync => "emblem-synchronizing-symbolic",
+            Cloud => "weather-overcast-symbolic",
             CloudDownload => "folder-download-symbolic",
             Palette => "applications-graphics-symbolic",
             Badge => "starred-symbolic",
@@ -644,6 +649,7 @@ impl StandardIcon {
             Pin => "pin",
             Tag => "tag",
             Sync => "arrow.triangle.2.circlepath",
+            Cloud => "cloud",
             CloudDownload => "icloud.and.arrow.down",
             Palette => "paintpalette",
             Badge => "rosette",
@@ -760,6 +766,7 @@ impl StandardIcon {
             Pin => '\u{E718}',
             Tag => '\u{E8EC}',
             Sync => '\u{E895}',
+            Cloud => '\u{E753}',
             CloudDownload => '\u{EBD3}',
             Palette => '\u{E790}',
             Badge => '\u{EC1B}',

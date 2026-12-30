@@ -430,6 +430,14 @@ impl AppKitBackend {
                     }
                 }
             }
+            Prop::Elided(on) => {
+                if let Some(l) = v.downcast_ref::<NSTextField>() {
+                    l.setLineBreakMode(if on { NSLineBreakMode::ByTruncatingTail } else { NSLineBreakMode::ByClipping });
+                    l.setMaximumNumberOfLines(1);
+                    // Sous la préférence de `MinSize` (500) : le texte ne pousse rien.
+                    l.setContentCompressionResistancePriority_forOrientation(if on { 1.0 } else { 750.0 }, NSLayoutConstraintOrientation::Horizontal);
+                }
+            }
             Prop::StyleClass(_) => {}
             // Traitées en tête de `set_prop` (accessibility.rs).
             // Contrat mobile : `Touch` et `SoftKeyboard` ne sont pas déclarées ici.

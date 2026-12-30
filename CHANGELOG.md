@@ -18,6 +18,10 @@ Les règles de version sont dans
 
 - macOS : la molette et le pavé tactile au-dessus d'un `Canvas` vectoriel
   (graphique, cadran) font défiler la page, comme sur les autres systèmes.
+- macOS : le contenu d'une fenêtre sans navigation (`set_navigation`) gardait une
+  taille nulle à l'affichage ; il remplit la fenêtre.
+- GNOME : l'accent choisi par l'application s'éclaircit dans les textes et les
+  boutons tonals en thème sombre, où il était illisible.
 - GNOME : les bulles d'aide des boutons de la fenêtre suivent la langue du
   système.
 - Android : `on_click` d'un `Canvas` n'était jamais appelé au toucher.
@@ -28,6 +32,9 @@ Les règles de version sont dans
 
 ### Ajouté
 
+- `Label::set_elided` : une ligne coupée par « … », sans largeur propre, pour des
+  colonnes alignées quel que soit leur contenu (tous les systèmes).
+- `ScrollArea::scroll_to` ; icône `StandardIcon::Cloud`.
 - Windows : `tools/windows/autonome.py` livre WinUI à côté de l'application, réduit
   à ce dont NativeUI se sert : plus de Windows App Runtime à installer.
 - iOS : `AdaptiveTabs::use_system_bar`, la barre d'onglets du système : en verre

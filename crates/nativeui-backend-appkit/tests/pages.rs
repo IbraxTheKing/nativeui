@@ -11,7 +11,7 @@ fn main() {
 
     use nativeui_backend_appkit::objc2::msg_send;
     use nativeui_backend_appkit::objc2::rc::Retained;
-    use nativeui_backend_appkit::objc2_app_kit::NSView;
+    use nativeui_backend_appkit::objc2_app_kit::{NSView, NSWorkspace};
     use nativeui_backend_appkit::AppKitBackend;
     use nativeui_platform::{Backend, Mutation, Orientation, Prop, StackTransition, SwipeDirection, SwipePages, UiEvent, WidgetId, WidgetKind};
 
@@ -83,7 +83,10 @@ fn main() {
                 still([false, true, false]);
                 set(Prop::StackTransition(StackTransition::SlideForward));
                 set(Prop::CurrentPage(2));
-                assert_eq!(shown(), [false, true, true], "la page quittée reste dessous");
+                // « Réduire les animations » (souvent activé en CI) : elle change aussitôt.
+                let reduced = NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+                println!("réduire les animations : {reduced}");
+                assert_eq!(shown(), [false, !reduced, true], "la page quittée reste dessous");
             })
         }),
         // Deux changements d'affilée : le premier est abandonné proprement.

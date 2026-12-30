@@ -636,6 +636,12 @@ impl UiKitBackend {
                 }
                 return true;
             }
+            Prop::Elided(on) => {
+                let Some(l) = v.downcast_ref::<UILabel>() else { return !on };
+                l.setNumberOfLines(1);
+                e.look.elided = *on;
+                return true;
+            }
             Prop::Framed(on) => return widgets::framed(e, *on),
             Prop::Selectable(on) => {
                 let Some(t) = v.downcast_ref::<UITextView>() else { return !on };

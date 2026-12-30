@@ -182,6 +182,7 @@ fn prop_value(p: &Prop) -> (Value, Option<Vec<u8>>) {
         | Prop::Expanded(b)
         | Prop::Closable(b)
         | Prop::Clickable(b)
+        | Prop::Elided(b)
         | Prop::Selectable(b) => json!(b),
         Prop::Margins(m) | Prop::Padding(m) => margins(m),
         Prop::HAlign(a) | Prop::VAlign(a) => debug(a),

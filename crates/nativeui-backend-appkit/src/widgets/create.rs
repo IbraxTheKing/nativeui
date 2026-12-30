@@ -240,7 +240,11 @@ impl AppKitBackend {
                 e
             }
         };
-        entry.view.setTranslatesAutoresizingMaskIntoConstraints(false);
+        // La vue racine d'une fenêtre suit la fenêtre par son masque : sans lui,
+        // rien ne lui donnait de taille et son contenu se réduisait à rien.
+        if entry.window.is_none() {
+            entry.view.setTranslatesAutoresizingMaskIntoConstraints(false);
+        }
         look::apply_ui_font(&entry.view);
         self.entries.borrow_mut().insert(id, entry);
     }

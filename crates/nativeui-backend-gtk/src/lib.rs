@@ -173,6 +173,7 @@ pub struct GtkBackend {
     timers: Rc<RefCell<HashMap<u64, glib::SourceId>>>,
     next_timer: Cell<u64>,
     accent_provider: gtk::CssProvider,
+    accent: Rc<Cell<Option<Color>>>,
     dynamic_provider: gtk::CssProvider,
     /// Déclarations CSS par widget (padding, teinte, rayon…).
     dynamic_rules: RefCell<HashMap<WidgetId, HashMap<&'static str, String>>>,
@@ -191,6 +192,10 @@ impl GtkBackend {
         system::install_icons(&display);
 
         let accent_provider = gtk::CssProvider::new();
+        // Le thème change : l'accent se relit sur son nouveau fond.
+        let accent = Rc::new(Cell::new(None));
+        let (p, a) = (accent_provider.clone(), accent.clone());
+        adw::StyleManager::default().connect_dark_notify(move |sm| p.load_from_string(&platform::accent_css(a.get(), sm.is_dark())));
         gtk::style_context_add_provider_for_display(
             &display,
             &accent_provider,
@@ -211,6 +216,7 @@ impl GtkBackend {
             timers: Rc::new(RefCell::new(HashMap::new())),
             next_timer: Cell::new(1),
             accent_provider,
+            accent,
             dynamic_provider,
             dynamic_rules: RefCell::new(HashMap::new()),
         }))

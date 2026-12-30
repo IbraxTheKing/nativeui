@@ -531,6 +531,14 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
                 })?;
             }
         }
+        Prop::Elided(v) => {
+            if let Ok(t) = el.cast::<ITextBlock>() {
+                t.SetTextTrimming(if v { TextTrimming::CharacterEllipsis } else { TextTrimming::None })?;
+                let fe = el.cast::<IFrameworkElement>()?;
+                let fixed = fe.MinWidth()?;
+                fe.SetMaxWidth(if v && fixed > 0.0 { fixed } else { f64::INFINITY })?;
+            }
+        }
         Prop::StyleClass(c) => {
             if xaml::style(&c).is_some() {
                 xaml::set_style(&el, Some(&c))?;

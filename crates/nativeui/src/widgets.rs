@@ -60,6 +60,15 @@ impl Label {
         ctx().set(self.id, Prop::Wrap(v));
     }
 
+    /// Une ligne, coupée par « … » quand la place manque. Le texte ne demande
+    /// alors aucune largeur : il prend celle de
+    /// `set_fixed_width`, ou la place
+    /// restante avec `set_hexpand(true)`. Pour des colonnes alignées quel que
+    /// soit leur contenu.
+    pub fn set_elided(&self, v: bool) {
+        ctx().set(self.id, Prop::Elided(v));
+    }
+
     /// Le texte suit la propriété.
     pub fn bind_text(&self, p: &Property<String>) {
         self.bind(p, |s| s.clone());

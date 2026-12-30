@@ -1067,6 +1067,16 @@ final class Node {
                 return false;
             case "Tone":
             case "Foreground": return color();
+            case "Elided":
+                if (view instanceof TextView && !(view instanceof Button)) {
+                    TextView t = (TextView) view;
+                    boolean cut = (Boolean) v;
+                    t.setMaxLines(cut ? 1 : Integer.MAX_VALUE);
+                    t.setEllipsize(cut ? android.text.TextUtils.TruncateAt.END : null);
+                    t.setMaxWidth(cut && lp.minWidth > 0 ? lp.minWidth : Integer.MAX_VALUE);
+                    return true;
+                }
+                return false;
             case "Wrap":
                 if (view instanceof TextView && !(view instanceof Button)) {
                     TextView t = (TextView) view;

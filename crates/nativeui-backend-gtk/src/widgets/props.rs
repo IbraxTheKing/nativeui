@@ -718,6 +718,13 @@ impl GtkBackend {
                     l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
                 }
             }
+            Prop::Elided(v) => {
+                if let Some(l) = w.downcast_ref::<gtk::Label>() {
+                    l.set_ellipsize(if v { gtk::pango::EllipsizeMode::End } else { gtk::pango::EllipsizeMode::None });
+                    // Largeur naturelle d'un caractère : celle de `MinSize` l'emporte.
+                    l.set_max_width_chars(if v { 1 } else { -1 });
+                }
+            }
             Prop::StyleClass(c) => w.add_css_class(&c),
             Prop::Items(items) => {
                 let emit = self.emitter();

@@ -803,6 +803,11 @@ impl ScrollArea {
         ctx().append(self.id, w.widget_id());
     }
 
+    /// Fait défiler jusqu'à `offset` pixels logiques depuis le haut.
+    pub fn scroll_to(&self, offset: f64) {
+        ctx().set(self.id, Prop::ScrollOffset(offset));
+    }
+
     /// Suit la fin du contenu quand il grandit (journal, sortie), tant que
     /// l'utilisateur n'a pas remonté la barre de défilement.
     pub fn set_follow_end(&self, follow: bool) {
