@@ -53,7 +53,8 @@ def main() -> None:
     manifeste = (RACINE / "Cargo.toml").read_text(encoding="utf-8")
     version = sys.argv[2] if len(sys.argv) == 3 else re.search(r'^version = "([^"]+)"', manifeste, re.M)[1]
     # « 1.0.0-rc.2 » s'écrit « 1.0.0rc2 » pour Python.
-    version = re.sub(r"-(alpha|beta|rc)\.?", lambda m: {"alpha": "a", "beta": "b", "rc": "rc"}[m[1]], version)
+    # Un autre suffixe, celui des essais de la CI par exemple, devient « .dev ».
+    version = re.sub(r"-(\w+)\.?", lambda m: {"alpha": "a", "beta": "b", "rc": "rc"}.get(m[1], ".dev"), version)
     entete = (CRATE / "include/nativeui.h").read_text(encoding="utf-8")
     majeure = re.search(r"^#define NUI_ABI_VERSION_MAJOR (\d+)$", entete, re.M)[1]
 
