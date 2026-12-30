@@ -11,7 +11,7 @@ fn main() {
 
     use nativeui_backend_appkit::objc2::msg_send;
     use nativeui_backend_appkit::objc2::rc::Retained;
-    use nativeui_backend_appkit::objc2_app_kit::NSView;
+    use nativeui_backend_appkit::objc2_app_kit::{NSView, NSWorkspace};
     use nativeui_backend_appkit::AppKitBackend;
     use nativeui_platform::{Backend, Mutation, Orientation, Prop, StackTransition, SwipeDirection, SwipePages, UiEvent, WidgetId, WidgetKind};
 
@@ -98,12 +98,6 @@ fn main() {
         (400, {
             let (still, host) = (still.clone(), host.clone());
             Box::new(move || {
-                // Une machine de CI n'affiche pas la fenêtre : personne n'y
-                // demande la mise en page (comme `platform.rs` avant de mesurer).
-                println!("avant la mise en page : {:.0} de large", host.bounds().size.width);
-                if let Some(w) = host.window() {
-                    let _: () = unsafe { msg_send![&w, layoutIfNeeded] };
-                }
                 let mut v = Some(host.clone());
                 let mut chain = String::new();
                 while let Some(x) = v {
@@ -124,7 +118,10 @@ fn main() {
                 still([false, true, false]);
                 set(Prop::StackTransition(StackTransition::SlideForward));
                 set(Prop::CurrentPage(2));
-                assert_eq!(shown(), [false, true, true], "la page quittée reste dessous");
+                // « Réduire les animations » (souvent activé en CI) : elle change aussitôt.
+                let reduced = NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+                println!("réduire les animations : {reduced}");
+                assert_eq!(shown(), [false, !reduced, true], "la page quittée reste dessous");
             })
         }),
         // Deux changements d'affilée : le premier est abandonné proprement.
