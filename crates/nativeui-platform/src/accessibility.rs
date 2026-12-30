@@ -10,10 +10,10 @@
 //! |-------------------------------|----------------------------------|-------------------------------------------|-------------------------------------|
 //! | `AccessibleName`              | `GTK_ACCESSIBLE_PROPERTY_LABEL`   | `AutomationProperties.Name`               | `accessibilityLabel`                |
 //! | `AccessibleDescription`       | `…_PROPERTY_DESCRIPTION`          | `AutomationProperties.HelpText`           | `accessibilityHelp`                 |
-//! | `AccessibleRole`              | `accessible-role` (avant affichage) | `LocalizedControlType`, `HeadingLevel` | `accessibilityRole`                 |
+//! | `AccessibleRole`              | `accessible-role` (avant affichage) | `AutomationControlType`, `HeadingLevel` | `accessibilityRole`                 |
 //! | `AccessibleLabelledBy`        | relation `LABELLED_BY`           | `AutomationProperties.LabeledBy`          | `accessibilityTitleUIElement`       |
 //! | `AccessibleHidden`            | état `HIDDEN`                    | `AccessibilityView = Raw`                 | `accessibilityElement = NO`         |
-//! | `AccessibleState`             | états `CHECKED`, `EXPANDED`…     | (états des contrôles natifs)              | `accessibilityValue`, `Expanded`…   |
+//! | `AccessibleState`             | états `CHECKED`, `EXPANDED`…     | `ItemStatus`, `IsDataValidForForm`        | `accessibilityValue`, `Expanded`…   |
 //! | annonce (`Backend::announce`) | `gtk_accessible_announce`        | `RaiseNotificationEvent`                  | `AnnouncementRequested`             |
 //!
 //! Ce qu'un backend ne sait pas exprimer est signalé
@@ -77,6 +77,43 @@ pub struct AccessibleState {
     pub invalid: bool,
     /// Champ obligatoire.
     pub required: bool,
+}
+
+impl AccessibleState {
+    /// Les états en toutes lettres (« coché, obligatoire »), pour les systèmes
+    /// qui n'ont pas de champ pour chacun. Vide : rien à dire.
+    pub fn text(&self, french: bool) -> String {
+        let choice = |v: Option<bool>, yes: (&'static str, &'static str), no: (&'static str, &'static str)| {
+            v.map(|v| if v { yes } else { no })
+        };
+        let flag = |on: bool, words| on.then_some(words);
+        let words = [
+            choice(self.checked, ("coché", "checked"), ("non coché", "not checked")),
+            choice(self.expanded, ("déplié", "expanded"), ("replié", "collapsed")),
+            flag(self.selected == Some(true), ("sélectionné", "selected")),
+            flag(self.busy, ("occupé", "busy")),
+            flag(self.invalid, ("non valide", "invalid")),
+            flag(self.required, ("obligatoire", "required")),
+        ];
+        words.into_iter().flatten().map(|(fr, en)| if french { fr } else { en }).collect::<Vec<_>>().join(", ")
+    }
+}
+
+/// Ce qu'un lecteur d'écran reçoit d'un widget, relu auprès du système
+/// ([`Backend::accessible_info`](crate::Backend::accessible_info)).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+#[non_exhaustive]
+pub struct AccessibleInfo {
+    /// Rôle, dans les mots du système (`AXButton`, `android.widget.Button`…).
+    pub role: String,
+    /// Nom.
+    pub name: String,
+    /// Description, aide ou indication.
+    pub description: String,
+    /// États et valeur, dans les mots du système.
+    pub value: String,
+    /// Ignoré par les lecteurs d'écran.
+    pub hidden: bool,
 }
 
 /// Urgence d'une annonce aux lecteurs d'écran.

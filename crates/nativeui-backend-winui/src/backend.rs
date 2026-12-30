@@ -242,13 +242,14 @@ impl WinUiBackend {
             C::WindowFocusEvents,
             C::GlobalShortcuts,
             C::FileDrag,
+            C::AccessibilityInspection,
             C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
             C::AccessibilityAnnouncements,
             C::NativeHandles,
         ])
-        .with(C::Accessibility, Support::partial("rôle donné par LocalizedControlType et HeadingLevel ; états coché/déplié/sélectionné/occupé/invalide seulement ceux des contrôles natifs (pas de pair d'automatisation personnalisé)"))
+        .with(C::Accessibility, Support::partial("états coché, déplié, sélectionné et occupé d'une vue dessinée lus en texte (ItemStatus), sans motif d'automatisation"))
         .with(C::Printing, Support::partial("remis à l'application PDF par défaut, qui imprime sans dialogue"))
         .with(C::Share, Support::unsupported("feuille de partage de Windows non reliée"))
         .with(C::CanvasIme, Support::partial("texte final seulement : composition (CoreTextEditContext) non reliée"));
@@ -354,10 +355,11 @@ impl WinUiBackend {
                         Prop::AccessibleLabelledBy(Some(l)) => entries.get(l).map(|l| l.element.clone()),
                         _ => None,
                     };
-                    entries.get(&id).map(|e| (e.kind, e.element.clone(), label))
+                    entries.get(&id).map(|e| (e.element.clone(), label))
                 };
-                if let Some((kind, el, label)) = found {
-                    crate::accessibility::apply(kind, &el, &prop, label.as_ref())?;
+                if let Some((el, label)) = found {
+                    let french = self.locale().starts_with("fr");
+                    crate::accessibility::apply(&el, &prop, label.as_ref(), french)?;
                 }
             }
             Mutation::Set { id, prop } => {
@@ -778,6 +780,11 @@ impl Backend for WinUiBackend {
             }
         }));
         Ok(())
+    }
+
+    fn accessible_info(&self, id: WidgetId) -> PlatformResult<Option<nativeui_platform::AccessibleInfo>> {
+        let el = self.entries.borrow().get(&id).map(|e| e.element.clone());
+        el.map(|el| crate::accessibility::info(&el)).transpose().map_err(|e| PlatformError::Failed(e.to_string()))
     }
 
     fn bounds(&self, id: WidgetId) -> PlatformResult<Option<nativeui_platform::Rect>> {

@@ -79,7 +79,7 @@ La signature et l'envoi à l'App Store restent l'affaire de Xcode.
 
 | Sujet | État |
 |---|---|
-| Composition IME dans un `Canvas` | texte validé seulement (`UIKeyInput`) ; `UITextInput` reste à écrire |
+| Composition IME dans un `Canvas` | `UITextInput` : seule la composition en cours est montrée au clavier, le texte reste à l'application. Essayée dans le simulateur, pas encore au doigt avec un vrai clavier japonais ou coréen |
 | Dialogues de fichiers | ouverture d'une copie ; ni dossier ni enregistrement |
 | `Application::quit` | sans effet : Apple refuse qu'une application se ferme elle-même |
 | `DatePicker` | montre toujours une date, même quand la valeur est `None` |

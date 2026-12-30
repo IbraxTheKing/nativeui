@@ -8,7 +8,7 @@ introduit en phase 1 (fiche d'évolution, § 3).
 | Catégorie | Sens | Exemples (`Capability::…`) |
 |---|---|---|
 | **Core** | Garantie par l'API commune sur chaque plateforme officielle. Un backend officiel qui ne la fournit pas est non conforme (`Capabilities::missing_core()`). | `Widgets`, `Windows`, `MessageDialogs`, `FileDialogs`, `ClipboardWrite`, `ClipboardRead`, `OpenUri`, `SystemAppearance`, `Timers`, `Canvas` |
-| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `FocusEvents`, `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements`, `SwipeNavigation`, et pour le mobile `ScreenMetrics`, `Touch`, `SoftKeyboard`, `OrientationLock`, `Permissions` |
+| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `FocusEvents`, `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`, `AccessibilityInspection`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements`, `SwipeNavigation`, et pour le mobile `ScreenMetrics`, `Touch`, `SoftKeyboard`, `OrientationLock`, `Permissions` |
 | **Native** | Seulement par une extension propre à la plateforme. | `NativeHandles` |
 
 `Capability::tier()` donne la catégorie, `Capability::ALL` la liste complète.
@@ -99,7 +99,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `RevealInFileManager` | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `WidgetBounds` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `WindowCapture` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `CanvasIme` | ✅ | ◐ | ✅ | ✅ | ◐ |
+| `CanvasIme` | ✅ | ◐ | ✅ | ✅ | ✅ |
 | `NativeAnimations` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `AdaptiveSidebar` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `ContextMenus` | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -108,7 +108,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `WindowFocusEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `ViewportEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `IncrementalLists` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `Accessibility` | ✅ | ◐ | ◐ | ✅ | ◐ |
+| `Accessibility` | ✅ | ◐ | ◐ | ✅ | ✅ |
 | `AccessibilityAnnouncements` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `AppSuspendResume` | ❌ | ❌ | ❌ | ✅ | ✅ |
 | `ScreenMetrics` | ❌ | ❌ | ❌ | ✅ | ✅ |
@@ -123,6 +123,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `Share` | ❌ | ❌ | ✅ | ◐ | ✅ |
 | `GlobalShortcuts` | ◐ | ✅ | ✅ | ❌ | ❌ |
 | `FileDrag` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `AccessibilityInspection` | ❌ | ✅ | ✅ | ✅ | ✅ |
 
 Limites et raisons, telles que les backends les donnent :
 
@@ -143,16 +144,15 @@ Limites et raisons, telles que les backends les donnent :
 - GTK 4, `GlobalShortcuts` ◐ : par le portail du bureau (GNOME 48, KDE Plasma) ; l'utilisateur donne son accord et choisit les touches.
 - Android, `GlobalShortcuts` ❌ : Android ne donne pas le clavier aux applications en arrière-plan.
 - UIKit, `GlobalShortcuts` ❌ : iOS ne donne pas le clavier aux applications en arrière-plan.
+- WinUI 3, `Accessibility` ◐ : états coché, déplié, sélectionné et occupé d'une vue dessinée lus en texte (`ItemStatus`), sans motif d'automatisation.
+- AppKit, `Accessibility` ◐ : `AccessibleHidden` ne retire que la vue (pas son sous-arbre).
+- GTK 4, `AccessibilityInspection` ❌ : GTK ne relit pas ses propriétés ; l'arbre est lu de l'extérieur, par le bus AT-SPI (`tests/atspi.rs`).
 - Android, `FileDrag` ❌ : glisser-déposer de fichiers non implémenté.
 - UIKit, `FileDrag` ❌ : glisser-déposer de fichiers non implémenté.
 - WinUI 3, `CanvasIme` ◐ : texte final seulement : composition (CoreTextEditContext) non reliée.
 - UIKit, `FocusEvents` ◐ : champs et vues dessinées ; les autres contrôles n'ont pas de focus clavier que l'application puisse lire.
-- UIKit, `CanvasIme` ◐ : texte validé seulement : UITextInput non implémenté.
 - Android, `FileDrop` ❌ : glisser-déposer de fichiers non implémenté.
 - UIKit, `FileDrop` ❌ : glisser-déposer de fichiers non implémenté.
-- WinUI 3, `Accessibility` ◐ : rôle donné par LocalizedControlType et HeadingLevel ; états coché/déplié/sélectionné/occupé/invalide seulement ceux des contrôles natifs (pas de pair d'automatisation personnalisé).
-- AppKit, `Accessibility` ◐ : AccessibleHidden ne retire que la vue (pas son sous-arbre) ; états occupé et invalide non exposés.
-- UIKit, `Accessibility` ◐ : états occupé, invalide et obligatoire non exposés par UIKit.
 
 Le niveau de validation de chaque backend est dans
 [conformite.md](conformite.md#états-de-validation-121).

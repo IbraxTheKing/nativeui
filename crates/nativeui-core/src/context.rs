@@ -861,6 +861,13 @@ impl Context {
         self.inner.appearance.get()
     }
 
+    /// Ce que le système expose de ce widget aux lecteurs d'écran, pour les tests
+    /// ([`Capability::AccessibilityInspection`](nativeui_platform::Capability::AccessibilityInspection)).
+    pub fn accessible_info(&self, id: WidgetId) -> PlatformResult<Option<nativeui_platform::AccessibleInfo>> {
+        self.inner.backend.accessible_info(id)
+    }
+
+    /// Rectangle du widget dans sa fenêtre.
     /// `Ok(None)` : widget non affiché ; `Err` : le backend ne sait pas
     /// mesurer ses widgets ([`Capability::WidgetBounds`](nativeui_platform::Capability::WidgetBounds)).
     pub fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {

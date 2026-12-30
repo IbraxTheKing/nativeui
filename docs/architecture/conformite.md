@@ -31,6 +31,7 @@ d'événements, un cas par tour de boucle :
 | `presse_papiers` | écriture puis relecture ; `Unsupported` si non déclaré |
 | `erreurs_explicites` | une capacité non déclarée renvoie `Unsupported`, une capacité déclarée ne le renvoie pas |
 | `accessibilite` | propriétés `Accessible*` sur une vue dessinée et un champ |
+| `accessibilite.relue` | relu auprès du système, un bouton ou une case dessinés ont le rôle, le nom et l'aide d'un vrai ; cocher se lit (`AccessibilityInspection`) |
 | `clavier.champ` | chaque type de clavier s'applique à un champ (si `SoftKeyboard`) |
 | `extensions_natives` | `Backend::native()` concorde avec `Capability::NativeHandles` |
 | `apparence` | `appearance()` et changement de thème |
@@ -86,7 +87,7 @@ Les rapports de conformité sont publiés comme artefacts de chaque exécution
 et affichés dans le journal. Les tests `conformite` n'utilisent pas le
 harnais de test (`harness = false`) : AppKit exige le thread principal.
 
-Une exécution complète compte 25 cas. Un cas est **sauté**, avec sa raison, quand
+Une exécution complète compte 27 cas. Un cas est **sauté**, avec sa raison, quand
 la capacité n'est pas déclarée, ou quand la session de test n'active aucune fenêtre
 (focus, fenêtre active).
 

@@ -103,19 +103,8 @@ impl AppKitBackend {
                 }
             }
             WidgetKind::Splitter(_) => {
-                if let Some(sv) = host.downcast_ref::<NSSplitView>() {
-                    workbench::insert_split(sv, &cview, index);
-                    let split = self.entries.borrow().get(&parent).and_then(|p| p.split);
-                    if let Some((keep, size)) = split {
-                        workbench::set_keep(sv, keep);
-                        if let Some(px) = size {
-                            if workbench::place(sv, keep, px) {
-                                if let Some(p) = self.entries.borrow_mut().get_mut(&parent) {
-                                    p.split = Some((keep, None));
-                                }
-                            }
-                        }
-                    }
+                if let Some(sv) = host.downcast_ref::<workbench::SplitView>() {
+                    sv.insert(&cview, index);
                 }
             }
             WidgetKind::Stack => {

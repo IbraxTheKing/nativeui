@@ -103,6 +103,7 @@ fn capabilities(sdk: u32, version: &str) -> Capabilities {
             C::IncrementalLists,
             C::Accessibility,
             C::AccessibilityAnnouncements,
+            C::AccessibilityInspection,
             C::AppSuspendResume,
             C::ScreenMetrics,
             C::Touch,
@@ -367,6 +368,17 @@ impl Backend for AndroidBackend {
         };
         let extensions: Vec<&String> = dialog.filters.iter().flat_map(|f| &f.extensions).collect();
         self.service_async("openFiles", json!([multiple, extensions]), Box::new(move |v| done(protocol::paths(&v))))
+    }
+
+    fn accessible_info(&self, id: WidgetId) -> PlatformResult<Option<AccessibleInfo>> {
+        let v = self.service("accessible", json!(id.0))?;
+        let s = |i: usize| v[i].as_str().unwrap_or_default().to_string();
+        Ok(v.is_array().then(|| {
+            let mut info = AccessibleInfo::default();
+            (info.role, info.name, info.description, info.value) = (s(0), s(1), s(2), s(3));
+            info.hidden = v[4].as_bool() == Some(true);
+            info
+        }))
     }
 
     fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {

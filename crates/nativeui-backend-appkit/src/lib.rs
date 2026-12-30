@@ -52,7 +52,7 @@ use objc2_foundation::{NSDictionary, NSEdgeInsets, NSPoint, NSProcessInfo, NSSiz
 
 use nativeui_platform::{
     Align, Backend, ButtonStyle, Capabilities, Color, ColorScheme, Dialog, DialogResponse, Dispatcher, EventSink, FileDialog, GlassStyle,
-    Margins, Menu, MenuEntry, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, SplitPane, Rect, TabItem, TextStyle,
+    Margins, Menu, MenuEntry, Mutation, NativeMaterial, Orientation, OsVersion, Platform, Prop, SidebarCollapse, Rect, TabItem, TextStyle,
     TimerToken, Tone, UiEvent, VibrancyKind, WidgetId, WidgetKind,
 };
 use nativeui_platform::{Capability as C, PlatformResult, Support, Validation};
@@ -108,9 +108,6 @@ struct Entry {
     /// Vue interne (NSTextView, NSTableView…) et source de données.
     inner: Option<Retained<NSView>>,
     source: Option<Retained<classes::SidebarSource>>,
-    /// Volet scindé : volet gardé et taille voulue (appliquée dès que la vue
-    /// a une taille).
-    split: Option<(SplitPane, Option<i32>)>,
     /// Onglets : vues, description et cibles des boutons.
     tabs: Option<workbench::Tabs>,
     tab_items: Vec<TabItem>,
@@ -157,7 +154,6 @@ impl Entry {
             tint: None,
             inner: None,
             source: None,
-            split: None,
             tabs: None,
             tab_items: Vec::new(),
             tab_targets: Vec::new(),

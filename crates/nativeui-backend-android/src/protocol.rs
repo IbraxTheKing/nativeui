@@ -228,6 +228,8 @@ fn prop_value(p: &Prop) -> (Value, Option<Vec<u8>>) {
         Prop::AccessibleState(s) => json!({
             "checked": s.checked, "expanded": s.expanded, "selected": s.selected,
             "busy": s.busy, "invalid": s.invalid, "required": s.required,
+            // Ce qu'un nœud d'accessibilité n'a pas de champ pour dire.
+            "text": ([true, false].map(|french| AccessibleState { busy: s.busy, required: s.required, expanded: s.expanded, ..Default::default() }.text(french))),
         }),
         Prop::Keyboard(k) => json!([format!("{:?}", k.input), format!("{:?}", k.return_key)]),
         Prop::Focus => Value::Null,

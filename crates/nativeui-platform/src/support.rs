@@ -139,6 +139,9 @@ pub enum Capability {
     GlobalShortcuts,
     /// Fichiers glissés vers une autre application (`Prop::DragFiles`).
     FileDrag,
+    /// Relecture de ce que le système expose aux lecteurs d'écran
+    /// (`Backend::accessible_info`) : pour les tests.
+    AccessibilityInspection,
 }
 
 impl Capability {
@@ -184,6 +187,7 @@ impl Capability {
         Capability::Share,
         Capability::GlobalShortcuts,
         Capability::FileDrag,
+        Capability::AccessibilityInspection,
     ];
 
     /// Catégorie de la capacité.

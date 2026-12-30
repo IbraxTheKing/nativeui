@@ -38,7 +38,7 @@ mod splice;
 pub mod support;
 mod types;
 
-pub use accessibility::{AccessibleRole, AccessibleState, Politeness};
+pub use accessibility::{AccessibleInfo, AccessibleRole, AccessibleState, Politeness};
 pub use backend::{Backend, Dispatcher, EventSink, TimerToken};
 pub use canvas::{
     CanvasAppearance, CanvasFont, CanvasMetrics, CursorShape, DrawOp, FontFamily, KeyEvent, Modifiers, MouseButton, PointerEvent, PointerPhase, Preedit,

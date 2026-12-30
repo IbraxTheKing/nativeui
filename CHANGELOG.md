@@ -40,6 +40,9 @@ Les règles de version sont dans
   `bind_expanded`.
 - `Card::set_widget`, `StackedWidget::remove_widget`, `VirtualListView::set_row_height`.
 - Styles : `@platform android` et `@platform ios`.
+- `WidgetExt::accessible_info` : ce qu'un lecteur d'écran lira vraiment, pour les tests
+  d'une application. Capacité `AccessibilityInspection`.
+- iOS : composition du texte (japonais, chinois, coréen) dans un `Canvas`.
 - Capacités `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`.
 
 ### Modifié
@@ -71,6 +74,11 @@ Les règles de version sont dans
   lieu de remplacer le premier.
 - Une feuille de style surveillée continuait de l'être après son remplacement.
 - Windows : un volet masqué dans un `Splitter` laissait un vide à sa place.
+- Windows : le Narrateur lisait « bouton » sans le texte du bouton, et des lignes de liste sans nom.
+- GNOME : un widget caché aux lecteurs d'écran avant son affichage restait lu.
+- Windows, macOS et iOS : les états d'une vue dessinée (occupé, invalide, coché…) et son
+  rôle n'étaient pas tous annoncés.
+- macOS : la position d'un `Splitter` donnée avant son affichage pouvait être perdue.
 - macOS : changer la taille d'un volet masqué pouvait le faire réapparaître.
 - Windows : `bounds()` d'un texte ignorait sa taille minimale.
 - macOS et Android : un changement demandé par le code (taille, défilement)

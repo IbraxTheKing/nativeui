@@ -16,7 +16,7 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 - ✅ Cycle de vie et threads : ordre de destruction, annulation, `Send` et `!Send`
   ([cycle-de-vie-et-threads.md](cycle-de-vie-et-threads.md)).
 - ✅ Tests fondamentaux : destruction, concurrence, surcharge, erreurs, annulation ;
-  24 cas de conformité.
+  24 cas de conformité à cette étape.
 
 ## Phase 2 — Extensibilité
 
@@ -35,7 +35,8 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 
 - ☐ Backends desktop consolidés.
 - ☐ Android et iOS complets, cycle de vie mobile.
-- ☐ Accessibilité renforcée : arbres testés, lecteurs d'écran.
+- ◐ Accessibilité renforcée : ✅ arbres produits relus en CI ; ☐ essais avec les lecteurs
+  d'écran.
 - ☐ Essais sur du matériel réel.
 
 ## Phase 4 — Écosystème public
@@ -123,7 +124,7 @@ Détails : [android.md](android.md), [ios.md](ios.md).
 
 - ✅ Contrat : `Backend::has_external_loop`, point d'entrée commun (`nativeui_mobile::entry_point!`, `launch`).
 - ✅ `nativeui-backend-android` : composants du framework, JNI. Suite de conformité et 8 essais de bout en bout, dans une JVM sur le framework Android 15 ; Carnet parcourue dans un émulateur Android 11.
-- ◐ `nativeui-backend-uikit` : suite de conformité dans le simulateur d'iPhone, en CI ; Carnet y démarre. Reste `UITextInput` pour la composition dans un `Canvas`.
+- ◐ `nativeui-backend-uikit` : suite de conformité dans le simulateur d'iPhone, en CI ; Carnet y démarre.
 - ✅ `demos/carnet` : application de démonstration, projet Gradle, lancement dans le simulateur iOS.
 - ☐ Validation sur appareils réels : téléphone et tablette Android ; iPhone et iPad ; TalkBack et VoiceOver.
 
