@@ -17,25 +17,40 @@ fn versions() {
     assert!(include_str!("../build.rs").contains(&format!("const ABI: u32 = {major};")), "le nom de la bibliothèque suit la version majeure");
 }
 
+fn words(s: &str) -> BTreeSet<String> {
+    s.lines()
+        .filter(|l| !l.trim_start().starts_with("//"))
+        .flat_map(|l| l.split(|c: char| !c.is_alphanumeric() && c != '_'))
+        .filter(|w| w.starts_with("nui_") || w.starts_with("NUI_"))
+        .map(String::from)
+        .collect()
+}
+
+/// Reçus par des rappels qui n'ont pas à les distinguer, ou rendus par `Error::code`.
+const UNNAMED: [&str; 5] = ["NUI_EVENT_POSTED", "NUI_EVENT_RESPONSE", "NUI_EVENT_FILES_CHOSEN", "NUI_EVENT_CLIPBOARD_TEXT", "NUI_WIDGET"];
+
 /// Chaque fonction, événement et valeur de l'en-tête C est utilisée par la
 /// liaison C++ : une nouveauté ne s'y oublie pas.
 #[test]
 fn cpp_covers_everything() {
     let cpp = include_str!("../../../bindings/cpp/include/nativeui.hpp");
-    let words = |s: &str| -> BTreeSet<String> {
-        s.lines()
-            .filter(|l| !l.trim_start().starts_with("//"))
-            .flat_map(|l| l.split(|c: char| !c.is_alphanumeric() && c != '_'))
-            .filter(|w| w.starts_with("nui_") || w.starts_with("NUI_"))
-            .map(String::from)
-            .collect()
-    };
-    // Reçus par des rappels qui n'ont pas à les distinguer, ou rendus par `Error::code`.
-    let known = |w: &String| {
-        ["NUI_EVENT_POSTED", "NUI_EVENT_RESPONSE", "NUI_EVENT_FILES_CHOSEN", "NUI_EVENT_CLIPBOARD_TEXT", "NUI_WIDGET"].contains(&w.as_str()) || w.starts_with("NUI_ERROR_")
-    };
+    let known = |w: &String| UNNAMED.contains(&w.as_str()) || w.starts_with("NUI_ERROR_");
     let missing: Vec<_> = words(HEADER).difference(&words(cpp)).filter(|w| !known(w)).cloned().collect();
     assert!(missing.is_empty(), "absents de nativeui.hpp : {missing:?}");
+}
+
+/// Même chose en Python, où `tools/liaisons.py` écrit déjà les énumérations.
+#[test]
+fn python_covers_everything() {
+    let sources = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bindings/python/src/nativeui");
+    let mut python = String::new();
+    for f in ["_native.py", "_objects.py", "_application.py", "testing.py", "aio.py"] {
+        python += &std::fs::read_to_string(format!("{sources}/{f}")).unwrap();
+    }
+    let events = |w: &String| w.starts_with("NUI_EVENT_") && !UNNAMED.contains(&w.as_str());
+    let used: BTreeSet<String> = words(&python.replace("_abi.EVENT_", "NUI_EVENT_"));
+    let missing: Vec<_> = words(HEADER).into_iter().filter(|w| (w.starts_with("nui_") || events(w)) && !used.contains(w)).collect();
+    assert!(missing.is_empty(), "absents de la liaison Python : {missing:?}");
 }
 
 /// Chaque fonction exportée par les sources est déclarée, et inversement.

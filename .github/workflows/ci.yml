@@ -13,7 +13,7 @@
 #   simulateur.
 # - API : documentation complète, compatibilité avec la version précédente
 #   (cargo-semver-checks), Rust minimal annoncé.
-# - Interface C : les programmes de docs/ffi/conformite.md, sans affichage avec
+# - Interface C et autres langages : les programmes de docs/ffi/conformite.md, sans affichage avec
 #   les tests, puis sur chaque backend de bureau.
 # Toutes les suites de conformité sont bloquantes.
 name: CI
@@ -64,7 +64,7 @@ jobs:
         env:
           NATIVEUI_CONFORMANCE: "1"
           NATIVEUI_CONFORMANCE_REPORT: ${{ runner.temp }}/conformite-gtk.md
-      - name: Interface C (backend GTK réel)
+      - name: Interface C et autres langages (backend GTK réel)
         timeout-minutes: 10
         run: xvfb-run -a dbus-run-session -- cargo test -p nativeui-ffi --test conformite natifs -- --nocapture
         env:
@@ -118,6 +118,11 @@ jobs:
         run: |
           tools/entete_c.py --verifier
           tools/entete_c.py --abi origin/main
+          tools/liaisons.py --verifier
+      - name: Types de la liaison Python
+        run: pipx run mypy==1.18.2 --config-file bindings/python/pyproject.toml bindings/python/src examples/python
+        env:
+          MYPYPATH: bindings/python/src
       - name: Rust minimal annoncé
         run: cargo +1.85.0 check -p nativeui -p nativeui-mobile -p nativeui-data -p nativeui-charts -p nativeui-workspace -p nativeui-conformance -p nativeui-tooling -p nativeui-ffi
         env:
@@ -152,7 +157,7 @@ jobs:
         run: cargo test -p nativeui-backend-winui --test gestes -- --nocapture
         env:
           NATIVEUI_CONFORMANCE: "1"
-      - name: Interface C (backend WinUI réel)
+      - name: Interface C et autres langages (backend WinUI réel)
         timeout-minutes: 10
         run: cargo test -p nativeui-ffi --test conformite natifs -- --nocapture
         env:
@@ -183,7 +188,7 @@ jobs:
         env:
           NATIVEUI_CONFORMANCE: "1"
           NATIVEUI_CONFORMANCE_REPORT: ${{ runner.temp }}/conformite-appkit.md
-      - name: Interface C (backend AppKit réel)
+      - name: Interface C et autres langages (backend AppKit réel)
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: cargo test -p nativeui-ffi --test conformite natifs -- --nocapture

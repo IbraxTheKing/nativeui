@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nativeui"
+description = "Interfaces natives sous Windows, Linux et macOS : WinUI 3, GTK 4 et AppKit"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT OR Apache-2.0"
+authors = [{ name = "ib - IbraxTheKing" }]
+keywords = ["gui", "native", "gtk", "winui", "appkit"]
+classifiers = [
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: User Interfaces",
+    "Typing :: Typed",
+]
+# Donnée par tools/empaqueter_python.py : celle de NativeUI.
+version = "0"
+
+[project.urls]
+Documentation = "https://github.com/IbraxTheKing/nativeui/blob/main/docs/ffi/python.md"
+Source = "https://github.com/IbraxTheKing/nativeui"
+
+[tool.setuptools.package-data]
+# La bibliothèque native, posée ici par tools/empaqueter_python.py.
+nativeui = ["py.typed", "*.dll", "*.dylib", "*.so.*"]
+
+[tool.mypy]
+strict = true
+# ctypes ne dit pas ce que rend une fonction C.
+warn_return_any = false
+disallow_untyped_decorators = false

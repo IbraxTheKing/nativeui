@@ -12,6 +12,8 @@ Les règles de version sont dans
   la base des autres langages ([contrat](docs/ffi/contrat.md)). ABI 0.1, provisoire.
 - C++17 au-dessus de l'interface C : `nativeui.hpp`, configuration CMake, exemples
   ([guide](docs/ffi/cpp.md)).
+- Python 3.9 et plus : paquet `nativeui` sans dépendance, typé, avec propriétés,
+  exceptions et asyncio ([guide](docs/ffi/python.md)). Pas encore sur PyPI.
 - `Application::try_new` : rend une erreur quand l'interface du système est indisponible,
   là où `new` panique.
 - Vues `.nuiv` : évènements `on:click="save"` (`View::on`, `event_triggered`),
