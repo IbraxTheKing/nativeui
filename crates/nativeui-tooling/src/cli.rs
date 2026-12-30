@@ -9,6 +9,8 @@ use std::process::ExitCode;
 
 use crate::check::{check_style, check_view, Severity};
 use crate::document::Document;
+use crate::preview::profile::profiles;
+use crate::preview::{Options, Profile, Session};
 use crate::project::{create, Dependency, Project};
 use crate::registry::Registry;
 use crate::server;
@@ -21,6 +23,9 @@ nativeui-tools <commande>
   components [dossier]   composants utilisables, avec ceux des modules du projet
   project [dossier]      applications, vues et modules du projet
   check <fichier>…       vérifie des vues .nuiv et des styles .nuis
+  preview <vue> [--profile <profil>] [--dark] [--landscape] [--output <fichier.svg>]
+                         dessine une vue comme sur ce système ; sans profil, celui-ci
+  profiles               systèmes et appareils que preview connaît
   new <dossier> [--path <crate nativeui> | --version <v> | --git <url>] [--tag <t>]
                          crée un projet NativeUI";
 
@@ -35,6 +40,11 @@ pub fn run(args: &[String]) -> ExitCode {
         Some("project") => Project::open(&dir()).map(|p| println!("{}", p.map_or(json!(null), |p| p.to_json()))),
         Some("check") if !rest.is_empty() => return check(&rest),
         Some("new") if !rest.is_empty() => new(&rest).map(|files| println!("{}", json!({"files": files}))),
+        Some("preview") if !rest.is_empty() => preview(&rest),
+        Some("profiles") => {
+            println!("{}", json!(profiles().iter().map(Profile::to_json).collect::<Vec<_>>()));
+            Ok(())
+        }
         Some("--version") => {
             println!("nativeui-tools {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -76,6 +86,54 @@ fn new(args: &[&str]) -> Result<Vec<PathBuf>, String> {
         _ => {}
     }
     create(&std::path::absolute(args[0]).map_err(|e| e.to_string())?, &dependency)
+}
+
+/// Styles de l'application qui contient cette vue.
+fn styles_for(p: &Project, view: &Path) -> Vec<String> {
+    // Une crate peut en contenir une autre : la plus proche l'emporte.
+    let inside = p.applications.iter().filter(|a| a.manifest.parent().is_some_and(|d| view.starts_with(d)));
+    let app = inside.max_by_key(|a| a.manifest.components().count());
+    app.into_iter().flat_map(|a| &a.styles).filter_map(|s| std::fs::read_to_string(s).ok()).collect()
+}
+
+/// L'image va dans `--output` ou sur la sortie standard, les remarques sur la
+/// sortie d'erreur.
+fn preview(args: &[&str]) -> Result<(), String> {
+    let file = Path::new(args[0]);
+    let mut options = Options::new(Profile::host());
+    let mut output = None;
+    let mut rest = args[1..].iter();
+    while let Some(o) = rest.next() {
+        let mut value = || rest.next().copied().ok_or(format!("{o} : valeur attendue"));
+        match *o {
+            "--profile" => {
+                let id = value()?;
+                let all = || profiles().iter().map(|p| p.id).collect::<Vec<_>>().join(", ");
+                options.profile = Profile::find(id).ok_or_else(|| format!("profil « {id} » inconnu ; profils : {}", all()))?;
+            }
+            "--dark" => options.dark = true,
+            "--landscape" => options.landscape = true,
+            "--output" => output = Some(value()?),
+            _ => return Err(format!("option « {o} » inconnue")),
+        }
+    }
+    let view = std::fs::read_to_string(file).map_err(|e| format!("{} : {e}", file.display()))?;
+    let file_path = std::path::absolute(file).map_err(|e| e.to_string())?;
+    let project = Project::open(file_path.parent().unwrap_or(Path::new(".")))?;
+    let styles = project.as_ref().map(|p| styles_for(p, &file_path)).unwrap_or_default();
+    let registry = project.map_or_else(Registry::builtin, |p| p.registry);
+    let frame = Session::default().render(&view, &styles, &registry, &options)?;
+    for n in &frame.notes {
+        eprintln!("{}: {}", n.path.iter().map(ToString::to_string).collect::<Vec<_>>().join("/"), n.message);
+    }
+    let svg = frame.scene.to_svg();
+    match output {
+        Some(o) => std::fs::write(o, svg).map_err(|e| format!("{o} : {e}")),
+        None => {
+            print!("{svg}");
+            Ok(())
+        }
+    }
 }
 
 /// Une ligne par remarque : `fichier:ligne:colonne: erreur: message`.
