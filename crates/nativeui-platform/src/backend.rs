@@ -153,6 +153,13 @@ pub trait Backend {
         Err(self.unsupported(Capability::AccessibilityAnnouncements, "Backend::announce"))
     }
 
+    /// Ce que le système expose de `id` aux lecteurs d'écran, relu dans son API
+    /// d'accessibilité et non dans les propriétés reçues : sert aux tests.
+    /// `Ok(None)` : le widget n'existe pas pour elle. [`Capability::AccessibilityInspection`]
+    fn accessible_info(&self, _id: WidgetId) -> PlatformResult<Option<crate::AccessibleInfo>> {
+        Err(self.unsupported(Capability::AccessibilityInspection, "Backend::accessible_info"))
+    }
+
     /// Demande au système de montrer ou de cacher le clavier virtuel de
     /// `window`. Donner le focus à un champ de texte natif le montre déjà ;
     /// ceci sert aux surfaces dessinées et pour le cacher. Le résultat

@@ -163,19 +163,13 @@ impl AppKitBackend {
                 }
             }
             Prop::SplitKeep(keep) => {
-                if let (Some((k, size)), Some(sv)) = (&mut e.split, v.downcast_ref::<NSSplitView>()) {
-                    *k = keep;
-                    workbench::set_keep(sv, keep);
-                    if let Some(px) = *size {
-                        if workbench::place(sv, keep, px) {
-                            *size = None;
-                        }
-                    }
+                if let Some(sv) = v.downcast_ref::<workbench::SplitView>() {
+                    sv.set_keep(keep);
                 }
             }
             Prop::SplitPosition(px) => {
-                if let (Some((keep, size)), Some(sv)) = (&mut e.split, v.downcast_ref::<NSSplitView>()) {
-                    *size = (!workbench::place(sv, *keep, px)).then_some(px);
+                if let Some(sv) = v.downcast_ref::<workbench::SplitView>() {
+                    sv.set_position(px);
                 }
             }
             Prop::MenuBar(menus) => {
@@ -255,15 +249,15 @@ impl AppKitBackend {
                 }
             }
             Prop::Visible(b) => {
-                v.setHidden(!b);
-                let parent = e.parent;
-                if let Some(p) = parent.filter(|_| b).and_then(|p| entries.get_mut(&p)) {
-                    // Un volet réapparaît à la taille demandée pendant qu'il était masqué.
-                    if let (Some((keep, Some(px))), Some(sv)) = (p.split, p.view.downcast_ref::<NSSplitView>()) {
-                        if workbench::place(sv, keep, px) {
-                            p.split = Some((keep, None));
-                        }
+                let parent = e.parent.and_then(|p| entries.get(&p)).map(|p| p.view.clone());
+                let split = parent.as_ref().and_then(|p| p.downcast_ref::<workbench::SplitView>());
+                match split {
+                    Some(sv) => {
+                        sv.before_visibility();
+                        v.setHidden(!b);
+                        sv.after_visibility();
                     }
+                    None => v.setHidden(!b),
                 }
             }
             Prop::Enabled(b) => {

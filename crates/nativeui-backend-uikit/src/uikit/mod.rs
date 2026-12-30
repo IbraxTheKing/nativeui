@@ -13,6 +13,7 @@ mod keys;
 mod menus;
 mod props;
 mod rows;
+mod saisie;
 mod services;
 mod style;
 mod widgets;
@@ -109,10 +110,13 @@ pub(crate) fn emit_now(e: UiEvent) {
     with(|b| b.send(e));
 }
 
+pub(crate) fn french() -> bool {
+    NSLocale::preferredLanguages().firstObject().is_some_and(|l| l.to_string().starts_with("fr"))
+}
+
 /// Cette bibliothèque n'a pas de ressources traduites.
 pub(crate) fn label(french: &str, english: &str) -> String {
-    let fr = NSLocale::preferredLanguages().firstObject().is_some_and(|l| l.to_string().starts_with("fr"));
-    if fr { french.into() } else { english.into() }
+    if self::french() { french.into() } else { english.into() }
 }
 
 /// Le backend travaille : voir l'en-tête du module.

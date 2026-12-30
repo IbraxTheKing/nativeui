@@ -808,6 +808,7 @@ fn fill(
                 xaml::append(&stack, &title)?;
                 xaml::append(&stack, &st)?;
                 n.cast::<IContentControl>()?.SetContent(&stack.cast::<IInspectable>()?)?;
+                AutomationProperties::SetName(&n.cast::<UIElement>()?, &format!("{}, {sub}", it.title))?;
             }
             None => n.cast::<IContentControl>()?.SetContent(&xaml::boxed(&it.title)?)?,
         }

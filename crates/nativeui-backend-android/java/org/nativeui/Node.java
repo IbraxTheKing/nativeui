@@ -954,6 +954,17 @@ final class Node {
             info.addAction(s.optBoolean("expanded") ? AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE : AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND);
         }
         info.setContentInvalid(s.optBoolean("invalid"));
+        JSONArray text = s.optJSONArray("text");
+        String said = text == null ? "" : text.optString(Locale.getDefault().getLanguage().equals("fr") ? 0 : 1);
+        if (!said.isEmpty()) {
+            // Remplace ce que le système dit d'une case : le redire avec.
+            if (!s.isNull("checked")) {
+                boolean fr = Locale.getDefault().getLanguage().equals("fr");
+                String checked = s.optBoolean("checked") ? (fr ? "coché" : "checked") : (fr ? "non coché" : "not checked");
+                said = checked + ", " + said;
+            }
+            info.setStateDescription(said);
+        }
     }
 
     /** TalkBack déduit le rôle annoncé du nom de classe. */

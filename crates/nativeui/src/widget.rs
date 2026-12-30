@@ -277,6 +277,11 @@ pub trait WidgetExt: Widget {
     fn is_alive(&self) -> bool {
         ctx().exists(self.widget_id())
     }
+    /// Ce que le système expose de ce widget aux lecteurs d'écran, pour les tests
+    /// ([`Capability::AccessibilityInspection`](nativeui_platform::Capability::AccessibilityInspection)).
+    fn accessible_info(&self) -> nativeui_platform::PlatformResult<Option<nativeui_platform::AccessibleInfo>> {
+        ctx().accessible_info(self.widget_id())
+    }
     /// Rectangle du widget dans sa fenêtre, s'il est affiché.
     /// `Ok(None)` : widget non affiché ; `Err` : le backend ne sait pas
     /// mesurer ses widgets ([`Capability::WidgetBounds`](nativeui_platform::Capability::WidgetBounds)).

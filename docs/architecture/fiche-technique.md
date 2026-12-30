@@ -88,7 +88,7 @@ Couches, règles et vérification : [couches.md](couches.md).
 
 - ✅ Contrat strict, obligatoire séparé du facultatif, erreurs uniformes, cycle de vie
   des ressources natives.
-- ✅ Mêmes contrats partout : 25 cas de [conformité](conformite.md) sur les cinq
+- ✅ Mêmes contrats partout : 27 cas de [conformité](conformite.md) sur les cinq
   systèmes, en CI.
 - ✅ Capacités `Supported`, `Partial`, `Unsupported`, `NativeOnly`, et différences
   par système : [capacites.md](capacites.md), tableau vérifié en CI.
@@ -104,18 +104,20 @@ Couches, règles et vérification : [couches.md](couches.md).
   `SafeArea` : [mobile.md](mobile.md).
 - ✅ Suspension et reprise, gestes, zones sûres, clavier virtuel, permissions,
   tailles et orientation.
-- ◐ IME : composition dans un `Canvas` absente sous iOS (phase 3).
+- ✅ IME : composition dans un `Canvas` sous Android et iOS.
 - ☐ Essais sur appareils physiques (phase 3).
 
 ## 7. Accessibilité — critique
 
 - ✅ Modèle commun : rôles, libellés, descriptions, états, annonces
   ([accessibilite.md](accessibilite.md)), sur les cinq systèmes.
-- ◐ États et rôles des vues dessinées sous Windows, macOS et iOS (phase 3).
+- ✅ États et rôles des vues dessinées sur les cinq systèmes. Sous Windows, coché et
+  déplié se lisent en texte, sans les motifs d'automatisation.
 - ✅ Navigation au clavier : ordre de l'arbre, `set_focusable`.
-- ☐ Tests des arbres d'accessibilité produits, essais avec les lecteurs d'écran
-  (phase 3).
-- ☐ Étude d'AccessKit pour les vues dessinées (phase 3).
+- ✅ Tests des arbres d'accessibilité produits : relus auprès du système en CI, par le
+  bus AT-SPI sous Linux.
+- ☐ Essais avec Orca, Narrateur, VoiceOver et TalkBack, sur de vraies machines.
+- ✅ Étude d'AccessKit : [pas retenu pour l'instant](accessibilite.md).
 
 ## 8. Modules — élevée
 
@@ -155,7 +157,7 @@ Pas de greffons chargés à l'exécution : des crates Cargo, plus simples à mai
 - ✅ Backend sans écran : `nativeui_core::testing::RecordingBackend`.
 - ◐ Mesures de performances : notifications du Core ; listes et démarrage à faire
   (phase 3).
-- ◐ Accessibilité : propriétés transmises, arbre produit pas encore lu (phase 3).
+- ✅ Accessibilité : propriétés transmises et arbre produit.
 - ☐ Appareils physiques (phase 3).
 
 ## 12. Documentation — critique

@@ -83,6 +83,7 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
             C::SystemAppearance,
             C::Timers,
             C::Canvas,
+            C::CanvasIme,
             C::NativeBlur,
             C::SystemNotifications,
             C::WidgetBounds,
@@ -96,7 +97,9 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
             C::Share,
             C::ViewportEvents,
             C::IncrementalLists,
+            C::Accessibility,
             C::AccessibilityAnnouncements,
+            C::AccessibilityInspection,
             C::AppSuspendResume,
             C::ScreenMetrics,
             C::Touch,
@@ -105,9 +108,7 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
             C::Permissions,
             C::NativeHandles,
         ])
-        .with(C::Accessibility, Support::partial("états occupé, invalide et obligatoire non exposés par UIKit"))
         .with(C::FocusEvents, Support::partial("champs et vues dessinées ; les autres contrôles n'ont pas de focus clavier que l'application puisse lire"))
-        .with(C::CanvasIme, Support::partial("texte validé seulement : UITextInput non implémenté"))
         .with(C::FileDialogs, Support::partial("ouverture seulement : iOS donne une copie du fichier choisi ; ni dossier, ni enregistrement"))
         .with(C::Trash, Support::unsupported("iOS n'a pas de corbeille pour les chemins de fichiers"))
         .with(C::RevealInFileManager, Support::unsupported("iOS ne permet pas d'ouvrir Fichiers sur un chemin"))
@@ -340,6 +341,32 @@ impl Backend for UiKitBackend {
         *self.picker.borrow_mut() = Some(delegate);
         top.presentViewController_animated_completion(&p, true, None);
         Ok(())
+    }
+
+    fn accessible_info(&self, id: WidgetId) -> PlatformResult<Option<AccessibleInfo>> {
+        let mtm = self.mtm;
+        let Some(v) = self.entries.borrow().get(&id).map(super::widgets::focus_view) else { return Ok(None) };
+        let text = |s: Option<Retained<NSString>>| s.map(|s| s.to_string()).unwrap_or_default();
+        // SAFETY : constantes d'UIKit.
+        let traits = unsafe {
+            [
+                (UIAccessibilityTraitButton, "bouton"),
+                (UIAccessibilityTraitLink, "lien"),
+                (UIAccessibilityTraitHeader, "titre"),
+                (UIAccessibilityTraitImage, "image"),
+                (UIAccessibilityTraitStaticText, "texte"),
+                (UIAccessibilityTraitSearchField, "recherche"),
+                (UIAccessibilityTraitAdjustable, "réglable"),
+            ]
+        };
+        let has = v.accessibilityTraits(mtm);
+        let mut info = AccessibleInfo::default();
+        info.role = traits.iter().filter(|(t, _)| has & t == *t).map(|(_, n)| *n).collect::<Vec<_>>().join(" ");
+        info.name = text(v.accessibilityLabel(mtm));
+        info.description = text(v.accessibilityHint(mtm));
+        info.value = text(v.accessibilityValue(mtm));
+        info.hidden = v.accessibilityElementsHidden(mtm) || !v.isAccessibilityElement(mtm);
+        Ok(Some(info))
     }
 
     fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {

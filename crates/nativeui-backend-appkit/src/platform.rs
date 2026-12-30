@@ -1,7 +1,7 @@
 //! Contrat `Backend` : capacités, boucle d'événements, minuteurs, services du
 //! système (presse-papiers, dialogues, corbeille, notifications, annonces).
 
-use nativeui_platform::{GlobalShortcutToken, Screen, ShareContent, Shortcut, SystemInfo};
+use nativeui_platform::{AccessibleInfo, GlobalShortcutToken, Screen, ShareContent, Shortcut, SystemInfo};
 use super::*;
 
 impl Backend for AppKitBackend {
@@ -97,13 +97,14 @@ impl Backend for AppKitBackend {
             C::Share,
             C::GlobalShortcuts,
             C::FileDrag,
+            C::AccessibilityInspection,
             C::FocusEvents,
             C::ViewportEvents,
             C::IncrementalLists,
             C::AccessibilityAnnouncements,
             C::NativeHandles,
         ])
-        .with(C::Accessibility, Support::partial("AccessibleHidden ne retire que la vue (pas son sous-arbre) ; états occupé et invalide non exposés"))
+        .with(C::Accessibility, Support::partial("AccessibleHidden ne retire que la vue (pas son sous-arbre)"))
     }
 
     fn set_event_sink(&self, sink: EventSink) {
@@ -202,6 +203,17 @@ impl Backend for AppKitBackend {
     fn show_file_dialog(&self, parent: Option<WidgetId>, dialog: FileDialog, done: Box<dyn FnOnce(Vec<PathBuf>)>) -> PlatformResult<()> {
         system::show_file_dialog(self.mtm, self.parent_window(parent), dialog, done);
         Ok(())
+    }
+
+    fn accessible_info(&self, id: WidgetId) -> PlatformResult<Option<AccessibleInfo>> {
+        let entries = self.entries.borrow();
+        let view: Option<Retained<NSView>> = entries.get(&id).map(|e| match (&e.canvas, &e.inner) {
+            (Some(c), _) => Retained::into_super(c.clone()),
+            (None, Some(i)) => i.clone(),
+            _ => e.view.clone(),
+        });
+        drop(entries);
+        Ok(view.map(|v| crate::accessibility::info(&v)))
     }
 
     fn bounds(&self, id: WidgetId) -> PlatformResult<Option<Rect>> {
