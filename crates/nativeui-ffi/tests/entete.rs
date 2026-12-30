@@ -80,6 +80,28 @@ fn java_covers_everything() {
     assert!(missing.is_empty(), "absents de la liaison Java : {missing:?}");
 }
 
+/// Même chose en C#, où `Abi.g.cs` est écrit par `tools/liaisons.py`.
+#[test]
+fn csharp_covers_everything() {
+    let mut csharp = String::new();
+    for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../bindings/csharp/NativeUI")).unwrap() {
+        let f = f.unwrap().path();
+        if f.extension().is_some_and(|e| e == "cs") && !f.ends_with("Abi.g.cs") {
+            csharp += &std::fs::read_to_string(f).unwrap();
+        }
+    }
+    let pascal = |name: &str| name.split('_').map(|w| w[..1].to_uppercase() + &w[1..].to_lowercase()).collect::<String>();
+    let missing: Vec<_> = words(HEADER)
+        .into_iter()
+        .filter(|w| match w.strip_prefix("nui_") {
+            // Appelée par son nom C, ou par la méthode générée.
+            Some(name) => !csharp.contains(w.as_str()) && !csharp.contains(&format!("Abi.{}(", pascal(name))),
+            None => w.starts_with("NUI_EVENT_") && !UNNAMED.contains(&w.as_str()) && !csharp.contains(&format!("Abi.{},", pascal(&w[4..]))),
+        })
+        .collect();
+    assert!(missing.is_empty(), "absents de la liaison C# : {missing:?}");
+}
+
 /// Chaque réglage que Java n'écrit qu'en `setX(…)` est une propriété en Kotlin. Ceux qui se
 /// relisent en sont déjà une.
 #[test]

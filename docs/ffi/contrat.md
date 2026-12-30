@@ -13,7 +13,7 @@ C# ─────────────┘
 ```
 
 Pour s'en servir : [C](c.md), [C++](cpp.md), [Python](python.md), [Java](java.md),
-[Kotlin](kotlin.md). Numéros de version : [versions.md](versions.md).
+[Kotlin](kotlin.md), [C#](csharp.md). Numéros de version : [versions.md](versions.md).
 Essais communs à tous les langages : [conformite.md](conformite.md).
 
 Rien de Rust ne traverse la frontière : ni référence, ni trait, ni type générique,

@@ -301,7 +301,134 @@ def java(e: Entete) -> dict:
     return fichiers
 
 
-LANGAGES = [python, java]
+# ── C# ──────────────────────────────────────────────────────────────────
+
+
+def pascal(nom: str) -> str:
+    return "".join(m.capitalize() for m in nom.strip("_").split("_"))
+
+
+# Type C → type de l'import, type de la méthode, argument. `None` : même type, tel quel.
+CS_SIMPLES = {
+    "NuiBool": "[MarshalAs(UnmanagedType.Bool)] bool",
+    "int32_t": "int",
+    "uint32_t": "uint",
+    "size_t": "nuint",
+    "int64_t": "long",
+    "double": "double",
+}
+# Le `size_t` qui suit est la longueur : C# n'en a pas besoin.
+CS_TABLEAUX = {
+    "const char*const*": ("string[]", "Texts({0})", "(nuint){0}.Length"),
+    "const NuiFileFilter*": ("string[]", "Texts({0})", "(nuint){0}.Length / 2"),
+    "NuiMenu*const*": ("nint[]", "{0}", "(nuint){0}.Length"),
+    "const uint8_t*": ("ReadOnlySpan<byte>", "{0}", "(nuint){0}.Length"),
+}
+
+
+def csharp_methode(f: Fonction) -> list:
+    """L'import, et la méthode qui en vérifie le résultat."""
+    importes, methode, appel, sorties, avant = [], [], [], [], ""
+    parametres = list(f.parametres)
+    while parametres:
+        t, n = parametres.pop(0)
+        v = "@" + camel(n.strip("_"))
+        enum = t.removeprefix("Nui")
+        if t == "NuiCallback":
+            importes.append("delegate* unmanaged[Cdecl]<NativeEvent*, nint, void> callback, nint data, delegate* unmanaged[Cdecl]<nint, void> destroy")
+            methode.append("Callback callback")
+            appel.append("&Callback.Run, callback.Pin(), &Callback.Free")
+            del parametres[:2]
+        elif t in CS_SIMPLES or enum in ENUMERATIONS or t == "NuiEventType":
+            tc = CS_SIMPLES.get(t, "int" if t == "NuiEventType" else enum)
+            importes.append(f"{tc} {v}")
+            methode.append(f"{tc.split('] ')[-1]} {v}")
+            appel.append(v)
+        elif t == "const char*":
+            importes.append(f"string? {v}")
+            methode.append(f"string? {v}")
+            appel.append(f"Text({v})")
+        elif t in CS_TABLEAUX:
+            tc, argument, longueur = CS_TABLEAUX[t]
+            importes.append(f"{tc} {v}")
+            methode.append(f"{tc} {v}")
+            appel.append(argument.format(v))
+            suivant = 0 if parametres[0][0] == "size_t" else 1
+            assert parametres[suivant][0] == "size_t", f.nom
+            parametres[suivant] = ("=", longueur.format(v))
+        elif t == "=":
+            importes.append("nuint count")
+            appel.append(n)
+        elif t == "const NuiButtonRole*":
+            importes.append(f"ButtonRole[] {v}")
+            methode.append(f"ButtonRole[] {v}")
+            appel.append(v)
+        elif t == "const NuiColor*":
+            importes.append(f"Color* {v}")
+            methode.append(f"Color? {v}")
+            avant = f"Color c = {v}.GetValueOrDefault(); "
+            appel.append(f"{v} is null ? null : &c")
+        elif t.endswith("*") and (t[:-1] in CS_SIMPLES or t[:-1].removeprefix("Nui") in ENUMERATIONS or t == "NuiRect*"):
+            tc = CS_SIMPLES.get(t[:-1], t[3:-1])
+            importes.append(tc.replace("] ", "] out ") + f" {v}" if "] " in tc else f"out {tc} {v}")
+            sorties.append((tc.split("] ")[-1], v))
+            appel.append(f"out {sorties[-1][0]} {v}")
+        else:
+            assert re.fullmatch(r"(Nui\w+|char)\*", t), (f.nom, t)
+            tc = "nint" if t in ("char*", "NuiConnection*") else "ObjectHandle"
+            importes.append(f"{tc} {v}")
+            methode.append(f"{tc} {v}")
+            appel.append(v)
+    brut = f"{f.nom}({', '.join(appel)})"
+    retour = "int"
+    if f.retour == "NuiStatus" and f.nom != "nui_last_error":
+        rendu = "void" if not sorties else sorties[0][0] if len(sorties) == 1 else f"({', '.join(t for t, _ in sorties)})"
+        noms = ", ".join(n for _, n in sorties)
+        corps = f"Check({brut});" + (f" return {noms if len(sorties) == 1 else f'({noms})'};" if sorties else "")
+    elif f.retour in ("char*", "const char*"):
+        retour, rendu = "nint", "string"
+        corps = f"return {'Owned' if f.retour == 'char*' else 'Borrowed'}({brut});"
+    elif f.retour == "NuiConnection*":
+        retour = rendu = "nint"
+        corps = f"return Check({brut});"
+    elif f.retour.endswith("*"):
+        retour = rendu = "ObjectHandle"
+        corps = f"return Check({brut});"
+    else:
+        retour = {"NuiBool": "bool", "uint32_t": "uint", "void": "void", "NuiStatus": "int"}[f.retour]
+        rendu = retour
+        corps = f"{'' if rendu == 'void' else 'return '}{brut};"
+    return [
+        '    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]',
+        *(["    [return: MarshalAs(UnmanagedType.Bool)]"] if retour == "bool" else []),
+        f"    private static partial {retour} {f.nom}({', '.join(importes)});",
+        f"    internal static {rendu} {pascal(f.nom.removeprefix('nui_'))}({', '.join(methode)}) {{ {avant}{corps} }}",
+        "",
+    ]
+
+
+def csharp(e: Entete) -> dict:
+    enumerees = {c for n in ENUMERATIONS for _, c, _, _ in e.membres(n)}
+    abi = [f"// <auto-generated>{AVIS}</auto-generated>", "#nullable enable", "using System.Runtime.CompilerServices;", "using System.Runtime.InteropServices;", ""]
+    abi += ["namespace NativeUI;", "", "/// <summary>Interface C, une méthode par fonction.</summary>", "internal static unsafe partial class Abi", "{"]
+    abi += [f"    internal const int {pascal(n.removeprefix('NUI_'))} = {v};" for n, (v, _) in e.constantes.items() if n not in enumerees]
+    abi.append("")
+    for f in e.fonctions:
+        abi += csharp_methode(f)
+    abi[-1] = "}"
+    enums = [f"// <auto-generated>{AVIS}</auto-generated>", "namespace NativeUI;"]
+    for nom, (_, role) in ENUMERATIONS.items():
+        enums += ["", f"/// <summary>{role}</summary>", f"public enum {nom}", "{"]
+        for court, _, valeur, doc in e.membres(nom):
+            # Les noms de l'interface C n'ont pas cours en C#.
+            doc = re.sub(r"`(nui_|NUI_)\w+`( et `NUI_\w+`)?\.?", "", doc).strip() or "Voir la propriété ou l'événement du même nom."
+            enums += [f"    /// <summary>{doc}</summary>", f"    {pascal(court)} = {valeur},"]
+        enums.append("}")
+    base = "bindings/csharp/NativeUI/"
+    return {base + "Abi.g.cs": "\n".join([*abi, ""]), base + "Enums.g.cs": "\n".join([*enums, ""])}
+
+
+LANGAGES = [python, java, csharp]
 
 
 def main(args: list) -> int:

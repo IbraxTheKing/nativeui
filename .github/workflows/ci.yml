@@ -81,6 +81,18 @@ jobs:
           export NATIVEUI_JNI="$PWD/target/debug/libnativeui_jni.so"
           gradle -p bindings/jvm check conformite
           xvfb-run -a dbus-run-session -- gradle -p bindings/jvm conformiteNative
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: C# (sans affichage, puis interface réelle)
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          cargo build -p nativeui-ffi
+          export NATIVEUI_LIBRARY="$PWD/target/debug/libnativeui_c.so"
+          for projet in bindings/csharp/Conformite examples/csharp/Bonjour examples/csharp/Taches; do dotnet build "$projet" --nologo; done
+          dotnet run --no-build --project bindings/csharp/Conformite
+          xvfb-run -a dbus-run-session -- dotnet run --no-build --project bindings/csharp/Conformite -- natif
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -186,6 +198,18 @@ jobs:
           export NATIVEUI_JNI="$PWD/target/debug/nativeui_jni.dll"
           gradle -p bindings/jvm check conformite
           gradle -p bindings/jvm conformiteNative
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: C# (sans affichage, puis interface réelle)
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          cargo build -p nativeui-ffi
+          export NATIVEUI_LIBRARY="$PWD/target/debug/nativeui_c.dll"
+          for projet in bindings/csharp/Conformite examples/csharp/Bonjour examples/csharp/Taches; do dotnet build "$projet" --nologo; done
+          dotnet run --no-build --project bindings/csharp/Conformite
+          dotnet run --no-build --project bindings/csharp/Conformite -- natif
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -231,6 +255,19 @@ jobs:
           export NATIVEUI_JNI="$PWD/target/debug/libnativeui_jni.dylib"
           gradle -p bindings/jvm check conformite
           gradle -p bindings/jvm conformiteNative
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: C# (sans affichage, puis interface réelle)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          cargo build -p nativeui-ffi
+          export NATIVEUI_LIBRARY="$PWD/target/debug/libnativeui_c.dylib"
+          for projet in bindings/csharp/Conformite examples/csharp/Bonjour examples/csharp/Taches; do dotnet build "$projet" --nologo; done
+          dotnet run --no-build --project bindings/csharp/Conformite
+          dotnet run --no-build --project bindings/csharp/Conformite -- natif
       - uses: actions/upload-artifact@v4
         if: always()
         with:

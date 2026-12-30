@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- La bibliothèque native d'un système, dans un paquet à part. `Rid` : « linux-x64 » ;
+       `Natives` : le dossier de ses fichiers. Voir tools/empaqueter_csharp.py. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <PackageId>IbraxTheKing.NativeUI.Runtime.$(Rid)</PackageId>
+    <Version>0.0.0-dev</Version>
+    <Authors>ib - IbraxTheKing</Authors>
+    <Description>Bibliothèque native de NativeUI pour $(Rid). Accompagne IbraxTheKing.NativeUI.</Description>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/IbraxTheKing/nativeui</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/IbraxTheKing/nativeui</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+    <None Include="$(Natives)/*" Pack="true" PackagePath="runtimes/$(Rid)/native/" />
+  </ItemGroup>
+
+</Project>
