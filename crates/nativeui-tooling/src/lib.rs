@@ -13,6 +13,7 @@
 //! | [`check`] | diagnostics d'une vue ou d'un style |
 //! | [`project`] | projets, vues et modules, d'après Cargo ; nouveau projet |
 //! | [`server`] | serveur de langage (LSP) et requêtes `nativeui/…` |
+//! | [`cli`] | ligne de commande de `nativeui-tools` |
 //!
 //! Le programme `nativeui-tools` donne les mêmes services à un outil écrit
 //! dans un autre langage. Protocole : `docs/architecture/outils.md`.
@@ -20,6 +21,7 @@
 #![warn(missing_docs)]
 
 pub mod check;
+pub mod cli;
 pub mod document;
 pub mod edit;
 pub mod project;
