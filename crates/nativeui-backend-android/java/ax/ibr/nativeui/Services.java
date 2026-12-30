@@ -9,10 +9,12 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -20,6 +22,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.print.PrintManager;
 import android.provider.OpenableColumns;
+import android.view.DragAndDropPermissions;
+import android.view.DragEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -37,6 +41,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -89,7 +94,7 @@ final class Services {
             case "openUri": if (!openUri((String) a)) throw new Refused("aucune application pour ouvrir " + a); return null;
             case "notify": notifyUser(list.getString(0), list.getString(1)); return null;
             case "print": print(list.getLong(0), list.getJSONArray(1)); return null;
-            case "share": share(list.getString(0), list.getString(1)); return null;
+            case "share": share(list.getString(0), list.getString(1), list.getJSONArray(2)); return null;
             case "system": return system();
             case "cacheDir": return host.activity.getCacheDir().getPath();
             case "announce": announce(list); return null;
@@ -152,8 +157,68 @@ final class Services {
 
     // ── Impression, partage, appareil ───────────────────────────────────
 
-    private void share(String title, String text) throws Refused {
-        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+    /** Les fichiers, chacun à une adresse que l'autre application peut lire. */
+    ClipData clip(String label, List<File> files, String authority) throws IOException {
+        ClipData clip = null;
+        java.util.Set<String> types = new java.util.LinkedHashSet<>();
+        List<ClipData.Item> items = new ArrayList<>();
+        for (File f : files) {
+            items.add(new ClipData.Item(SharedFiles.publish(host.activity, authority, f)));
+            types.add(SharedFiles.type(f.getName()));
+        }
+        for (ClipData.Item i : items) {
+            if (clip == null) {
+                clip = new ClipData(label, types.toArray(new String[0]), i);
+            } else {
+                clip.addItem(i);
+            }
+        }
+        return clip;
+    }
+
+    /** Type commun : « image/png », « image/* » ou « *\/* ». */
+    private static String common(ClipDescription d) {
+        String all = d.getMimeType(0);
+        for (int i = 1; i < d.getMimeTypeCount(); i++) {
+            String family = all.substring(0, all.indexOf('/') + 1);
+            all = d.getMimeType(i).startsWith(family) ? family + "*" : "*/*";
+        }
+        return all;
+    }
+
+    private void share(String title, String text, JSONArray paths) throws JSONException, Refused {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain");
+        if (!text.isEmpty()) {
+            i.putExtra(Intent.EXTRA_TEXT, text);
+        }
+        if (paths.length() > 0) {
+            String authority = SharedFiles.authority(host.activity);
+            if (authority == null) {
+                throw new Refused("partager un fichier demande <provider android:name=\"ax.ibr.nativeui.SharedFiles\"> dans le manifeste (docs/architecture/android.md)");
+            }
+            List<File> files = new ArrayList<>();
+            for (int k = 0; k < paths.length(); k++) {
+                files.add(new File(paths.getString(k)));
+            }
+            ClipData clip;
+            try {
+                clip = clip(title, files, authority);
+            } catch (IOException e) {
+                throw new Refused(e.getMessage());
+            }
+            // Le droit de lecture suit le presse-papiers de l'intention.
+            i.setClipData(clip);
+            i.setType(common(clip.getDescription())).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (clip.getItemCount() == 1) {
+                i.putExtra(Intent.EXTRA_STREAM, clip.getItemAt(0).getUri());
+            } else {
+                ArrayList<Uri> uris = new ArrayList<>();
+                for (int k = 0; k < clip.getItemCount(); k++) {
+                    uris.add(clip.getItemAt(k).getUri());
+                }
+                i.setAction(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+            }
+        }
         if (!title.isEmpty()) {
             i.putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TITLE, title);
         }
@@ -360,7 +425,11 @@ final class Services {
                 uris.add(data.getData());
             }
         }
-        // Un gros fichier ne doit pas figer l'interface.
+        copyAll(uris, paths -> host.reply(token, paths));
+    }
+
+    /** Hors du thread UI : un gros fichier ne doit pas figer l'interface. */
+    private void copyAll(List<Uri> uris, Consumer<JSONArray> done) {
         new Thread(() -> {
             JSONArray paths = new JSONArray();
             for (Uri u : uris) {
@@ -370,8 +439,41 @@ final class Services {
                     android.util.Log.e("NativeUI", "fichier illisible : " + u, e);
                 }
             }
-            host.later(() -> host.reply(token, paths));
+            host.later(() -> done.accept(paths));
         }).start();
+    }
+
+    /** Copie des fichiers déposés. {@code local} : ils viennent d'ici. */
+    void receive(DragEvent e, List<Uri> uris, boolean local, Consumer<JSONArray> done) {
+        DragAndDropPermissions access = host.activity.requestDragAndDropPermissions(e);
+        List<Uri> safe = new ArrayList<>();
+        for (Uri u : uris) {
+            if (local || foreign(u)) {
+                safe.add(u);
+            } else {
+                android.util.Log.e("NativeUI", "dépôt refusé : " + u);
+            }
+        }
+        copyAll(safe, paths -> {
+            if (access != null) {
+                access.release();
+            }
+            done.accept(paths);
+        });
+    }
+
+    /**
+     * Une autre application ne doit pas nous faire lire nos propres fichiers :
+     * ni {@code file://}, ni un fournisseur de cette application.
+     */
+    private boolean foreign(Uri u) {
+        if (!"content".equals(u.getScheme()) || u.getAuthority() == null) {
+            return false;
+        }
+        // « 10@autorité » désigne un autre utilisateur de l'appareil.
+        String authority = u.getAuthority().substring(u.getAuthority().lastIndexOf('@') + 1);
+        ProviderInfo p = host.activity.getPackageManager().resolveContentProvider(authority, 0);
+        return p == null || !host.activity.getPackageName().equals(p.packageName);
     }
 
     /** Copie dans le cache, sous le nom d'origine et dans son propre dossier. */

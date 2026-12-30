@@ -9,6 +9,7 @@ use objc2_ui_kit::*;
 use nativeui_platform::*;
 
 use super::canvas::Canvas;
+use super::glisser::Files;
 use super::classes::Delegate;
 use super::rows::Row;
 use super::style::{self, ns};
@@ -508,8 +509,19 @@ impl UiKitBackend {
                     widgets::refresh(e, id);
                 }
             },
-            Prop::AcceptDrops(on) => return !on,
-            Prop::DragFiles(f) => return f.is_empty(),
+            Prop::AcceptDrops(on) => {
+                if *on || e.files.is_some() {
+                    e.files.get_or_insert_with(|| Files::new(mtm, id)).accept(&v, *on);
+                }
+            }
+            Prop::DragFiles(f) => {
+                if e.kind == WidgetKind::Window {
+                    return f.is_empty();
+                }
+                if !f.is_empty() || e.files.is_some() {
+                    e.files.get_or_insert_with(|| Files::new(mtm, id)).carry(&v, f);
+                }
+            }
             Prop::AnimatedChildren(on) => e.animated = *on,
             Prop::Material(m) => return *m == NativeMaterial::Solid || material(e, *m),
             Prop::AccessibleName(n) => widgets::focus_view(e).setAccessibilityLabel(Some(&ns(n)), mtm),

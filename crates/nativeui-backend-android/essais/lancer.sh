@@ -2,7 +2,7 @@
 # Lance le backend Android dans une JVM, sur le vrai framework Android 15
 # (Robolectric). Sans SDK, NDK ni émulateur. Voir LISEZMOI.md.
 #
-#   essais/lancer.sh [ConformiteTest|CarnetTest …]
+#   essais/lancer.sh [ConformiteTest|FichiersTest|CarnetTest …]
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -10,7 +10,7 @@ root=$(cd "$here/../../.." && pwd)
 out=${CARGO_TARGET_DIR:-$root/target}/essais-android
 libs=$out/libs
 tests=("$@")
-[ ${#tests[@]} -gt 0 ] || tests=(ConformiteTest CarnetTest)
+[ ${#tests[@]} -gt 0 ] || tests=(ConformiteTest FichiersTest CarnetTest)
 
 if ! ls "$libs"/android-all-15-*.jar >/dev/null 2>&1; then
     # Maven Central limite parfois le débit (HTTP 429) : nouvel essai après une pause.
@@ -42,7 +42,10 @@ for t in "${tests[@]}"; do
         CarnetTest) lib=$out/cargo/debug/libcarnet.so ;;
         *) lib=$out/cargo/debug/libessais_android.so ;;
     esac
-    java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Drobolectric.offline=true -Drobolectric.dependency.dir="$libs" \
+    # La même bibliothèque ouvre une autre fenêtre pour ces essais.
+    unset NATIVEUI_ESSAI_FICHIERS
+    [ "$t" != FichiersTest ] || export NATIVEUI_ESSAI_FICHIERS=1
+    java --add-opens java.base/java.io=ALL-UNNAMED -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Drobolectric.offline=true -Drobolectric.dependency.dir="$libs" \
         -Dnativeui.library="$lib" -Dnativeui.captures="$out/captures" \
         -cp "$out/classes:$others$android" org.junit.runner.JUnitCore "ax.ibr.nativeui.$t" || status=1
 done

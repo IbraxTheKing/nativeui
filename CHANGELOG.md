@@ -44,6 +44,8 @@ Les règles de version sont dans
   système, export en PDF.
 - `nativeui::system` : `share`, `info`, `GlobalShortcut`, `TempFile`, `TempDir`.
 - `WidgetExt::set_drag_files` : glisser des fichiers vers une autre application.
+- Android et iOS : fichiers glissés vers une autre application et reçus d'elle. Android :
+  `system::share` accepte des fichiers (fournisseur `SharedFiles` à déclarer).
 - Modules `nativeui-data`, `nativeui-charts` et `nativeui-workspace` (0.1.0), et le
   [contrat des modules tiers](docs/guides/modules.md).
 - `Theme` : thèmes distribuables, un fichier `.nuis` avec un bloc `@theme`, appliqués et

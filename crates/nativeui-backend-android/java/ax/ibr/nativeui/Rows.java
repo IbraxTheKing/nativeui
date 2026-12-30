@@ -61,7 +61,7 @@ abstract class Rows extends ListView {
         ScrollBox.ownScrolling(this);
         setOnItemClickListener((l, v, i, id) -> clicked(i));
         setOnItemLongClickListener((l, v, i, id) -> {
-            node.contextMenu(touchX, touchY, i);
+            node.longPress(touchX, touchY, i, v);
             return true;
         });
     }

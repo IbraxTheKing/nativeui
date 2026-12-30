@@ -84,4 +84,5 @@ La signature et l'envoi à l'App Store restent l'affaire de Xcode.
 | `Application::quit` | sans effet : Apple refuse qu'une application se ferme elle-même |
 | `DatePicker` | montre toujours une date, même quand la valeur est `None` |
 | Plusieurs scènes (iPad) | une seule |
-| Corbeille, dépôt de fichiers | `Unsupported` |
+| Glisser-déposer | fichiers reçus (une **copie**) et envoyés ; pas les lignes d'une liste. Essayé dans le simulateur sans doigt |
+| Corbeille | `Unsupported` |

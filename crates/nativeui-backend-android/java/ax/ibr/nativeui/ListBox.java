@@ -61,8 +61,8 @@ final class ListBox extends Rows implements Node.NodeView {
                 setAdapter(adapter);
                 return true;
             case "Wrap": return !(Boolean) v;
-            case "AcceptDrops": return !(Boolean) v;
-            case "DragFiles": return ((JSONArray) v).length() == 0;
+            case "AcceptDrops": return node.acceptDrops((Boolean) v);
+            case "DragFiles": return node.dragFiles((JSONArray) v);
             default: return false;
         }
     }

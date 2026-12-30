@@ -453,6 +453,7 @@ pub fn decode_event(json: &str) -> Option<UiEvent> {
         "SplitMoved" => UiEvent::SplitMoved(id, a.f(2)?.round() as i32),
         "TabCloseRequested" => UiEvent::TabCloseRequested(id, a.index(2)?),
         "ContextMenuRequested" => UiEvent::ContextMenuRequested { id, row: a.index(2), x: a.f32(3)?, y: a.f32(4)? },
+        "FilesDropped" => UiEvent::FilesDropped { id, row: a.index(2), paths: paths(v.get(3)?) },
         "CanvasResized" => UiEvent::CanvasResized(id, a.f32(2)?, a.f32(3)?),
         "CanvasMetrics" => UiEvent::CanvasMetrics(id, CanvasMetrics { char_width: a.f32(2)?, line_height: a.f32(3)?, ascent: a.f32(4)? }),
         "CanvasAppearance" => UiEvent::CanvasAppearance(id, CanvasAppearance { dark: a.b(2)?, accent: argb(a.f(3)? as i32) }),

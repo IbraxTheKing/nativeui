@@ -99,6 +99,56 @@ final class Node {
         }
     }
 
+    /** Un canevas et une liste le demandent toujours à l'application. */
+    boolean hasContextMenu() {
+        return view instanceof CanvasView || view instanceof Rows || props.get("ContextMenu") instanceof JSONObject;
+    }
+
+    /** Appui long : emporter les fichiers du widget, sinon son menu. */
+    void longPress(float x, float y, Integer row, View shadow) {
+        if (!(drag != null && drag.carries() && drag.begin(x, y, row, shadow)) && hasContextMenu()) {
+            contextMenu(x, y, row);
+        }
+    }
+
+    private Drag drag;
+
+    private Drag drag() {
+        if (drag == null) {
+            drag = new Drag(this, view, theme);
+        }
+        return drag;
+    }
+
+    boolean acceptDrops(boolean on) {
+        if (on || drag != null) {
+            drag().accepts = on;
+        }
+        return true;
+    }
+
+    /** Faux si le manifeste ne déclare pas {@link SharedFiles}. */
+    boolean dragFiles(JSONArray files) {
+        if (files.length() > 0 || drag != null) {
+            drag().setFiles(files);
+            longPressable();
+        }
+        return files.length() == 0 || SharedFiles.authority(theme.context) != null;
+    }
+
+    private void longPressable() {
+        // Ces vues reconnaissent déjà l'appui long.
+        if (view instanceof CanvasView || view instanceof Rows) {
+            return;
+        }
+        boolean on = props.get("ContextMenu") instanceof JSONObject || drag != null && drag.carries();
+        view.setOnLongClickListener(on ? w -> {
+            longPress(w.getWidth() / 2f, w.getHeight() / 2f, null, w);
+            return true;
+        } : null);
+        view.setLongClickable(on);
+    }
+
     void contextMenu(float x, float y, Integer row) {
         Object menu = props.get("ContextMenu");
         if (menu instanceof JSONObject) {
@@ -145,6 +195,7 @@ final class Node {
         theme = host.theme;
         Context c = theme.context;
         inner = null;
+        drag = null;
         // Configurer un champ (`setSingleLine`) fait croire à une saisie, qui
         // effacerait la valeur gardée.
         quiet = true;
@@ -707,13 +758,7 @@ final class Node {
                 return true;
             }
             case "ContextMenu":
-                if (!(view instanceof CanvasView) && !(view instanceof ListBox)) {
-                    view.setOnLongClickListener(v == null ? null : w -> {
-                        contextMenu(w.getWidth() / 2f, w.getHeight() / 2f, null);
-                        return true;
-                    });
-                    view.setLongClickable(v != null);
-                }
+                longPressable();
                 return true;
             case "PopupMenu": {
                 JSONArray p = (JSONArray) v;
@@ -1179,8 +1224,8 @@ final class Node {
                 return false;
             case "Items": return items((JSONArray) v);
             case "SelectedIndex": return select();
-            case "AcceptDrops": return !(Boolean) v;
-            case "DragFiles": return ((JSONArray) v).length() == 0;
+            case "AcceptDrops": return acceptDrops((Boolean) v);
+            case "DragFiles": return dragFiles((JSONArray) v);
             default: return false;
         }
     }

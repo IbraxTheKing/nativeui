@@ -79,6 +79,20 @@ les ignorent. Les mouvements (`Motion.java`) valent dans les deux modes.
 manifeste (`<uses-permission>`). Sinon `request_permission` répond `Failed` et
 nomme la ligne qui manque.
 
+**Partager ou faire glisser des fichiers.** L'application déclare le fournisseur
+de NativeUI, qui ne donne que les fichiers choisis, en lecture seule :
+
+```xml
+<provider
+    android:name="ax.ibr.nativeui.SharedFiles"
+    android:authorities="${applicationId}.nativeui.files"
+    android:exported="false"
+    android:grantUriPermissions="true" />
+```
+
+Sans lui, `system::share` répond `Failed` avec cette explication, et
+`set_drag_files` est signalé comme non pris en charge.
+
 ## Essais sans appareil
 
 `crates/nativeui-backend-android/essais/lancer.sh` : voir
@@ -90,6 +104,7 @@ nomme la ligne qui manque.
 |---|---|
 | Fenêtres | un écran à la fois ; une seconde fenêtre recouvre la première |
 | Dialogues de fichiers | sélecteur du système ; l'application reçoit une **copie**, dans son cache |
+| Glisser-déposer | un appui long emporte les fichiers ; sans bouger, il ouvre le menu contextuel. Un fichier reçu est une **copie**. Pas les lignes d'une liste |
 | Corbeille, gestionnaire de fichiers | `Unsupported` |
 | Extensions natives | `nativeui::native::android::{with_activity, with_view}` ; pas de rappel Java → application |
 | Services, tâches de fond, notifications planifiées | hors de NativeUI |

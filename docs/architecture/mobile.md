@@ -36,7 +36,7 @@ souris.
 | Clic droit | Appui long | `Gesture::LongPress` ; natif pour `set_context_menu` |
 | Survol | Interaction tactile | rien d'essentiel ne doit dépendre du survol |
 | Barre latérale permanente | Navigation adaptative | `ScreenInfo::size_class_changed` |
-| Glisser-déposer | Gestes tactiles | `GestureDetector` |
+| Glisser-déposer | Gestes tactiles ; fichiers entre deux applications à l'écran | `GestureDetector` ; `set_drag_files`, `set_accept_file_drops` |
 | Clavier physique | Clavier virtuel | `ScreenMetrics::keyboard`, `SafeArea` |
 
 ## Contrat pour les backends
