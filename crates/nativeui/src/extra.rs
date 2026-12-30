@@ -10,7 +10,7 @@ use nativeui_platform::{
     ButtonRole, ContentButton, Menu, Prop, Tone, TreeItem, UiEvent, WidgetId, WidgetKind,
 };
 
-use crate::widget::{bind, ctx, impl_widget, Widget};
+use crate::widget::{ctx, impl_widget, link, set_only_child, Widget};
 
 // ── Slider & NumberField ────────────────────────────────────────────────
 
@@ -62,12 +62,10 @@ macro_rules! value_widget {
             pub fn value_changed(&self) -> &Signal<f64> {
                 &self.changed
             }
-            /// Liaison bidirectionnelle.
+            /// Liaison dans les deux sens avec une propriété.
             pub fn bind_value(&self, p: &Property<f64>) {
-                bind(self.id, p, |v| Prop::Value(*v));
-                let p = p.clone();
-                let conn = self.changed.connect(move |v| p.set(*v));
-                ctx().own(self.id, conn);
+                let (g, s) = (self.clone(), self.clone());
+                link(self.id, p, move || g.value(), move |v| s.set_value(v), self.value_changed());
             }
         }
     };
@@ -126,6 +124,11 @@ impl CheckBox {
     pub fn is_checked(&self) -> bool {
         self.checked.get()
     }
+    /// Liaison dans les deux sens avec une propriété.
+    pub fn bind_checked(&self, p: &Property<bool>) {
+        let (g, s) = (self.clone(), self.clone());
+        link(self.id, p, move || g.is_checked(), move |v| s.set_checked(v), self.toggled());
+    }
     /// Coche ou décoche.
     pub fn set_checked(&self, v: bool) {
         self.checked.set(v);
@@ -168,6 +171,11 @@ impl DatePicker {
             }),
         );
         Self { id, date, changed }
+    }
+    /// Liaison dans les deux sens avec une propriété.
+    pub fn bind_date(&self, p: &Property<Option<Date>>) {
+        let (g, s) = (self.clone(), self.clone());
+        link(self.id, p, move || g.date(), move |v| s.set_date(v), self.date_changed());
     }
     /// Change la date, ou l'efface.
     pub fn set_date(&self, d: Option<Date>) {
@@ -230,9 +238,14 @@ impl Expander {
     pub fn set_subtitle(&self, t: &str) {
         ctx().set(self.id, Prop::Subtitle(t.into()));
     }
-    /// Contenu de la section.
+    /// Contenu de la section, à la place du précédent.
     pub fn set_widget(&self, w: &impl Widget) {
-        ctx().append(self.id, w.widget_id());
+        set_only_child(self.id, w);
+    }
+    /// Liaison dans les deux sens avec une propriété.
+    pub fn bind_expanded(&self, p: &Property<bool>) {
+        let (g, s) = (self.clone(), self.clone());
+        link(self.id, p, move || g.is_expanded(), move |v| s.set_expanded(v), self.toggled());
     }
     /// Déplie ou replie.
     pub fn set_expanded(&self, v: bool) {

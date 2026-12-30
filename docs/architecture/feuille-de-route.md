@@ -27,7 +27,9 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
   partage, fichiers glissés vers une autre application, informations système
   ([guide](../guides/services.md)).
 - ✅ Contrat des modules tiers ([guide](../guides/modules.md)).
-- ☐ Thèmes et personnalisation.
+- ✅ Thèmes distribuables, dimensions et couleurs propres aux composants
+  ([guide](../guides/themes.md)).
+- ✅ API déclarative en Rust : `view!`. Liaisons uniformes sur les widgets de saisie.
 
 ## Phase 3 — Multiplateforme et accessibilité
 

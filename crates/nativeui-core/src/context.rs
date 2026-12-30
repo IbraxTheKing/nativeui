@@ -467,7 +467,12 @@ impl Context {
             let mut sheets = self.inner.sheets.borrow_mut();
             match sheets.iter_mut().find(|(l, _)| l == layer) {
                 Some(slot) => slot.1 = Rc::new(sheet),
-                None => sheets.push((layer.into(), Rc::new(sheet))),
+                None => {
+                    // Le thème de l'utilisateur garde le dernier mot.
+                    let themed = sheets.last().is_some_and(|(l, _)| l == style::THEME_LAYER);
+                    let at = sheets.len() - usize::from(themed);
+                    sheets.insert(at, (layer.into(), Rc::new(sheet)));
+                }
             }
         }
         self.inner.styling.set(true);
@@ -491,7 +496,10 @@ impl Context {
     /// en erreur est signalée sur la sortie d'erreur et l'ancienne reste.
     pub fn watch_style_sheet(&self, layer: &str, path: impl Into<PathBuf>, interval_ms: u64) -> Result<(), StyleError> {
         let path = path.into();
-        let sheet = StyleSheet::load(&path)?;
+        let mut sheet = StyleSheet::load(&path)?;
+        // Chaque surveillance a son numéro : elle s'arrête avec sa feuille.
+        let watch = style::next_watch();
+        sheet.watch = Some(watch);
         self.set_style_sheet(layer, sheet);
         let stamp = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
         let mut last = stamp(&path);
@@ -501,11 +509,16 @@ impl Context {
             interval_ms,
             Box::new(move || {
                 let Some(inner) = weak.upgrade() else { return false };
+                // Une autre feuille a pris la couche, ou elle a été retirée.
+                if !inner.sheets.borrow().iter().any(|(l, s)| *l == layer && s.watch == Some(watch)) {
+                    return false;
+                }
                 let now = stamp(&path);
                 if now != last {
                     last = now;
                     match StyleSheet::load(&path) {
-                        Ok(s) => {
+                        Ok(mut s) => {
+                            s.watch = Some(watch);
                             eprintln!("nuis : {} rechargé", path.display());
                             Context { inner }.set_style_sheet(&layer, s);
                         }

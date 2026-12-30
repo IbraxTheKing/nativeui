@@ -53,8 +53,8 @@ Couches, règles et vérification : [couches.md](couches.md).
 ## 3. Framework et composants — critique
 
 - ✅ Destruction correcte, gestion cohérente des erreurs (`PlatformResult`).
-- ◐ API des widgets uniformes : même vocabulaire pour les listes et les liaisons ;
-  il reste une revue de tous les widgets (phase 2).
+- ✅ API des widgets uniformes : même vocabulaire pour les valeurs, les signaux, les
+  liaisons et les contenus ([règles](../guides/composants.md#vocabulaire)).
 - ✅ Règles de mesure et de disposition : [mise-en-page.md](mise-en-page.md).
 - ✅ Focus et clavier : `set_focus`, `has_focus`, `on_focus_changed` et `set_focusable`
   sur tous les widgets ; l'ordre de tabulation est celui de l'arbre.
@@ -134,14 +134,16 @@ Pas de greffons chargés à l'exécution : des crates Cargo, plus simples à mai
 
 - ✅ API impérative, un seul moteur de widgets, un seul modèle d'état, API de bas
   niveau accessibles.
-- ◐ API déclarative : vues `.nuiv` ; une macro `view!` sur le même moteur reste à
-  étudier (phase 2).
+- ✅ API déclarative : vues `.nuiv` et macro `view!`, sur le même moteur de widgets.
+  `view!` ne fait qu'écrire les appels : pas d'arbre virtuel ni de comparaison, ce qui
+  change passe par les `Property`.
 
 ## 10. Thèmes et styles — élevée
 
 - ✅ Clair, sombre, détection du système, accent, polices, icônes, styles `.nuis`.
-- ◐ Dimensions et styles propres aux composants (phase 2).
-- ☐ Thèmes distribuables par la communauté (phase 2).
+- ✅ Dimensions et styles propres aux composants : propriétés `--nom`.
+- ✅ Thèmes distribuables par la communauté : `Theme`, un fichier `.nuis`
+  ([guide](../guides/themes.md)).
 
 ## 11. Tests, conformité, performances — critique
 

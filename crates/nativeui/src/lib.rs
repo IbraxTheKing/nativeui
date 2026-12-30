@@ -59,6 +59,8 @@ pub mod markdown;
 pub mod markup;
 pub mod print;
 pub mod system;
+pub mod theme;
+mod declarative;
 mod timer;
 pub mod native;
 mod virtual_list;
@@ -88,10 +90,12 @@ pub use list_view::ListView;
 pub use virtual_list::{RowState, VirtualListView};
 pub use virtual_tree::{TreeRow, TreeRowState, VirtualTreeView};
 pub use timer::Timer;
+pub use declarative::Container;
+pub use theme::Theme;
 pub use widget::{Widget, WidgetExt};
 #[cfg(feature = "views")]
 pub use markup::{AnyWidget, View};
-pub use nativeui_core::{InlineStyle, StyleError, StyleSheet, StyleValue};
+pub use nativeui_core::{InlineStyle, StyleError, StyleSheet, StyleValue, ThemeInfo};
 pub use workbench::{Menu, Splitter, TabWidget};
 #[cfg(feature = "markdown")]
 pub use markdown::Markdown;

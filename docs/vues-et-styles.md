@@ -109,7 +109,7 @@ $panneau: #f7f8fa;
 .bar > Button { button-style: flat; }          // enfant direct, .classe
 Card.important, #alerte { background: $panneau; corner-radius: 8; }
 
-@platform macos { .bar { margin: 4 12; } }     // windows, macos, linux
+@platform macos { .bar { margin: 4 12; } }     // windows, macos, linux, android, ios
 @high-contrast { .dim { tone: neutral; } }     // @reduced-motion aussi
 ```
 
@@ -179,6 +179,9 @@ canvas.own(c);                                          // libérée avec le wid
 `set_style(couche, texte)` ajoutent ou remplacent une **couche** ; les couches
 s'appliquent dans l'ordre d'ajout. Une application charge son style, puis le
 thème de l'utilisateur par-dessus.
+
+Un thème qui porte un nom, à choisir dans un menu et à partager, est une feuille avec un
+bloc `@theme` : [guide des thèmes](guides/themes.md).
 
 Le style est recalculé quand une feuille change, qu'un widget est inséré,
 renommé ou change de classe (`add_class`, `set_class`), et quand le système

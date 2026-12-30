@@ -28,26 +28,48 @@ fn rgb(v: u32) -> Color {
     Color::rgb((v >> 16) as u8, (v >> 8) as u8, v as u8)
 }
 
-struct Inks {
+/// Couleurs d'un graphique.
+pub(crate) struct Inks {
     text: Color,
     dim: Color,
     grid: Color,
     surface: Color,
-    dark: bool,
+    series: [Color; 8],
 }
 
 impl Inks {
-    fn new(dark: bool) -> Self {
+    pub fn new(dark: bool) -> Self {
+        let series = SERIES.map(|c| rgb(if dark { c.1 } else { c.0 }));
         if dark {
-            Self { text: rgb(0xefefef), dim: rgb(0xa8a8a8), grid: Color::rgba(255, 255, 255, 28), surface: rgb(0x2a2a2a), dark }
+            Self { text: rgb(0xefefef), dim: rgb(0xa8a8a8), grid: Color::rgba(255, 255, 255, 28), surface: rgb(0x2a2a2a), series }
         } else {
-            Self { text: rgb(0x191919), dim: rgb(0x666666), grid: Color::rgba(0, 0, 0, 24), surface: rgb(0xffffff), dark }
+            Self { text: rgb(0x191919), dim: rgb(0x666666), grid: Color::rgba(0, 0, 0, 24), surface: rgb(0xffffff), series }
         }
+    }
+
+    /// Couleurs du système, puis celles du style du graphique (`--chart-1` à
+    /// `--chart-8`, `--chart-text`, `--chart-dim`, `--chart-grid`,
+    /// `--chart-surface`).
+    pub fn styled(chart: &impl Widget, dark: bool) -> Self {
+        let mut ink = Self::new(dark);
+        let set = |name: &str, slot: &mut Color| {
+            if let Some(c) = chart.style_color(name) {
+                *slot = c;
+            }
+        };
+        set("--chart-text", &mut ink.text);
+        set("--chart-dim", &mut ink.dim);
+        set("--chart-grid", &mut ink.grid);
+        set("--chart-surface", &mut ink.surface);
+        for (i, c) in ink.series.iter_mut().enumerate() {
+            set(&format!("--chart-{}", i + 1), c);
+        }
+        ink
     }
 
     fn series(&self, data: &Data, i: usize) -> Color {
         // Au-delà de huit, un gris : une teinte de plus ne se distinguerait pas.
-        data.series[i].color.unwrap_or_else(|| SERIES.get(i).map_or(self.dim, |c| rgb(if self.dark { c.1 } else { c.0 })))
+        data.series[i].color.unwrap_or_else(|| self.series.get(i).copied().unwrap_or(self.dim))
     }
 }
 
@@ -154,9 +176,8 @@ fn bar(x: f64, w: f64, from: f64, to: f64) -> Path {
     p
 }
 
-pub(crate) fn draw(data: &Data, w: f64, h: f64, dark: bool, current: Option<usize>, title: bool) -> Drawing {
+pub(crate) fn draw(data: &Data, w: f64, h: f64, ink: &Inks, current: Option<usize>, title: bool) -> Drawing {
     let mut d = Drawing::new();
-    let ink = Inks::new(dark);
     let plot = Plot::new(data, w, h, title);
     let a = plot.area;
     let mut top = 10.0;

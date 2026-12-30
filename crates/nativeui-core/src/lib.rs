@@ -28,6 +28,6 @@ pub use list_model::{ListChange, ListModel};
 pub use material::{Material, MaterialTarget};
 pub use property::Property;
 pub use signal::{Connection, ScopedConnection, Signal};
-pub use style::{InlineStyle, StyleError, StyleSheet, StyleValue};
+pub use style::{InlineStyle, StyleError, StyleSheet, StyleValue, ThemeInfo, THEME_LAYER};
 
 pub use nativeui_platform as platform;
