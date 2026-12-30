@@ -19,6 +19,7 @@ on:
       - tools/versionner.py
       - tools/empaqueter.sh
       - tools/empaqueter_c.py
+      - bindings/cpp/**
 
 permissions:
   contents: read

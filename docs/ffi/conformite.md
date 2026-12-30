@@ -1,7 +1,8 @@
 # Conformité des liaisons
 
 Chaque langage rejoue les mêmes scénarios, sous les mêmes noms. Le programme de
-référence est [`conformite.c`](../../crates/nativeui-ffi/tests/c/conformite.c).
+référence est [`conformite.c`](../../crates/nativeui-ffi/tests/c/conformite.c) ; le C++ a
+[le sien](../../bindings/cpp/tests/conformite.cpp).
 
 | Scénario | Vérifie |
 |---|---|

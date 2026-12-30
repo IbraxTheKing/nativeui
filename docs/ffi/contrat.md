@@ -12,7 +12,7 @@ Java, Kotlin ───┼── nativeui.h ── nativeui-ffi ── nativeui �
 C# ─────────────┘
 ```
 
-Pour s'en servir en C : [c.md](c.md). Numéros de version : [versions.md](versions.md).
+Pour s'en servir : [C](c.md), [C++](cpp.md). Numéros de version : [versions.md](versions.md).
 Essais communs à tous les langages : [conformite.md](conformite.md).
 
 Rien de Rust ne traverse la frontière : ni référence, ni trait, ni type générique,

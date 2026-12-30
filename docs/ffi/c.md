@@ -87,6 +87,5 @@ Le reste (propriété, erreurs, threads, fermeture) est dans le [contrat](contra
 
 ## En C++
 
-L'en-tête se compile tel quel en C++. Une vraie liaison, avec des objets et des
-destructeurs, est la phase suivante de la
-[feuille de route](../architecture/feuille-de-route.md#autres-langages).
+Le paquet contient aussi `nativeui.hpp`, avec des objets et des destructeurs :
+[cpp.md](cpp.md).

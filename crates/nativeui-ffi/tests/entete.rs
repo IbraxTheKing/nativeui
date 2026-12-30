@@ -17,6 +17,27 @@ fn versions() {
     assert!(include_str!("../build.rs").contains(&format!("const ABI: u32 = {major};")), "le nom de la bibliothèque suit la version majeure");
 }
 
+/// Chaque fonction, événement et valeur de l'en-tête C est utilisée par la
+/// liaison C++ : une nouveauté ne s'y oublie pas.
+#[test]
+fn cpp_covers_everything() {
+    let cpp = include_str!("../../../bindings/cpp/include/nativeui.hpp");
+    let words = |s: &str| -> BTreeSet<String> {
+        s.lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .flat_map(|l| l.split(|c: char| !c.is_alphanumeric() && c != '_'))
+            .filter(|w| w.starts_with("nui_") || w.starts_with("NUI_"))
+            .map(String::from)
+            .collect()
+    };
+    // Reçus par des rappels qui n'ont pas à les distinguer, ou rendus par `Error::code`.
+    let known = |w: &String| {
+        ["NUI_EVENT_POSTED", "NUI_EVENT_RESPONSE", "NUI_EVENT_FILES_CHOSEN", "NUI_EVENT_CLIPBOARD_TEXT", "NUI_WIDGET"].contains(&w.as_str()) || w.starts_with("NUI_ERROR_")
+    };
+    let missing: Vec<_> = words(HEADER).difference(&words(cpp)).filter(|w| !known(w)).cloned().collect();
+    assert!(missing.is_empty(), "absents de nativeui.hpp : {missing:?}");
+}
+
 /// Chaque fonction exportée par les sources est déclarée, et inversement.
 #[test]
 fn functions() {

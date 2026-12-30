@@ -15,7 +15,8 @@ bibliothèque `nativeui_c`.
 2. Augmenter `NUI_ABI_VERSION_MINOR` si la dernière version publiée ne l'a pas
    ([règles](../../docs/ffi/versions.md)).
 3. `tools/entete_c.py` régénère l'en-tête (`cargo install cbindgen --version 0.29.4 --locked`).
-4. La vérifier dans `tests/c/conformite.c`, puis `cargo test -p nativeui-ffi`.
+4. L'ajouter à `bindings/cpp/include/nativeui.hpp` : un test refuse un oubli.
+5. La vérifier dans `tests/c/conformite.c`, puis `cargo test -p nativeui-ffi`.
 
 Tout le code `unsafe` de NativeUI destiné aux autres langages est ici, chaque bloc avec sa
 justification.

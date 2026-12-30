@@ -57,7 +57,8 @@ NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
   version de l'ABI ([contrat](../ffi/contrat.md), [versions](../ffi/versions.md)).
 - ✅ 2, liaison C : `nativeui.h`, bibliothèques pour Linux, Windows et macOS, exemples,
   13 scénarios de conformité ([guide](../ffi/c.md)). ABI 0.1, provisoire.
-- ☐ 3, C++ : objets, destructeurs, CMake.
+- ✅ 3, C++17 : `nativeui.hpp`, objets et destructeurs, exceptions, rappels typés, paquet
+  CMake, mêmes scénarios de conformité ([guide](../ffi/cpp.md)).
 - ☐ 4, Python, puis Java et Kotlin sur une base commune.
 - ☐ 5, C# : NuGet, `async`.
 - ☐ 6, composants personnalisés depuis les autres langages.
