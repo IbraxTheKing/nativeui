@@ -72,8 +72,12 @@ le ramasse-miettes de Python, lui, ne voit pas ce cycle.
 Toutes dérivent de `NativeUIError`, qui porte le [code](contrat.md#erreurs) dans `code`.
 
 Une exception qui sort d'un rappel arrête la boucle et **ressort de `app.run()`**, avec
-sa trace. La fenêtre existe encore : on peut y montrer l'erreur et relancer `run()`.
-S'il en survient plusieurs, la première ressort.
+sa trace ; s'il en survient plusieurs, la première. `run` ne se relance pas. Pour montrer
+les erreurs et continuer :
+
+```python
+app.on_error = lambda error: window.toast(str(error), Tone.ERROR)
+```
 
 ## Threads, GIL et boucle d'événements
 

@@ -43,13 +43,17 @@ pub unsafe extern "C" fn nui_application_create(app_id: *const c_char) -> *mut N
 
 /// Fait tourner la boucle d'événements. Rend la main après
 /// `nui_application_quit`, ou à la fermeture de la dernière fenêtre.
+///
+/// **Une seule fois** par application : ensuite, il ne reste qu'à la détruire.
+/// Seule une application sans affichage (`nui_test_application_create`) se
+/// relance ; pour une autre, `NUI_ERROR_INVALID_STATE`.
 #[no_mangle]
 pub unsafe extern "C" fn nui_application_run(app: *mut NuiApplication) -> NuiStatus {
     status(|| registry::run_loop(get(app)?))
 }
 
-/// Demande l'arrêt de la boucle. Les widgets restent jusqu'à la destruction de
-/// l'application.
+/// Demande l'arrêt de la boucle. Les objets restent jusqu'à la destruction de
+/// l'application, mais ne montrent plus rien.
 #[no_mangle]
 pub unsafe extern "C" fn nui_application_quit(app: *mut NuiApplication) -> NuiStatus {
     status(|| {

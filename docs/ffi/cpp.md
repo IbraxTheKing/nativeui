@@ -103,8 +103,15 @@ try {
 ```
 
 Une exception qui sort d'un rappel ne traverse pas la bibliothèque : elle arrête la
-boucle et **ressort de `app.run()`**. La fenêtre existe encore : on peut y montrer
-l'erreur et relancer `run()`.
+boucle et **ressort de `app.run()`**, qui ne se relance pas. Pour la montrer et
+continuer, la traiter dans la boucle :
+
+```cpp
+app.on_error([window](std::exception_ptr e) mutable {
+    try { std::rethrow_exception(e); }
+    catch (const std::exception &x) { window.toast(x.what(), nui::Tone::Error); }
+});
+```
 
 ## Threads
 

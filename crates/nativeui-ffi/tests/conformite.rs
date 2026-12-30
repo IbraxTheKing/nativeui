@@ -3,7 +3,8 @@
 //! autres langages sur cette même bibliothèque.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
+use std::time::{Duration, Instant};
 
 const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 
@@ -66,26 +67,28 @@ fn compile(source: &Path, cpp: bool) -> PathBuf {
     exe
 }
 
-/// `PATH` avec la bibliothèque et les dossiers au-dessus : la DLL du Windows App
-/// Runtime est dans celui du profil.
-#[cfg(windows)]
-fn with_libraries() -> std::ffi::OsString {
-    let (path, lib) = (std::env::var_os("PATH").unwrap_or_default(), library_dir());
-    std::env::join_paths(lib.ancestors().take(5).map(Path::to_path_buf).chain(std::env::split_paths(&path))).unwrap()
-}
-
-fn run(exe: &Path, args: &[&str]) -> Output {
-    let mut c = Command::new(exe);
-    c.args(args);
-    #[cfg(windows)]
-    c.env("PATH", with_libraries());
-    c.output().unwrap()
-}
-
-fn passes(r: Output) {
-    let out = format!("{}{}", String::from_utf8_lossy(&r.stdout), String::from_utf8_lossy(&r.stderr));
-    println!("{out}");
-    assert!(r.status.success(), "{} :\n{out}", r.status);
+/// Lance un programme, qui doit réussir. Il écrit directement, pour qu'on sache où
+/// il s'est arrêté s'il se bloque.
+fn passes(mut c: Command) {
+    if cfg!(windows) {
+        // Les dossiers parents : la DLL du Windows App Runtime est dans celui du profil.
+        let (path, lib) = (std::env::var_os("PATH").unwrap_or_default(), library_dir());
+        let dirs = lib.ancestors().take(5).map(Path::to_path_buf).chain(std::env::split_paths(&path));
+        c.env("PATH", std::env::join_paths(dirs).unwrap());
+    }
+    let mut child = c.spawn().unwrap_or_else(|e| panic!("{c:?} : {e}"));
+    let start = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(status.success(), "{c:?} : {status}");
+            return;
+        }
+        if start.elapsed() > Duration::from_secs(120) {
+            child.kill().unwrap();
+            panic!("{c:?} : bloqué");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 const C: &str = "tests/c/conformite.c";
@@ -95,7 +98,7 @@ fn conforms(source: &str, args: &[&str]) {
     let source = Path::new(CRATE).join(source);
     let cpp = source.extension().is_some_and(|e| e == "cpp");
     if args.is_empty() {
-        return passes(run(&compile(&source, cpp), args));
+        return passes(Command::new(compile(&source, cpp)));
     }
     if std::env::var_os("NATIVEUI_CONFORMANCE").is_none() {
         println!("NATIVEUI_CONFORMANCE=1 pour lancer ce test (écran nécessaire)");
@@ -104,7 +107,9 @@ fn conforms(source: &str, args: &[&str]) {
     // Son propre dossier : les tests tournent en même temps.
     let copy = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(if cpp { "conformite_native.cpp" } else { "conformite_native.c" });
     std::fs::copy(source, &copy).unwrap();
-    passes(run(&compile(&copy, cpp), args));
+    let mut c = Command::new(compile(&copy, cpp));
+    c.args(args);
+    passes(c);
 }
 
 /// Les scénarios de docs/ffi/conformite.md, sans affichage.
@@ -129,7 +134,7 @@ fn natifs_en_cpp() {
     conforms(CPP, &["natif"]);
 }
 
-/// Python, par ses sources ; le paquet est essayé par `tools/empaqueter_python.py`.
+/// Python 3.9 ou plus récent (`PYTHON` pour en choisir un), par ses sources ; le paquet est essayé par `tools/empaqueter_python.py`.
 fn python(native: bool) {
     if native && std::env::var_os("NATIVEUI_CONFORMANCE").is_none() {
         println!("NATIVEUI_CONFORMANCE=1 pour lancer ce test (écran nécessaire)");
@@ -141,9 +146,7 @@ fn python(native: bool) {
     let mut c = Command::new(program);
     c.args(["-B", "-X", "dev"]).arg(sources.join("tests/conformite.py")).args(native.then_some("natif"));
     c.env("PYTHONPATH", sources.join("src")).env("NATIVEUI_LIBRARY", library).env("PYTHONUTF8", "1");
-    #[cfg(windows)]
-    c.env("PATH", with_libraries());
-    passes(c.output().expect("Python 3.9 ou plus récent, ou son chemin dans PYTHON"));
+    passes(c);
 }
 
 #[test]

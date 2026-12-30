@@ -225,6 +225,8 @@ struct State {
     /// Rappels en attente d'une réponse du système.
     pending: HashMap<usize, Callback>,
     running: bool,
+    /// La boucle a déjà tourné.
+    ran: bool,
     headless: Option<Rc<Headless>>,
 }
 
@@ -559,7 +561,7 @@ pub(crate) fn start(create: impl FnOnce() -> Res<(Application, Option<Rc<Headles
     let mut place = Place(false);
     let (app, headless) = create()?;
     shared().dispatcher = Some(Context::current().dispatcher());
-    let state = State { app: 0, objects: HashMap::new(), widgets: HashMap::new(), pending: HashMap::new(), running: false, headless };
+    let state = State { app: 0, objects: HashMap::new(), widgets: HashMap::new(), pending: HashMap::new(), running: false, ran: false, headless };
     STATE.with(|s| *s.borrow_mut() = Some(state));
     let (h, _) = insert(Object::Application(app))?;
     with(|s| {
@@ -584,9 +586,14 @@ pub(crate) fn headless() -> Res<Rc<Headless>> {
 /// Fait tourner la boucle d'événements.
 pub(crate) fn run_loop(app: Application) -> Res<()> {
     with(|s| {
-        if std::mem::replace(&mut s.running, true) {
+        if s.running {
             return err(NUI_ERROR_INVALID_STATE, "la boucle d'événements tourne déjà");
         }
+        // WinUI ne redémarre pas dans un processus : la même règle partout.
+        if s.ran && s.headless.is_none() {
+            return err(NUI_ERROR_INVALID_STATE, "la boucle d'événements du système ne tourne qu'une fois");
+        }
+        (s.running, s.ran) = (true, true);
         Ok(())
     })?;
     struct Stop;

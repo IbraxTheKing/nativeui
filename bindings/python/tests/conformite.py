@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import contextlib
 import datetime
 import faulthandler
 import gc
@@ -55,10 +56,14 @@ def handler(calls):
 
 
 def settle(app, ms=50):
+    """Sans affichage seulement : la boucle du système ne tourne qu'une fois."""
     t = nui.Timer(ms, app.quit)
     t.start()
     app.run()
     t.stop()
+
+
+# Un scénario rend la main par `yield` pour laisser tourner la boucle un instant.
 
 
 def before_application():
@@ -83,7 +88,7 @@ def windows(app):
     fails(nui.InvalidArgumentError, w.resize, 0, 320)
     w.set_child(label)
     w.show()
-    settle(app)
+    yield
     check(w.is_alive)
     w.close()
     check(len(gone) == 1 and held() is None and child_gone == [1])
@@ -101,15 +106,27 @@ def closing(app):
     w.confirm_close = False
     testing.close(w)
     check(len(asked) == 2 and not w.is_alive)
+    # Avec le système, c'est ainsi que finit le programme : voir `main`.
+    if not NATIVE:
+        closed = last_window(app)
+        app.run()
+        closed()
+
+
+def last_window(app):
+    """La dernière fenêtre fermée arrête la boucle. Rend ce qui le vérifie ensuite."""
     app.set_quit_on_last_window(True)
     w = nui.Window("Dernière")
     w.show()
     t = nui.Timer(20, lambda: w.is_alive and w.close())
     t.start()
-    app.run()
-    t.stop()
-    check(not w.is_alive)
-    app.set_quit_on_last_window(False)
+
+    def closed():
+        check(not w.is_alive)
+        t.stop()
+        app.set_quit_on_last_window(False)
+
+    return closed
 
 
 def widgets(app):
@@ -302,7 +319,6 @@ def ownership(app):
     check(len(tabs) == 1 and stack.current == 0)
     tabs.remove(0)
     check(len(tabs) == 0 and tabs.current is None)
-    settle(app)
 
 
 def callbacks(app):
@@ -349,16 +365,24 @@ def callbacks(app):
         raise KeyError("dans un rappel")
 
     button.on_clicked(broken)
-    fails(KeyError, testing.click, button)
-    nui.post(broken)
-    fails(KeyError, app.run)
-    settle(app)
+    errors = []
+    app.on_error = errors.append
+    testing.click(button)
+    check(len(errors) == 1 and isinstance(errors[0], KeyError))
+    app.on_error = None
+    # Elle arrêterait la boucle du système, qui tourne déjà.
+    if not NATIVE:
+        fails(KeyError, testing.click, button)
+        nui.post(broken)
+        fails(KeyError, app.run)
 
+    # Rendu, un minuteur en marche continue.
     beats = []
-    timer = nui.Timer(1, lambda: beats.append(1) or len(beats) < 3 or app.quit())
+    nui.Timer(1, lambda: beats.append(1)).start()
+    timer = nui.Timer(1, lambda: beats.append(2))
     timer.start()
-    app.run()
-    check(len(beats) >= 3)
+    yield
+    check(beats.count(1) >= 2 and beats.count(2) >= 2)
     timer.stop()
 
 
@@ -383,9 +407,13 @@ def threads(app):
     del t
     gc.collect()
     check(wrong == [1] and not order)
-    settle(app, 200)
+    yield
+    yield
     check(order == list(range(500)) and seen == [True])
     check(not _native.lib.nui_object_is_alive(handle))
+
+    if NATIVE:
+        return
 
     # La boucle endormie laisse les autres threads travailler, et se réveille.
     def count():
@@ -462,6 +490,10 @@ def services(app):
             check(await aio.clipboard_text(app) == "copié")
         return "fini"
 
+    # Le programme natif tourne déjà dans `aio.run`.
+    if NATIVE:
+        yield main()
+        return
     start = time.monotonic()
     check(aio.run(app, main()) == "fini")
     check(time.monotonic() - start < 5)
@@ -473,7 +505,6 @@ def services(app):
     fails(KeyError, aio.run, app)
     nui.post(broken)
     fails(RuntimeError, app.run)
-    button.destroy()
 
 
 def dialogs(app):
@@ -484,7 +515,7 @@ def dialogs(app):
     d.on_closed(lambda: closed.append(1))
     d.add_button("ok", "Valider", nui.ButtonRole.DEFAULT)
     d.show()
-    settle(app)
+    yield
     testing.action(d, "ok")
     testing.close(d)
     check(chosen == ["ok"] and closed == [1] and d.is_alive)
@@ -494,7 +525,7 @@ def dialogs(app):
     gc.collect()
     check(_native.lib.nui_object_is_alive(handle))
     _native.lib.nui_test_close(handle)
-    settle(app)
+    yield
     check(len(closed) == 2 and not _native.lib.nui_object_is_alive(handle))
     w.close()
 
@@ -505,24 +536,54 @@ SCENARIOS = {
 }
 
 
-def run(name, function, *arguments):
-    global scenario, failures
-    scenario, before = name, failures
+def steps(app):
+    """Tous les scénarios, étape par étape."""
+    global scenario
+    for scenario, function in SCENARIOS.items():
+        with reported():
+            # Certains n'ont rien à attendre.
+            yield from function(app) or ()
+        yield
+
+
+@contextlib.contextmanager
+def reported():
+    global failures
+    before = failures
     try:
-        function(*arguments)
+        yield
     except Exception:
         failures += 1
         traceback.print_exc()
-    print(("ok " if failures == before else "ÉCHEC ") + name, flush=True)
+    print(("ok " if failures == before else "ÉCHEC ") + scenario, flush=True)
+
+
+def native(app):
+    """Tout dans la seule boucle du système."""
+    closed = []
+
+    async def drive():
+        for waited in steps(app):
+            if waited is not None:
+                await waited
+            await asyncio.sleep(0.1)
+        closed.append(last_window(app))
+
+    nui.post(drive)
+    aio.run(app)
+    check(len(closed) == 1)
+    closed[0]()
+    fails(nui.InvalidStateError, app.run)
 
 
 def ending(app, survivor):
     calls = []
-    button = nui.Button("se tient lui-même")
-    button.on_clicked(lambda: calls.append(button))
-    nui.Timer(1, lambda: calls.append(1)).start()
     nui.post(lambda: calls.append(2))
+    # Après la boucle du système, on ne crée plus rien.
     if not NATIVE:
+        button = nui.Button("se tient lui-même")
+        button.on_clicked(lambda: calls.append(button))
+        nui.Timer(1, lambda: calls.append(1)).start()
         nui.show_message("x", on_response=calls.append)
     app.close()
     app.close()
@@ -532,16 +593,25 @@ def ending(app, survivor):
 
 
 def main():
+    global scenario
     faulthandler.dump_traceback_later(60, exit=True)
     if sys.platform == "win32":
         sys.stdout.reconfigure(encoding="utf-8")
-    run("sans-application", before_application)
+    scenario = "sans-application"
+    with reported():
+        before_application()
     for _ in range(1 if NATIVE else 2):
         app = nui.Application("org.nativeui.conformite") if NATIVE else testing.HeadlessApplication()
         app.set_quit_on_last_window(False)
-        for name, function in SCENARIOS.items():
-            run(name, function, app)
-        run("arret", ending, app, nui.Label("survivant"))
+        survivor = nui.Label("survivant")
+        if NATIVE:
+            native(app)
+        else:
+            for _ in steps(app):
+                settle(app)
+        scenario = "arret"
+        with reported():
+            ending(app, survivor)
     print(f"{failures} vérification(s) en échec" if failures else "Conforme.")
     return 1 if failures else 0
 

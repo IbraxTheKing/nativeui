@@ -184,13 +184,22 @@ _next = itertools.count(1)
 _failure: Optional[BaseException] = None
 # L'application en cours, pour l'arrêter.
 running: Optional[int] = None
+# Donnée par le programme : reçoit les exceptions des rappels.
+on_error: Optional[Callable[[BaseException], Any]] = None
 # Donné par nativeui.aio : lance une coroutine rendue par un rappel.
 start_coroutine: Optional[Callable[[Any], Any]] = None
 
 
 def fail(error: BaseException) -> None:
-    """Une exception ne traverse pas le C : `Application.run` la relèvera."""
+    """Une exception ne traverse pas le C : `Application.run` la relèvera, si le
+    programme ne la traite pas avant."""
     global _failure
+    if on_error is not None and isinstance(error, Exception):
+        try:
+            on_error(error)
+            return
+        except BaseException as e:
+            error = e
     if _failure is None:
         _failure = error
     if running:

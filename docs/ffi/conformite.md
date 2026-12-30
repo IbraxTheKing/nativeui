@@ -32,6 +32,8 @@ cargo test -p nativeui-ffi
 
 **Avec l'interface du système**, pour vérifier la chaîne entière jusqu'au toolkit. Le
 scénario `services` n'y tourne pas : personne ne répondrait aux dialogues.
+Tout tient dans une seule boucle, puisqu'elle [ne se relance pas](contrat.md#boucle) :
+un scénario est découpé en étapes, une par battement d'un minuteur.
 
 ```sh
 NATIVEUI_CONFORMANCE=1 cargo test -p nativeui-ffi --test conformite            # écran nécessaire

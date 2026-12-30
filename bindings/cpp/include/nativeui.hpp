@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <functional>
 #include <initializer_list>
 #include <memory>
 #include <optional>
@@ -297,9 +298,21 @@ inline std::vector<const char *> texts(const std::vector<std::string> &strings) 
 // Du thread de l'interface seulement.
 inline NuiApplication *running = nullptr;
 inline std::exception_ptr failure;
+inline std::function<void(std::exception_ptr)> on_error;
 
-/// Une exception ne traverse pas le C : on la garde pour Application::run.
+/// Une exception ne traverse pas le C : on la garde pour Application::run, si le
+/// programme ne la traite pas avant.
 inline void fail() noexcept {
+    if (on_error) {
+        try {
+            // Une copie : la fonction peut se remplacer.
+            const auto f = on_error;
+            return f(std::current_exception());
+        } catch (...) {
+            // Celle-ci arrêtera la boucle.
+            if (!failure) failure = std::current_exception();
+        }
+    }
     if (!failure) failure = std::current_exception();
     if (running) nui_application_quit(running);
 }
@@ -1069,16 +1082,20 @@ public:
         nui_object_destroy(NUI_OBJECT(app_));
         detail::running = nullptr;
         detail::failure = nullptr;
+        detail::on_error = nullptr;
     }
 
     /// Fait tourner la boucle jusqu'à `quit` ou à la fermeture de la dernière
-    /// fenêtre. Lève l'exception sortie d'un rappel, s'il y en a une.
+    /// fenêtre, une seule fois. Lève l'exception sortie d'un rappel, s'il y en a une.
     void run() {
         detail::rethrow();
         detail::check(nui_application_run(app_));
         detail::rethrow();
     }
     void quit() { detail::check(nui_application_quit(app_)); }
+    /// Reçoit les exceptions sorties des rappels, au lieu d'arrêter la boucle ;
+    /// `nullptr` y revient.
+    void on_error(std::function<void(std::exception_ptr)> f) { detail::on_error = std::move(f); }
     void set_quit_on_last_window(bool quit) { detail::check(nui_application_set_quit_on_last_window(app_, quit)); }
 
     void set_color_scheme(ColorScheme scheme) { detail::check(nui_application_set_color_scheme(app_, static_cast<NuiColorScheme>(scheme))); }

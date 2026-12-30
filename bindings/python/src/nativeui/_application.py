@@ -105,11 +105,12 @@ class Application:
             return
         lib.nui_object_destroy(self._h)
         _native.running = None
+        _native.on_error = None
         atexit.unregister(self.close)
 
     def run(self) -> None:
         """Fait tourner la boucle jusqu'à `quit` ou à la fermeture de la dernière
-        fenêtre. Lève l'exception sortie d'un rappel, Ctrl+C compris."""
+        fenêtre, une seule fois. Lève l'exception sortie d'un rappel, Ctrl+C compris."""
         rethrow()
         with _interruptible():
             lib.nui_application_run(self._h)
@@ -117,6 +118,16 @@ class Application:
 
     def quit(self) -> None:
         lib.nui_application_quit(self._h)
+
+    @property
+    def on_error(self) -> Optional[Callable[[BaseException], Any]]:
+        """Fonction qui reçoit les exceptions sorties des rappels, au lieu d'arrêter la
+        boucle. None : `run` les lève."""
+        return _native.on_error
+
+    @on_error.setter
+    def on_error(self, function: Optional[Callable[[BaseException], Any]]) -> None:
+        _native.on_error = function
 
     def set_quit_on_last_window(self, quit: bool) -> None:
         lib.nui_application_set_quit_on_last_window(self._h, quit)

@@ -110,7 +110,8 @@ static NuiConnection *watch(void *object, NuiEventType kind, Log *log) {
 
 static void quit_now(const NuiEvent *e, void *app) { (void)e; OK(nui_application_quit(app)); }
 
-/* Laisse tourner la boucle un instant : tout ce qui est en file s'exécute. */
+/* Laisse tourner la boucle un instant : tout ce qui est en file s'exécute.
+ * Sans affichage seulement : la boucle du système ne tourne qu'une fois. */
 static void settle(NuiApplication *app) {
     NuiTimer *t = nui_timer_create(50);
     CHECK(nui_object_connect(NUI_OBJECT(t), NUI_EVENT_TIMEOUT, quit_now, app, NULL) != NULL);
@@ -119,7 +120,10 @@ static void settle(NuiApplication *app) {
     OK(nui_object_destroy(NUI_OBJECT(t)));
 }
 
-/* ── Scénarios ── */
+/* ── Scénarios ──
+ *
+ * Une étape s'exécute, puis la boucle tourne un instant, puis vient la suivante :
+ * ce qui demande d'attendre se vérifie dans l'étape d'après. */
 
 /* Versions et appels sans application : hors du tableau, avant toute création. */
 static void before_application(void) {
@@ -138,28 +142,35 @@ static void before_application(void) {
     nui_string_free(NULL);
 }
 
+static struct { NuiWindow *w; NuiLabel *label; Log gone, child_gone; } win;
+
 static void windows(NuiApplication *app) {
-    NuiWindow *w = nui_window_create("Fenêtre");
+    (void)app;
+    memset(&win, 0, sizeof win);
+    NuiWindow *w = win.w = nui_window_create("Fenêtre");
     CHECK(w != NULL);
-    Log gone = {0}, child_gone = {0};
-    NuiLabel *label = nui_label_create("contenu");
-    watch(w, NUI_EVENT_DESTROYED, &gone);
-    watch(label, NUI_EVENT_DESTROYED, &child_gone);
+    NuiLabel *label = win.label = nui_label_create("contenu");
+    watch(w, NUI_EVENT_DESTROYED, &win.gone);
+    watch(label, NUI_EVENT_DESTROYED, &win.child_gone);
     OK(nui_window_resize(w, 480, 320));
     FAILS(nui_window_resize(w, 0, 320), NUI_ERROR_INVALID_ARGUMENT);
     OK(nui_window_set_child(w, NUI_WIDGET(label)));
     OK(nui_window_show(w));
-    settle(app);
-    CHECK(nui_object_is_alive(NUI_OBJECT(w)));
+}
+
+static void windows_shown(NuiApplication *app) {
+    (void)app;
+    CHECK(nui_object_is_alive(NUI_OBJECT(win.w)));
     /* Fermer détruit la fenêtre et son contenu. */
-    OK(nui_window_close(w));
-    CHECK(gone.calls == 1 && gone.destroyed == 1 && gone.source == NUI_OBJECT(w));
-    CHECK(child_gone.calls == 1 && child_gone.destroyed == 1);
-    FAILS(nui_window_set_title(w, "x"), NUI_ERROR_INVALID_HANDLE);
-    FAILS(nui_label_set_text(label, "x"), NUI_ERROR_INVALID_HANDLE);
+    OK(nui_window_close(win.w));
+    CHECK(win.gone.calls == 1 && win.gone.destroyed == 1 && win.gone.source == NUI_OBJECT(win.w));
+    CHECK(win.child_gone.calls == 1 && win.child_gone.destroyed == 1);
+    FAILS(nui_window_set_title(win.w, "x"), NUI_ERROR_INVALID_HANDLE);
+    FAILS(nui_label_set_text(win.label, "x"), NUI_ERROR_INVALID_HANDLE);
 }
 
 static void closing(NuiApplication *app) {
+    (void)app;
     NuiWindow *w = nui_window_create("Fermeture");
     Log ask = {0};
     watch(w, NUI_EVENT_CLOSE_REQUESTED, &ask);
@@ -169,20 +180,35 @@ static void closing(NuiApplication *app) {
     OK(nui_window_set_confirm_close(w, 0));
     OK(nui_test_close(NUI_WIDGET(w)));
     CHECK(ask.calls == 2 && ask.destroyed == 1 && !nui_object_is_alive(NUI_OBJECT(w)));
-    /* La dernière fenêtre fermée arrête la boucle. */
+}
+
+/* La dernière fenêtre fermée arrête la boucle. */
+static struct { NuiWindow *w; NuiTimer *t; Log beat; } last;
+
+static void last_window(NuiApplication *app) {
+    memset(&last, 0, sizeof last);
     OK(nui_application_set_quit_on_last_window(app, 1));
-    w = nui_window_create("Dernière");
-    OK(nui_window_show(w));
-    NuiTimer *t = nui_timer_create(20);
-    Log beat = {0};
-    beat.destroy = NUI_OBJECT(w);
-    watch(t, NUI_EVENT_TIMEOUT, &beat);
-    OK(nui_timer_start(t));
-    OK(nui_application_run(app));
-    CHECK(beat.calls >= 1);
-    OK(nui_object_destroy(NUI_OBJECT(t)));
-    CHECK(beat.destroyed == 1);
+    last.w = nui_window_create("Dernière");
+    OK(nui_window_show(last.w));
+    last.t = nui_timer_create(20);
+    last.beat.destroy = NUI_OBJECT(last.w);
+    watch(last.t, NUI_EVENT_TIMEOUT, &last.beat);
+    OK(nui_timer_start(last.t));
+}
+
+static void last_window_closed(NuiApplication *app) {
+    CHECK(last.beat.calls >= 1 && !nui_object_is_alive(NUI_OBJECT(last.w)));
+    OK(nui_object_destroy(NUI_OBJECT(last.t)));
+    CHECK(last.beat.destroyed == 1);
     OK(nui_application_set_quit_on_last_window(app, 0));
+}
+
+static void closing_loop(NuiApplication *app) {
+    /* Avec le système, c'est ainsi que finit le programme : voir `main`. */
+    if (native) return;
+    last_window(app);
+    OK(nui_application_run(app));
+    last_window_closed(app);
 }
 
 static void widgets(NuiApplication *app) {
@@ -420,6 +446,7 @@ static void errors(NuiApplication *app) {
 }
 
 static void ownership(NuiApplication *app) {
+    (void)app;
     size_t count = 0;
     NuiLayout *column = nui_layout_create(NUI_VERTICAL), *row = nui_layout_create(NUI_HORIZONTAL);
     NuiLabel *a = nui_label_create("a"), *b = nui_label_create("b");
@@ -487,10 +514,12 @@ static void ownership(NuiApplication *app) {
     OK(nui_object_destroy(NUI_OBJECT(stack)));
     OK(nui_object_destroy(NUI_OBJECT(tabs)));
     CHECK(!nui_object_is_alive(NUI_OBJECT(p1)));
-    settle(app);
 }
 
+static struct { NuiTimer *t; Log beat, posted; } calls;
+
 static void callbacks(NuiApplication *app) {
+    (void)app;
     /* Détruire l'objet pendant son propre rappel. */
     Log self = {0}, after = {0};
     NuiButton *button = nui_button_create("x");
@@ -523,23 +552,22 @@ static void callbacks(NuiApplication *app) {
     FAILS(nui_connection_disconnect(c), NUI_ERROR_INVALID_HANDLE);
     OK(nui_object_destroy(NUI_OBJECT(button)));
 
-    /* Minuteur : l'arrêter dans son rappel ; rendu, il disparaît alors. */
-    NuiTimer *t = nui_timer_create(1);
-    Log beat = {0};
-    beat.quit = app;
-    watch(t, NUI_EVENT_TIMEOUT, &beat);
-    OK(nui_timer_start(t));
-    OK(nui_object_release(NUI_OBJECT(t)));
-    OK(nui_application_run(app));
-    CHECK(beat.calls >= 1 && nui_object_is_alive(NUI_OBJECT(t)));
-    OK(nui_timer_stop(t));
-    CHECK(beat.destroyed == 1 && !nui_object_is_alive(NUI_OBJECT(t)));
+    /* Rendu, un minuteur en marche continue. */
+    memset(&calls, 0, sizeof calls);
+    calls.t = nui_timer_create(1);
+    watch(calls.t, NUI_EVENT_TIMEOUT, &calls.beat);
+    OK(nui_timer_start(calls.t));
+    OK(nui_object_release(NUI_OBJECT(calls.t)));
+    OK(nui_application_post(record, &calls.posted, forget));
+    CHECK(calls.beat.calls == 0 && calls.posted.calls == 0);
+}
 
-    /* L'application ne se détruit pas pendant sa boucle. */
-    Log no = {0};
-    OK(nui_application_post(record, &no, forget));
-    settle(app);
-    CHECK(no.calls == 1 && no.destroyed == 1 && no.kind == NUI_EVENT_POSTED);
+static void callbacks_waited(NuiApplication *app) {
+    (void)app;
+    CHECK(calls.beat.calls >= 2 && nui_object_is_alive(NUI_OBJECT(calls.t)));
+    OK(nui_timer_stop(calls.t));
+    CHECK(calls.beat.destroyed == 1 && !nui_object_is_alive(NUI_OBJECT(calls.t)));
+    CHECK(calls.posted.calls == 1 && calls.posted.destroyed == 1 && calls.posted.kind == NUI_EVENT_POSTED);
 }
 
 typedef struct { Log *log; NuiLabel *label; int posts; } Work;
@@ -555,30 +583,39 @@ static THREAD_FN work(void *data) {
     THREAD_END;
 }
 
-static void threads(NuiApplication *app) {
-    Log log = {0};
-    NuiLabel *label = nui_label_create("fil");
-    Work w = {&log, label, 500};
-    /* Une erreur dans un autre thread n'écrase pas celle de celui-ci. */
-    FAILS(nui_label_set_text(label, NULL), NUI_ERROR_NULL_ARGUMENT);
-    Thread t = thread_start(work, &w);
-    thread_join(t);
-    CHECK(nui_last_error() == NUI_ERROR_NULL_ARGUMENT);
-    CHECK(log.calls == 0 && nui_object_is_alive(NUI_OBJECT(label)));
-    settle(app);
-    CHECK(log.calls == 500 && log.destroyed == 500);
-    CHECK(!nui_object_is_alive(NUI_OBJECT(label)));
+static struct { Log log, wake; Work first, again; Thread t; } fils;
 
+static void threads(NuiApplication *app) {
+    (void)app;
+    memset(&fils, 0, sizeof fils);
+    fils.first.log = &fils.log;
+    fils.first.label = nui_label_create("fil");
+    fils.first.posts = 500;
+    /* Une erreur dans un autre thread n'écrase pas celle de celui-ci. */
+    FAILS(nui_label_set_text(fils.first.label, NULL), NUI_ERROR_NULL_ARGUMENT);
+    thread_join(thread_start(work, &fils.first));
+    CHECK(nui_last_error() == NUI_ERROR_NULL_ARGUMENT);
+    CHECK(fils.log.calls == 0 && nui_object_is_alive(NUI_OBJECT(fils.first.label)));
+}
+
+static void threads_waited(NuiApplication *app) {
+    CHECK(fils.log.calls == 500 && fils.log.destroyed == 500);
+    CHECK(!nui_object_is_alive(NUI_OBJECT(fils.first.label)));
+    fils.again.log = &fils.wake;
+    fils.again.label = nui_label_create("fil");
+    fils.again.posts = 1;
+    fils.t = thread_start(work, &fils.again);
     /* Un post réveille une boucle endormie. */
-    Log wake = {0};
-    wake.quit = app;
-    NuiLabel *other = nui_label_create("fil");
-    Work again = {&wake, other, 1};
-    t = thread_start(work, &again);
-    OK(nui_application_run(app));
-    thread_join(t);
-    CHECK(wake.calls == 1);
-    settle(app);
+    if (!native) {
+        fils.wake.quit = app;
+        OK(nui_application_run(app));
+    }
+}
+
+static void threads_woken(NuiApplication *app) {
+    (void)app;
+    thread_join(fils.t);
+    CHECK(fils.wake.calls == 1);
 }
 
 static void services(NuiApplication *app) {
@@ -626,34 +663,44 @@ static void services(NuiApplication *app) {
     OK(nui_application_set_color_scheme(app, NUI_SCHEME_SYSTEM));
 }
 
+static struct { NuiWindow *w; NuiDialog *d; Log action, closed; } dlg;
+
 static void dialogs(NuiApplication *app) {
-    NuiWindow *w = nui_window_create("Dialogues");
-    OK(nui_window_show(w));
-    NuiDialog *d = nui_dialog_create(NUI_WIDGET(w), "Réglages");
-    Log action = {0}, closed = {0};
-    watch(d, NUI_EVENT_ACTION, &action);
-    watch(d, NUI_EVENT_CLOSED, &closed);
-    OK(nui_dialog_set_child(d, NUI_WIDGET(nui_label_create("contenu"))));
-    OK(nui_dialog_add_button(d, "ok", "Valider", NUI_ROLE_DEFAULT));
-    OK(nui_dialog_show(d));
-    settle(app);
-    OK(nui_test_action(NUI_WIDGET(d), "ok"));
-    CHECK(action.calls == 1 && strcmp(action.text, "ok") == 0);
+    (void)app;
+    memset(&dlg, 0, sizeof dlg);
+    dlg.w = nui_window_create("Dialogues");
+    OK(nui_window_show(dlg.w));
+    dlg.d = nui_dialog_create(NUI_WIDGET(dlg.w), "Réglages");
+    watch(dlg.d, NUI_EVENT_ACTION, &dlg.action);
+    watch(dlg.d, NUI_EVENT_CLOSED, &dlg.closed);
+    OK(nui_dialog_set_child(dlg.d, NUI_WIDGET(nui_label_create("contenu"))));
+    OK(nui_dialog_add_button(dlg.d, "ok", "Valider", NUI_ROLE_DEFAULT));
+    OK(nui_dialog_show(dlg.d));
+}
+
+static void dialogs_shown(NuiApplication *app) {
+    (void)app;
+    OK(nui_test_action(NUI_WIDGET(dlg.d), "ok"));
+    CHECK(dlg.action.calls == 1 && strcmp(dlg.action.text, "ok") == 0);
     /* Refermé par l'utilisateur : masqué, puis détruit s'il n'est plus gardé. */
-    OK(nui_test_close(NUI_WIDGET(d)));
-    CHECK(closed.calls == 1 && nui_object_is_alive(NUI_OBJECT(d)));
-    OK(nui_dialog_show(d));
-    OK(nui_object_release(NUI_OBJECT(d)));
-    CHECK(nui_object_is_alive(NUI_OBJECT(d)));
-    OK(nui_test_close(NUI_WIDGET(d)));
-    settle(app);
-    CHECK(!nui_object_is_alive(NUI_OBJECT(d)));
-    CHECK(action.destroyed == 1 && closed.destroyed == 1);
-    OK(nui_window_close(w));
+    OK(nui_test_close(NUI_WIDGET(dlg.d)));
+    CHECK(dlg.closed.calls == 1 && nui_object_is_alive(NUI_OBJECT(dlg.d)));
+    OK(nui_dialog_show(dlg.d));
+    OK(nui_object_release(NUI_OBJECT(dlg.d)));
+    CHECK(nui_object_is_alive(NUI_OBJECT(dlg.d)));
+    OK(nui_test_close(NUI_WIDGET(dlg.d)));
+}
+
+static void dialogs_closed(NuiApplication *app) {
+    (void)app;
+    CHECK(!nui_object_is_alive(NUI_OBJECT(dlg.d)));
+    CHECK(dlg.action.destroyed == 1 && dlg.closed.destroyed == 1);
+    OK(nui_window_close(dlg.w));
 }
 
 /* À la fin : ce qui n'a pas servi est libéré, rien ne répond plus. */
-static NuiObject *orphan;
+static struct { Log life, kept, pending, dialog; NuiObject *orphan; } end;
+
 static void cross(const NuiEvent *e, void *data) {
     (void)e;
     /* Depuis la boucle : relancer et détruire sont refusés. */
@@ -661,41 +708,65 @@ static void cross(const NuiEvent *e, void *data) {
     FAILS(nui_object_destroy(data), NUI_ERROR_INVALID_STATE);
 }
 
-static void ending(NuiApplication *app, Log *kept, Log *pending, Log *dialog, Log *life) {
-    const char *labels[] = {"OK"};
-    const NuiButtonRole roles[] = {NUI_ROLE_DEFAULT};
-    watch(app, NUI_EVENT_STARTED, life);
-    watch(app, NUI_EVENT_CLOSING, life);
+static void ending(NuiApplication *app) {
     OK(nui_application_post(cross, app, NULL));
-    settle(app);
-    CHECK(life->calls == 2 && life->kind == NUI_EVENT_CLOSING);
-
-    NuiWindow *w = nui_window_create("Reste");
-    NuiButton *button = nui_button_create("x");
-    OK(nui_window_set_child(w, NUI_WIDGET(button)));
-    watch(button, NUI_EVENT_CLICKED, kept);
-    NuiTimer *t = nui_timer_create(1);
-    watch(t, NUI_EVENT_TIMEOUT, kept);
-    OK(nui_timer_start(t));
-    orphan = NUI_OBJECT(nui_label_create("orphelin"));
-    OK(nui_application_post(record, pending, forget));
-    if (!native) OK(nui_show_message(NULL, NUI_DIALOG_INFO, "x", NULL, labels, roles, 1, record, dialog, forget));
-
-    OK(nui_object_destroy(NUI_OBJECT(app)));
-    CHECK(kept->calls == 0 && kept->destroyed == 2);
-    CHECK(pending->calls == 0 && pending->destroyed == 1);
-    CHECK(native || (dialog->calls == 0 && dialog->destroyed == 1));
-    CHECK(life->destroyed == 2);
-    CHECK(!nui_object_is_alive(orphan) && !nui_is_ui_thread());
-    FAILS(nui_object_destroy(NUI_OBJECT(app)), NUI_ERROR_NOT_INITIALIZED);
-    OK(nui_object_release(orphan));
+    end.orphan = NUI_OBJECT(nui_label_create("orphelin"));
+    NuiButton *button = nui_button_create("reste");
+    watch(button, NUI_EVENT_CLICKED, &end.kept);
 }
 
-typedef struct { const char *name; void (*run)(NuiApplication *); } Scenario;
-static const Scenario scenarios[] = {
-    {"fenetres", windows},     {"fermeture", closing},  {"widgets", widgets}, {"evenements", events}, {"commandes", actions}, {"erreurs", errors},
-    {"propriete", ownership}, {"rappels", callbacks}, {"threads", threads}, {"services", services},  {"dialogues", dialogs},
+static void ended(NuiApplication *app) {
+    const char *labels[] = {"OK"};
+    const NuiButtonRole roles[] = {NUI_ROLE_DEFAULT};
+    CHECK(end.life.calls >= 2 && end.life.kind == NUI_EVENT_CLOSING);
+    /* La boucle du système ne tourne qu'une fois, partout. */
+    if (native) FAILS(nui_application_run(app), NUI_ERROR_INVALID_STATE);
+    else OK(nui_show_message(NULL, NUI_DIALOG_INFO, "x", NULL, labels, roles, 1, record, &end.dialog, forget));
+    OK(nui_application_post(record, &end.pending, forget));
+
+    OK(nui_object_destroy(NUI_OBJECT(app)));
+    CHECK(end.kept.calls == 0 && end.kept.destroyed == 1);
+    CHECK(end.pending.calls == 0 && end.pending.destroyed == 1);
+    CHECK(native || (end.dialog.calls == 0 && end.dialog.destroyed == 1));
+    CHECK(end.life.destroyed == 2);
+    CHECK(!nui_object_is_alive(end.orphan) && !nui_is_ui_thread());
+    FAILS(nui_object_destroy(NUI_OBJECT(app)), NUI_ERROR_NOT_INITIALIZED);
+    OK(nui_object_release(end.orphan));
+}
+
+/* Sans nom : la suite de l'étape précédente. */
+typedef struct { const char *name; void (*run)(NuiApplication *); } Step;
+static const Step steps[] = {
+    {"fenetres", windows},     {NULL, windows_shown},
+    {"fermeture", closing},    {NULL, closing_loop},
+    {"widgets", widgets},
+    {"evenements", events},
+    {"commandes", actions},
+    {"erreurs", errors},
+    {"propriete", ownership},
+    {"rappels", callbacks},    {NULL, callbacks_waited},
+    {"threads", threads},      {NULL, threads_waited}, {NULL, threads_woken},
+    {"services", services},
+    {"dialogues", dialogs},    {NULL, dialogs_shown},  {NULL, dialogs_closed},
+    {"arret", ending},
 };
+enum { STEPS = sizeof steps / sizeof *steps };
+static size_t done;
+static int before;
+
+static void step(NuiApplication *app) {
+    const Step *s = &steps[done++];
+    if (s->name) { scenario = s->name; before = failures; }
+    s->run(app);
+    if (done < STEPS && steps[done].name) printf("%s %s\n", failures == before ? "ok" : "ÉCHEC", scenario);
+}
+
+/* Dans la boucle du système : une étape par battement, puis la dernière fenêtre. */
+static void beat(const NuiEvent *e, void *app) {
+    if (done < STEPS) { step(app); return; }
+    OK(nui_timer_stop((NuiTimer *)e->source));
+    last_window(app);
+}
 
 int main(int argc, char **argv) {
     native = argc > 1 && strcmp(argv[1], "natif") == 0;
@@ -709,17 +780,23 @@ int main(int argc, char **argv) {
             printf("application : %s\n", nui_last_error_message());
             return 2;
         }
+        done = 0;
+        memset(&end, 0, sizeof end);
         OK(nui_application_set_quit_on_last_window(app, 0));
-        for (size_t i = 0; i < sizeof scenarios / sizeof *scenarios; i++) {
-            int before = failures;
-            scenario = scenarios[i].name;
-            scenarios[i].run(app);
-            printf("%s %s\n", failures == before ? "ok" : "ÉCHEC", scenario);
+        watch(app, NUI_EVENT_STARTED, &end.life);
+        watch(app, NUI_EVENT_CLOSING, &end.life);
+        if (native) {
+            NuiTimer *t = nui_timer_create(100);
+            CHECK(nui_object_connect(NUI_OBJECT(t), NUI_EVENT_TIMEOUT, beat, app, NULL) != NULL);
+            OK(nui_timer_start(t));
+            OK(nui_application_run(app));
+            CHECK(done == STEPS);
+            last_window_closed(app);
+        } else {
+            while (done < STEPS) { step(app); settle(app); }
         }
-        scenario = "arret";
-        Log kept = {0}, pending = {0}, dialog = {0}, life = {0};
-        ending(app, &kept, &pending, &dialog, &life);
-        printf("%s arret\n", kept.destroyed == 2 ? "ok" : "ÉCHEC");
+        ended(app);
+        printf("%s arret\n", failures == before ? "ok" : "ÉCHEC");
     }
     printf(failures ? "%d vérification(s) en échec\n" : "Conforme.\n", failures);
     return failures != 0;
