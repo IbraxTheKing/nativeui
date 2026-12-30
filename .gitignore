@@ -1,3 +1,6 @@
 /target
 __pycache__/
 /crates/nativeui-backend-winui/tools/bindgen/target
+/bindings/jvm/**/build
+/bindings/jvm/.gradle
+/bindings/jvm/.kotlin

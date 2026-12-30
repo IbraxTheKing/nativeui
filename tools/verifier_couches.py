@@ -28,11 +28,12 @@ AUTORISEES = {
     "nativeui-conformance": {"nativeui-platform"},
     # Frontière des autres langages : elle traduit, sans rien ajouter.
     "nativeui-ffi": {"nativeui", "nativeui-core", "nativeui-platform"},
+    "nativeui-jni": {"nativeui-ffi"},
     # Outils : ni fenêtre ni toolkit ; `nativeui` n'est lue que par leurs tests.
     "nativeui-tooling": {"nativeui-platform", "nativeui-core"},
 }
 # Crates extérieures admises hors des backends, qui choisissent les leurs.
-EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}, "nativeui-tooling": {"serde_json"}}
+EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}, "nativeui-tooling": {"serde_json"}, "nativeui-jni": {"jni"}}
 # Applications : elles peuvent dépendre de tout.
 APPLICATIONS = {"carnet"}
 

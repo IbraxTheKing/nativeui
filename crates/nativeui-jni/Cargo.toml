@@ -1,0 +1,22 @@
+[package]
+name = "nativeui-jni"
+description = "NativeUI — passage de l'interface C à Java et Kotlin, par JNI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+# Livrée dans le paquet Java (bindings/jvm).
+publish = false
+
+[lib]
+# `libnativeui_jni.so`, `nativeui_jni.dll`, `libnativeui_jni.dylib`. Contient NativeUI.
+crate-type = ["cdylib"]
+# Rien à essayer sans machine virtuelle : voir bindings/jvm.
+test = false
+doctest = false
+
+[dependencies]
+nativeui-ffi.workspace = true
+jni = { version = "0.21", default-features = false }

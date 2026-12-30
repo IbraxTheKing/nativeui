@@ -12,7 +12,7 @@ lire() {
     echo "── $*"
     cargo clippy --quiet --lib "$@" -- -A clippy::all -D clippy::undocumented_unsafe_blocks
 }
-lire -p nativeui-backend-gtk -p nativeui-backend-android -p nativeui-ffi
+lire -p nativeui-backend-gtk -p nativeui-backend-android -p nativeui-ffi -p nativeui-jni
 lire -p nativeui-backend-winui -p nativeui-ffi --target x86_64-pc-windows-msvc
 lire -p nativeui-backend-appkit --target aarch64-apple-darwin
 lire -p nativeui-backend-uikit --target aarch64-apple-ios-sim

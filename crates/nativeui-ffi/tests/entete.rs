@@ -53,6 +53,33 @@ fn python_covers_everything() {
     assert!(missing.is_empty(), "absents de la liaison Python : {missing:?}");
 }
 
+/// Même chose en Java, où `Abi.java` est écrit par `tools/liaisons.py`.
+#[test]
+fn java_covers_everything() {
+    let mut java = String::new();
+    for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../bindings/jvm/java/src/main/java/org/nativeui")).unwrap() {
+        let f = f.unwrap().path();
+        if !f.ends_with("Abi.java") {
+            java += &std::fs::read_to_string(f).unwrap();
+        }
+    }
+    let camel = |name: &str| -> String {
+        let mut words = name.split('_');
+        let first = words.next().unwrap().to_string();
+        words.fold(first, |r, w| r + &w[..1].to_uppercase() + &w[1..])
+    };
+    // L'erreur et les chaînes à libérer s'arrêtent dans `nativeui-jni`.
+    let inside = ["nui_last_error", "nui_last_error_message", "nui_string_free"];
+    let missing: Vec<_> = words(HEADER)
+        .into_iter()
+        .filter(|w| match w.strip_prefix("nui_") {
+            Some(name) => !inside.contains(&w.as_str()) && ![format!("Abi.{}(", camel(name)), format!("Abi::{}", camel(name))].iter().any(|c| java.contains(c)),
+            None => w.starts_with("NUI_EVENT_") && !UNNAMED.contains(&w.as_str()) && !java.contains(&format!("Abi.{}", &w[4..])),
+        })
+        .collect();
+    assert!(missing.is_empty(), "absents de la liaison Java : {missing:?}");
+}
+
 /// Chaque fonction exportée par les sources est déclarée, et inversement.
 #[test]
 fn functions() {

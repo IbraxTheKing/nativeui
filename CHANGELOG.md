@@ -14,6 +14,8 @@ Les règles de version sont dans
   ([guide](docs/ffi/cpp.md)).
 - Python 3.9 et plus : paquet `nativeui` sans dépendance, typé, avec propriétés,
   exceptions et asyncio ([guide](docs/ffi/python.md)). Pas encore sur PyPI.
+- Java 11 et plus : classes `org.nativeui`, exceptions, `Executor` de l'interface, paquets
+  Maven ([guide](docs/ffi/java.md)). Pas encore sur Maven Central.
 - `Application::try_new` : rend une erreur quand l'interface du système est indisponible,
   là où `new` panique.
 - Vues `.nuiv` : évènements `on:click="save"` (`View::on`, `event_triggered`),

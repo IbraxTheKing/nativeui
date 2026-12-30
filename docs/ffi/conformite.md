@@ -3,7 +3,8 @@
 Chaque langage rejoue les mêmes scénarios, sous les mêmes noms. Le programme de
 référence est [`conformite.c`](../../crates/nativeui-ffi/tests/c/conformite.c) ; le C++ a
 [le sien](../../bindings/cpp/tests/conformite.cpp), Python
-[aussi](../../bindings/python/tests/conformite.py).
+[aussi](../../bindings/python/tests/conformite.py), comme
+[Java](../../bindings/jvm/java/src/test/java/Conformite.java).
 
 | Scénario | Vérifie |
 |---|---|
@@ -38,6 +39,13 @@ un scénario est découpé en étapes, une par battement d'un minuteur.
 ```sh
 NATIVEUI_CONFORMANCE=1 cargo test -p nativeui-ffi --test conformite            # écran nécessaire
 NATIVEUI_CONFORMANCE=1 xvfb-run -a dbus-run-session -- cargo test -p nativeui-ffi --test conformite
+```
+
+Pour Java, la bibliothèque se construit d'abord, puis Gradle lance les deux :
+
+```sh
+cargo build -p nativeui-jni
+NATIVEUI_JNI=$PWD/target/debug/libnativeui_jni.so gradle -p bindings/jvm conformite conformiteNative
 ```
 
 La CI lance les deux sous Linux, Windows et macOS.
