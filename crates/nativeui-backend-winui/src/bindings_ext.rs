@@ -1,6 +1,6 @@
 // Interfaces WinRT écrites à la main : voir tools/handbind/gen.py.
 // Ne pas modifier à la main, relancer le script.
-#![allow(non_snake_case, non_camel_case_types, dead_code, clippy::all)]
+#![allow(non_snake_case, non_camel_case_types, dead_code, clippy::all, clippy::undocumented_unsafe_blocks)]
 use crate::bindings::*;
 
 windows_core::imp::define_winrt_interface!(

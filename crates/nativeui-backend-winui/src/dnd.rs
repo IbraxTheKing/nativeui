@@ -130,7 +130,7 @@ pub(crate) type DragFiles = Arc<std::sync::Mutex<(u64, Vec<Option<Item>>)>>;
 /// Fichier ou dossier de Windows.
 #[derive(Clone)]
 pub(crate) struct Item(IStorageItem);
-// SAFETY : `StorageFile` et `StorageFolder` sont des classes agiles
+// SAFETY: `StorageFile` et `StorageFolder` sont des classes agiles
 // (`MarshalingBehavior(Agile)`), utilisables de tout thread.
 unsafe impl Send for Item {}
 

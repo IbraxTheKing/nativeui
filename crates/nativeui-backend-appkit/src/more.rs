@@ -28,14 +28,14 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{sel, MainThreadMarker, MainThreadOnly, Message};
 use objc2_app_kit::*;
-use objc2_foundation::{NSDate, NSNotification, NSNotificationCenter, NSPoint, NSRect, NSRectEdge, NSSize, NSTimeZone};
+use objc2_foundation::{NSDate, NSNotification, NSPoint, NSRect, NSRectEdge, NSSize, NSTimeZone};
 
 use nativeui_platform::{
     Align, ButtonRole, ContentButton, Menu, MenuEntry, Orientation, Prop, Tone, TreeItem, UiEvent, WidgetId, WidgetKind,
 };
 
 use crate::classes::Target;
-use crate::util::{activate, color, ns, symbol, tone_color};
+use crate::util::{activate, color, ns, symbol, tone_color, Observer};
 use crate::{new_stack, Entry};
 
 pub(crate) type Emit = Rc<dyn Fn(UiEvent)>;
@@ -48,6 +48,8 @@ fn as_view<T: objc2::Message>(v: Retained<T>) -> Retained<NSView>
 where
     T: objc2::DowncastTarget,
 {
+    // SAFETY: tout objet Objective-C est un `AnyObject` ; `downcast` vérifie
+    // ensuite la classe.
     let obj: Retained<AnyObject> = unsafe { Retained::cast_unchecked(v) };
     obj.downcast::<NSView>().expect("NSView")
 }
@@ -129,6 +131,7 @@ pub(crate) enum More {
 
 pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit: Emit) -> Entry {
     let mut retain: Vec<Retained<NSObject>> = Vec::new();
+    let mut observers = Vec::new();
     let (view, host, more, halign) = match kind {
         WidgetKind::Slider => {
             let s = NSSlider::new(mtm);
@@ -144,6 +147,8 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     emit(UiEvent::ValueChanged(id, v));
                 }
             });
+            // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+            // référence faible, est gardée avec le contrôle.
             unsafe {
                 s.setTarget(Some(&t));
                 s.setAction(Some(sel!(fire:)));
@@ -181,6 +186,8 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     }
                 }
             });
+            // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+            // référence faible, est gardée avec le contrôle.
             unsafe {
                 stepper.setTarget(Some(&ts));
                 stepper.setAction(Some(sel!(fire:)));
@@ -199,6 +206,8 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     emit(UiEvent::Toggled(id, b.state() == NSControlStateValueOn));
                 }
             });
+            // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+            // référence faible, est gardée avec le contrôle.
             let b = unsafe { NSButton::checkboxWithTitle_target_action(&ns(""), Some(&t), Some(sel!(fire:)), mtm) };
             retain.push(Retained::into_super(t));
             (as_view(b), None, More::Check, Align::Start)
@@ -213,6 +222,8 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     emit(UiEvent::DateChanged(id, Some(date_of(&p.dateValue()))));
                 }
             });
+            // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+            // référence faible, est gardée avec le contrôle.
             unsafe {
                 p.setTarget(Some(&t));
                 p.setAction(Some(sel!(fire:)));
@@ -236,6 +247,8 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     emit(UiEvent::Toggled(id, open));
                 }
             });
+            // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+            // référence faible, est gardée avec le contrôle.
             let button = unsafe { NSButton::buttonWithTitle_target_action(&ns(""), Some(&t), Some(sel!(fire:)), mtm) };
             button.setBezelStyle(NSBezelStyle::Disclosure);
             button.setButtonType(NSButtonType::PushOnPushOff);
@@ -306,6 +319,8 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     e3(UiEvent::TreeActivated(id, item));
                 }
             });
+            // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+            // référence faible, est gardée avec le contrôle.
             unsafe {
                 table.setTarget(Some(&t));
                 table.setDoubleAction(Some(sel!(fire:)));
@@ -327,6 +342,7 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     e4(UiEvent::TreeMoved { id, item, parent });
                 }
             }));
+            // SAFETY: constante du système, toujours définie.
             let types = objc2_foundation::NSArray::from_slice(&[unsafe { NSPasteboardTypeString }]);
             table.registerForDraggedTypes(&types);
             table.setDraggingSourceOperationMask_forLocal(NSDragOperation::Move, true);
@@ -356,15 +372,8 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     arrange_flow(mtm, &st, false);
                 }
             });
-            let observer = unsafe {
-                NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
-                    Some(NSViewFrameDidChangeNotification),
-                    Some(&outer),
-                    None,
-                    &block,
-                )
-            };
-            retain.push(unsafe { Retained::cast_unchecked(observer) });
+            // SAFETY: constante d'AppKit, toujours définie.
+            observers.push(Observer::new(unsafe { NSViewFrameDidChangeNotification }, &outer, &block));
             (Retained::into_super(outer), None, More::Flow(state), Align::Fill)
         }
         WidgetKind::Overlay => {
@@ -396,11 +405,17 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     e2(UiEvent::DialogResponse(id, a));
                 }
             });
+            // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+            // référence faible, est gardée avec le contrôle.
             let action = unsafe { NSButton::buttonWithTitle_target_action(&ns(""), Some(&ta), Some(sel!(fire:)), mtm) };
             action.setHidden(true);
             let tc = target(mtm, move |_| emit(UiEvent::CloseRequested(id)));
             let close = match symbol("xmark") {
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 Some(img) => unsafe { NSButton::buttonWithImage_target_action(&img, Some(&tc), Some(sel!(fire:)), mtm) },
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 None => unsafe { NSButton::buttonWithTitle_target_action(&ns("✕"), Some(&tc), Some(sel!(fire:)), mtm) },
             };
             close.setBordered(false);
@@ -422,10 +437,12 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
             p.setStyle(NSProgressIndicatorStyle::Spinning);
             p.setIndeterminate(true);
             p.setControlSize(NSControlSize::Small);
+            // SAFETY: un émetteur absent est permis.
             unsafe { p.startAnimation(None) };
             (Retained::into_super(p), None, More::Spinner, Align::Center)
         }
         WidgetKind::Dialog => {
+            // SAFETY: fenêtre neuve, dont `setReleasedWhenClosed(false)` suit.
             let sheet = unsafe {
                 NSWindow::initWithContentRect_styleMask_backing_defer(
                     NSWindow::alloc(mtm),
@@ -435,6 +452,8 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     false,
                 )
             };
+            // SAFETY: `Retained` compte déjà la référence : AppKit ne doit pas en
+            // retirer une à la fermeture.
             unsafe { sheet.setReleasedWhenClosed(false) };
             let outer = new_stack(mtm, Orientation::Vertical);
             outer.setAlignment(NSLayoutAttribute::Leading);
@@ -487,15 +506,8 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
                     emit(UiEvent::CloseRequested(id));
                 }
             });
-            let observer = unsafe {
-                NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
-                    Some(NSPopoverDidCloseNotification),
-                    Some(&popover),
-                    None,
-                    &block,
-                )
-            };
-            retain.push(unsafe { Retained::cast_unchecked(observer) });
+            // SAFETY: constante d'AppKit, toujours définie.
+            observers.push(Observer::new(unsafe { NSPopoverDidCloseNotification }, &popover, &block));
             let host: Retained<NSView> = Retained::into_super(content);
             let holder = NSView::new(mtm);
             (holder, Some(host), More::Popover(PopoverParts { popover, owner: Cell::new(None), hiding }), Align::Fill)
@@ -505,6 +517,7 @@ pub(crate) fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind, emit
     let mut e = Entry::new(kind, view);
     e.host = host;
     e.retain = retain;
+    e.observers = observers;
     e.more = Some(more);
     e.hints.halign = halign;
     if kind == WidgetKind::Spinner {
@@ -665,6 +678,7 @@ pub(crate) fn set_prop(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, prop:
         }
         (More::Spinner, Prop::Checked(on)) => {
             if let Some(p) = v.downcast_ref::<NSProgressIndicator>() {
+                // SAFETY: un émetteur absent est permis.
                 unsafe {
                     if on {
                         p.startAnimation(None);
@@ -712,6 +726,8 @@ fn set_dialog_buttons(mtm: MainThreadMarker, d: &DialogParts, id: WidgetId, butt
     for b in ordered {
         let (bid, e) = (b.id.clone(), emit.clone());
         let t = target(mtm, move |_| e(UiEvent::DialogResponse(id, bid.clone())));
+        // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+        // référence faible, est gardée avec le contrôle.
         let btn = unsafe { NSButton::buttonWithTitle_target_action(&ns(&b.label), Some(&t), Some(sel!(fire:)), mtm) };
         btn.setEnabled(b.enabled);
         match b.role {
@@ -927,6 +943,8 @@ pub(crate) fn build_menu(mtm: MainThreadMarker, entries: &[MenuEntry], target_id
             MenuEntry::Submenu(m) => {
                 let sub = build_menu(mtm, &m.entries, target_id, emit, targets);
                 sub.setTitle(&ns(&m.title));
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 let holder = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&m.title), None, &ns("")) };
                 holder.setSubmenu(Some(&sub));
                 menu.addItem(&holder);
@@ -934,7 +952,11 @@ pub(crate) fn build_menu(mtm: MainThreadMarker, entries: &[MenuEntry], target_id
             MenuEntry::Item(it) => {
                 let (e, aid) = (emit.clone(), it.id.clone());
                 let t = target(mtm, move |_| e(UiEvent::ActionTriggered(target_id, aid.clone())));
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 let mi = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(&it.title), Some(Target::action()), &ns("")) };
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 unsafe { mi.setTarget(Some(&t)) };
                 mi.setEnabled(it.enabled);
                 if let Some(c) = it.checked {
@@ -960,6 +982,7 @@ pub(crate) fn popup_below(view: &NSView, menu: Retained<NSMenu>) {
         let y = if view.isFlipped() { h + 4.0 } else { -4.0 };
         menu.popUpMenuPositioningItem_atLocation_inView(None, NSPoint::new(0.0, y), Some(&view));
     });
+    // SAFETY: le bloc est appelé sur ce thread, le principal.
     unsafe { objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
 }
 
@@ -968,6 +991,7 @@ pub(crate) fn set_context_menu(mtm: MainThreadMarker, e: &mut Entry, id: WidgetI
     let mut targets = Vec::new();
     let m = menu.map(|m| build_menu(mtm, &m.entries, id, emit, &mut targets));
     let view = e.inner.clone().unwrap_or_else(|| e.view.clone());
+    // SAFETY: objet du même arbre de vues, sur le thread principal.
     unsafe { view.setMenu(m.as_deref()) };
     e.menu_targets = targets;
 }
@@ -983,6 +1007,8 @@ pub(crate) fn set_button_menu(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId
         e2(UiEvent::Clicked(id));
         popup_below(&b2, m.clone());
     });
+    // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+    // référence faible, est gardée avec le contrôle.
     unsafe {
         b.setTarget(Some(&t));
         b.setAction(Some(sel!(fire:)));
@@ -995,9 +1021,12 @@ pub(crate) fn set_button_menu(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId
 pub(crate) fn set_clickable(mtm: MainThreadMarker, e: &mut Entry, id: WidgetId, emit: &Emit) {
     let e2 = emit.clone();
     let t = target(mtm, move |_| e2(UiEvent::Clicked(id)));
+    // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+    // référence faible, est gardée avec le contrôle.
     let g = unsafe { NSClickGestureRecognizer::initWithTarget_action(NSClickGestureRecognizer::alloc(mtm), Some(&t), Some(sel!(fire:))) };
     e.view.addGestureRecognizer(&g);
     e.retain.push(Retained::into_super(t));
+    // SAFETY: un geste hérite de `NSObject`.
     e.retain.push(unsafe { Retained::cast_unchecked(g) });
 }
 

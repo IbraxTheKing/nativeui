@@ -886,6 +886,7 @@ impl Backend for WinUiBackend {
             .and_then(|e| e.window.clone())
             .ok_or("fenêtre inconnue")?;
         let hwnd = w.hwnd().map_err(|e| e.to_string())?;
+        // SAFETY: `hwnd` est celui d'une fenêtre ouverte de ce thread.
         let (width, height, rgba) = unsafe { capture(hwnd)? };
         Ok(crate::png::write_rgba(path, width, height, &rgba)?)
     }
@@ -933,6 +934,7 @@ impl WinUiBackend {
 unsafe fn capture(hwnd: HWND) -> Result<(u32, u32, Vec<u8>), String> {
     const PW_CLIENTONLY: u32 = 1;
     let mut rc = RECT::default();
+    // SAFETY: `rc` est un `RECT` valide que l'appel remplit.
     if unsafe { GetClientRect(hwnd, &mut rc) } == windows_core::BOOL(0) {
         return Err("GetClientRect a échoué".into());
     }
@@ -940,6 +942,8 @@ unsafe fn capture(hwnd: HWND) -> Result<(u32, u32, Vec<u8>), String> {
     if w <= 0 || h <= 0 {
         return Err("fenêtre non affichée".into());
     }
+    // SAFETY: chaque objet GDI créé ici est rendu ici ; `px` compte `h` lignes
+    // de `w` pixels de 32 bits, ce que décrit `info`.
     unsafe {
         let screen = GetDC(hwnd);
         let mem = CreateCompatibleDC(screen);

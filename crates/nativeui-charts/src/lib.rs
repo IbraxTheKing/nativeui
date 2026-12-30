@@ -15,6 +15,7 @@
 //! lecteur d'écran donne les mêmes valeurs.
 
 #![warn(missing_docs)]
+#![forbid(unsafe_code)]
 
 mod draw;
 mod scale;

@@ -52,6 +52,7 @@ define_class!(
 impl Target {
     pub fn new(mtm: MainThreadMarker, cb: impl Fn(Option<&AnyObject>) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(TargetIvars { cb: Box::new(cb) });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 
@@ -90,6 +91,7 @@ define_class!(
 impl TextDelegate {
     pub fn new(mtm: MainThreadMarker, on_change: impl Fn(String) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(TextIvars { on_change: Box::new(on_change) });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -173,6 +175,7 @@ impl WindowDelegate {
     ) -> Retained<Self> {
         let this = Self::alloc(mtm)
             .set_ivars(WindowIvars { on_close: Box::new(on_close), on_resize: Box::new(on_resize), on_active: Box::new(on_active), on_files: RefCell::new(None) });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -201,6 +204,7 @@ pub fn dropped_paths(info: &ProtocolObject<dyn NSDraggingInfo>) -> Vec<std::path
     let mut out = Vec::new();
     if let Some(items) = pb.pasteboardItems() {
         for it in items.iter() {
+            // SAFETY: constante du système, toujours définie.
             let Some(s) = it.stringForType(unsafe { NSPasteboardTypeFileURL }) else { continue };
             if let Some(path) = NSURL::URLWithString(&s).and_then(|u| u.path()) {
                 out.push(std::path::PathBuf::from(path.to_string()));
@@ -213,6 +217,7 @@ pub fn dropped_paths(info: &ProtocolObject<dyn NSDraggingInfo>) -> Vec<std::path
 /// Ligne glissée depuis une liste NativeUI.
 fn dragged_row(info: &ProtocolObject<dyn NSDraggingInfo>) -> Option<usize> {
     let pb = info.draggingPasteboard();
+    // SAFETY: constante du système, toujours définie.
     let s = pb.stringForType(unsafe { NSPasteboardTypeString })?.to_string();
     s.strip_prefix(ROW_PREFIX)?.parse().ok()
 }
@@ -304,6 +309,7 @@ impl SidebarSource {
     fn row_writer(&self, row: NSInteger) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
         self.ivars().on_drop.borrow().as_ref()?;
         let item = NSPasteboardItem::new();
+        // SAFETY: constante du système, toujours définie.
         item.setString_forType(&ns(&format!("{ROW_PREFIX}{row}")), unsafe { NSPasteboardTypeString });
         Some(ProtocolObject::from_retained(item))
     }
@@ -336,6 +342,7 @@ impl SidebarSource {
             suppress: Cell::new(false),
             on_drop: RefCell::new(None),
         });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 
@@ -390,10 +397,12 @@ fn sidebar_cell(mtm: MainThreadMarker, item: &NavItem) -> Retained<NSView> {
             iv.setContentTintColor(Some(&crate::util::color(c)));
         }
         row.addArrangedSubview(&iv);
+        // SAFETY: objet du même arbre de vues, sur le thread principal.
         unsafe { cell.setImageView(Some(&iv)) };
     }
     let tf = NSTextField::labelWithString(&ns(&item.title), mtm);
     row.addArrangedSubview(&tf);
+    // SAFETY: objet du même arbre de vues, sur le thread principal.
     unsafe { cell.setTextField(Some(&tf)) };
     if let Some(b) = &item.badge {
         let spacer = NSView::new(mtm);
@@ -425,6 +434,7 @@ pub enum ToolbarEntry {
 
 impl ToolbarEntry {
     fn identifier(&self) -> Retained<NSString> {
+        // SAFETY: constante du système, toujours définie.
         unsafe {
             match self {
                 ToolbarEntry::ToggleSidebar => NSToolbarToggleSidebarItemIdentifier.copy(),
@@ -487,6 +497,7 @@ impl ToolbarDelegate {
             on_search: Rc::new(on_search),
             targets: RefCell::new(Vec::new()),
         });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 
@@ -512,6 +523,8 @@ impl ToolbarDelegate {
                 let id = a.id.clone();
                 let cb = self.ivars().on_action.clone();
                 let target = Target::new(mtm, move |_| cb(id.clone()));
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 unsafe {
                     item.setTarget(Some(&target));
                     item.setAction(Some(Target::action()));
@@ -530,6 +543,8 @@ impl ToolbarDelegate {
                         cb(f.stringValue().to_string());
                     }
                 });
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 unsafe {
                     field.setTarget(Some(&target));
                     field.setAction(Some(Target::action()));
@@ -566,6 +581,7 @@ define_class!(
 impl FlippedView {
     pub fn new(mtm: MainThreadMarker) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -599,6 +615,7 @@ define_class!(
 impl TextViewDelegate {
     pub fn new(mtm: MainThreadMarker, on_change: impl Fn(String) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(TextViewIvars { on_change: Box::new(on_change) });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 }
@@ -630,6 +647,7 @@ define_class!(
 impl MenuDelegate {
     pub fn new(mtm: MainThreadMarker, on_open: impl Fn(&NSMenu) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(MenuDelegateIvars { on_open: Box::new(on_open) });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 }

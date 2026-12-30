@@ -51,3 +51,7 @@ harness = false
 [[test]]
 name = "pages"
 harness = false
+
+[[test]]
+name = "memoire"
+harness = false

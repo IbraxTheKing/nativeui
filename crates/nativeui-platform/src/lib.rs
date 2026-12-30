@@ -16,6 +16,7 @@
 //! que les DTO de ce module. Les deux côtés évoluent indépendamment.
 
 #![warn(missing_docs)]
+#![forbid(unsafe_code)]
 
 mod accessibility;
 mod backend;

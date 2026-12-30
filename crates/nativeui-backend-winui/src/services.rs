@@ -184,7 +184,7 @@ pub(crate) fn print(path: &std::path::Path) -> std::result::Result<(), String> {
 
     let op = wide("print");
     let file: Vec<u16> = copy.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
-    // SAFETY : chaînes terminées par zéro.
+    // SAFETY: chaînes terminées par zéro.
     let r = unsafe { ShellExecuteW(std::ptr::null_mut(), PCWSTR(op.as_ptr()), PCWSTR(file.as_ptr()), PCWSTR::null(), PCWSTR::null(), 0) };
     match r {
         33.. => Ok(()),
@@ -199,7 +199,7 @@ pub(crate) fn device_model() -> Option<String> {
     let (k, v) = (wide("HARDWARE\\DESCRIPTION\\System\\BIOS"), wide("SystemProductName"));
     let mut buf = [0u16; 128];
     let mut cb = (buf.len() * 2) as u32;
-    // SAFETY : la taille annoncée est celle du tampon, en octets.
+    // SAFETY: la taille annoncée est celle du tampon, en octets.
     let r = unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, PCWSTR(k.as_ptr()), PCWSTR(v.as_ptr()), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr().cast(), &mut cb) };
     let s = String::from_utf16_lossy(&buf).split('\0').next().unwrap_or_default().trim().to_string();
     (r == 0 && !s.is_empty()).then_some(s)
@@ -207,12 +207,12 @@ pub(crate) fn device_model() -> Option<String> {
 
 pub(crate) fn memory_bytes() -> Option<u64> {
     let mut kib = 0;
-    // SAFETY : simple lecture.
+    // SAFETY: simple lecture.
     unsafe { GetPhysicallyInstalledSystemMemory(&mut kib) }.as_bool().then_some(kib * 1024)
 }
 
 unsafe extern "system" fn add_screen(monitor: *mut core::ffi::c_void, _dc: *mut core::ffi::c_void, _r: *mut [i32; 4], out: isize) -> windows_core::BOOL {
-    // SAFETY : `out` est le vecteur de `screens`, sur la pile de l'appelant.
+    // SAFETY: `out` est le vecteur de `screens`, sur la pile de l'appelant.
     let out = &mut *(out as *mut Vec<nativeui_platform::Screen>);
     let mut info = MonitorInfo { size: size_of::<MonitorInfo>() as u32, monitor: [0; 4], work: [0; 4], flags: 0, device: [0; 32] };
     if !GetMonitorInfoW(monitor, &mut info).as_bool() {
@@ -234,7 +234,7 @@ unsafe extern "system" fn add_screen(monitor: *mut core::ffi::c_void, _dc: *mut 
 
 pub(crate) fn screens() -> Vec<nativeui_platform::Screen> {
     let mut out: Vec<nativeui_platform::Screen> = Vec::new();
-    // SAFETY : la fonction rappelle avant de rendre la main.
+    // SAFETY: la fonction rappelle avant de rendre la main.
     let _ = unsafe { EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), add_screen, &raw mut out as isize) };
     out
 }

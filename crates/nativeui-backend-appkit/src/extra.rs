@@ -63,6 +63,8 @@ fn index_target(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Retained<Tar
 pub(crate) fn combo(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Built {
     let p = NSPopUpButton::new(mtm);
     let t = index_target(mtm, id, emit);
+    // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+    // référence faible, est gardée avec le contrôle.
     unsafe {
         p.setTarget(Some(&t));
         p.setAction(Some(sel!(fire:)));
@@ -79,6 +81,8 @@ pub(crate) fn segmented(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Buil
     let s = NSSegmentedControl::new(mtm);
     s.setTrackingMode(NSSegmentSwitchTracking::SelectOne);
     let t = index_target(mtm, id, emit);
+    // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+    // référence faible, est gardée avec le contrôle.
     unsafe {
         s.setTarget(Some(&t));
         s.setAction(Some(sel!(fire:)));
@@ -101,6 +105,7 @@ pub(crate) fn item_list(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Buil
     table.setHeaderView(None);
     table.setStyle(NSTableViewStyle::Inset);
     table.setRowHeight(26.0);
+    // SAFETY: référence faible vers un objet du bon type, gardé avec la vue.
     unsafe {
         table.setDataSource(Some(ProtocolObject::from_ref(&*src)));
         table.setDelegate(Some(ProtocolObject::from_ref(&*src)));
@@ -115,6 +120,7 @@ pub(crate) fn item_list(mtm: MainThreadMarker, id: WidgetId, emit: Emit) -> Buil
         crate::context_menu_opening(id, menu, (row >= 0).then_some(row as usize), p.x as f32, p.y as f32);
     });
     menu.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    // SAFETY: objet du même arbre de vues, sur le thread principal.
     unsafe { table.setMenu(Some(&menu)) };
     let scroll = NSScrollView::new(mtm);
     scroll.setDocumentView(Some(&table));
@@ -206,6 +212,7 @@ pub(crate) fn set_selected(view: &NSView, inner: Option<&NSView>, src: Option<&S
         src.ivars_suppress(true);
         match index {
             Some(i) => t.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(i), false),
+            // SAFETY: un émetteur absent est permis.
             None => unsafe { t.deselectAll(None) },
         }
         src.ivars_suppress(false);
@@ -219,6 +226,7 @@ pub(crate) fn set_image(mtm: MainThreadMarker, view: &NSView, img: Option<&Image
         return;
     };
     let (w, h) = (img.width as isize, img.height as isize);
+    // SAFETY: plan nul : AppKit alloue lui-même `h` lignes de `w * 4` octets.
     let rep = unsafe {
         NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
             NSBitmapImageRep::alloc(),
@@ -238,6 +246,8 @@ pub(crate) fn set_image(mtm: MainThreadMarker, view: &NSView, img: Option<&Image
     let dst = rep.bitmapData();
     if !dst.is_null() {
         let n = (w * h * 4) as usize;
+        // SAFETY: `dst` compte `w * h * 4` octets (ci-dessus), `n` ; la copie
+        // s'arrête aussi à la fin de la source, qui est un autre bloc.
         unsafe { std::ptr::copy_nonoverlapping(img.rgba.as_ptr(), dst, n.min(img.rgba.len())) };
     }
     let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(w as f64 / 2.0, h as f64 / 2.0));
@@ -256,6 +266,7 @@ pub(crate) fn set_text_view(inner: &NSView, text: &str) {
 
 pub(crate) fn set_monospace(inner: &NSView) {
     if let Some(tv) = inner.downcast_ref::<NSTextView>() {
+        // SAFETY: constante du système, toujours définie.
         let f = objc2_app_kit::NSFont::monospacedSystemFontOfSize_weight(12.0, unsafe { objc2_app_kit::NSFontWeightRegular });
         tv.setFont(Some(&f));
     }
@@ -265,6 +276,7 @@ pub(crate) fn set_monospace(inner: &NSView) {
 pub(crate) fn set_text_wrap(scroll: &objc2_app_kit::NSScrollView, tv: &NSTextView, wrap: bool) {
     scroll.setHasHorizontalScroller(!wrap);
     tv.setHorizontallyResizable(!wrap);
+    // SAFETY: objet du même arbre de vues, sur le thread principal.
     if let Some(tc) = unsafe { tv.textContainer() } {
         tc.setWidthTracksTextView(wrap);
         if !wrap {

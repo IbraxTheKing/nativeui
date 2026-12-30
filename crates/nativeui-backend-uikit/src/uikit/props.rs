@@ -488,7 +488,7 @@ impl UiKitBackend {
                     t.setEnabled(*on);
                 } else if *on {
                     let target = super::classes::Target::new(mtm, move |_| super::emit(UiEvent::Clicked(id)));
-                    // SAFETY : la cible est retenue par `keep`.
+                    // SAFETY: la cible est retenue par `keep`.
                     let tap = unsafe { UITapGestureRecognizer::initWithTarget_action(UITapGestureRecognizer::alloc(mtm), Some(&target), Some(super::classes::Target::action())) };
                     tap.setName(Some(&ns("nativeui.clic")));
                     v.addGestureRecognizer(&tap);
@@ -496,6 +496,7 @@ impl UiKitBackend {
                     e.keep.push(objc2::rc::Retained::into_super(target));
                 }
                 if *on {
+                    // SAFETY: l'objet a le type attendu par cette propriété.
                     v.setAccessibilityTraits(v.accessibilityTraits(mtm) | unsafe { UIAccessibilityTraitButton }, mtm);
                 }
             }
@@ -516,7 +517,7 @@ impl UiKitBackend {
             Prop::AccessibleHidden(h) => v.setAccessibilityElementsHidden(*h, mtm),
             Prop::AccessibleRole(r) => role(&v, *r),
             Prop::AccessibleState(s) => {
-                // SAFETY : constantes d'UIKit.
+                // SAFETY: constantes d'UIKit.
                 let selected = unsafe { UIAccessibilityTraitSelected };
                 if let Some(on) = s.selected {
                     let t = v.accessibilityTraits(mtm);
@@ -722,7 +723,7 @@ impl UiKitBackend {
                 let Some(s) = v.downcast_ref::<UIScrollView>().filter(|_| kind == K::ScrollArea) else { return false };
                 if *on {
                     let d = e.delegate.get_or_insert_with(|| Delegate::new(self.mtm, id));
-                    // SAFETY : référence faible ; l'entrée retient le délégué.
+                    // SAFETY: référence faible ; l'entrée retient le délégué.
                     unsafe { s.setDelegate(Some(ProtocolObject::from_ref(&**d))) };
                     // Hauteur visible du départ, une fois la vue placée.
                     let s = objc2::rc::Weak::from_retained(&retain(s));
@@ -732,7 +733,7 @@ impl UiKitBackend {
                         }
                     });
                 } else {
-                    // SAFETY : aucune référence.
+                    // SAFETY: aucune référence.
                     unsafe { s.setDelegate(None) };
                 }
                 return true;
@@ -846,7 +847,7 @@ fn material(e: &Entry, m: NativeMaterial) -> bool {
 fn role(v: &UIView, r: AccessibleRole) {
     use AccessibleRole as R;
     let mtm = v.mtm();
-    // SAFETY : constantes d'UIKit.
+    // SAFETY: constantes d'UIKit.
     let traits = unsafe {
         match r {
             R::Button | R::MenuItem | R::CheckBox | R::Switch | R::RadioButton | R::Tab => UIAccessibilityTraitButton,

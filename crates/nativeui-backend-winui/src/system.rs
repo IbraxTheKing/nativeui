@@ -229,6 +229,8 @@ fn wide_path(p: &Path) -> Vec<u16> {
 
 /// Boîte de dialogue de fichiers du shell Windows (modale, bloquante).
 pub(crate) fn pick(owner: HWND, d: &FileDialog) -> Vec<PathBuf> {
+    // SAFETY: COM est initialisé sur ce thread, et les textes passés vivent
+    // plus longtemps que les appels qui les lisent.
     unsafe { pick_inner(owner, d) }.unwrap_or_default()
 }
 
@@ -319,6 +321,7 @@ pub(crate) fn move_to_trash(owner: HWND, path: &Path) -> std::result::Result<(),
         fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI) as _,
         ..Default::default()
     };
+    // SAFETY: `from` finit par deux zéros et survit à l'appel.
     let r = unsafe { SHFileOperationW(&mut op) };
     if r != 0 {
         return Err(format!("la corbeille a refusé l'élément (code {r:#x})"));

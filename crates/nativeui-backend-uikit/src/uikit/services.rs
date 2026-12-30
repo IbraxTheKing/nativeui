@@ -29,7 +29,7 @@ use super::{app, emit, UiKitBackend};
 /// Transporte une closure créée sur le thread principal jusqu'à la file
 /// principale, donc jusqu'à ce même thread.
 struct MainOnly<F>(F);
-// SAFETY : voir ci-dessus ; `on_main` et `MainReply` sont les seuls usages.
+// SAFETY: voir ci-dessus ; `on_main` et `MainReply` sont les seuls usages.
 unsafe impl<F> Send for MainOnly<F> {}
 
 impl<F: FnOnce()> MainOnly<F> {
@@ -57,7 +57,7 @@ fn reply<T: Send + 'static>(done: Box<dyn FnOnce(T)>) -> impl Fn(T) + 'static {
     let raw = Rc::as_ptr(&slot) as usize;
     move |v| {
         DispatchQueue::main().exec_async(move || {
-            // SAFETY : `slot` n'est jamais libérée et n'est lue qu'ici, sur le
+            // SAFETY: `slot` n'est jamais libérée et n'est lue qu'ici, sur le
             // thread principal.
             let slot = unsafe { &*(raw as *const RefCell<Option<Box<dyn FnOnce(T)>>>) };
             if let Some(f) = slot.borrow_mut().take() {
@@ -215,12 +215,12 @@ impl Backend for UiKitBackend {
         let (cb, timers) = (RefCell::new(callback), self.timers.clone());
         let block = RcBlock::new(move |timer: NonNull<NSTimer>| {
             if !(cb.borrow_mut())() {
-                // SAFETY : le minuteur est valide pendant son appel.
+                // SAFETY: le minuteur est valide pendant son appel.
                 unsafe { timer.as_ref().invalidate() };
                 timers.borrow_mut().remove(&key);
             }
         });
-        // SAFETY : créé et exécuté sur le thread principal. Mode commun :
+        // SAFETY: créé et exécuté sur le thread principal. Mode commun :
         // les minuteurs continuent pendant un défilement.
         let timer = unsafe {
             let t = NSTimer::timerWithTimeInterval_repeats_block(interval_ms.max(1) as f64 / 1000.0, true, &block);
@@ -262,14 +262,14 @@ impl Backend for UiKitBackend {
     }
 
     fn set_clipboard_text(&self, text: &str) -> PlatformResult<()> {
-        // SAFETY : valeur non nulle.
+        // SAFETY: valeur non nulle.
         unsafe { UIPasteboard::generalPasteboard().setString(Some(&ns(text))) };
         Ok(())
     }
 
     fn request_clipboard_text(&self, callback: Box<dyn FnOnce(Option<String>)>) -> PlatformResult<()> {
         // iOS peut demander l'accord de l'utilisateur pendant cet appel.
-        // SAFETY : simple lecture.
+        // SAFETY: simple lecture.
         callback(unsafe { UIPasteboard::generalPasteboard().string() }.map(|s| s.to_string()));
         Ok(())
     }
@@ -282,7 +282,7 @@ impl Backend for UiKitBackend {
         if let Some(input) = &d.input {
             let (slot, input) = (field.clone(), input.clone());
             alert.addTextFieldWithConfigurationHandler(Some(&RcBlock::new(move |f: NonNull<UITextField>| {
-                // SAFETY : le champ est valide pendant l'appel.
+                // SAFETY: le champ est valide pendant l'appel.
                 let f = unsafe { f.as_ref() };
                 f.setText(Some(&ns(&input.text)));
                 f.setPlaceholder(Some(&ns(&input.placeholder)));
@@ -331,7 +331,7 @@ impl Backend for UiKitBackend {
         let mut types: Vec<Retained<UTType>> =
             d.filters.iter().flat_map(|f| &f.extensions).filter_map(|e| UTType::typeWithFilenameExtension(&ns(e.trim_start_matches(['*', '.'])))).collect();
         if types.is_empty() {
-            // SAFETY : constante du système.
+            // SAFETY: constante du système.
             types.push(super::retain(unsafe { UTTypeItem }));
         }
         let p = UIDocumentPickerViewController::initForOpeningContentTypes_asCopy(UIDocumentPickerViewController::alloc(self.mtm), &NSArray::from_retained_slice(&types), true);
@@ -347,7 +347,7 @@ impl Backend for UiKitBackend {
         let mtm = self.mtm;
         let Some(v) = self.entries.borrow().get(&id).map(super::widgets::focus_view) else { return Ok(None) };
         let text = |s: Option<Retained<NSString>>| s.map(|s| s.to_string()).unwrap_or_default();
-        // SAFETY : constantes d'UIKit.
+        // SAFETY: constantes d'UIKit.
         let traits = unsafe {
             [
                 (UIAccessibilityTraitButton, "bouton"),
@@ -386,7 +386,7 @@ impl Backend for UiKitBackend {
 
     fn open_uri(&self, uri: &str) -> PlatformResult<()> {
         let url = NSURL::URLWithString(&ns(uri)).ok_or("adresse invalide")?;
-        // SAFETY : aucune option.
+        // SAFETY: aucune option.
         unsafe { UIApplication::sharedApplication(self.mtm).openURL_options_completionHandler(&url, &NSDictionary::new(), None) };
         Ok(())
     }
@@ -405,20 +405,20 @@ impl Backend for UiKitBackend {
         let info = UIPrintInfo::printInfo(mtm);
         info.setJobName(&ns(title));
         c.setPrintInfo(Some(&info));
-        // SAFETY : une adresse de fichier est un élément imprimable.
+        // SAFETY: une adresse de fichier est un élément imprimable.
         unsafe { c.setPrintingItem(Some(&url)) };
         let done = Rc::new(Cell::new(Some(done)));
         let slot = done.clone();
         let end = RcBlock::new(move |_: NonNull<UIPrintInteractionController>, printed: Bool, error: *mut NSError| {
             let Some(done) = slot.take() else { return };
-            // SAFETY : nul ou valide pendant l'appel.
+            // SAFETY: nul ou valide pendant l'appel.
             done(match unsafe { error.as_ref() } {
                 Some(e) => Err(PlatformError::Failed(format!("impression : {}", e.localizedDescription()))),
                 None => Ok(printed.as_bool()),
             });
         });
         // Sur iPad, le panneau est une bulle qui doit savoir d'où elle part.
-        // SAFETY : la vue est affichée, le bloc copié par UIKit.
+        // SAFETY: la vue est affichée, le bloc copié par UIKit.
         let shown = unsafe {
             if UIDevice::currentDevice(mtm).userInterfaceIdiom() == UIUserInterfaceIdiom::Pad {
                 c.presentFromRect_inView_animated_completionHandler(anchor.bounds(), &anchor, true, RcBlock::as_ptr(&end))
@@ -443,7 +443,7 @@ impl Backend for UiKitBackend {
             items.push(NSURL::URLWithString(&ns(u)).ok_or("adresse invalide")?.into());
         }
         items.extend(content.files.iter().map(|f| NSURL::fileURLWithPath(&ns(&f.to_string_lossy())).into()));
-        // SAFETY : textes et adresses, les types que la feuille accepte.
+        // SAFETY: textes et adresses, les types que la feuille accepte.
         let c = unsafe { UIActivityViewController::initWithActivityItems_applicationActivities(UIActivityViewController::alloc(self.mtm), &NSArray::from_retained_slice(&items), None) };
         if !content.title.is_empty() {
             c.setTitle(Some(&ns(&content.title)));
@@ -484,7 +484,7 @@ impl Backend for UiKitBackend {
     }
 
     fn announce(&self, _source: Option<WidgetId>, text: &str, politeness: Politeness) -> PlatformResult<()> {
-        // SAFETY : une chaîne attribuée est un argument accepté ; la priorité
+        // SAFETY: une chaîne attribuée est un argument accepté ; la priorité
         // est un attribut d'UIKit.
         unsafe {
             let priority = if politeness == Politeness::Assertive { UIAccessibilityPriorityHigh } else { UIAccessibilityPriorityDefault };
@@ -534,7 +534,7 @@ impl Backend for UiKitBackend {
         }
         match permission {
             Permission::Camera | Permission::Microphone => {
-                // SAFETY : constantes d'AVFoundation.
+                // SAFETY: constantes d'AVFoundation.
                 unsafe {
                     let media = if permission == Permission::Camera { AVMediaTypeVideo } else { AVMediaTypeAudio }.ok_or("AVFoundation indisponible")?;
                     // Déjà refusée : iOS ne redemandera pas, il faut les réglages.
@@ -562,7 +562,7 @@ impl Backend for UiKitBackend {
                         _ => PermissionStatus::Blocked,
                     })
                 });
-                // SAFETY : le bloc peut être appelé depuis n'importe quel thread.
+                // SAFETY: le bloc peut être appelé depuis n'importe quel thread.
                 unsafe { PHPhotoLibrary::requestAuthorizationForAccessLevel_handler(PHAccessLevel::ReadWrite, &block) };
             }
             Permission::Location => {
@@ -601,7 +601,7 @@ define_class!(
     unsafe impl CLLocationManagerDelegate for LocationDelegate {
         #[unsafe(method(locationManagerDidChangeAuthorization:))]
         fn changed(&self, m: &CLLocationManager) {
-            // SAFETY : simple lecture.
+            // SAFETY: simple lecture.
             let s = match unsafe { m.authorizationStatus() } {
                 CLAuthorizationStatus::AuthorizedAlways | CLAuthorizationStatus::AuthorizedWhenInUse => PermissionStatus::Granted,
                 // Appelé aussi à la création, avant la réponse.
@@ -620,14 +620,15 @@ pub type Location = Retained<LocationDelegate>;
 
 impl LocationDelegate {
     fn create(mtm: MainThreadMarker, done: Box<dyn FnOnce(PermissionStatus)>) -> Location {
-        // SAFETY : créé sur le thread principal, dont la boucle tourne.
+        // SAFETY: créé sur le thread principal, dont la boucle tourne.
         let manager = unsafe { CLLocationManager::new() };
         let this = Self::alloc(mtm).set_ivars((manager, RefCell::new(Some(done))));
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 
     fn ask(&self) {
-        // SAFETY : le délégué est retenu par le backend.
+        // SAFETY: le délégué est retenu par le backend.
         unsafe {
             self.ivars().0.setDelegate(Some(ProtocolObject::from_ref(self)));
             self.ivars().0.requestWhenInUseAuthorization();
@@ -644,7 +645,7 @@ pub fn image(d: &ImageData) -> Option<Retained<UIImage>> {
         return None;
     }
     let data = NSData::with_bytes(&d.rgba[..w * h * 4]);
-    // SAFETY : `NSData` est interchangeable avec `CFData` ; les dimensions
+    // SAFETY: `NSData` est interchangeable avec `CFData` ; les dimensions
     // correspondent aux octets fournis.
     unsafe {
         let cf = &*(Retained::as_ptr(&data).cast::<objc2_core_foundation::CFData>());

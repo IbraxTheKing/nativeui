@@ -54,14 +54,14 @@ pub fn on_accent() -> Retained<UIColor> {
 /// Couleur du système résolue en RVB, dans l'apparence du moment.
 pub fn resolve(c: &UIColor) -> Option<Color> {
     let (mut r, mut g, mut b, mut a) = (0.0, 0.0, 0.0, 0.0);
-    // SAFETY : quatre pointeurs valides le temps de l'appel.
+    // SAFETY: quatre pointeurs valides le temps de l'appel.
     let ok = unsafe { c.getRed_green_blue_alpha(&mut r, &mut g, &mut b, &mut a) };
     let to = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     ok.then(|| Color::rgba(to(r), to(g), to(b), to(a)))
 }
 
 pub fn dark(t: &UITraitCollection) -> bool {
-    // SAFETY : simple lecture.
+    // SAFETY: simple lecture.
     unsafe { t.userInterfaceStyle() == UIUserInterfaceStyle::Dark }
 }
 
@@ -82,7 +82,7 @@ pub fn tone(t: Tone) -> Retained<UIColor> {
 /// Police d'un style de texte, à la taille choisie par l'utilisateur dans
 /// les réglages d'iOS (Dynamic Type).
 pub fn font(s: TextStyle) -> Retained<UIFont> {
-    // SAFETY : constantes d'UIKit.
+    // SAFETY: constantes d'UIKit.
     unsafe {
         let (style, bold) = match s {
             TextStyle::LargeTitle => (UIFontTextStyleLargeTitle, true),
@@ -113,6 +113,7 @@ pub fn font(s: TextStyle) -> Retained<UIFont> {
 }
 
 pub fn mono(size: f64) -> Retained<UIFont> {
+    // SAFETY: constante du système, toujours définie.
     nativeui_platform::look()
         .mono_font
         .and_then(|f| UIFont::fontWithName_size(&ns(&f), size))
@@ -120,7 +121,7 @@ pub fn mono(size: f64) -> Retained<UIFont> {
 }
 
 pub fn with_traits(f: &UIFont, traits: UIFontDescriptorSymbolicTraits) -> Retained<UIFont> {
-    // SAFETY : simples lectures.
+    // SAFETY: simples lectures.
     let (d, own) = unsafe { (f.fontDescriptor(), f.fontDescriptor().symbolicTraits()) };
     match d.fontDescriptorWithSymbolicTraits(own | traits) {
         // Taille 0 : celle du descripteur.
@@ -130,17 +131,18 @@ pub fn with_traits(f: &UIFont, traits: UIFontDescriptorSymbolicTraits) -> Retain
 }
 
 pub fn attributed(text: &str, font: &UIFont, c: &UIColor) -> Retained<NSAttributedString> {
+    // SAFETY: constante du système, toujours définie.
     let keys = [unsafe { NSFontAttributeName }, unsafe { NSForegroundColorAttributeName }];
     let values: [&AnyObject; 2] = [font.as_ref(), c.as_ref()];
     let attrs = NSDictionary::from_slices(&keys, &values);
-    // SAFETY : les valeurs ont le type attendu par chaque attribut.
+    // SAFETY: les valeurs ont le type attendu par chaque attribut.
     unsafe { NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &ns(text), Some(&attrs)) }
 }
 
 /// Texte riche : gras, italique, code, barré, liens.
 pub fn rich(spans: &[TextSpan], base: &UIFont, c: &UIColor) -> Retained<NSAttributedString> {
     let out = NSMutableAttributedString::new();
-    // SAFETY : simple lecture.
+    // SAFETY: simple lecture.
     let size = unsafe { base.pointSize() };
     for s in spans {
         let mut font = if s.code { mono(size * 0.95) } else { base.retain() };
@@ -153,7 +155,7 @@ pub fn rich(spans: &[TextSpan], base: &UIFont, c: &UIColor) -> Retained<NSAttrib
         let background = s.code.then(UIColor::quaternarySystemFillColor);
         let strike = s.strike.then(|| NSNumber::new_isize(1));
         let url = s.link.as_deref().and_then(|h| NSURL::URLWithString(&ns(h)));
-        // SAFETY : constantes d'UIKit, valeurs du type attendu.
+        // SAFETY: constantes d'UIKit, valeurs du type attendu.
         unsafe {
             let mut keys: Vec<&NSString> = vec![NSFontAttributeName, NSForegroundColorAttributeName];
             let mut values: Vec<&AnyObject> = vec![&font, c];
@@ -211,7 +213,7 @@ pub fn icon(i: StandardIcon, size: f64) -> Option<Retained<UIImage>> {
 /// ont des dimensions très différentes, souvent plus grandes que le corps.
 pub fn boxed_icon(i: StandardIcon, side: f64) -> Option<Retained<UIImage>> {
     let image = icon(i, side)?;
-    // SAFETY : simple lecture.
+    // SAFETY: simple lecture.
     let s = unsafe { image.size() };
     let longest = s.width.max(s.height);
     if longest <= side { Some(image) } else { icon(i, side * side / longest) }
@@ -224,7 +226,7 @@ pub fn symbol(name: &str) -> Option<Retained<UIImage>> {
 pub fn draw(size: CGSize, f: impl Fn() + 'static) -> Retained<UIImage> {
     let r = UIGraphicsImageRenderer::initWithSize(UIGraphicsImageRenderer::alloc(), size);
     let block = RcBlock::new(move |_: NonNull<UIGraphicsImageRendererContext>| f());
-    // SAFETY : le bloc est appelé pendant cet appel.
+    // SAFETY: le bloc est appelé pendant cet appel.
     unsafe { r.imageWithActions(RcBlock::as_ptr(&block)) }
 }
 
@@ -244,7 +246,7 @@ pub fn bezier(p: &Path) -> Retained<UIBezierPath> {
 
 /// Police et couleur d'une étiquette.
 pub fn ink(l: &UILabel, font: &UIFont, color: &UIColor) {
-    // SAFETY : valeurs non nulles.
+    // SAFETY: valeurs non nulles.
     unsafe {
         l.setFont(Some(font));
         l.setTextColor(Some(color));
@@ -252,7 +254,7 @@ pub fn ink(l: &UILabel, font: &UIFont, color: &UIColor) {
 }
 
 pub fn tint(v: &UIView, color: &UIColor) {
-    // SAFETY : valeur non nulle.
+    // SAFETY: valeur non nulle.
     unsafe { v.setTintColor(Some(color)) }
 }
 
@@ -264,9 +266,9 @@ pub fn tint(v: &UIView, color: &UIColor) {
 /// cette vérification.
 pub fn input_trait(f: &UITextField, setter: Sel, value: NSInteger) {
     let send: unsafe extern "C-unwind" fn(*const UITextField, Sel, NSInteger) =
-        // SAFETY : `objc_msgSend` s'appelle avec la signature de la méthode visée.
+        // SAFETY: `objc_msgSend` s'appelle avec la signature de la méthode visée.
         unsafe { std::mem::transmute(objc2::ffi::objc_msgSend as unsafe extern "C-unwind" fn()) };
-    // SAFETY : tous ces réglages prennent un entier de type `NSInteger` et ne
+    // SAFETY: tous ces réglages prennent un entier de type `NSInteger` et ne
     // renvoient rien ; `UITextField` adopte `UITextInputTraits`.
     unsafe { send(f, setter, value) }
 }

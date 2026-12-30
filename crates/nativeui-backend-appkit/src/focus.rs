@@ -36,6 +36,8 @@ impl AppKitBackend {
             }
         });
         let center = NSNotificationCenter::defaultCenter();
+        // SAFETY: le bloc est appelé sur le thread qui envoie : AppKit n'envoie
+        // cette notification que du thread principal.
         let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(NSWindowDidUpdateNotification), None, None, &block) };
         // L'observateur vit aussi longtemps que l'application.
         std::mem::forget(token);
@@ -102,7 +104,7 @@ fn owner_of(entries: &HashMap<WidgetId, Entry>, r: Retained<NSResponder>) -> Opt
         if let Some((id, _)) = entries.iter().find(|(_, e)| std::ptr::eq(&*e.view, &*v)) {
             return Some(*id);
         }
-        // SAFETY : simple lecture du parent.
+        // SAFETY: simple lecture du parent.
         cur = unsafe { v.superview() };
     }
     None
