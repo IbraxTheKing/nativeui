@@ -99,7 +99,6 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
             C::IncrementalLists,
             C::Accessibility,
             C::AccessibilityAnnouncements,
-            C::AccessibilityInspection,
             C::AppSuspendResume,
             C::ScreenMetrics,
             C::Touch,
@@ -108,6 +107,7 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
             C::Permissions,
             C::NativeHandles,
         ])
+        .with(C::AccessibilityInspection, Support::partial("les contrôles d'UIKit ne se décrivent que si une aide technique (VoiceOver, un inspecteur) est active"))
         .with(C::FocusEvents, Support::partial("champs et vues dessinées ; les autres contrôles n'ont pas de focus clavier que l'application puisse lire"))
         .with(C::FileDialogs, Support::partial("ouverture seulement : iOS donne une copie du fichier choisi ; ni dossier, ni enregistrement"))
         .with(C::Trash, Support::unsupported("iOS n'a pas de corbeille pour les chemins de fichiers"))
@@ -360,6 +360,11 @@ impl Backend for UiKitBackend {
             ]
         };
         let has = v.accessibilityTraits(mtm);
+        // UIKit ne charge la description de ses contrôles qu'avec une aide
+        // technique : sans elle, un bouton paraîtrait caché et sans nom.
+        if has == 0 && v.downcast_ref::<UIControl>().is_some() && !v.isAccessibilityElement(mtm) && !v.accessibilityElementsHidden(mtm) {
+            return Err(PlatformError::Failed("UIKit ne décrit ses contrôles que si une aide technique (VoiceOver, un inspecteur) est active".into()));
+        }
         let mut info = AccessibleInfo::default();
         info.role = traits.iter().filter(|(t, _)| has & t == *t).map(|(_, n)| *n).collect::<Vec<_>>().join(" ");
         info.name = text(v.accessibilityLabel(mtm));

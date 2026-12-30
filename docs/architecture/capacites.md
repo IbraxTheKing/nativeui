@@ -123,7 +123,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `Share` | ❌ | ❌ | ✅ | ◐ | ✅ |
 | `GlobalShortcuts` | ◐ | ✅ | ✅ | ❌ | ❌ |
 | `FileDrag` | ✅ | ✅ | ✅ | ❌ | ❌ |
-| `AccessibilityInspection` | ❌ | ✅ | ✅ | ✅ | ✅ |
+| `AccessibilityInspection` | ❌ | ✅ | ✅ | ✅ | ◐ |
 
 Limites et raisons, telles que les backends les donnent :
 
@@ -151,6 +151,7 @@ Limites et raisons, telles que les backends les donnent :
 - UIKit, `FileDrag` ❌ : glisser-déposer de fichiers non implémenté.
 - WinUI 3, `CanvasIme` ◐ : texte final seulement : composition (CoreTextEditContext) non reliée.
 - UIKit, `FocusEvents` ◐ : champs et vues dessinées ; les autres contrôles n'ont pas de focus clavier que l'application puisse lire.
+- UIKit, `AccessibilityInspection` ◐ : les contrôles d'UIKit ne se décrivent que si une aide technique (VoiceOver, un inspecteur) est active.
 - Android, `FileDrop` ❌ : glisser-déposer de fichiers non implémenté.
 - UIKit, `FileDrop` ❌ : glisser-déposer de fichiers non implémenté.
 

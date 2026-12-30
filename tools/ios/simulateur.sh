@@ -32,6 +32,13 @@ if ! xcrun simctl list devices booted | grep -q '(Booted)'; then
     xcrun simctl bootstatus "$device" -b >/dev/null
     open -a Simulator 2>/dev/null || true
 fi
+if [ -n "${NATIVEUI_CONFORMANCE:-}" ]; then
+    # UIKit ne décrit ses contrôles aux lecteurs d'écran que si l'un d'eux est
+    # annoncé : ces réglages, lus au lancement, suffisent, sans VoiceOver.
+    for key in AccessibilityEnabled ApplicationAccessibilityEnabled AutomationEnabled; do
+        xcrun simctl spawn booted defaults write com.apple.Accessibility "$key" -bool true
+    done
+fi
 xcrun simctl install booted "$app"
 
 for v in $(env | sed -nE 's/^(NATIVEUI_[A-Z_]+)=.*/\1/p'); do
