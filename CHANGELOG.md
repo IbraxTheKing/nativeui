@@ -57,6 +57,8 @@ Les règles de version sont dans
 
 ### Corrigé
 
+- Windows : l'application s'arrêtait avec sa dernière fenêtre, même après
+  `set_quit_on_last_window_closed(false)`.
 - Une `Property` changée par l'un de ses abonnés envoyait l'ancienne valeur aux
   suivants, après la nouvelle.
 - Un abonné retiré pendant l'émission d'un signal était quand même appelé.

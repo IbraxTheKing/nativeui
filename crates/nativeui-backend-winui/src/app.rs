@@ -143,7 +143,14 @@ pub(crate) fn start() -> Result<()> {
         let app = XamlControlsXamlMetaDataProvider::new()
             .and_then(|provider| Application::compose(App { provider }));
         match app {
-            Ok(app) => crate::store_application(app),
+            Ok(app) => {
+                // Sinon WinUI s'arrête avec sa dernière fenêtre, même quand l'application
+                // a demandé à continuer (`set_quit_on_last_window_closed`) : le cœur décide.
+                if let Err(e) = app.cast::<IApplication3>().and_then(|a| a.SetDispatcherShutdownMode(DispatcherShutdownMode::OnExplicitShutdown)) {
+                    eprintln!("NativeUI (WinUI) : arrêt explicite indisponible : {e}");
+                }
+                crate::store_application(app)
+            }
             Err(e) => eprintln!("NativeUI (WinUI) : création de l'application impossible : {e}"),
         }
     }))
