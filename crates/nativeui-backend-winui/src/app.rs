@@ -3,7 +3,8 @@
 //! 1. sensibilité DPI par moniteur (v2) et appartement WinRT monothread ;
 //! 2. bootstrap du Windows App Runtime 2.x (`MddBootstrapInitialize2`,
 //!    chargé dynamiquement depuis `Microsoft.WindowsAppRuntime.Bootstrap.dll`
-//!    placé à côté de l'exécutable par `build.rs`) ;
+//!    placé à côté de l'exécutable par `build.rs`), sauf dans une application
+//!    autonome, qui apporte WinUI avec elle (`tools/windows/autonome.py`) ;
 //! 3. `Application.Start` avec une classe dérivée d'`Application`
 //!    (agrégation COM) qui implémente `OnLaunched` et
 //!    `IXamlMetadataProvider` — indispensable pour que XAML résolve les
@@ -42,6 +43,10 @@ pub(crate) fn bootstrap() -> std::result::Result<(), String> {
                 .into());
         }
 
+        if let Some(result) = beside_the_app() {
+            return result;
+        }
+
         let dll = wide(BOOTSTRAP_DLL);
         let module = LoadLibraryW(PCWSTR(dll.as_ptr()));
         if module.is_null() {
@@ -72,6 +77,30 @@ pub(crate) fn bootstrap() -> std::result::Result<(), String> {
             )
         })
     }
+}
+
+/// Application autonome (`tools/windows/autonome.py`) : WinUI est à côté de
+/// l'exécutable et son manifeste en déclare les classes ; rien à chercher sur
+/// le PC. `None` : application ordinaire.
+unsafe fn beside_the_app() -> Option<std::result::Result<(), String>> {
+    const RUNTIME_DLL: &str = "Microsoft.WindowsAppRuntime.dll";
+    let path = std::env::current_exe().ok()?.with_file_name(RUNTIME_DLL);
+    if !path.exists() {
+        return None;
+    }
+    let name = wide(&path.to_string_lossy());
+    let module = LoadLibraryW(PCWSTR(name.as_ptr()));
+    if module.is_null() {
+        return Some(Err(format!("{RUNTIME_DLL} illisible : réinstallez l'application")));
+    }
+    // Prépare la recherche des classes ; sans cet export, le manifeste suffit.
+    if let Some(f) = GetProcAddress(module, PCSTR(c"WindowsAppRuntime_EnsureIsLoaded".as_ptr().cast())) {
+        let load: unsafe extern "system" fn() -> windows_core::HRESULT = std::mem::transmute(f);
+        if let Err(e) = load().ok() {
+            return Some(Err(format!("WinUI ne démarre pas ({e}) : réinstallez l'application")));
+        }
+    }
+    Some(Ok(()))
 }
 
 /// Classe dérivée d'`Application` (agrégation WinRT).
