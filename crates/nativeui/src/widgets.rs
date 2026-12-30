@@ -62,7 +62,7 @@ impl Label {
 
     /// Une ligne, coupée par « … » quand la place manque. Le texte ne demande
     /// alors aucune largeur : il prend celle de
-    /// [`set_fixed_width`](crate::Widget::set_fixed_width), ou la place
+    /// `set_fixed_width`, ou la place
     /// restante avec `set_hexpand(true)`. Pour des colonnes alignées quel que
     /// soit leur contenu.
     pub fn set_elided(&self, v: bool) {

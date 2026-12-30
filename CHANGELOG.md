@@ -30,7 +30,7 @@ Les règles de version sont dans
 
 - `Label::set_elided` : une ligne coupée par « … », sans largeur propre, pour des
   colonnes alignées quel que soit leur contenu (tous les systèmes).
-- `ScrollArea::scroll_to`.
+- `ScrollArea::scroll_to` ; icône `StandardIcon::Cloud`.
 - Windows : `tools/windows/autonome.py` livre WinUI à côté de l'application, réduit
   à ce dont NativeUI se sert : plus de Windows App Runtime à installer.
 - iOS : `AdaptiveTabs::use_system_bar`, la barre d'onglets du système : en verre
