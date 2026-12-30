@@ -69,6 +69,9 @@ relisent l'arbre produit, en CI :
 - `Backend::accessible_info` (`WidgetExt::accessible_info`) interroge l'API
   d'accessibilité du système sous Windows, macOS, iOS et Android. Le cas de conformité
   `accessibilite.relue` exige qu'un bouton dessiné se lise comme un bouton natif.
+  Sous iOS, les contrôles d'UIKit ne se décrivent que si une aide technique est active ;
+  sinon, l'appel rend une erreur. `tools/ios/simulateur.sh` règle le simulateur pour
+  la conformité.
 - `tests/atspi.rs` lit l'application GTK par le bus AT-SPI, comme Orca. Il a montré que
   GTK oubliait `AccessibleHidden` en affichant le widget : corrigé.
 
