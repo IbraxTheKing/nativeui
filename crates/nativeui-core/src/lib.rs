@@ -7,7 +7,8 @@
 //! * l'**arbre de widgets logique** ([`Context`]) qui traduit chaque
 //!   modification en [`Mutation`](nativeui_platform::Mutation) pour le backend ;
 //! * la **résolution des matériaux** ([`Material`]) : « je veux du verre »
-//!   devient Liquid Glass, Acrylic, Vibrancy ou une émulation selon l'OS ;
+//!   devient Liquid Glass, Acrylic ou Vibrancy selon l'OS, rien là où il n'en
+//!   propose pas ;
 //! * les **minuteurs** et le **canal inter-threads** ([`channel`]).
 
 #![warn(missing_docs)]
@@ -26,7 +27,7 @@ pub use context::{Context, EventHandler};
 pub use list_model::{ListChange, ListModel};
 pub use material::{Material, MaterialTarget};
 pub use property::Property;
-pub use signal::{Connection, Signal};
+pub use signal::{Connection, ScopedConnection, Signal};
 pub use style::{InlineStyle, StyleError, StyleSheet, StyleValue};
 
 pub use nativeui_platform as platform;
