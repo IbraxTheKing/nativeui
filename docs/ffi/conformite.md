@@ -4,8 +4,9 @@ Chaque langage rejoue les mêmes scénarios, sous les mêmes noms. Le programme 
 référence est [`conformite.c`](../../crates/nativeui-ffi/tests/c/conformite.c) ; le C++ a
 [le sien](../../bindings/cpp/tests/conformite.cpp), Python
 [aussi](../../bindings/python/tests/conformite.py), comme
-[Java](../../bindings/jvm/java/src/test/java/Conformite.java) et
-[Kotlin](../../bindings/jvm/kotlin/src/test/kotlin/Conformite.kt).
+[Java](../../bindings/jvm/java/src/test/java/Conformite.java),
+[Kotlin](../../bindings/jvm/kotlin/src/test/kotlin/Conformite.kt) et
+[C#](../../bindings/csharp/Conformite/Program.cs).
 
 | Scénario | Vérifie |
 |---|---|
@@ -47,6 +48,13 @@ Pour Java et Kotlin, la bibliothèque se construit d'abord, puis Gradle lance le
 ```sh
 cargo build -p nativeui-jni
 NATIVEUI_JNI=$PWD/target/debug/libnativeui_jni.so gradle -p bindings/jvm conformite conformiteNative
+```
+
+Pour C#, avec `cargo build -p nativeui-ffi` :
+
+```sh
+export NATIVEUI_LIBRARY=$PWD/target/debug/libnativeui_c.so
+dotnet run --project bindings/csharp/Conformite          # puis : -- natif
 ```
 
 La CI lance les deux sous Linux, Windows et macOS.

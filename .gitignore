@@ -4,3 +4,7 @@ __pycache__/
 /bindings/jvm/**/build
 /bindings/jvm/.gradle
 /bindings/jvm/.kotlin
+/bindings/csharp/**/bin
+/bindings/csharp/**/obj
+/examples/csharp/**/bin
+/examples/csharp/**/obj

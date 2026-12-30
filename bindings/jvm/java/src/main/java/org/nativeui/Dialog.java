@@ -25,7 +25,7 @@ public final class Dialog extends Widget implements AutoCloseable {
         Abi.dialogShow(handle);
     }
 
-    /** Le referme ; {@link #show} le montre à nouveau. Sans effet s'il n'existe plus. */
+    /** Ferme et détruit le dialogue. Sans effet s'il n'existe plus. */
     @Override
     public void close() {
         if (isAlive()) Abi.dialogClose(handle);

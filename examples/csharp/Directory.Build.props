@@ -1,0 +1,18 @@
+<Project>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- Dans votre projet, deux paquets remplacent ceci : voir docs/ffi/csharp.md. -->
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../bindings/csharp/NativeUI/NativeUI.csproj" />
+    <RuntimeHostConfigurationOption Include="NativeUI.Library" Value="$(NATIVEUI_LIBRARY)" Condition="'$(NATIVEUI_LIBRARY)' != ''" />
+  </ItemGroup>
+
+</Project>

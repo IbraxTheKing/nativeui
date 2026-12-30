@@ -18,6 +18,8 @@ Les règles de version sont dans
   Maven ([guide](docs/ffi/java.md)). Pas encore sur Maven Central.
 - Kotlin : propriétés, constructeurs à bloc, absences vérifiées, coroutines dans un paquet
   à part ([guide](docs/ffi/kotlin.md)).
+- C# et .NET 8 : propriétés, événements, `async`, paquets NuGet
+  ([guide](docs/ffi/csharp.md)). Pas encore sur nuget.org.
 - `Application::try_new` : rend une erreur quand l'interface du système est indisponible,
   là où `new` panique.
 - Vues `.nuiv` : évènements `on:click="save"` (`View::on`, `event_triggered`),

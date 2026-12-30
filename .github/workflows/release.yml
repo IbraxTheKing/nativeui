@@ -99,6 +99,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - uses: actions/setup-dotnet@v4
+        if: steps.presente.outputs.oui
+        with:
+          dotnet-version: "8.0.x"
       - name: Fabriquer et essayer le paquet
         if: steps.presente.outputs.oui
         env:
@@ -110,6 +114,7 @@ jobs:
           "$python" tools/empaqueter_c.py release "$version"
           if [ -f tools/empaqueter_python.py ]; then "$python" tools/empaqueter_python.py release "$version"; fi
           if [ -f tools/empaqueter_jvm.py ]; then "$python" tools/empaqueter_jvm.py release "$version"; fi
+          if [ -f tools/empaqueter_csharp.py ]; then "$python" tools/empaqueter_csharp.py release "$version"; fi
       - uses: actions/upload-artifact@v4
         if: steps.presente.outputs.oui
         with:

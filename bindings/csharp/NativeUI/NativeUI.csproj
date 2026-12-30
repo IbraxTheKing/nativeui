@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!-- « NativeUI » est déjà pris sur nuget.org par un autre projet. -->
+  <PropertyGroup>
+    <PackageId>ax.ibr.NativeUI</PackageId>
+    <Version>0.0.0-dev</Version>
+    <Authors>ib - IbraxTheKing</Authors>
+    <Description>Interfaces natives sous Windows, Linux et macOS : WinUI 3, GTK 4 et AppKit. Ajouter le paquet ax.ibr.NativeUI.Runtime.* de chaque système à livrer.</Description>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/IbraxTheKing/nativeui</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/IbraxTheKing/nativeui</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>gui;ui;native;winui;gtk;appkit</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!-- tools/empaqueter_csharp.py essaie les paquets à la place du projet. -->
+  <ItemGroup>
+    <ProjectReference Include="../NativeUI/NativeUI.csproj" />
+  </ItemGroup>
+
+</Project>
