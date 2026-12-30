@@ -164,7 +164,7 @@ pub(crate) fn scroll_to(adj: &gtk::Adjustment, y: f64) {
     use std::rc::Rc;
     const KEY: &str = "nui-pending-scroll";
     let max = |a: &gtk::Adjustment| (a.upper() - a.page_size()).max(a.lower());
-    // SAFETY : la donnée est toujours du même type, posée et lue ici seulement.
+    // SAFETY: la donnée est toujours du même type, posée et lue ici seulement.
     let pending: Rc<Cell<Option<f64>>> = unsafe {
         match adj.data::<Rc<Cell<Option<f64>>>>(KEY) {
             Some(p) => p.as_ref().clone(),

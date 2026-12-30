@@ -6,6 +6,7 @@
 //! - [`Table`] : un tableau virtualisé, trié par ses en-têtes.
 
 #![warn(missing_docs)]
+#![forbid(unsafe_code)]
 
 mod resource;
 mod sort_filter;

@@ -413,7 +413,7 @@ impl UiKitBackend {
     fn current_appearance(&self) -> Appearance {
         let traits = match self.window(None) {
             Some(w) => w.traitCollection(),
-            // SAFETY : lu sur le thread principal.
+            // SAFETY: lu sur le thread principal.
             None => app::scene().map_or_else(|| unsafe { UITraitCollection::currentTraitCollection() }, |s| s.traitCollection()),
         };
         let dark = match self.scheme.get() {

@@ -158,3 +158,110 @@ fn errors_point_to_the_source() {
     assert!(e.message.contains("deux"));
     assert!(View::parse("<Icon icon=\"pas-une-icone\"/>").is_err());
 }
+
+const FORM: &str = r#"<Window id="main" title="Profil" width="420" height="300" design:platform="windows">
+  <VBox>
+    <Label bind:text="user.name" design:note="exemple">Camille</Label>
+    <LineEdit id="name" bind:text="user.name" on:change="renamed" on:submit="save"/>
+    <CheckBox id="news" text="Lettre" bind:checked="user.news" on:change="news"/>
+    <Slider id="age" bind:value="user.age"/>
+    <Button id="ok" on:click="save" bind:enabled="user.news">Enregistrer</Button>
+  </VBox>
+</Window>"#;
+
+#[test]
+fn declared_events_carry_their_value() {
+    let (_app, b) = app();
+    let v = View::parse(FORM).unwrap();
+    let got = Rc::new(RefCell::new(Vec::new()));
+    let g = got.clone();
+    v.on("save", move |e| g.borrow_mut().push((e.element.clone(), e.event, e.value.clone())));
+    let g = got.clone();
+    v.on("news", move |e| g.borrow_mut().push((e.element.clone(), e.event, e.value.clone())));
+    let (ok, name, news): (PushButton, LineEdit, CheckBox) = (v.get("ok"), v.get("name"), v.get("news"));
+    b.fire(UiEvent::Clicked(ok.widget_id()));
+    b.fire(UiEvent::TextChanged(name.widget_id(), "Zoé".into()));
+    b.fire(UiEvent::Activated(name.widget_id()));
+    b.fire(UiEvent::Toggled(news.widget_id(), true));
+    assert_eq!(
+        *got.borrow(),
+        vec![
+            ("ok".to_string(), "click", EventValue::None),
+            ("name".to_string(), "submit", EventValue::Text("Zoé".into())),
+            ("news".to_string(), "change", EventValue::Bool(true)),
+        ]
+    );
+}
+
+#[test]
+fn bindings_go_both_ways_and_survive_a_reload() {
+    let (_app, b) = app();
+    let mut v = View::parse(FORM).unwrap();
+    let paths: Vec<_> = v.bindings().iter().map(|b| format!("{}.{}", b.path, b.attribute)).collect();
+    assert_eq!(paths, ["user.name.text", "user.name.text", "user.news.checked", "user.age.value", "user.news.enabled"]);
+    let (name, age) = (Property::new("Ada".to_string()), Property::new(36.0));
+    v.bind("user.name", &name).unwrap();
+    v.bind("user.age", &age).unwrap();
+    let (edit, slider): (LineEdit, Slider) = (v.get("name"), v.get("age"));
+    assert_eq!((edit.text(), slider.value()), ("Ada".to_string(), 36.0));
+    b.take_log();
+    b.fire(UiEvent::TextChanged(edit.widget_id(), "Grace".into()));
+    assert_eq!(name.get(), "Grace");
+    // Rien n'est renvoyé au champ où l'utilisateur écrit.
+    assert!(!props(&b.take_log(), edit.widget_id()).iter().any(|p| matches!(p, Prop::Text(_))));
+    // L'exemple écrit dans la vue ne remplace pas la donnée.
+    v.reload(&FORM.replace("Camille", "Dominique")).unwrap();
+    let texts: Vec<_> = b.take_log().into_iter().filter_map(|m| match m {
+        Mutation::Set { prop: Prop::Text(t), .. } => Some(t),
+        _ => None,
+    }).collect();
+    assert_eq!(texts.iter().rfind(|t| *t == "Dominique" || *t == "Grace").unwrap(), "Grace");
+    assert!(v.reload(&FORM.replace("user.age", "user.size")).is_err());
+}
+
+#[test]
+fn wrong_bindings_are_refused() {
+    let (_app, _b) = app();
+    let v = View::parse(FORM).unwrap();
+    assert_eq!(v.bind("user.nom", &Property::new(true)), Err(BindError::UnknownPath("user.nom".into())));
+    let e = v.bind("user.age", &Property::new(true)).unwrap_err();
+    assert!(e.to_string().contains("Number"), "{e}");
+    for bad in ["<Label on:click=\"a\"/>", "<Label bind:checked=\"a\"/>", "<Button on:click=\"\"/>", "<Label x:y=\"a\"/>"] {
+        assert!(View::parse(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn window_root_creates_its_window_once() {
+    let (_app, b) = app();
+    let v = View::parse(FORM.replace("title=\"Profil\"", "title=\"Profil\" bind:title=\"title\"").as_str()).unwrap();
+    let title = Property::new("Profil de Zoé".to_string());
+    v.bind("title", &title).unwrap();
+    let w = v.create_window().unwrap();
+    assert_eq!(v.create_window().unwrap().widget_id(), w.widget_id());
+    let p = props(&b.take_log(), w.widget_id());
+    assert!(p.contains(&Prop::DefaultSize { width: 420, height: 300 }));
+    assert_eq!(p.iter().rfind(|p| matches!(p, Prop::Title(_))), Some(&Prop::Title("Profil de Zoé".into())));
+    assert_eq!(ctx().parent(v.widget_id()), Some(w.widget_id()));
+    assert!(View::parse("<VBox/>").unwrap().create_window().is_none());
+    assert!(View::parse("<VBox><Window/></VBox>").is_err());
+    assert!(View::parse("<Window/>").is_err());
+}
+
+#[test]
+fn modules_add_their_elements() {
+    let (_app, _b) = app();
+    register_element("Rating", &["max"], |el| {
+        let max: usize = el.attr("max").unwrap_or("5").parse().map_err(|_| "max : nombre attendu")?;
+        Ok(Label::new(&"*".repeat(max)))
+    });
+    let src = "<VBox><Rating id=\"r\" max=\"3\" class=\"big\" tone=\"accent\"/></VBox>";
+    let mut v = View::parse(src).unwrap();
+    assert_eq!(v.custom::<Label>("r").unwrap().text(), "***");
+    assert!(v.custom::<PushButton>("r").is_none());
+    assert!(v.reload(&src.replace("big", "small")).is_ok());
+    assert!(v.reload(&src.replace("\"3\"", "\"4\"")).is_err());
+    assert!(View::parse("<Rating max=\"x\"/>").err().unwrap().message.contains("max"));
+    assert!(View::parse("<Rating min=\"1\"/>").is_err());
+    assert!(elements().iter().any(|e| e.name == "Rating" && e.custom));
+}

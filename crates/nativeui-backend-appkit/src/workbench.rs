@@ -17,7 +17,7 @@ use objc2_foundation::{NSSize, NSString};
 use nativeui_platform::{Orientation, SplitPane, TabItem, UiEvent, WidgetId};
 
 use crate::classes::Target;
-use crate::util::{ns, symbol};
+use crate::util::{ns, symbol, Observer};
 
 pub(crate) type Emit = std::rc::Rc<dyn Fn(UiEvent)>;
 
@@ -47,12 +47,14 @@ define_class!(
     impl SplitView {
         #[unsafe(method(setFrameSize:))]
         fn set_frame_size(&self, size: NSSize) {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), setFrameSize: size] };
             self.place_later(true);
         }
 
         #[unsafe(method(layout))]
         fn layout(&self) {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), layout] };
             self.place_later(false);
         }
@@ -62,6 +64,7 @@ define_class!(
 impl SplitView {
     pub fn new(mtm: MainThreadMarker, o: Orientation) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SplitIvars { keep: Cell::new(SplitPane::Start), pending: Cell::new(None), tries: Cell::new(0), busy: Cell::new(false) });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         let s: Retained<Self> = unsafe { msg_send![super(this), init] };
         s.setTranslatesAutoresizingMaskIntoConstraints(false);
         // `vertical` = séparateur vertical = volets côte à côte.
@@ -267,6 +270,8 @@ pub(crate) fn fill_strip(
         let select = Target::new(mtm, move |_| e(UiEvent::SelectionChanged(id, Some(i))));
         // Document modifié : point devant le titre, comme Xcode.
         let title: Retained<NSString> = ns(&if t.modified { format!("● {}", t.title) } else { t.title.clone() });
+        // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+        // référence faible, est gardée avec le contrôle.
         let b = unsafe { NSButton::buttonWithTitle_target_action(&title, Some(&select), Some(Target::action()), mtm) };
         b.setBezelStyle(NSBezelStyle::AccessoryBarAction);
         b.setButtonType(NSButtonType::PushOnPushOff);
@@ -284,6 +289,8 @@ pub(crate) fn fill_strip(
             let e = emit.clone();
             let close = Target::new(mtm, move |_| e(UiEvent::TabCloseRequested(id, i)));
             if let Some(img) = symbol("xmark") {
+                // SAFETY: l'action existe et prend l'émetteur ; la cible, tenue par une
+                // référence faible, est gardée avec le contrôle.
                 let c = unsafe { NSButton::buttonWithImage_target_action(&img, Some(&close), Some(Target::action()), mtm) };
                 c.setBordered(false);
                 c.setToolTip(Some(&ns("Fermer")));
@@ -350,9 +357,8 @@ pub(crate) fn key_equivalent(sc: nativeui_platform::Shortcut) -> Option<(String,
 /// La zone défilante revient en bas quand son contenu grandit, tant que
 /// l'utilisateur n'est pas remonté : observée à chaque changement de taille
 /// du document (notification `NSViewFrameDidChangeNotification`).
-pub(crate) fn follow_end(s: &objc2_app_kit::NSScrollView) {
-    use objc2_foundation::NSNotificationCenter;
-    let Some(doc) = s.documentView() else { return };
+pub(crate) fn follow_end(s: &objc2_app_kit::NSScrollView) -> Option<Observer> {
+    let doc = s.documentView()?;
     doc.setPostsFrameChangedNotifications(true);
     let scroll = objc2::Message::retain(s);
     let block = block2::RcBlock::new(move |_n: std::ptr::NonNull<objc2_foundation::NSNotification>| {
@@ -369,19 +375,14 @@ pub(crate) fn follow_end(s: &objc2_app_kit::NSScrollView) {
             scroll.reflectScrolledClipView(&clip);
         }
     });
-    let center = NSNotificationCenter::defaultCenter();
-    let token = unsafe {
-        center.addObserverForName_object_queue_usingBlock(Some(objc2_app_kit::NSViewFrameDidChangeNotification), Some(&doc), None, &block)
-    };
-    // L'observateur vit aussi longtemps que l'application.
-    std::mem::forget(token);
+    // SAFETY: constante d'AppKit, toujours définie.
+    Some(Observer::new(unsafe { objc2_app_kit::NSViewFrameDidChangeNotification }, &doc, &block))
 }
 
 /// Signale la partie visible (`UiEvent::ViewportChanged`) au défilement et au
 /// redimensionnement, seulement si elle change. La vue de document des
 /// `ScrollArea` est retournée (`FlippedView`) : le décalage se lit tel quel.
-pub(crate) fn report_viewport(s: &objc2_app_kit::NSScrollView, id: WidgetId, emit: std::rc::Rc<dyn Fn(UiEvent)>) {
-    use objc2_foundation::NSNotificationCenter;
+pub(crate) fn report_viewport(s: &objc2_app_kit::NSScrollView, id: WidgetId, emit: std::rc::Rc<dyn Fn(UiEvent)>) -> [Observer; 2] {
     let clip = s.contentView();
     clip.setPostsBoundsChangedNotifications(true);
     clip.setPostsFrameChangedNotifications(true);
@@ -395,12 +396,9 @@ pub(crate) fn report_viewport(s: &objc2_app_kit::NSScrollView, id: WidgetId, emi
             emit(UiEvent::ViewportChanged { id, offset: now.0, height: now.1 });
         }
     });
-    let center = NSNotificationCenter::defaultCenter();
-    for name in [unsafe { objc2_app_kit::NSViewBoundsDidChangeNotification }, unsafe { objc2_app_kit::NSViewFrameDidChangeNotification }] {
-        let token = unsafe { center.addObserverForName_object_queue_usingBlock(Some(name), Some(&clip), None, &block) };
-        // L'observateur vit aussi longtemps que l'application.
-        std::mem::forget(token);
-    }
+    // SAFETY: constantes d'AppKit, toujours définies.
+    let names = unsafe { [objc2_app_kit::NSViewBoundsDidChangeNotification, objc2_app_kit::NSViewFrameDidChangeNotification] };
+    names.map(|name| Observer::new(name, &clip, &block))
 }
 
 /// Fait défiler la vue de document jusqu'à `y` (vue retournée).

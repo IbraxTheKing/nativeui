@@ -137,7 +137,7 @@ impl AndroidBackend {
     pub(crate) fn with_bridge(bridge: bridge::Bridge) -> Rc<Self> {
         let info = bridge.call("info", Value::Null).unwrap_or_default();
         let caps = capabilities(info[0].as_u64().unwrap_or(0) as u32, info[1].as_str().unwrap_or_default());
-        // SAFETY : même machine virtuelle, dont le pointeur vit autant que le
+        // SAFETY: même machine virtuelle, dont le pointeur vit autant que le
         // processus (`JavaVM` ne possède rien).
         let vm = unsafe { JavaVM::from_raw(bridge.vm.get_java_vm_pointer()) }.expect("pointeur de JVM valide");
         let queue = Arc::new(Queue { jobs: Mutex::default(), vm, host: bridge.host.clone() });

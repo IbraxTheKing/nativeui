@@ -23,6 +23,7 @@
 //! Voir `docs/architecture/editeur-de-code.md`.
 
 #![warn(missing_docs)]
+#![forbid(unsafe_code)]
 
 pub mod buffer;
 pub mod command;

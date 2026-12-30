@@ -28,6 +28,7 @@ pub(crate) fn field(mtm: MainThreadMarker) -> Retained<NSTextField> {
 }
 
 fn mono(size: f64) -> Retained<NSFont> {
+    // SAFETY: constante du système, toujours définie.
     nativeui_platform::look()
         .mono_font
         .and_then(|f| NSFont::fontWithName_size(&ns(&f), size))
@@ -51,21 +52,26 @@ pub(crate) fn attributed(spans: &[TextSpan], base: &NSFont, color: &NSColor) -> 
         let bg = s.code.then(NSColor::quaternaryLabelColor);
         let strike = s.strike.then(|| NSNumber::new_isize(1));
         let url = s.link.as_deref().and_then(|h| NSURL::URLWithString(&ns(h)));
+        // SAFETY: constante du système, toujours définie.
         let mut keys: Vec<&NSString> = vec![unsafe { NSFontAttributeName }, unsafe { NSForegroundColorAttributeName }];
         let mut vals: Vec<&AnyObject> = vec![&font, color];
         if let Some(bg) = &bg {
+            // SAFETY: constante du système, toujours définie.
             keys.push(unsafe { NSBackgroundColorAttributeName });
             vals.push(bg);
         }
         if let Some(n) = &strike {
+            // SAFETY: constante du système, toujours définie.
             keys.push(unsafe { NSStrikethroughStyleAttributeName });
             vals.push(n);
         }
         if let Some(u) = &url {
+            // SAFETY: constante du système, toujours définie.
             keys.push(unsafe { NSLinkAttributeName });
             vals.push(u);
         }
         let attrs = NSDictionary::from_slices(&keys, &vals);
+        // SAFETY: chaque valeur a le type attendu par son attribut.
         let part = unsafe { NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &ns(&s.text), Some(&attrs)) };
         out.appendAttributedString(&part);
     }

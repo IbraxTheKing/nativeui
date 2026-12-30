@@ -54,7 +54,7 @@ fn virtual_key(k: Key) -> Option<u32> {
             if c.encode_utf16(&mut buf).len() != 1 {
                 return None;
             }
-            // SAFETY : fonction pure.
+            // SAFETY: fonction pure.
             match unsafe { VkKeyScanW(buf[0]) } {
                 -1 => return None,
                 r => (r & 0xff) as u32,
@@ -88,7 +88,7 @@ pub(crate) fn register(s: &Shortcut, dispatcher: Arc<dyn Dispatcher>, pressed: R
     let thread = std::thread::Builder::new()
         .name("nativeui-raccourci".into())
         .spawn(move || {
-            // SAFETY : le raccourci appartient à ce thread, qui le prend, lit
+            // SAFETY: le raccourci appartient à ce thread, qui le prend, lit
             // ses messages et le rend ; `msg` a la forme de `MSG`.
             unsafe {
                 if !RegisterHotKey(std::ptr::null_mut(), 1, modifiers, vk).as_bool() {
@@ -125,7 +125,7 @@ pub(crate) fn register(s: &Shortcut, dispatcher: Arc<dyn Dispatcher>, pressed: R
 pub(crate) fn unregister(token: GlobalShortcutToken) {
     let a = ACTIVE.with(|a| a.borrow_mut().remove(&token.0));
     if let Some(a) = a {
-        // SAFETY : le thread vit jusqu'à ce message.
+        // SAFETY: le thread vit jusqu'à ce message.
         let _ = unsafe { PostThreadMessageW(a.id, WM_QUIT, 0, 0) };
         // Attendre : le raccourci peut être redemandé tout de suite.
         let _ = a.thread.join();

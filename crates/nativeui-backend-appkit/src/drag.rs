@@ -44,8 +44,9 @@ impl FileDrag {
     /// Rend `view` glissable ; à garder aussi longtemps qu'elle.
     pub(crate) fn new(mtm: MainThreadMarker, view: &NSView, files: Vec<PathBuf>) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(RefCell::new(files));
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
-        // SAFETY : la cible est gardée par l'entrée du widget.
+        // SAFETY: la cible est gardée par l'entrée du widget.
         let pan = unsafe { NSPanGestureRecognizer::initWithTarget_action(NSPanGestureRecognizer::alloc(mtm), Some(&this), Some(sel!(nuiDrag:))) };
         view.addGestureRecognizer(&pan);
         this
@@ -68,7 +69,7 @@ impl FileDrag {
                 let item = NSDraggingItem::initWithPasteboardWriter(NSDraggingItem::alloc(), ProtocolObject::from_ref(&*url));
                 let icon = NSWorkspace::sharedWorkspace().iconForFile(&path);
                 let frame = NSRect::new(NSPoint::new(at.x - 16.0, at.y - 16.0), NSSize::new(32.0, 32.0));
-                // SAFETY : une image est un contenu permis.
+                // SAFETY: une image est un contenu permis.
                 unsafe { item.setDraggingFrame_contents(frame, Some(&icon)) };
                 item
             })

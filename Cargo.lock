@@ -729,6 +729,16 @@ name = "nativeui-platform"
 version = "1.0.0-rc.1"
 
 [[package]]
+name = "nativeui-tooling"
+version = "0.1.0"
+dependencies = [
+ "nativeui",
+ "nativeui-core",
+ "nativeui-platform",
+ "serde_json",
+]
+
+[[package]]
 name = "nativeui-workspace"
 version = "0.1.0"
 dependencies = [
