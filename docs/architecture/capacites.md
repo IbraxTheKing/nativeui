@@ -120,7 +120,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `SwipeNavigation` | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `FocusEvents` | ✅ | ✅ | ✅ | ✅ | ◐ |
 | `Printing` | ✅ | ◐ | ✅ | ✅ | ✅ |
-| `Share` | ❌ | ❌ | ✅ | ◐ | ✅ |
+| `Share` | ❌ | ◐ | ✅ | ◐ | ✅ |
 | `GlobalShortcuts` | ◐ | ✅ | ✅ | ❌ | ❌ |
 | `FileDrag` | ✅ | ✅ | ✅ | ◐ | ✅ |
 | `AccessibilityInspection` | ❌ | ✅ | ✅ | ✅ | ◐ |
@@ -139,7 +139,7 @@ Limites et raisons, telles que les backends les donnent :
 - UIKit, `RevealInFileManager` ❌ : iOS ne permet pas d'ouvrir Fichiers sur un chemin.
 - WinUI 3, `Printing` ◐ : remis à l'application PDF par défaut, qui imprime sans dialogue.
 - GTK 4, `Share` ❌ : les bureaux Linux n'ont pas de feuille de partage.
-- WinUI 3, `Share` ❌ : feuille de partage de Windows non reliée.
+- WinUI 3, `Share` ◐ : absente de certaines éditions, dont Windows Server : `share` rend alors une erreur.
 - Android, `Share` ◐ : un fichier demande de déclarer `ax.ibr.nativeui.SharedFiles` dans le manifeste ; ni dossier.
 - GTK 4, `GlobalShortcuts` ◐ : par le portail du bureau (GNOME 48, KDE Plasma) ; l'utilisateur donne son accord et choisit les touches.
 - Android, `GlobalShortcuts` ❌ : Android ne donne pas le clavier aux applications en arrière-plan.

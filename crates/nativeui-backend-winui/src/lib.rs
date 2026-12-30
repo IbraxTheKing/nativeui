@@ -59,6 +59,8 @@ mod native;
 #[cfg(windows)]
 mod services;
 #[cfg(windows)]
+mod share;
+#[cfg(windows)]
 mod swipe;
 mod vector;
 #[cfg(windows)]

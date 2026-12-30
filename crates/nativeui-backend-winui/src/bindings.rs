@@ -6862,6 +6862,90 @@ unsafe impl Send for DataProviderRequest {}
 unsafe impl Sync for DataProviderRequest {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DataRequest(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    DataRequest,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for DataRequest {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IDataRequest>();
+}
+unsafe impl windows_core::Interface for DataRequest {
+    type Vtable = <IDataRequest as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IDataRequest as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for DataRequest {
+    type Target = IDataRequest;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for DataRequest {
+    const NAME: &'static str = "Windows.ApplicationModel.DataTransfer.DataRequest";
+}
+unsafe impl Send for DataRequest {}
+unsafe impl Sync for DataRequest {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DataRequestDeferral(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    DataRequestDeferral,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for DataRequestDeferral {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IDataRequestDeferral>();
+}
+unsafe impl windows_core::Interface for DataRequestDeferral {
+    type Vtable = <IDataRequestDeferral as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IDataRequestDeferral as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for DataRequestDeferral {
+    type Target = IDataRequestDeferral;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for DataRequestDeferral {
+    const NAME: &'static str = "Windows.ApplicationModel.DataTransfer.DataRequestDeferral";
+}
+unsafe impl Send for DataRequestDeferral {}
+unsafe impl Sync for DataRequestDeferral {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DataRequestedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    DataRequestedEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for DataRequestedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IDataRequestedEventArgs>();
+}
+unsafe impl windows_core::Interface for DataRequestedEventArgs {
+    type Vtable = <IDataRequestedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IDataRequestedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for DataRequestedEventArgs {
+    type Target = IDataRequestedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for DataRequestedEventArgs {
+    const NAME: &'static str = "Windows.ApplicationModel.DataTransfer.DataRequestedEventArgs";
+}
+unsafe impl Send for DataRequestedEventArgs {}
+unsafe impl Sync for DataRequestedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DataTemplate(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(
     DataTemplate,
@@ -6917,6 +7001,56 @@ impl windows_core::RuntimeName for DataTemplateSelector {
 }
 unsafe impl Send for DataTemplateSelector {}
 unsafe impl Sync for DataTemplateSelector {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DataTransferManager(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    DataTransferManager,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl DataTransferManager {
+    pub fn IsSupported() -> windows_core::Result<bool> {
+        Self::IDataTransferManagerStatics2(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IsSupported)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        })
+    }
+    fn IDataTransferManagerStatics2<
+        R,
+        F: FnOnce(&IDataTransferManagerStatics2) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            DataTransferManager,
+            IDataTransferManagerStatics2,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for DataTransferManager {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IDataTransferManager>();
+}
+unsafe impl windows_core::Interface for DataTransferManager {
+    type Vtable = <IDataTransferManager as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IDataTransferManager as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for DataTransferManager {
+    type Target = IDataTransferManager;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for DataTransferManager {
+    const NAME: &'static str = "Windows.ApplicationModel.DataTransfer.DataTransferManager";
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DebugSettings(windows_core::IUnknown);
@@ -20908,9 +21042,41 @@ windows_core::imp::define_winrt_interface!(
     IDataPackagePropertySet_Vtbl,
     0xcd1c93eb_4c4c_443a_a8d3_f5c241e91689
 );
+impl IDataPackagePropertySet {
+    pub fn Title(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Title)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn SetTitle(&self, value: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetTitle)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(value)),
+            )
+            .ok()
+        }
+    }
+}
 #[repr(C)]
 pub struct IDataPackagePropertySet_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+    pub Title: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub SetTitle: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IDataPackagePropertySetView,
@@ -21301,6 +21467,131 @@ pub struct IDataProviderRequest_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
 }
 windows_core::imp::define_winrt_interface!(
+    IDataRequest,
+    IDataRequest_Vtbl,
+    0x4341ae3b_fc12_4e53_8c02_ac714c415a27
+);
+impl IDataRequest {
+    pub fn Data(&self) -> windows_core::Result<DataPackage> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Data)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetData<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<DataPackage>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetData)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn Deadline(&self) -> windows_core::Result<windows_time::DateTime> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Deadline)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn FailWithDisplayText(&self, value: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).FailWithDisplayText)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(value)),
+            )
+            .ok()
+        }
+    }
+    pub fn GetDeferral(&self) -> windows_core::Result<DataRequestDeferral> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetDeferral)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IDataRequest_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Data: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub SetData: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub Deadline: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut windows_time::DateTime,
+    ) -> windows_core::HRESULT,
+    pub FailWithDisplayText: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub GetDeferral: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IDataRequestDeferral,
+    IDataRequestDeferral_Vtbl,
+    0x6dc4b89f_0386_4263_87c1_ed7dce30890e
+);
+impl IDataRequestDeferral {
+    pub fn Complete(&self) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).Complete)(windows_core::Interface::as_raw(self))
+                .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IDataRequestDeferral_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Complete: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IDataRequestedEventArgs,
+    IDataRequestedEventArgs_Vtbl,
+    0xcb8ba807_6ac5_43c9_8ac5_9ba232163182
+);
+impl IDataRequestedEventArgs {
+    pub fn Request(&self) -> windows_core::Result<DataRequest> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Request)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IDataRequestedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Request: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
     IDataTemplate,
     IDataTemplate_Vtbl,
     0x08fa70fa_ee75_5e92_a101_f52d0e1e9fab
@@ -21317,6 +21608,110 @@ windows_core::imp::define_winrt_interface!(
 #[repr(C)]
 pub struct IDataTemplateSelector_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IDataTransferManager,
+    IDataTransferManager_Vtbl,
+    0xa5caee9b_8708_49d1_8d36_67d25a8da00c
+);
+impl IDataTransferManager {
+    pub fn DataRequested<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<DataTransferManager>, windows_core::Ref<DataRequestedEventArgs>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let handler: TypedEventHandler<DataTransferManager, DataRequestedEventArgs> = {
+            let com = windows_core::imp::DelegateBox::<
+                TypedEventHandler<DataTransferManager, DataRequestedEventArgs>,
+                F,
+            >::new(
+                &TypedEventHandlerBox::<DataTransferManager, DataRequestedEventArgs, F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).DataRequested)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveDataRequested,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct IDataTransferManager_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub DataRequested: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut i64,
+    ) -> windows_core::HRESULT,
+    pub RemoveDataRequested:
+        unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
+    IDataTransferManagerInterop,
+    IDataTransferManagerInterop_Vtbl,
+    0x3a3dcd6c_3eab_43dc_bcde_45671ce800c8
+);
+windows_core::imp::interface_hierarchy!(IDataTransferManagerInterop, windows_core::IUnknown);
+impl IDataTransferManagerInterop {
+    pub unsafe fn GetForWindow<T>(&self, appwindow: HWND) -> windows_core::Result<T>
+    where
+        T: windows_core::Interface,
+    {
+        let mut result__ = core::ptr::null_mut();
+        unsafe {
+            (windows_core::Interface::vtable(self).GetForWindow)(
+                windows_core::Interface::as_raw(self),
+                appwindow,
+                &T::IID,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub unsafe fn ShowShareUIForWindow(&self, appwindow: HWND) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).ShowShareUIForWindow)(
+                windows_core::Interface::as_raw(self),
+                appwindow,
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IDataTransferManagerInterop_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    pub GetForWindow: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        HWND,
+        *const IID,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub ShowShareUIForWindow:
+        unsafe extern "system" fn(*mut core::ffi::c_void, HWND) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IDataTransferManagerStatics2,
+    IDataTransferManagerStatics2_Vtbl,
+    0xc54ec2ec_9f97_4d63_9868_395e271ad8f5
+);
+#[repr(C)]
+pub struct IDataTransferManagerStatics2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub IsSupported:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IDebugSettings,
@@ -49016,6 +49411,20 @@ pub struct IUriRuntimeClass_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
 }
 windows_core::imp::define_winrt_interface!(
+    IUriRuntimeClassFactory,
+    IUriRuntimeClassFactory_Vtbl,
+    0x44a9796f_723e_4fdf_a218_033e75b0c084
+);
+#[repr(C)]
+pub struct IUriRuntimeClassFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateUri: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
     IUserControl,
     IUserControl_Vtbl,
     0xab8a0a51_44cf_5337_ad77_8eda1795e9f6
@@ -64372,6 +64781,29 @@ impl<
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Uri(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(Uri, windows_core::IUnknown, windows_core::IInspectable);
+impl Uri {
+    pub fn CreateUri(uri: &str) -> windows_core::Result<Self> {
+        Self::IUriRuntimeClassFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateUri)(
+                windows_core::Interface::as_raw(this),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(uri)),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IUriRuntimeClassFactory<
+        R,
+        F: FnOnce(&IUriRuntimeClassFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<Uri, IUriRuntimeClassFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
 impl windows_core::RuntimeType for Uri {
     const SIGNATURE: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::for_class::<Self, IUriRuntimeClass>();

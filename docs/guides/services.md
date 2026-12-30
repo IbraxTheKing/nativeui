@@ -71,8 +71,10 @@ l'identifiant donné à `Application::new`.
 
 ## Partager
 
-`system::share` ouvre la feuille de partage sur macOS, iOS et Android. Sur Android,
-un fichier demande une ligne de plus dans le manifeste :
+`system::share` ouvre la feuille de partage sur macOS, iOS, Android et Windows. Les
+bureaux Linux n'en ont pas, Windows Server non plus : `share` y rend une erreur.
+
+Sur Android, un fichier demande une ligne de plus dans le manifeste :
 [android.md](../architecture/android.md#faire-une-application).
 
 ## Fichiers temporaires

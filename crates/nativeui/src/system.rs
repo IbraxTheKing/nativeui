@@ -100,7 +100,7 @@ pub fn reveal_in_file_manager(path: &Path) -> PlatformResult<()> {
 
 // ── Partage, machine ────────────────────────────────────────────────────
 
-/// Ouvre la feuille de partage du système (mobile et macOS).
+/// Ouvre la feuille de partage du système (mobile, macOS et Windows).
 ///
 /// `Ok` : elle est ouverte. Tous les systèmes ne disent pas ce que
 /// l'utilisateur en a fait.
