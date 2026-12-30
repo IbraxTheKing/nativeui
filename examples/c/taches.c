@@ -11,6 +11,7 @@
 #include <string.h>
 
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #define THREAD_FN static DWORD WINAPI
 typedef HANDLE Thread;

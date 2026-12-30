@@ -117,7 +117,7 @@ typedef void (*NuiDestroy)(void *user_data);
   désabonner ou fermer la fenêtre. Sont refusés : relancer la boucle et détruire
   l'application.
 - Changer une valeur par le programme n'émet rien : seul l'utilisateur produit un
-  événement. Exceptions : la page d'une fenêtre et l'apparence, qui changent aussi seules.
+  événement. Exceptions : la page d'une fenêtre et la sélection des onglets.
 - Un rappel ne doit laisser sortir **ni exception C++, ni `longjmp`**. Chaque liaison
   arrête les siennes et les rapporte à sa façon.
 - `NuiEvent.struct_size` permet à la structure de grandir par la fin.

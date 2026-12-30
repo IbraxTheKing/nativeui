@@ -15,6 +15,7 @@
 #include <string.h>
 
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 typedef HANDLE Thread;
 #define THREAD_FN DWORD WINAPI
@@ -101,7 +102,7 @@ static void record(const NuiEvent *e, void *data) {
 
 static void forget(void *data) { ((Log *)data)->destroyed++; }
 
-static NuiConnection *listen(void *object, NuiEventType kind, Log *log) {
+static NuiConnection *watch(void *object, NuiEventType kind, Log *log) {
     NuiConnection *c = nui_object_connect(NUI_OBJECT(object), kind, record, log, forget);
     if (!c) { failures++; printf("  ÉCHEC %s : abonnement à %d : %s\n", scenario, (int)kind, nui_last_error_message()); }
     return c;
@@ -142,8 +143,8 @@ static void windows(NuiApplication *app) {
     CHECK(w != NULL);
     Log gone = {0}, child_gone = {0};
     NuiLabel *label = nui_label_create("contenu");
-    listen(w, NUI_EVENT_DESTROYED, &gone);
-    listen(label, NUI_EVENT_DESTROYED, &child_gone);
+    watch(w, NUI_EVENT_DESTROYED, &gone);
+    watch(label, NUI_EVENT_DESTROYED, &child_gone);
     OK(nui_window_resize(w, 480, 320));
     FAILS(nui_window_resize(w, 0, 320), NUI_ERROR_INVALID_ARGUMENT);
     OK(nui_window_set_child(w, NUI_WIDGET(label)));
@@ -161,7 +162,7 @@ static void windows(NuiApplication *app) {
 static void closing(NuiApplication *app) {
     NuiWindow *w = nui_window_create("Fermeture");
     Log ask = {0};
-    listen(w, NUI_EVENT_CLOSE_REQUESTED, &ask);
+    watch(w, NUI_EVENT_CLOSE_REQUESTED, &ask);
     OK(nui_window_set_confirm_close(w, 1));
     OK(nui_test_close(NUI_WIDGET(w)));
     CHECK(ask.calls == 1 && nui_object_is_alive(NUI_OBJECT(w)));
@@ -175,7 +176,7 @@ static void closing(NuiApplication *app) {
     NuiTimer *t = nui_timer_create(20);
     Log beat = {0};
     beat.destroy = NUI_OBJECT(w);
-    listen(t, NUI_EVENT_TIMEOUT, &beat);
+    watch(t, NUI_EVENT_TIMEOUT, &beat);
     OK(nui_timer_start(t));
     OK(nui_application_run(app));
     CHECK(beat.calls >= 1);
@@ -281,7 +282,7 @@ static void events(NuiApplication *app) {
     const char *items[] = {"a", "b"};
     Log log = {0};
     NuiButton *button = nui_button_create("Clic");
-    listen(button, NUI_EVENT_CLICKED, &log);
+    watch(button, NUI_EVENT_CLICKED, &log);
     OK(nui_test_click(NUI_WIDGET(button)));
     OK(nui_test_click(NUI_WIDGET(button)));
     CHECK(log.calls == 2 && log.kind == NUI_EVENT_CLICKED && log.source == NUI_OBJECT(button));
@@ -289,8 +290,8 @@ static void events(NuiApplication *app) {
 
     Log text = {0}, enter = {0}, toggle = {0}, value = {0}, select = {0}, card = {0};
     NuiLineEdit *line = nui_line_edit_create(NUI_LINE_EDIT_TEXT);
-    listen(line, NUI_EVENT_TEXT_CHANGED, &text);
-    listen(line, NUI_EVENT_ACTIVATED, &enter);
+    watch(line, NUI_EVENT_TEXT_CHANGED, &text);
+    watch(line, NUI_EVENT_ACTIVATED, &enter);
     OK(nui_line_edit_set_text(line, "programme"));
     CHECK(text.calls == 0);
     OK(nui_test_type(NUI_WIDGET(line), "été"));
@@ -299,22 +300,22 @@ static void events(NuiApplication *app) {
     CHECK(equals(nui_line_edit_text(line), "été"));
 
     NuiSwitch *sw = nui_switch_create(0);
-    listen(sw, NUI_EVENT_TOGGLED, &toggle);
+    watch(sw, NUI_EVENT_TOGGLED, &toggle);
     OK(nui_test_toggle(NUI_WIDGET(sw), 1));
     CHECK(toggle.calls == 1 && toggle.checked == 1);
 
     NuiNumberField *field = nui_number_field_create(0, 5, 0.5);
-    listen(field, NUI_EVENT_VALUE_CHANGED, &value);
+    watch(field, NUI_EVENT_VALUE_CHANGED, &value);
     OK(nui_test_set_value(NUI_WIDGET(field), 2.5));
     CHECK(value.calls == 1 && value.value == 2.5);
 
     NuiChoice *choice = nui_choice_create(NUI_CHOICE_SEGMENTED, items, 2);
-    listen(choice, NUI_EVENT_SELECTION_CHANGED, &select);
+    watch(choice, NUI_EVENT_SELECTION_CHANGED, &select);
     OK(nui_test_select(NUI_WIDGET(choice), 1));
     CHECK(select.calls == 1 && select.index == 1);
 
     NuiCard *clickable = nui_card_create();
-    listen(clickable, NUI_EVENT_CLICKED, &card);
+    watch(clickable, NUI_EVENT_CLICKED, &card);
     OK(nui_test_click(NUI_WIDGET(clickable)));
     CHECK(card.calls == 1);
 
@@ -335,8 +336,8 @@ static void actions(NuiApplication *app) {
     (void)app;
     NuiWindow *w = nui_window_create("Commandes");
     Log log = {0}, page = {0};
-    listen(w, NUI_EVENT_ACTION, &log);
-    listen(w, NUI_EVENT_PAGE_CHANGED, &page);
+    watch(w, NUI_EVENT_ACTION, &log);
+    watch(w, NUI_EVENT_PAGE_CHANGED, &page);
     OK(nui_window_add_action(w, "add", "Ajouter", "add", 0));
     OK(nui_test_action(NUI_WIDGET(w), "add"));
     CHECK(log.calls == 1 && strcmp(log.text, "add") == 0 && log.source == NUI_OBJECT(w));
@@ -370,7 +371,7 @@ static void actions(NuiApplication *app) {
 
     NuiLabel *label = nui_label_create("menu");
     Log menu = {0};
-    listen(label, NUI_EVENT_ACTION, &menu);
+    watch(label, NUI_EVENT_ACTION, &menu);
     OK(nui_widget_set_context_menu(NUI_WIDGET(label), file));
     OK(nui_test_action(NUI_WIDGET(label), "file.save"));
     CHECK(menu.calls == 1 && strcmp(menu.text, "file.save") == 0);
@@ -494,8 +495,8 @@ static void callbacks(NuiApplication *app) {
     Log self = {0}, after = {0};
     NuiButton *button = nui_button_create("x");
     self.destroy = NUI_OBJECT(button);
-    listen(button, NUI_EVENT_CLICKED, &self);
-    listen(button, NUI_EVENT_CLICKED, &after);
+    watch(button, NUI_EVENT_CLICKED, &self);
+    watch(button, NUI_EVENT_CLICKED, &after);
     nui_test_click(NUI_WIDGET(button));
     CHECK(self.calls == 1 && self.destroyed == 1);
     CHECK(after.calls == 0 && after.destroyed == 1);
@@ -507,14 +508,14 @@ static void callbacks(NuiApplication *app) {
     button = nui_button_create("Fermer");
     OK(nui_window_set_child(w, NUI_WIDGET(button)));
     window.destroy = NUI_OBJECT(w);
-    listen(button, NUI_EVENT_CLICKED, &window);
+    watch(button, NUI_EVENT_CLICKED, &window);
     nui_test_click(NUI_WIDGET(button));
     CHECK(window.calls == 1 && window.destroyed == 1 && !nui_object_is_alive(NUI_OBJECT(w)));
 
     /* Se désabonner pendant son propre rappel, puis désabonner deux fois. */
     Log once = {0};
     button = nui_button_create("x");
-    NuiConnection *c = listen(button, NUI_EVENT_CLICKED, &once);
+    NuiConnection *c = watch(button, NUI_EVENT_CLICKED, &once);
     once.disconnect = c;
     OK(nui_test_click(NUI_WIDGET(button)));
     OK(nui_test_click(NUI_WIDGET(button)));
@@ -526,7 +527,7 @@ static void callbacks(NuiApplication *app) {
     NuiTimer *t = nui_timer_create(1);
     Log beat = {0};
     beat.quit = app;
-    listen(t, NUI_EVENT_TIMEOUT, &beat);
+    watch(t, NUI_EVENT_TIMEOUT, &beat);
     OK(nui_timer_start(t));
     OK(nui_object_release(NUI_OBJECT(t)));
     OK(nui_application_run(app));
@@ -616,7 +617,7 @@ static void services(NuiApplication *app) {
 
     Log scheme = {0};
     NuiBool dark = 0;
-    NuiConnection *c = listen(app, NUI_EVENT_APPEARANCE_CHANGED, &scheme);
+    NuiConnection *c = watch(app, NUI_EVENT_APPEARANCE_CHANGED, &scheme);
     OK(nui_application_set_color_scheme(app, NUI_SCHEME_DARK));
     settle(app);
     OK(nui_application_is_dark(app, &dark));
@@ -630,8 +631,8 @@ static void dialogs(NuiApplication *app) {
     OK(nui_window_show(w));
     NuiDialog *d = nui_dialog_create(NUI_WIDGET(w), "Réglages");
     Log action = {0}, closed = {0};
-    listen(d, NUI_EVENT_ACTION, &action);
-    listen(d, NUI_EVENT_CLOSED, &closed);
+    watch(d, NUI_EVENT_ACTION, &action);
+    watch(d, NUI_EVENT_CLOSED, &closed);
     OK(nui_dialog_set_child(d, NUI_WIDGET(nui_label_create("contenu"))));
     OK(nui_dialog_add_button(d, "ok", "Valider", NUI_ROLE_DEFAULT));
     OK(nui_dialog_show(d));
@@ -663,8 +664,8 @@ static void cross(const NuiEvent *e, void *data) {
 static void ending(NuiApplication *app, Log *kept, Log *pending, Log *dialog, Log *life) {
     const char *labels[] = {"OK"};
     const NuiButtonRole roles[] = {NUI_ROLE_DEFAULT};
-    listen(app, NUI_EVENT_STARTED, life);
-    listen(app, NUI_EVENT_CLOSING, life);
+    watch(app, NUI_EVENT_STARTED, life);
+    watch(app, NUI_EVENT_CLOSING, life);
     OK(nui_application_post(cross, app, NULL));
     settle(app);
     CHECK(life->calls == 2 && life->kind == NUI_EVENT_CLOSING);
@@ -672,9 +673,9 @@ static void ending(NuiApplication *app, Log *kept, Log *pending, Log *dialog, Lo
     NuiWindow *w = nui_window_create("Reste");
     NuiButton *button = nui_button_create("x");
     OK(nui_window_set_child(w, NUI_WIDGET(button)));
-    listen(button, NUI_EVENT_CLICKED, kept);
+    watch(button, NUI_EVENT_CLICKED, kept);
     NuiTimer *t = nui_timer_create(1);
-    listen(t, NUI_EVENT_TIMEOUT, kept);
+    watch(t, NUI_EVENT_TIMEOUT, kept);
     OK(nui_timer_start(t));
     orphan = NUI_OBJECT(nui_label_create("orphelin"));
     OK(nui_application_post(record, pending, forget));

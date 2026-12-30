@@ -108,7 +108,7 @@ fn exemples() {
     sources.sort();
     assert!(!sources.is_empty());
     for s in sources {
-        compile(&s.canonicalize().unwrap(), false);
+        compile(&s, false);
     }
     passes(run(&compile(&Path::new(CRATE).join("tests/c/entete.cpp"), true), &[]));
 }
