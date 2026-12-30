@@ -196,7 +196,9 @@ mod tests {
         }
         let items = view.GetStorageItemsAsync().unwrap().join().unwrap();
         assert_eq!(items.Size().unwrap(), 2);
-        assert_eq!(PathBuf::from(items.GetAt(0).unwrap().Path().unwrap().to_string()), file);
+        // Windows rend le nom long d'un chemin donné en nom court (`RUNNER~1`).
+        let shared = PathBuf::from(items.GetAt(0).unwrap().Path().unwrap().to_string());
+        assert_eq!(shared.canonicalize().unwrap(), file.canonicalize().unwrap());
 
         content.files.push(std::env::temp_dir().join("nativeui-inexistant"));
         assert!(fill(&content).1.is_err(), "un fichier absent arrête tout");
