@@ -13,7 +13,7 @@ design de son système**.
 | Android | composants du framework (11+) | 🧪 testé dans un émulateur, pas encore sur un téléphone |
 | iOS     | UIKit (17+)                   | 🧪 suite de conformité dans le simulateur, pas encore sur un iPhone |
 
-Version **1.0.0-rc.1** : l'API est figée, [ce qu'elle garantit est écrit](docs/architecture/stabilite-api.md).
+Version **1.0.0-rc.2** : l'API est figée, [ce qu'elle garantit est écrit](docs/architecture/stabilite-api.md).
 Changements : [CHANGELOG.md](CHANGELOG.md).
 
 ## Commencer
@@ -112,7 +112,8 @@ au défilement (1 000 000 d'éléments, quelques dizaines de widgets : exemple
 enfants sont chargés au premier dépliage (exemple `grand_arbre`).
 `ListWidget` et `TreeView` natifs ne reconstruisent que les lignes qui
 changent. Les canaux vers le thread UI existent en version non
-bornée, bornée (backpressure), « dernière valeur » et par lots. Voir
+bornée, bornée (backpressure), « dernière valeur » et par lots ; ils
+s'arrêtent avec le widget qui les écoute. Voir
 [docs/architecture/canaux-et-listes.md](docs/architecture/canaux-et-listes.md).
 
 ### Accessibilité, conformité, CI
@@ -150,8 +151,10 @@ déclare ses capacités (`app.capabilities().supports(Capability::NativeBlur)`),
 les services du système renvoient `PlatformResult` (`Unsupported` ou
 `Failed`), et une propriété inapplicable est signalée
 (`NATIVEUI_STRICT=1` pour en faire une erreur). Voir
-[docs/architecture](docs/architecture/) : fiche d'évolution, feuille de
-route, capacités, cycle de vie et threads.
+[docs/architecture](docs/architecture/) : [couches](docs/architecture/couches.md),
+[fiche technique](docs/architecture/fiche-technique.md),
+[feuille de route](docs/architecture/feuille-de-route.md), capacités, cycle de vie
+et threads.
 
 ## Vues `.nuiv` et styles `.nuis`
 

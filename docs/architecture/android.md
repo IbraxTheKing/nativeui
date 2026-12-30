@@ -6,7 +6,7 @@
 **État : `Starts`.** L'APK de `demos/carnet` a tourné dans un émulateur
 Android 11 (x86_64, ART) le 24 décembre 2026 : listes, navigation, clavier
 virtuel et champ ramené à l'écran, saisie, gestes, rotation, thème sombre,
-retour du système. La suite de conformité (18 cas) et les 8 essais de bout en
+retour du système. La suite de conformité et les 8 essais de bout en
 bout passent, mais dans une **JVM**, sur le framework Android 15 (Robolectric).
 Aucun **téléphone** n'a encore servi.
 

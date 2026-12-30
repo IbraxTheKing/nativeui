@@ -1,10 +1,61 @@
 # Feuille de route de NativeUI
 
-Avancement des six phases de la [fiche d'évolution](fiche-evolution.md), puis de
-la version 1.0.
-✅ fait · ◐ en partie · ☐ à faire.
+Ordre des travaux de la [fiche technique](fiche-technique.md), qui donne l'état de
+chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 
-## Phase 1 — Stabilisation architecturale (priorité absolue)
+## Phase 1 — Stabilisation de l'architecture
+
+- ✅ Responsabilités des couches : [couches.md](couches.md), dépendances vérifiées en
+  CI, parties facultatives de `nativeui`.
+- ✅ Core et Platform consolidés : signaux et propriétés sans valeur périmée, canaux
+  annulables, durées de vie explicites.
+- ✅ Contrats des backends uniformes : fenêtre active sur les cinq systèmes, ordre et
+  absence de ré-entrance vérifiés partout.
+- ✅ Incohérences documentaires corrigées ; les tableaux de capacités et de conformité
+  sont comparés au code en CI.
+- ✅ Cycle de vie et threads : ordre de destruction, annulation, `Send` et `!Send`
+  ([cycle-de-vie-et-threads.md](cycle-de-vie-et-threads.md)).
+- ✅ Tests fondamentaux : destruction, concurrence, surcharge, erreurs, annulation ;
+  24 cas de conformité.
+
+## Phase 2 — Extensibilité
+
+- ☐ API des composants personnalisés : cycle de vie, mesure, focus, vues natives.
+- ☐ Modules officiels : données, tableaux, graphiques, espace de travail.
+- ☐ Services manquants : impression, raccourcis globaux, fichiers temporaires,
+  partage, informations système.
+- ☐ Contrat des modules tiers.
+- ☐ Thèmes et personnalisation.
+
+## Phase 3 — Multiplateforme et accessibilité
+
+- ☐ Backends desktop consolidés.
+- ☐ Android et iOS complets, cycle de vie mobile.
+- ☐ Accessibilité renforcée : arbres testés, lecteurs d'écran.
+- ☐ Essais sur du matériel réel.
+
+## Phase 4 — Écosystème public
+
+- ☐ Crates publiées.
+- ☐ Documentation et exemples complets, guides de contribution.
+- ☐ Modules et backends de la communauté.
+- ☐ Compatibilité à long terme.
+
+## Version 1.0
+
+- ✅ API figée et versionnée : règles, dépréciations, énumérations extensibles ([stabilite-api.md](stabilite-api.md)).
+- ✅ Chaque élément public documenté, vérifié en CI.
+- ✅ Compatibilité de l'API vérifiée en CI (`tools/verifier_api.sh`), ainsi que Rust 1.85.
+- ✅ Guides : [démarrer](../guides/demarrage.md), [composants](../guides/composants.md), [écrire un backend](../guides/ecrire-un-backend.md) ; [journal des changements](../../CHANGELOG.md).
+- ◐ 1.0.0-rc.1, puis 1.0.0-rc.2 ; 1.0.0 à venir. Les ruptures de la phase 1 ci-dessus
+  sont faites avant.
+- ☐ Publication sur crates.io (phase 4).
+
+## Déjà fait : la fiche d'évolution
+
+Les six phases de la [fiche d'évolution](fiche-evolution.md) du 20 décembre 2026.
+
+### Phase 1 — Stabilisation architecturale (priorité absolue)
 
 - ✅ Revoir le système de capacités : `Capability` (Core / Platform / Native),
   `Support` (Supported, Partial, Unsupported, NativeOnly), déclarations par
@@ -25,7 +76,7 @@ la version 1.0.
   `LifecycleEvent`, `Application::lifecycle()` ; `Platform::Android` et
   `Platform::IOS` réservés ; `Validation` (§ 12.1) déclarée par chaque backend.
 
-## Phase 2 — Performance et robustesse
+### Phase 2 — Performance et robustesse
 
 Détails : [canaux-et-listes.md](canaux-et-listes.md).
 
@@ -36,25 +87,25 @@ Détails : [canaux-et-listes.md](canaux-et-listes.md).
 - ✅ Grandes collections : `ListModel` groupe ses changements (`insert_many`, `extend`, `remove_range`, `retain` par blocs).
 - ✅ Mises à jour incrémentales : `Reset` et `Changed` ne relient que le nécessaire (`VirtualListView`, `ListView::with_binder`) ; `ListWidget` n'envoie que la différence (`Prop::ListItemsSplice`, capacité `IncrementalLists`) et les arbres natifs GTK et WinUI ne recréent que les lignes changées.
 
-## Phase 3 — Qualité multiplateforme
+### Phase 3 — Qualité multiplateforme
 
 Détails : [accessibilite.md](accessibilite.md), [conformite.md](conformite.md).
 
 - ✅ Modulariser les gros fichiers des backends : GTK et AppKit (`lib.rs` → `widgets/create.rs`, `widgets/props.rs`, `layouts.rs`, `platform.rs`, `menus.rs`, `accessibility.rs`), WinUI (`widgets.rs` → `widgets/{create,props,lists,layout}.rs`). Restent au-dessus de 800 lignes : `extra.rs` WinUI, `more.rs` AppKit, `widgets/props.rs` GTK.
 - ✅ Contrats d'accessibilité (rôle, nom, description, étiquette, caché, états, régions vivantes, annonces) et ponts natifs AT-SPI, UI Automation, NSAccessibility (WinUI et AppKit : `Partial`, limites documentées).
-- ✅ Suite de conformité commune `nativeui-conformance` (15 cas), lancée sur les trois backends.
+- ✅ Suite de conformité commune `nativeui-conformance` (15 cas à l'époque), lancée sur les trois backends.
 - ✅ Validation réelle par la CI sur chaque système : la suite passe sur GTK, WinUI et AppKit, `WidgetBounds` compris ; les trois déclarent `Conformance`. Reste `RealHardware` : essais sur les versions annoncées.
 - ✅ CI multiplateforme : Linux, Windows, macOS (`.github/workflows/ci.yml`).
 
-## Phase 4 — Extensions et composants avancés
+### Phase 4 — Extensions et composants avancés
 
-- ✅ API des extensions natives : `nativeui::native::{gtk, winui, appkit}`, `Backend::native`, `Capability::NativeHandles` déclarée par les trois backends et vérifiée par la suite de conformité (16 cas).
+- ✅ API des extensions natives : `nativeui::native::{gtk, winui, appkit}`, `Backend::native`, `Capability::NativeHandles` déclarée par les trois backends et vérifiée par la suite de conformité.
 - ✅ Améliorer `Canvas` : composition IME (`preedit_changed`). Il reste une surface générique. La composition est reliée sous GTK et AppKit (`NSTextInputClient`) ; WinUI reste `Partial`.
 - ✅ `CodeEditorView` indépendant de `Canvas`, sur la crate `nativeui-editor` (sans toolkit). Fait, partiel et absent : [editeur-de-code.md](editeur-de-code.md).
 - ✅ Stabiliser les API de modèles et de vues : niveaux, contrats et changements incompatibles dans [stabilite-api.md](stabilite-api.md).
 - ✅ Documenter les extensions natives : [extensions-natives.md](extensions-natives.md).
 
-## Phase 5 — Préparation mobile
+### Phase 5 — Préparation mobile
 
 Détails et reste à faire : [mobile.md](mobile.md). Rien n'a encore tourné sur un appareil.
 
@@ -62,26 +113,17 @@ Détails et reste à faire : [mobile.md](mobile.md). Rien n'a encore tourné sur
 - ✅ Clavier virtuel, IME, safe areas : `ScreenMetrics`, `SafeArea`, `Backend::set_soft_keyboard`, `LineEdit::set_keyboard`.
 - ✅ Contrats d'intégration Android et iOS : cinq capacités, événements et services du backend, correspondances natives. Confirmés par les backends de la phase 6.
 
-## Phase 6 — Développement mobile
+### Phase 6 — Développement mobile
 
 Détails : [android.md](android.md), [ios.md](ios.md).
 
 - ✅ Contrat : `Backend::has_external_loop`, point d'entrée commun (`nativeui_mobile::entry_point!`, `launch`).
-- ✅ `nativeui-backend-android` : composants du framework, JNI. Conformité 18/18 et 8 essais de bout en bout, dans une JVM sur le framework Android 15 ; Carnet parcourue dans un émulateur Android 11.
-- ◐ `nativeui-backend-uikit` : conformité 18/18 dans le simulateur d'iPhone, en CI ; Carnet y démarre. Reste `UITextInput` pour la composition dans un `Canvas`.
+- ✅ `nativeui-backend-android` : composants du framework, JNI. Suite de conformité et 8 essais de bout en bout, dans une JVM sur le framework Android 15 ; Carnet parcourue dans un émulateur Android 11.
+- ◐ `nativeui-backend-uikit` : suite de conformité dans le simulateur d'iPhone, en CI ; Carnet y démarre. Reste `UITextInput` pour la composition dans un `Canvas`.
 - ✅ `demos/carnet` : application de démonstration, projet Gradle, lancement dans le simulateur iOS.
 - ☐ Validation sur appareils réels : téléphone et tablette Android ; iPhone et iPad ; TalkBack et VoiceOver.
 
-## Version 1.0
-
-- ✅ API figée et versionnée : règles, dépréciations, énumérations extensibles ([stabilite-api.md](stabilite-api.md)).
-- ✅ Chaque élément public documenté, vérifié en CI.
-- ✅ Compatibilité de l'API vérifiée en CI (`tools/verifier_api.sh`), ainsi que Rust 1.85.
-- ✅ Guides : [démarrer](../guides/demarrage.md), [composants](../guides/composants.md), [écrire un backend](../guides/ecrire-un-backend.md) ; [journal des changements](../../CHANGELOG.md).
-- ☐ 1.0.0-rc.1 → 1.0.0 : après les essais sur appareils réels (phase 6).
-- ☐ Publication sur crates.io.
-
-## Changements incompatibles (phase 1)
+### Changements incompatibles de l'ancienne phase 1
 
 Pour les applications (EuropaIDE, ThermoBox) :
 

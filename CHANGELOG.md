@@ -7,15 +7,29 @@ Les règles de version sont dans
 
 ### Modifié
 
-- **Android : Material 3.** Couleurs de l'utilisateur (Android 12 et plus
-  récent) réparties en rôles, sinon palette calculée depuis l'accent ; échelle
-  de texte ; boutons pleins, tonals, à contour et de texte de 40 dp ; champs à
-  contour ; interrupteurs, curseurs, listes, cartes et dialogues aux mesures de
-  Material ; messages brefs en « snackbar ». `AdaptiveTabs` devient une barre
-  de navigation de 80 dp. Toujours sans dépendance.
+- **Rupture, avant la 1.0.0** : `Receiver` n'est plus `Send`. Branché sur un autre
+  thread, il ne recevait rien.
+- **Rupture, avant la 1.0.0** : `Receiver::attach` et `attach_batch` rendent une
+  `Connection`, à ignorer ou à garder pour annuler la réception.
+- `Sender::send` sur un canal plein depuis le thread de l'interface panique avec un
+  message clair, au lieu de figer l'application pour toujours.
+- L'éditeur, le Markdown et les vues `.nuiv` sont des fonctionnalités Cargo de
+  `nativeui` (`editor`, `markdown`, `views`), activées par défaut.
+- `Application::instance` rend la même application que `Application::new`, signaux
+  et identifiant compris.
 
 ### Corrigé
 
+- Une `Property` changée par l'un de ses abonnés envoyait l'ancienne valeur aux
+  suivants, après la nouvelle.
+- Un abonné retiré pendant l'émission d'un signal était quand même appelé.
+- `Property::observe` paniquait si la fonction changeait la propriété tout de suite.
+- `Property::map` et `zip` : une source durable gardait pour toujours les propriétés
+  dérivées dont plus personne ne se servait.
+- GNOME : une fonction confiée au `Dispatcher` depuis le thread de l'interface
+  s'exécutait au milieu du code appelant.
+- Android : un défilement demandé par le code renvoyait son événement pendant la
+  mutation.
 - macOS : la molette et le pavé tactile au-dessus d'un `Canvas` vectoriel
   (graphique, cadran) font défiler la page, comme sur les autres systèmes.
 - macOS : le contenu d'une fenêtre sans navigation (`set_navigation`) gardait une
@@ -24,14 +38,17 @@ Les règles de version sont dans
   boutons tonals en thème sombre, où il était illisible.
 - GNOME : les bulles d'aide des boutons de la fenêtre suivent la langue du
   système.
-- Android : `on_click` d'un `Canvas` n'était jamais appelé au toucher.
 - Android : un `Canvas` prenait toute la place restante d'un dialogue ou d'une
   zone défilante courte, au lieu de sa taille minimale.
-- `AdaptiveTabs` reste en bas sur un téléphone en paysage : la colonne y cachait
-  les dernières destinations.
 
 ### Ajouté
 
+- `MainWindow::active_changed` : la fenêtre devient ou cesse d'être active.
+  `WindowFocusEvents` est maintenant déclarée par les cinq backends.
+- `Connection::scoped` (déconnexion en fin de portée), `Connection::new` (libérer une
+  ressource avec un widget).
+- `SendError` et `TrySendError` implémentent `Error` ; `TrySendError::into_inner`.
+- Exemple `bas_niveau` : le Core et un backend, sans la façade.
 - `Label::set_elided` : une ligne coupée par « … », sans largeur propre, pour des
   colonnes alignées quel que soit leur contenu (tous les systèmes).
 - `ScrollArea::scroll_to` ; icône `StandardIcon::Cloud`.
@@ -70,6 +87,26 @@ Les règles de version sont dans
   `group-first|middle|last` (coins d'une boîte).
 - `MainWindow::set_actions` et `disable_search` : barre d'outils propre à
   chaque écran.
+
+## 1.0.0-rc.2
+
+### Modifié
+
+- **Android : Material 3.** Couleurs de l'utilisateur (Android 12 et plus
+  récent) réparties en rôles, sinon palette calculée depuis l'accent ; échelle
+  de texte ; boutons pleins, tonals, à contour et de texte de 40 dp ; champs à
+  contour ; interrupteurs, curseurs, listes, cartes et dialogues aux mesures de
+  Material ; messages brefs en « snackbar ». `AdaptiveTabs` devient une barre
+  de navigation de 80 dp. Toujours sans dépendance.
+
+### Corrigé
+
+- Android : `on_click` d'un `Canvas` n'était jamais appelé au toucher.
+- `AdaptiveTabs` reste en bas sur un téléphone en paysage : la colonne y cachait
+  les dernières destinations.
+
+### Ajouté
+
 - Android : la classe native `fab` fait d'un `PushButton` un bouton flottant.
 
 ## 1.0.0-rc.1

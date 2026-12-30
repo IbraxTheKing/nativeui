@@ -1,8 +1,18 @@
-# Canaux et grandes listes (phase 2)
+# Canaux et grandes listes
 
 Fiche d'évolution, § 4 (virtualisation) et § 5 (communication).
 
 ## Canaux vers le thread UI
+
+Lequel choisir :
+
+| Besoin | Canal |
+|---|---|
+| le cas général : quelques messages, tous importants | `channel()` |
+| un producteur plus rapide que l'interface, rien à perdre | `bounded_channel(cap)` |
+| une progression, une position, un état : seule la dernière valeur compte | `latest_channel()` |
+| beaucoup de petites valeurs pour une même vue | `batch_channel()` + `attach_batch` |
+| exécuter une fonction, une fois, sans valeur | `Context::dispatcher()` |
 
 | Fonction | Type (fiche § 5.2) | Capacité | Canal plein | Livraison |
 |---|---|---|---|---|
@@ -25,11 +35,39 @@ d'interface par tour de boucle).
   qu'une closure dans la file du système (avant : une par envoi).
 - Le thread UI n'est jamais monopolisé : au plus `MAX_PER_WAKE` (256)
   valeurs ou un lot par réveil, la suite au tour de boucle suivant.
-- `send` sur un canal borné plein bloque l'appelant : jamais depuis le
-  thread UI (utiliser `try_send`).
+- `send` sur un canal borné plein bloque le thread de travail qui l'appelle.
+  Depuis le thread UI, seul à vider le canal, l'attente n'aurait pas de fin :
+  `send` y panique avec un message clair. Utiliser `try_send`.
 - Séparer les flux : un canal par nature d'événement (critique, ordinaire
   ou regroupable), pour qu'un flux massif ne retarde pas un événement
   critique.
+
+### Fermer et annuler
+
+`attach` et `attach_batch` rendent une `Connection` :
+
+```rust
+let (tx, rx) = channel::<Resultat>();
+// La réception s'arrête avec la page qui affiche les résultats.
+page.own(rx.attach(move |r| liste.push(r)));
+
+std::thread::spawn(move || {
+    for dossier in dossiers {
+        // `Err` : la page n'existe plus, inutile de continuer.
+        if tx.send(analyser(dossier)).is_err() {
+            return;
+        }
+    }
+});
+```
+
+- **Côté interface** : défaire la connexion abandonne les valeurs en attente,
+  réveille un `send` bloqué, et fait échouer tous les suivants.
+- **Côté travail** : libérer tous les `Sender` termine le canal après la livraison
+  des dernières valeurs.
+- Ignorer la `Connection` garde la réception jusqu'à la fin des `Sender`.
+- `SendError` et `TrySendError` implémentent `std::error::Error` et rendent la
+  valeur qui n'est pas partie.
 
 ## Modèles de liste
 
