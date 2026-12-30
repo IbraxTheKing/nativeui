@@ -169,7 +169,7 @@ fn both_readers_refuse_the_same_views() {
 /// Le fichier de composants donné en exemple dans la documentation.
 #[test]
 fn the_documented_module_is_valid() {
-    let doc = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/architecture/outils.md")).unwrap();
+    let doc = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/architecture/outils.md")).unwrap().replace("\r\n", "\n");
     let json = doc.split("```json\n").nth(1).unwrap().split("```").next().unwrap();
     assert_eq!(Registry::builtin().add_module("m", json), Ok(1));
 }
