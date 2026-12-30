@@ -18,6 +18,8 @@ Les règles de version sont dans
 
 - macOS : la molette et le pavé tactile au-dessus d'un `Canvas` vectoriel
   (graphique, cadran) font défiler la page, comme sur les autres systèmes.
+- GNOME : l'accent choisi par l'application s'éclaircit dans les textes et les
+  boutons tonals en thème sombre, où il était illisible.
 - GNOME : les bulles d'aide des boutons de la fenêtre suivent la langue du
   système.
 - Android : `on_click` d'un `Canvas` n'était jamais appelé au toucher.

@@ -167,13 +167,8 @@ impl Backend for GtkBackend {
     }
 
     fn set_accent_color(&self, color: Option<Color>) {
-        let css = match color {
-            Some(c) => format!(
-                "@define-color accent_bg_color {0};\n@define-color accent_color {0};\n@define-color accent_fg_color #ffffff;\n",
-                c.to_hex()
-            ),
-            None => String::new(),
-        };
+        self.accent.set(color);
+        let css = accent_css(color, adw::StyleManager::default().is_dark());
         self.accent_provider.load_from_string(&css);
     }
 
@@ -275,4 +270,13 @@ impl Dispatcher for GlibDispatcher {
     fn invoke(&self, f: Box<dyn FnOnce() + Send + 'static>) {
         glib::MainContext::default().invoke(f);
     }
+}
+
+/// L'accent choisi. Écrit (`accent_color`), il s'éclaircit sur fond sombre, comme
+/// celui de libadwaita : un vert ou un bleu foncé n'y serait pas lisible.
+pub(crate) fn accent_css(color: Option<Color>, dark: bool) -> String {
+    let Some(c) = color else { return String::new() };
+    let c = c.to_hex();
+    let text = if dark { format!("mix({c}, white, 0.45)") } else { c.clone() };
+    format!("@define-color accent_bg_color {c};\n@define-color accent_color {text};\n@define-color accent_fg_color #ffffff;\n")
 }
