@@ -9,7 +9,7 @@ use nativeui::theme;
 use nativeui_charts::{Chart, ChartKind, Series};
 
 fn main() {
-    let app = Application::new("org.nativeui.themes");
+    let app = Application::new("ax.ibr.nativeui.themes");
     let window = MainWindow::new();
     window.set_window_title("Thèmes");
     window.resize(640, 460);

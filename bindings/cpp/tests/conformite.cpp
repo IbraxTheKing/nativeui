@@ -622,7 +622,7 @@ int main(int argc, char **argv) {
         Log kept, pending, asked;
         std::optional<Label> survivor;
         try {
-            const std::string id = "org.nativeui.conformite";
+            const std::string id = "ax.ibr.nativeui.conformite";
             Application app = create(id);
             app.set_quit_on_last_window(false);
             done = 0;

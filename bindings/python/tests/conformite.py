@@ -601,7 +601,7 @@ def main():
     with reported():
         before_application()
     for _ in range(1 if NATIVE else 2):
-        app = nui.Application("org.nativeui.conformite") if NATIVE else testing.HeadlessApplication()
+        app = nui.Application("ax.ibr.nativeui.conformite") if NATIVE else testing.HeadlessApplication()
         app.set_quit_on_last_window(False)
         survivor = nui.Label("survivant")
         if NATIVE:

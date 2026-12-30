@@ -1,6 +1,6 @@
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import org.nativeui.*;
+import ax.ibr.nativeui.*;
 
 /** Une application complète : des pages, une liste, un dialogue, une commande, et un calcul dans un autre thread. */
 public final class Taches {

@@ -1,5 +1,5 @@
-import org.nativeui.*
-import org.nativeui.kotlin.*
+import ax.ibr.nativeui.*
+import ax.ibr.nativeui.kotlin.*
 
 /** Une fenêtre, un bouton, un compteur. */
 fun main() = application("org.exemple.bonjour") {

@@ -5,7 +5,7 @@ plugins {
 // Version et groupe communs aux paquets de la machine virtuelle Java. La version est
 // celle de NativeUI, donnée par tools/empaqueter_jvm.py.
 allprojects {
-    group = "io.github.ibraxtheking"
+    group = "ax.ibr"
     version = providers.gradleProperty("nativeuiVersion").getOrElse("0-SNAPSHOT")
 
     repositories { mavenCentral() }

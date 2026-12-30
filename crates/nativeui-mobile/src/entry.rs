@@ -46,13 +46,13 @@ macro_rules! entry_point {
 }
 
 /// Déclare l'application au système : écrit la méthode native appelée par
-/// `org.nativeui.NativeUiActivity`. Voir [`entry`](crate::entry).
+/// `ax.ibr.nativeui.NativeUiActivity`. Voir [`entry`](crate::entry).
 #[cfg(any(target_os = "android", feature = "android-hote"))]
 #[macro_export]
 macro_rules! entry_point {
     ($app:path) => {
         #[no_mangle]
-        pub extern "system" fn Java_org_nativeui_Native_start<'a>(
+        pub extern "system" fn Java_ax_ibr_nativeui_Native_start<'a>(
             env: $crate::entry::android::jni::JNIEnv<'a>,
             _class: $crate::entry::android::jni::objects::JClass<'a>,
             host: $crate::entry::android::jni::objects::JObject<'a>,

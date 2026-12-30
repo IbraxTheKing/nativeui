@@ -260,7 +260,7 @@ def java_methode(f: Fonction):
     signature = ", ".join(["mut env: JNIEnv<'l>", "class: JClass<'l>", *rust])
     lignes = [
         "#[no_mangle]",
-        f"pub unsafe extern \"system\" fn Java_org_nativeui_Abi_{nom}<'l>({signature})"
+        f"pub unsafe extern \"system\" fn Java_ax_ibr_nativeui_Abi_{nom}<'l>({signature})"
         + ("" if tr == "()" else f" -> {tr}") + " {",
         "    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.",
         "    guard(&mut env, |env| unsafe {",
@@ -275,7 +275,7 @@ def java_methode(f: Fonction):
 
 def java(e: Entete) -> dict:
     enumerees = {c for n in ENUMERATIONS for _, c, _, _ in e.membres(n)}
-    abi = [f"// {AVIS}", "package org.nativeui;", "", "/** Interface C, une méthode par fonction. */", "final class Abi {", "    private Abi() {}", ""]
+    abi = [f"// {AVIS}", "package ax.ibr.nativeui;", "", "/** Interface C, une méthode par fonction. */", "final class Abi {", "    private Abi() {}", ""]
     abi += [f"    static final int {n.removeprefix('NUI_')} = {v};" for n, (v, _) in e.constantes.items() if n not in enumerees]
     abi += ["", "    static {", "        Library.load();", "    }", ""]
     rust = [f"// {AVIS}", "use super::*;", ""]
@@ -285,10 +285,10 @@ def java(e: Entete) -> dict:
         rust += lignes
     abi += ["", "    /** Appelée par la bibliothèque quand une fonction échoue. */", "    static void fail(int code, String message) {", "        throw NativeUIException.of(code, message);", "    }", "}", ""]
     fichiers = {"crates/nativeui-jni/src/generated.rs": "\n".join(rust)}
-    base = "bindings/jvm/java/src/main/java/org/nativeui/"
+    base = "bindings/jvm/java/src/main/java/ax/ibr/nativeui/"
     fichiers[base + "Abi.java"] = "\n".join(abi)
     for nom, (_, role) in ENUMERATIONS.items():
-        lignes = [f"// {AVIS}", "package org.nativeui;", "", f"/** {role} */", f"public enum {nom} {{"]
+        lignes = [f"// {AVIS}", "package ax.ibr.nativeui;", "", f"/** {role} */", f"public enum {nom} {{"]
         membres = list(e.membres(nom))
         for i, (court, _, valeur, doc) in enumerate(membres):
             lignes += [f"    /** {doc or court.capitalize().replace('_', ' ') + '.'} */", f"    {court}({valeur}){',' if i + 1 < len(membres) else ';'}"]

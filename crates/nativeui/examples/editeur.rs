@@ -114,7 +114,7 @@ fn find_bar(editor: &CodeEditorView) -> HBoxLayout {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.editeur");
+    let app = Application::new("ax.ibr.nativeui.editeur");
     let window = MainWindow::new();
     window.set_window_title("Éditeur de code");
     window.resize(960, 560);

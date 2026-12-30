@@ -590,7 +590,7 @@ internal static class Program
         Report();
         for (int round = 0; round < (s_native ? 1 : 2); round++)
         {
-            Application app = s_native ? new Application("org.nativeui.conformite") : new HeadlessApplication();
+            Application app = s_native ? new Application("ax.ibr.nativeui.conformite") : new HeadlessApplication();
             app.QuitOnLastWindow = false;
             var survivor = new Label("survivant");
             int position = 0, late = 0;

@@ -10,12 +10,12 @@ def abis = (findProperty('abis') ?: 'arm64-v8a').split(',') as List
 def triples = ['arm64-v8a': 'aarch64-linux-android', 'x86_64': 'x86_64-linux-android']
 
 android {
-    namespace 'org.nativeui.carnet'
+    namespace 'ax.ibr.nativeui.carnet'
     compileSdk 35
     ndkVersion '27.2.12479018'
 
     defaultConfig {
-        applicationId 'org.nativeui.carnet'
+        applicationId 'ax.ibr.nativeui.carnet'
         minSdk 30
         targetSdk 35
         versionCode 1

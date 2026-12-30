@@ -3,7 +3,7 @@
 //! Une mutation devient un petit tableau JSON (`["set", 12, "Text", "Bonjour"]`)
 //! accompagné, pour les images et les dessins, d'un bloc binaire. Rien ici ne
 //! dépend de la JVM : tout se teste sur n'importe quel système. Le pendant
-//! Java est dans `java/org/nativeui/Host.java` et `DrawOps.java`.
+//! Java est dans `java/ax/ibr/nativeui/Host.java` et `DrawOps.java`.
 
 use std::path::PathBuf;
 

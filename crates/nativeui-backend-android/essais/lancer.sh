@@ -44,6 +44,6 @@ for t in "${tests[@]}"; do
     esac
     java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Drobolectric.offline=true -Drobolectric.dependency.dir="$libs" \
         -Dnativeui.library="$lib" -Dnativeui.captures="$out/captures" \
-        -cp "$out/classes:$others$android" org.junit.runner.JUnitCore "org.nativeui.$t" || status=1
+        -cp "$out/classes:$others$android" org.junit.runner.JUnitCore "ax.ibr.nativeui.$t" || status=1
 done
 exit $status

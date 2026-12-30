@@ -1,5 +1,5 @@
-//! Pont JNI : une instance `org.nativeui.Host` par activité, des méthodes
-//! natives enregistrées sur `org.nativeui.Native`.
+//! Pont JNI : une instance `ax.ibr.nativeui.Host` par activité, des méthodes
+//! natives enregistrées sur `ax.ibr.nativeui.Native`.
 
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -161,7 +161,7 @@ extern "system" fn native_icon(mut env: JNIEnv, _: JClass, name: JString) -> jby
 fn register(env: &mut JNIEnv) -> jni::errors::Result<()> {
     let m = |name: &str, sig: &str, f: *mut c_void| NativeMethod { name: name.into(), sig: sig.into(), fn_ptr: f };
     env.register_native_methods(
-        "org/nativeui/Native",
+        "ax/ibr/nativeui/Native",
         &[
             m("event", "(Ljava/lang/String;)V", native_event as *mut c_void),
             m("timer", "(J)Z", native_timer as *mut c_void),
@@ -173,7 +173,7 @@ fn register(env: &mut JNIEnv) -> jni::errors::Result<()> {
     )
 }
 
-/// Corps de `org.nativeui.Native.start`, écrit par
+/// Corps de `ax.ibr.nativeui.Native.start`, écrit par
 /// `nativeui_mobile::entry_point!`. Installe le backend de l'activité puis
 /// appelle `app`, qui construit son interface et rend la main.
 pub fn start(mut env: JNIEnv, host: JObject, app: fn()) {

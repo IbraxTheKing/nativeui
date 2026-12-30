@@ -10,10 +10,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.nativeui.*
-import org.nativeui.HeadlessApplication.*
-import org.nativeui.kotlin.*
-import org.nativeui.kotlin.coroutines.*
+import ax.ibr.nativeui.*
+import ax.ibr.nativeui.HeadlessApplication.*
+import ax.ibr.nativeui.kotlin.*
+import ax.ibr.nativeui.kotlin.coroutines.*
 
 // Conformité de la liaison Kotlin : les scénarios de docs/ffi/conformite.md. Sans
 // argument, sans affichage ; avec « natif », sur l'interface réelle du système.
@@ -537,7 +537,7 @@ fun main(args: Array<String>) {
     beforeApplication()
     report()
     repeat(if (nativeUi) 1 else 2) {
-        val app = if (nativeUi) Application("org.nativeui.conformite") else HeadlessApplication()
+        val app = if (nativeUi) Application("ax.ibr.nativeui.conformite") else HeadlessApplication()
         app.quitOnLastWindow = false
         val survivor = Label("survivant")
         val names = ArrayDeque(scenarios.keys)

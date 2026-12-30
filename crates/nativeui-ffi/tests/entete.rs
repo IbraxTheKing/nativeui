@@ -57,7 +57,7 @@ fn python_covers_everything() {
 #[test]
 fn java_covers_everything() {
     let mut java = String::new();
-    for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../bindings/jvm/java/src/main/java/org/nativeui")).unwrap() {
+    for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../bindings/jvm/java/src/main/java/ax/ibr/nativeui")).unwrap() {
         let f = f.unwrap().path();
         if !f.ends_with("Abi.java") {
             java += &std::fs::read_to_string(f).unwrap();
@@ -109,7 +109,7 @@ fn kotlin_covers_every_setter() {
     let jvm = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bindings/jvm");
     let kotlin = std::fs::read_to_string(format!("{jvm}/kotlin/src/main/kotlin/Properties.kt")).unwrap();
     let mut missing = Vec::new();
-    for f in std::fs::read_dir(format!("{jvm}/java/src/main/java/org/nativeui")).unwrap() {
+    for f in std::fs::read_dir(format!("{jvm}/java/src/main/java/ax/ibr/nativeui")).unwrap() {
         let f = f.unwrap().path();
         let class = f.file_stem().unwrap().to_str().unwrap().to_string();
         let java = std::fs::read_to_string(&f).unwrap();

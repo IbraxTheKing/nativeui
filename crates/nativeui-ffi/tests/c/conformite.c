@@ -775,7 +775,7 @@ int main(int argc, char **argv) {
     /* Sans affichage, l'application se recrée ; avec le système, une seule. */
     for (int round = 0; round < (native ? 1 : 2); round++) {
         scenario = "creation";
-        NuiApplication *app = native ? nui_application_create("org.nativeui.conformite") : nui_test_application_create("org.nativeui.conformite");
+        NuiApplication *app = native ? nui_application_create("ax.ibr.nativeui.conformite") : nui_test_application_create("ax.ibr.nativeui.conformite");
         if (!app) {
             printf("application : %s\n", nui_last_error_message());
             return 2;

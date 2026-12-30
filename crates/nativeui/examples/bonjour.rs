@@ -7,7 +7,7 @@
 use nativeui::prelude::*;
 
 fn main() {
-    let app = Application::new("org.nativeui.bonjour");
+    let app = Application::new("ax.ibr.nativeui.bonjour");
     let window = MainWindow::new();
     window.set_window_title("Bonjour");
     window.resize(360, 200);

@@ -14,13 +14,13 @@
 
         <!-- configChanges : l'activité survit à une rotation. -->
         <activity
-            android:name="org.nativeui.NativeUiActivity"
+            android:name="ax.ibr.nativeui.NativeUiActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|locale|layoutDirection|keyboard|keyboardHidden|navigation"
             android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:launchMode="singleTop">
             <meta-data
-                android:name="org.nativeui.library"
+                android:name="ax.ibr.nativeui.library"
                 android:value="carnet" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

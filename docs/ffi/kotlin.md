@@ -9,9 +9,9 @@ Comme [en Java](java.md#installer), avec deux paquets de plus :
 
 ```kotlin
 dependencies {
-    implementation("io.github.ibraxtheking:nativeui-kotlin:<version>")
-    implementation("io.github.ibraxtheking:nativeui-kotlin-coroutines:<version>") // au besoin
-    runtimeOnly("io.github.ibraxtheking:nativeui:<version>:natives-linux-x86_64")
+    implementation("ax.ibr:nativeui-kotlin:<version>")
+    implementation("ax.ibr:nativeui-kotlin-coroutines:<version>") // au besoin
+    runtimeOnly("ax.ibr:nativeui:<version>:natives-linux-x86_64")
 }
 ```
 
@@ -20,8 +20,8 @@ Sous macOS, Java se lance avec `-XstartOnFirstThread`. Pas encore sur Maven Cent
 ## Première fenêtre
 
 ```kotlin
-import org.nativeui.*
-import org.nativeui.kotlin.*
+import ax.ibr.nativeui.*
+import ax.ibr.nativeui.kotlin.*
 
 fun main() = application("org.exemple.bonjour") {
     val label = Label("Bonjour !") { style = TextStyle.TITLE }
@@ -77,7 +77,7 @@ Les règles sont celles [de Java](java.md#durée-de-vie). `Window`, `Dialog`, `T
 `nativeui-kotlin` n'en dépend pas : elles sont dans `nativeui-kotlin-coroutines`.
 
 ```kotlin
-import org.nativeui.kotlin.coroutines.*
+import ax.ibr.nativeui.kotlin.coroutines.*
 
 val scope = app.uiScope()
 button.onClicked {

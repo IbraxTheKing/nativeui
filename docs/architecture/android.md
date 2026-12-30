@@ -17,7 +17,7 @@ application Rust ── nativeui ── nativeui-core
                                     │ Mutation / UiEvent
                  crates/nativeui-backend-android/src   (Rust, crate jni)
                                     │ JSON, par lots, sur le thread UI
-                 crates/nativeui-backend-android/java  (org.nativeui)
+                 crates/nativeui-backend-android/java  (ax.ibr.nativeui)
                                     │
                  Button, EditText, Switch, ListView, Dialog…
 ```
@@ -63,7 +63,7 @@ les ignorent. Les mouvements (`Motion.java`) valent dans les deux modes.
 2. Un projet Gradle : copier `demos/carnet/android` (manifeste, icône,
    `build.gradle`). Il compile la partie Java du backend et lance `cargo` avec
    l'éditeur de liens du NDK. Changer `applicationId`, `crate`, et la
-   métadonnée `org.nativeui.library` du manifeste.
+   métadonnée `ax.ibr.nativeui.library` du manifeste.
 
 3. Construire et installer (SDK 35, NDK 27, JDK 17+, Gradle 8.11+) :
 

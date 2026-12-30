@@ -26,7 +26,7 @@ fn is_prime(n: u64) -> bool {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.arriere-plan");
+    let app = Application::new("ax.ibr.nativeui.arriere-plan");
     let window = MainWindow::new();
     window.set_window_title("Travail en arrière-plan");
     window.resize(420, 200);

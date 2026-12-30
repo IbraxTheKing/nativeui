@@ -8,7 +8,7 @@ namespace NativeUI.Testing;
 public sealed class HeadlessApplication : Application
 {
     /// <summary>Crée l'application.</summary>
-    public HeadlessApplication() : base(Abi.TestApplicationCreate("org.nativeui.essais")) { }
+    public HeadlessApplication() : base(Abi.TestApplicationCreate("ax.ibr.nativeui.essais")) { }
 
     private static void Perform(Action gesture)
     {

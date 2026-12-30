@@ -1,5 +1,5 @@
 /** NativeUI avec les coroutines : le thread de l'interface, et les dialogues qu'on attend. */
-package org.nativeui.kotlin.coroutines
+package ax.ibr.nativeui.kotlin.coroutines
 
 import java.nio.file.Path
 import kotlin.coroutines.CoroutineContext
@@ -15,11 +15,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import org.nativeui.Application
-import org.nativeui.DialogKind
-import org.nativeui.Dialogs
-import org.nativeui.FileDialogMode
-import org.nativeui.Widget
+import ax.ibr.nativeui.Application
+import ax.ibr.nativeui.DialogKind
+import ax.ibr.nativeui.Dialogs
+import ax.ibr.nativeui.FileDialogMode
+import ax.ibr.nativeui.Widget
 
 /** Le thread de l'interface. `immediate` n'attend pas le tour suivant quand on y est déjà. */
 public val Dispatchers.NativeUI: MainCoroutineDispatcher get() = Posted

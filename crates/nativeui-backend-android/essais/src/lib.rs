@@ -22,13 +22,13 @@ fn conformance() {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_org_nativeui_Native_start<'a>(env: JNIEnv<'a>, _class: JClass<'a>, host: JObject<'a>) {
+pub extern "system" fn Java_ax_ibr_nativeui_Native_start<'a>(env: JNIEnv<'a>, _class: JClass<'a>, host: JObject<'a>) {
     nativeui_backend_android::start(env, host, conformance)
 }
 
 /// `null` tant que la suite n'est pas finie.
 #[no_mangle]
-pub extern "system" fn Java_org_nativeui_ConformiteTest_rapport<'a>(env: JNIEnv<'a>, _class: JClass<'a>) -> jstring {
+pub extern "system" fn Java_ax_ibr_nativeui_ConformiteTest_rapport<'a>(env: JNIEnv<'a>, _class: JClass<'a>) -> jstring {
     match REPORT.lock().unwrap().as_ref() {
         Some(r) => env.new_string(r).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut()),
         None => std::ptr::null_mut(),

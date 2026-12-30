@@ -100,7 +100,7 @@ impl Dial {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.composant");
+    let app = Application::new("ax.ibr.nativeui.composant");
     let window = MainWindow::new();
     window.set_window_title("Composant personnalisé");
     window.resize(360, 360);

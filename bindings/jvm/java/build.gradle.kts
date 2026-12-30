@@ -40,7 +40,7 @@ publishing {
                 file(natives).listFiles().orEmpty().filter { it.isDirectory }.forEach { systeme ->
                     artifact(tasks.register<Jar>("natives-${systeme.name}") {
                         archiveClassifier = "natives-${systeme.name}"
-                        from(systeme) { into("org/nativeui/native/${systeme.name}") }
+                        from(systeme) { into("ax/ibr/nativeui/native/${systeme.name}") }
                     })
                 }
             }

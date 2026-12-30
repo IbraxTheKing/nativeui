@@ -3,9 +3,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.nativeui.*
-import org.nativeui.kotlin.*
-import org.nativeui.kotlin.coroutines.*
+import ax.ibr.nativeui.*
+import ax.ibr.nativeui.kotlin.*
+import ax.ibr.nativeui.kotlin.coroutines.*
 
 /** Une application complète : des pages, une liste, un dialogue, une commande, et un calcul dans un autre thread. */
 class Taches(private val scope: CoroutineScope) {

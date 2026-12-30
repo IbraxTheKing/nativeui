@@ -20,7 +20,7 @@ from empaqueter_c import AMORCE, PROCESSEUR, RACINE, SYSTEME, construire, trouve
 
 JVM = RACINE / "bindings/jvm"
 MACHINE = f"{SYSTEME}-{PROCESSEUR}"
-GROUPE = "io.github.ibraxtheking"
+GROUPE = "ax.ibr"
 
 PROJET = """plugins { %(greffon)s }
 repositories {

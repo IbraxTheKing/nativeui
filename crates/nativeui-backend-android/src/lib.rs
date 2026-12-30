@@ -4,7 +4,7 @@
 //!
 //! - ce crate, qui implémente le contrat [`Backend`] et traduit chaque
 //!   mutation ([`protocol`]) ;
-//! - une petite bibliothèque Java (`java/org/nativeui`), sans AndroidX, qui
+//! - une petite bibliothèque Java (`java/ax/ibr/nativeui`), sans AndroidX, qui
 //!   possède les vues : `Button`, `EditText`, `Switch`, `ListView`… et
 //!   l'activité unique [`NativeUiActivity`].
 //!
@@ -12,7 +12,7 @@
 //! et rend la main ([`Backend::has_external_loop`]).
 //! Voir `docs/architecture/android.md`.
 //!
-//! [`NativeUiActivity`]: https://github.com/IbraxTheKing/nativeui/blob/main/crates/nativeui-backend-android/java/org/nativeui/NativeUiActivity.java
+//! [`NativeUiActivity`]: https://github.com/IbraxTheKing/nativeui/blob/main/crates/nativeui-backend-android/java/ax/ibr/nativeui/NativeUiActivity.java
 
 mod bridge;
 #[cfg(target_os = "android")]
@@ -128,7 +128,7 @@ impl AndroidBackend {
     /// Backend de l'activité en cours de démarrage (voir [`start`]).
     pub fn new() -> Result<Rc<Self>, String> {
         bridge::current().ok_or_else(|| {
-            "aucune activité Android : l'application doit être lancée par org.nativeui.NativeUiActivity \
+            "aucune activité Android : l'application doit être lancée par ax.ibr.nativeui.NativeUiActivity \
              (nativeui_mobile::entry_point!), pas depuis un `main`"
                 .into()
         })

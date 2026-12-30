@@ -27,7 +27,7 @@ fn report() -> Document {
 }
 
 fn main() {
-    let app = Application::new("org.nativeui.services");
+    let app = Application::new("ax.ibr.nativeui.services");
     // Refaire le PDF de l'exemple sans ouvrir de fenêtre.
     if let Ok(path) = std::env::var("NATIVEUI_PDF") {
         report().save_pdf(path.as_ref()).expect("PDF");

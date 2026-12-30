@@ -1,4 +1,4 @@
-import static org.nativeui.HeadlessApplication.*;
+import static ax.ibr.nativeui.HeadlessApplication.*;
 
 import java.lang.ref.WeakReference;
 import java.nio.file.Path;
@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.nativeui.*;
+import ax.ibr.nativeui.*;
 
 /**
  * Conformité de la liaison Java : les scénarios de docs/ffi/conformite.md.
@@ -57,7 +57,7 @@ public final class Conformite {
 
     /** Laisse tourner la boucle un instant. Sans affichage seulement : celle du système ne tourne qu'une fois. */
     static void settle(Application app) {
-        try (org.nativeui.Timer t = new org.nativeui.Timer(50, app::quit)) {
+        try (ax.ibr.nativeui.Timer t = new ax.ibr.nativeui.Timer(50, app::quit)) {
             t.start();
             app.run();
         }
@@ -123,7 +123,7 @@ public final class Conformite {
         app.setQuitOnLastWindow(true);
         Window last = new Window("Dernière");
         last.show();
-        org.nativeui.Timer t = new org.nativeui.Timer(20, last::close);
+        ax.ibr.nativeui.Timer t = new ax.ibr.nativeui.Timer(20, last::close);
         t.start();
         return () -> {
             check(!last.isAlive());
@@ -384,7 +384,7 @@ public final class Conformite {
 
         // Oublié, un minuteur en marche continue.
         AtomicInteger beats = new AtomicInteger();
-        org.nativeui.Timer[] t = {new org.nativeui.Timer(1, beats::incrementAndGet)};
+        ax.ibr.nativeui.Timer[] t = {new ax.ibr.nativeui.Timer(1, beats::incrementAndGet)};
         t[0].start();
         then(() -> {
             check(beats.get() >= 2);
@@ -552,14 +552,14 @@ public final class Conformite {
         beforeApplication();
         report();
         for (int round = 0; round < (nativeUi ? 1 : 2); round++) {
-            Application app = nativeUi ? new Application("org.nativeui.conformite") : new HeadlessApplication();
+            Application app = nativeUi ? new Application("ax.ibr.nativeui.conformite") : new HeadlessApplication();
             app.setQuitOnLastWindow(false);
             Label survivor = new Label("survivant");
             Deque<String> names = new ArrayDeque<>(SCENARIOS.keySet());
             AtomicInteger late = new AtomicInteger();
             if (nativeUi) {
                 Action[] closed = new Action[1];
-                org.nativeui.Timer t = new org.nativeui.Timer(100);
+                ax.ibr.nativeui.Timer t = new ax.ibr.nativeui.Timer(100);
                 t.onTimeout(() -> {
                     if (step(app, names)) return;
                     t.stop();
@@ -573,7 +573,7 @@ public final class Conformite {
             } else {
                 while (step(app, names)) settle(app);
                 Dialogs.showMessage(null, DialogKind.INFO, "x", null, List.of(new Dialogs.Answer("OK", ButtonRole.DEFAULT)), i -> late.incrementAndGet());
-                new org.nativeui.Timer(1, late::incrementAndGet).start();
+                new ax.ibr.nativeui.Timer(1, late::incrementAndGet).start();
             }
             scenario = "arret";
             before = failures;
