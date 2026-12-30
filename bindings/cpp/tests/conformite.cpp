@@ -527,6 +527,12 @@ static void dialogs(Application &app) {
     w.close();
 }
 
+// Pas de `? :` : MSVC y copierait l'application, ce qu'elle interdit.
+static Application create(const std::string &id) {
+    if (native) return Application(id);
+    return test_application(id);
+}
+
 struct Scenario {
     const char *name;
     void (*run)(Application &);
@@ -545,7 +551,7 @@ int main(int argc, char **argv) {
         std::optional<Label> survivor;
         try {
             const std::string id = "org.nativeui.conformite";
-            Application app = native ? Application(id) : test_application(id);
+            Application app = create(id);
             app.set_quit_on_last_window(false);
             for (const auto &s : scenarios) {
                 const int before = failures;
