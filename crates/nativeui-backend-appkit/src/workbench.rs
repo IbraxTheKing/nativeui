@@ -7,10 +7,12 @@
 //! dessine sa propre barre : on en reprend la forme avec des contrôles
 //! standard.
 
+use std::cell::Cell;
+
 use objc2::rc::Retained;
-use objc2::MainThreadMarker;
+use objc2::{define_class, msg_send, DefinedClass, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::*;
-use objc2_foundation::NSString;
+use objc2_foundation::{NSSize, NSString};
 
 use nativeui_platform::{Orientation, SplitPane, TabItem, UiEvent, WidgetId};
 
@@ -21,47 +23,112 @@ pub(crate) type Emit = std::rc::Rc<dyn Fn(UiEvent)>;
 
 // ── Volets ──────────────────────────────────────────────────────────────
 
-pub(crate) fn splitter(mtm: MainThreadMarker, o: Orientation) -> Retained<NSSplitView> {
-    let s = NSSplitView::new(mtm);
-    s.setTranslatesAutoresizingMaskIntoConstraints(false);
-    // `vertical` = séparateur vertical = volets côte à côte.
-    s.setVertical(o == Orientation::Horizontal);
-    s.setDividerStyle(NSSplitViewDividerStyle::Thin);
-    s
+pub(crate) struct SplitIvars {
+    /// Volet qui garde sa taille quand la fenêtre change.
+    keep: Cell<SplitPane>,
+    /// Taille demandée, pas encore applicable : vue sans taille, volet absent
+    /// ou masqué. `NSSplitView` l'oublierait.
+    pending: Cell<Option<i32>>,
 }
 
-pub(crate) fn insert_split(s: &NSSplitView, child: &NSView, index: usize) {
-    // NSSplitView place ses volets par leur cadre.
-    child.setTranslatesAutoresizingMaskIntoConstraints(true);
-    let n = s.arrangedSubviews().count();
-    s.insertArrangedSubview_atIndex(child, index.min(n) as isize);
-}
+define_class!(
+    /// `NSSplitView` qui place sa poignée dès que c'est possible.
+    #[unsafe(super = NSSplitView)]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = SplitIvars]
+    pub(crate) struct SplitView;
 
-/// Le volet gardé résiste au redimensionnement (priorité de maintien plus
-/// haute que l'autre).
-pub(crate) fn set_keep(s: &NSSplitView, keep: SplitPane) {
-    let n = s.arrangedSubviews().count() as isize;
-    for i in 0..n.min(2) {
-        let kept = (i == 0) == (keep == SplitPane::Start);
-        s.setHoldingPriority_forSubviewAtIndex(if kept { 260.0 } else { 250.0 }, i);
+    impl SplitView {
+        #[unsafe(method(setFrameSize:))]
+        fn set_frame_size(&self, size: NSSize) {
+            let _: () = unsafe { msg_send![super(self), setFrameSize: size] };
+            self.place_pending();
+        }
+
+        #[unsafe(method(layout))]
+        fn layout(&self) {
+            let _: () = unsafe { msg_send![super(self), layout] };
+            self.place_pending();
+        }
     }
-}
+);
 
-/// Place la poignée ; renvoie `false` tant que la vue n'a pas de taille ou
-/// qu'un volet est masqué (placer la poignée le ferait réapparaître).
-pub(crate) fn place(s: &NSSplitView, keep: SplitPane, size: i32) -> bool {
-    if s.arrangedSubviews().iter().any(|v| v.isHidden()) {
-        return false;
+impl SplitView {
+    pub fn new(mtm: MainThreadMarker, o: Orientation) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(SplitIvars { keep: Cell::new(SplitPane::Start), pending: Cell::new(None) });
+        let s: Retained<Self> = unsafe { msg_send![super(this), init] };
+        s.setTranslatesAutoresizingMaskIntoConstraints(false);
+        // `vertical` = séparateur vertical = volets côte à côte.
+        s.setVertical(o == Orientation::Horizontal);
+        s.setDividerStyle(NSSplitViewDividerStyle::Thin);
+        s
     }
-    let b = s.bounds();
-    let total = if s.isVertical() { b.size.width } else { b.size.height };
-    let pos = match keep {
-        SplitPane::Start => size as f64,
-        SplitPane::End if total > 0.0 => total - size as f64 - s.dividerThickness(),
-        SplitPane::End => return false,
-    };
-    s.setPosition_ofDividerAtIndex(pos.max(0.0), 0);
-    true
+
+    pub fn insert(&self, child: &NSView, index: usize) {
+        // NSSplitView place ses volets par leur cadre.
+        child.setTranslatesAutoresizingMaskIntoConstraints(true);
+        let n = self.arrangedSubviews().count();
+        self.insertArrangedSubview_atIndex(child, index.min(n) as isize);
+        self.hold();
+        self.place_pending();
+    }
+
+    pub fn set_keep(&self, keep: SplitPane) {
+        self.ivars().keep.set(keep);
+        self.hold();
+    }
+
+    /// Le volet gardé résiste au redimensionnement (priorité de maintien plus
+    /// haute que l'autre).
+    fn hold(&self) {
+        let n = self.arrangedSubviews().count() as isize;
+        for i in 0..n.min(2) {
+            let kept = (i == 0) == (self.ivars().keep.get() == SplitPane::Start);
+            self.setHoldingPriority_forSubviewAtIndex(if kept { 260.0 } else { 250.0 }, i);
+        }
+    }
+
+    /// Taille du volet gardé, tout de suite ou dès que la vue le permet.
+    pub fn set_position(&self, size: i32) {
+        self.ivars().pending.set(Some(size));
+        self.place_pending();
+    }
+
+    /// Un volet va changer de visibilité : sa taille d'avant est retenue.
+    pub fn before_visibility(&self) {
+        let panes = self.arrangedSubviews();
+        if self.ivars().pending.get().is_some() || panes.count() != 2 || panes.iter().any(|v| v.isHidden()) {
+            return;
+        }
+        let kept = panes.objectAtIndex(if self.ivars().keep.get() == SplitPane::Start { 0 } else { 1 }).frame().size;
+        let size = if self.isVertical() { kept.width } else { kept.height };
+        if size > 0.0 {
+            self.ivars().pending.set(Some(size.round() as i32));
+        }
+    }
+
+    /// Partage de nouveau la place : le volet resté seul la prend toute.
+    pub fn after_visibility(&self) {
+        self.adjustSubviews();
+        self.place_pending();
+    }
+
+    pub fn place_pending(&self) {
+        let iv = self.ivars();
+        let (Some(size), b, panes) = (iv.pending.get(), self.bounds(), self.arrangedSubviews()) else { return };
+        let total = if self.isVertical() { b.size.width } else { b.size.height };
+        // Placer la poignée ferait réapparaître un volet masqué.
+        if total <= 0.0 || panes.count() != 2 || panes.iter().any(|v| v.isHidden()) {
+            return;
+        }
+        // Avant de placer : `setPosition` peut redemander une mise en page.
+        iv.pending.set(None);
+        let pos = match iv.keep.get() {
+            SplitPane::Start => size as f64,
+            SplitPane::End => total - size as f64 - self.dividerThickness(),
+        };
+        self.setPosition_ofDividerAtIndex(pos.max(0.0), 0);
+    }
 }
 
 // ── Onglets ─────────────────────────────────────────────────────────────

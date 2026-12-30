@@ -61,6 +61,7 @@ impl Backend for GtkBackend {
             C::NativeHandles,
         ])
         .with(C::GlobalShortcuts, Support::partial("par le portail du bureau (GNOME 48, KDE Plasma) ; l'utilisateur donne son accord et choisit les touches"))
+        .with(C::AccessibilityInspection, Support::unsupported("GTK ne relit pas ses propriétés ; l'arbre est lu de l'extérieur, par le bus AT-SPI (`tests/atspi.rs`)"))
         .with(C::Share, Support::unsupported("les bureaux Linux n'ont pas de feuille de partage"))
         .with(C::NativeBlur, Support::unsupported("GNOME ne propose pas de matériau translucide"))
     }

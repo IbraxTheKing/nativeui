@@ -51,11 +51,10 @@ impl AppKitBackend {
                 e
             }
             WidgetKind::Splitter(o) => {
-                let sv = workbench::splitter(mtm, o);
-                let v: Retained<NSView> = Retained::into_super(sv);
+                let sv = workbench::SplitView::new(mtm, o);
+                let v: Retained<NSView> = sv.into_super().into_super();
                 let mut e = Entry::new(kind, v.clone());
                 e.host = Some(v);
-                e.split = Some((SplitPane::Start, None));
                 e
             }
             WidgetKind::Canvas => {

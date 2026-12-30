@@ -14,6 +14,8 @@ pub(crate) fn handles(prop: &Prop) -> bool {
     )
 }
 
+const HIDDEN: &str = "nativeui-a11y-hidden";
+
 /// Applique une propriété d'accessibilité à `target` (le widget focalisable :
 /// la vue interne d'un `TextEdit`, la zone de dessin d'un `Canvas`…).
 /// `label` : widget désigné par `AccessibleLabelledBy`.
@@ -37,7 +39,25 @@ pub(crate) fn apply(kind: WidgetKind, target: &gtk::Widget, prop: &Prop, label: 
             Some(l) => target.update_relation(&[Relation::LabelledBy(&[l.upcast_ref()])]),
             None => target.reset_relation(gtk::AccessibleRelation::LabelledBy),
         },
-        Prop::AccessibleHidden(h) => target.update_state(&[State::Hidden(*h)]),
+        Prop::AccessibleHidden(h) => {
+            target.update_state(&[State::Hidden(*h)]);
+            // GTK remet cet état à « visible » quand il affiche le widget. La
+            // classe sert de mémoire : elle suit le widget jusqu'à sa fin.
+            if *h && !target.has_css_class(HIDDEN) {
+                target.add_css_class(HIDDEN);
+                target.connect_map(|w| {
+                    // Au tour suivant : GTK le fait après ce signal.
+                    let w = w.downgrade();
+                    gtk::glib::idle_add_local_once(move || {
+                        if let Some(w) = w.upgrade().filter(|w| w.has_css_class(HIDDEN)) {
+                            w.update_state(&[State::Hidden(true)]);
+                        }
+                    });
+                });
+            } else if !h {
+                target.remove_css_class(HIDDEN);
+            }
+        }
         Prop::AccessibleState(s) => apply_state(target, s),
         _ => {}
     }
