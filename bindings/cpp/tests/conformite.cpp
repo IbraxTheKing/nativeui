@@ -7,6 +7,8 @@
 
 #include <cstdio>
 #include <cstring>
+#include <deque>
+#include <functional>
 #include <iostream>
 #include <thread>
 
@@ -44,6 +46,8 @@ struct Log {
     long held() const { return life.use_count() - 1; }
 };
 
+// Laisse tourner la boucle un instant. Sans affichage seulement : la boucle du
+// système ne tourne qu'une fois.
 static void settle(Application &app) {
     Timer t(50);
     t.on_timeout([&] { app.quit(); });
@@ -51,6 +55,10 @@ static void settle(Application &app) {
     app.run();
     t.stop();
 }
+
+// La suite d'un scénario, une fois que la boucle a tourné un instant.
+static std::deque<std::function<void()>> next;
+static void then(std::function<void()> f) { next.push_back(std::move(f)); }
 
 static void before_application() {
     scenario = "sans-application";
@@ -62,23 +70,39 @@ static void before_application() {
     CHECK(log.calls == 0 && log.held() == 0);
 }
 
-static void windows(Application &app) {
+static void windows(Application &) {
     Window w("Fenêtre");
     Label label("contenu");
-    Log gone, child_gone;
-    w.on_destroyed([&gone, life = gone.life] { gone.calls++; });
-    label.on_destroyed([&child_gone, life = child_gone.life] { child_gone.calls++; });
+    const auto gone = std::make_shared<Log>(), child_gone = std::make_shared<Log>();
+    w.on_destroyed([gone = gone.get(), life = gone->life] { gone->calls++; });
+    label.on_destroyed([gone = child_gone.get(), life = child_gone->life] { gone->calls++; });
     w.resize(480, 320);
     FAILS(w.resize(0, 320), NUI_ERROR_INVALID_ARGUMENT);
     w.set_child(label);
     w.show();
-    settle(app);
-    CHECK(w.is_alive());
-    w.close();
-    CHECK(gone.calls == 1 && gone.held() == 0);
-    CHECK(child_gone.calls == 1 && child_gone.held() == 0);
-    FAILS(w.set_title("x"), NUI_ERROR_INVALID_HANDLE);
-    FAILS(label.set_text("x"), NUI_ERROR_INVALID_HANDLE);
+    then([=]() mutable {
+        CHECK(w.is_alive());
+        w.close();
+        CHECK(gone->calls == 1 && gone->held() == 0);
+        CHECK(child_gone->calls == 1 && child_gone->held() == 0);
+        FAILS(w.set_title("x"), NUI_ERROR_INVALID_HANDLE);
+        FAILS(label.set_text("x"), NUI_ERROR_INVALID_HANDLE);
+    });
+}
+
+// La dernière fenêtre fermée arrête la boucle. Rend ce qui le vérifie ensuite.
+static std::function<void()> last_window(Application &app) {
+    app.set_quit_on_last_window(true);
+    Window last("Dernière");
+    last.show();
+    Timer t(20);
+    t.on_timeout([=]() mutable { if (last.is_alive()) last.close(); });
+    t.start();
+    return [=, &app]() mutable {
+        CHECK(!last.is_alive());
+        t.stop();
+        app.set_quit_on_last_window(false);
+    };
 }
 
 static void closing(Application &app) {
@@ -92,16 +116,11 @@ static void closing(Application &app) {
     test::close(w);
     CHECK(ask.calls == 2 && !w.is_alive());
 
-    app.set_quit_on_last_window(true);
-    Window last("Dernière");
-    last.show();
-    Timer t(20);
-    t.on_timeout([=]() mutable { if (last.is_alive()) last.close(); });
-    t.start();
+    // Avec le système, c'est ainsi que finit le programme : voir `main`.
+    if (native) return;
+    const auto closed = last_window(app);
     app.run();
-    CHECK(!last.is_alive());
-    t.stop();
-    app.set_quit_on_last_window(false);
+    closed();
 }
 
 static void widgets(Application &app) {
@@ -297,7 +316,7 @@ static void errors(Application &app) {
     }
 }
 
-static void ownership(Application &app) {
+static void ownership(Application &) {
     Column column;
     Row row;
     Label a("a"), b("b");
@@ -347,7 +366,6 @@ static void ownership(Application &app) {
     tabs.remove(0);
     CHECK(tabs.count() == 0 && !tabs.current());
     CHECK(Column({Label("1"), Label("2"), Button("3")}).count() == 3);
-    settle(app);
 }
 
 static void callbacks(Application &app) {
@@ -392,59 +410,86 @@ static void callbacks(Application &app) {
 
     // Une exception ne traverse pas la bibliothèque : elle ressort ici.
     button.on_clicked([] { throw std::logic_error("dans un geste"); });
-    try {
-        test::click(button);
-        CHECK(false && "aucune exception");
-    } catch (const std::logic_error &e) {
-        CHECK(std::string(e.what()) == "dans un geste");
+    // Elle arrêterait aussi la boucle du système, qui tourne déjà.
+    if (!native) {
+        try {
+            test::click(button);
+            CHECK(false && "aucune exception");
+        } catch (const std::logic_error &e) {
+            CHECK(std::string(e.what()) == "dans un geste");
+        }
     }
-    post([] { throw std::logic_error("dans la boucle"); });
-    try {
-        app.run();
-        CHECK(false && "aucune exception");
-    } catch (const std::logic_error &e) {
-        CHECK(std::string(e.what()) == "dans la boucle");
+    // Montrée sans arrêter la boucle…
+    std::string shown;
+    app.on_error([&](std::exception_ptr e) {
+        try {
+            std::rethrow_exception(e);
+        } catch (const std::logic_error &x) {
+            shown = x.what();
+        }
+    });
+    test::click(button);
+    CHECK(shown == "dans un geste");
+    app.on_error(nullptr);
+    // … ou relevée par `run`.
+    if (!native) {
+        post([] { throw std::logic_error("dans la boucle"); });
+        try {
+            app.run();
+            CHECK(false && "aucune exception");
+        } catch (const std::logic_error &e) {
+            CHECK(std::string(e.what()) == "dans la boucle");
+        }
     }
 
     // Un minuteur sans copie bat jusqu'à son arrêt.
-    Log beat;
+    const auto beat = std::make_shared<Log>();
     NuiObject *beating = nullptr;
     {
         Timer t(1);
         beating = t.handle();
-        t.on_timeout([&app, &beat, life = beat.life] { if (++beat.calls == 3) app.quit(); });
+        t.on_timeout([beat = beat.get(), life = beat->life] { beat->calls++; });
         t.start();
     }
-    app.run();
-    CHECK(beat.calls >= 3 && beat.held() == 1);
-    CHECK(nui_timer_stop(reinterpret_cast<NuiTimer *>(beating)) == NUI_OK);
-    CHECK(beat.held() == 0 && !nui_object_is_alive(beating));
+    then([=] {
+        CHECK(beat->calls >= 2 && beat->held() == 1);
+        CHECK(nui_timer_stop(reinterpret_cast<NuiTimer *>(beating)) == NUI_OK);
+        CHECK(beat->held() == 0 && !nui_object_is_alive(beating));
+    });
 }
 
 static void threads(Application &app) {
-    Log log;
-    std::string order;
-    {
-        auto label = std::make_shared<Label>("fil");
-        NuiObject *raw = label->handle();
-        std::thread t([&, label = std::move(label)]() mutable {
-            CHECK(!is_ui_thread());
-            FAILS(label->set_text("x"), NUI_ERROR_WRONG_THREAD);
-            for (int i = 0; i < 500; i++) CHECK(post([&log, life = log.life] { log.calls++; }));
-            for (char c = 'a'; c < 'f'; c++) post([&order, c] { order += c; });
-            // La dernière copie disparaît ici, hors du thread de l'interface.
-            label.reset();
-        });
-        t.join();
-        CHECK(log.calls == 0 && nui_object_is_alive(raw));
-        settle(app);
+    const auto log = std::make_shared<Log>();
+    const auto order = std::make_shared<std::string>();
+    auto label = std::make_shared<Label>("fil");
+    NuiObject *raw = label->handle();
+    std::thread t([&, label = std::move(label)]() mutable {
+        CHECK(!is_ui_thread());
+        FAILS(label->set_text("x"), NUI_ERROR_WRONG_THREAD);
+        for (int i = 0; i < 500; i++) CHECK(post([log = log.get(), life = log->life] { log->calls++; }));
+        for (char c = 'a'; c < 'f'; c++) post([order, c] { *order += c; });
+        // La dernière copie disparaît ici, hors du thread de l'interface.
+        label.reset();
+    });
+    t.join();
+    CHECK(log->calls == 0 && nui_object_is_alive(raw));
+    then([=, &app] {
         CHECK(!nui_object_is_alive(raw));
-    }
-    CHECK(log.calls == 500 && log.held() == 0 && order == "abcde");
-
-    std::thread waker([&] { post([&] { app.quit(); }); });
-    app.run();
-    waker.join();
+        CHECK(log->calls == 500 && log->held() == 0 && *order == "abcde");
+        const auto woken = std::make_shared<bool>(false);
+        // Un post réveille une boucle endormie.
+        const auto waker = std::make_shared<std::thread>([=, &app] {
+            post([=, &app] {
+                *woken = true;
+                if (!native) app.quit();
+            });
+        });
+        if (!native) app.run();
+        then([=] {
+            waker->join();
+            CHECK(*woken);
+        });
+    });
 }
 
 static void services(Application &app) {
@@ -498,33 +543,33 @@ static void services(Application &app) {
     app.set_color_scheme(ColorScheme::System);
 }
 
-static void dialogs(Application &app) {
+static void dialogs(Application &) {
     Window w("Dialogues");
     w.show();
-    std::string chosen;
-    int closed = 0;
-    NuiObject *raw = nullptr;
-    {
-        Dialog d(w, "Réglages");
-        raw = d.handle();
-        d.on_action([&](const std::string &id) { chosen = id; });
-        d.on_closed([&] { closed++; });
-        d.set_child(Label("contenu"));
-        d.add_button("ok", "Valider", ButtonRole::Default);
-        d.show();
-        settle(app);
-        test::action(d, "ok");
-        CHECK(chosen == "ok");
-        test::close(d);
-        CHECK(closed == 1 && d.is_alive());
-        d.show();
-    }
-    // Ouvert et sans copie : il vit jusqu'à ce que l'utilisateur le referme.
-    CHECK(nui_object_is_alive(raw));
-    CHECK(nui_test_close(NUI_WIDGET(raw)) == NUI_OK);
-    settle(app);
-    CHECK(closed == 2 && !nui_object_is_alive(raw));
-    w.close();
+    const auto chosen = std::make_shared<std::string>();
+    const auto closed = std::make_shared<int>(0);
+    auto d = std::make_shared<Dialog>(w, "Réglages");
+    NuiObject *raw = d->handle();
+    d->on_action([=](const std::string &id) { *chosen = id; });
+    d->on_closed([=] { ++*closed; });
+    d->set_child(Label("contenu"));
+    d->add_button("ok", "Valider", ButtonRole::Default);
+    d->show();
+    then([=]() mutable {
+        test::action(*d, "ok");
+        CHECK(*chosen == "ok");
+        test::close(*d);
+        CHECK(*closed == 1 && d->is_alive());
+        d->show();
+        d.reset();
+        // Ouvert et sans copie : il vit jusqu'à ce que l'utilisateur le referme.
+        CHECK(nui_object_is_alive(raw));
+        CHECK(nui_test_close(NUI_WIDGET(raw)) == NUI_OK);
+        then([=]() mutable {
+            CHECK(*closed == 2 && !nui_object_is_alive(raw));
+            w.close();
+        });
+    });
 }
 
 // Pas de `? :` : MSVC y copierait l'application, ce qu'elle interdit.
@@ -542,6 +587,33 @@ static const Scenario scenarios[] = {
     {"propriete", ownership}, {"rappels", callbacks}, {"threads", threads}, {"services", services}, {"dialogues", dialogs},
 };
 
+static std::size_t done;
+static int before;
+
+// Une étape ; rend faux quand il n'y en a plus.
+static bool step(Application &app) {
+    const auto report = [] { std::cout << (failures == before ? "ok " : "ÉCHEC ") << scenario << "\n"; };
+    std::function<void()> f;
+    if (!next.empty()) {
+        f = std::move(next.front());
+        next.pop_front();
+    } else {
+        if (done) report();
+        if (done == std::size(scenarios)) return false;
+        const Scenario &s = scenarios[done++];
+        scenario = s.name;
+        before = failures;
+        f = [&] { s.run(app); };
+    }
+    try {
+        f();
+    } catch (const std::exception &e) {
+        failures++;
+        std::cout << "  ÉCHEC " << scenario << " : exception " << e.what() << "\n";
+    }
+    return true;
+}
+
 int main(int argc, char **argv) {
     native = argc > 1 && std::string(argv[1]) == "natif";
     std::cout << std::unitbuf;
@@ -553,31 +625,42 @@ int main(int argc, char **argv) {
             const std::string id = "org.nativeui.conformite";
             Application app = create(id);
             app.set_quit_on_last_window(false);
-            for (const auto &s : scenarios) {
-                const int before = failures;
-                scenario = s.name;
-                try {
-                    s.run(app);
-                } catch (const std::exception &e) {
-                    failures++;
-                    std::cout << "  ÉCHEC " << scenario << " : exception " << e.what() << "\n";
-                }
-                std::cout << (failures == before ? "ok " : "ÉCHEC ") << scenario << "\n";
+            done = 0;
+            const auto create_last = [&] {
+                survivor.emplace("survivant");
+                Button cycle("se tient lui-même");
+                cycle.on_clicked([cycle, &kept, life = kept.life] { kept.calls++; });
+            };
+            if (native) {
+                // Une étape par battement, puis la dernière fenêtre.
+                std::function<void()> closed;
+                Timer t(100);
+                t.on_timeout([&] {
+                    if (step(app)) return;
+                    t.stop();
+                    create_last();
+                    closed = last_window(app);
+                });
+                t.start();
+                app.run();
+                CHECK(closed != nullptr);
+                if (closed) closed();
+                FAILS(app.run(), NUI_ERROR_INVALID_STATE);
+            } else {
+                while (step(app)) settle(app);
+                create_last();
+                Timer t(1);
+                t.on_timeout([&kept, life = kept.life] { kept.calls++; });
+                t.start();
+                show_message(nullptr, DialogKind::Info, "x", "", {{"OK"}}, [&asked, life = asked.life] { asked.calls++; });
             }
             scenario = "arret";
-            survivor.emplace("survivant");
-            Button cycle("se tient lui-même");
-            cycle.on_clicked([cycle, &kept, life = kept.life] { kept.calls++; });
-            Timer t(1);
-            t.on_timeout([&kept, life = kept.life] { kept.calls++; });
-            t.start();
             post([&pending, life = pending.life] { pending.calls++; });
-            if (!native) show_message(nullptr, DialogKind::Info, "x", "", {{"OK"}}, [&asked, life = asked.life] { asked.calls++; });
         } catch (const std::exception &e) {
             std::cout << "application : " << e.what() << "\n";
             return 2;
         }
-        const int before = failures;
+        before = failures;
         CHECK(kept.calls == 0 && kept.held() == 0);
         CHECK(pending.calls == 0 && pending.held() == 0);
         CHECK(asked.calls == 0 && asked.held() == 0);
