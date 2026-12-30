@@ -39,3 +39,7 @@ harness = false
 [[test]]
 name = "saisie"
 harness = false
+
+[[test]]
+name = "fichiers"
+harness = false

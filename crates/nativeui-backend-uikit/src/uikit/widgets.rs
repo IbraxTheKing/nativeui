@@ -378,6 +378,7 @@ pub fn create(mtm: MainThreadMarker, id: WidgetId, kind: WidgetKind) -> Entry {
         parent: None,
         children: Vec::new(),
         delegate,
+        files: None,
         keep,
         enabled: true,
         context_menu: None,

@@ -95,6 +95,7 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
             C::WindowFocusEvents,
             C::Printing,
             C::Share,
+            C::FileDrag,
             C::ViewportEvents,
             C::IncrementalLists,
             C::Accessibility,
@@ -113,8 +114,7 @@ pub fn capabilities(mtm: MainThreadMarker) -> Capabilities {
         .with(C::Trash, Support::unsupported("iOS n'a pas de corbeille pour les chemins de fichiers"))
         .with(C::RevealInFileManager, Support::unsupported("iOS ne permet pas d'ouvrir Fichiers sur un chemin"))
         .with(C::GlobalShortcuts, Support::unsupported("iOS ne donne pas le clavier aux applications en arrière-plan"))
-        .with(C::FileDrag, Support::unsupported("glisser-déposer de fichiers non implémenté"))
-        .with(C::FileDrop, Support::unsupported("glisser-déposer de fichiers non implémenté"));
+        .with(C::FileDrop, Support::partial("fichiers copiés dans le dossier temporaire de l'application ; les lignes d'une liste ne se glissent pas"));
     caps.surface_materials = vec![N::Vibrancy(VibrancyKind::Sidebar), N::Vibrancy(VibrancyKind::Popover), N::Vibrancy(VibrancyKind::Menu), N::Vibrancy(VibrancyKind::HudWindow)];
     if v.majorVersion >= 26 {
         caps.surface_materials.insert(0, N::LiquidGlass(GlassStyle::Regular));

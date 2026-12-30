@@ -8,6 +8,7 @@ JNI : tout le chemin Rust → JNI → vues Android → événements est exécut�
 ```sh
 crates/nativeui-backend-android/essais/lancer.sh                  # tout
 crates/nativeui-backend-android/essais/lancer.sh ConformiteTest   # la suite commune
+crates/nativeui-backend-android/essais/lancer.sh FichiersTest     # partager, glisser, déposer
 crates/nativeui-backend-android/essais/lancer.sh CarnetTest       # demos/carnet, de bout en bout
 ```
 

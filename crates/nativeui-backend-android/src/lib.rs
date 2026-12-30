@@ -113,13 +113,13 @@ fn capabilities(sdk: u32, version: &str) -> Capabilities {
             C::NativeHandles,
         ])
         .with(C::FileDialogs, Support::partial("ouverture seulement : le fichier choisi est copié dans le cache de l'application ; ni dossier, ni enregistrement"))
-        .with(C::Share, Support::partial("texte et adresse ; pour des fichiers, l'application doit déclarer un ContentProvider et passer par une extension native"))
+        .with(C::Share, Support::partial("un fichier demande de déclarer `ax.ibr.nativeui.SharedFiles` dans le manifeste ; ni dossier"))
         .with(C::GlobalShortcuts, Support::unsupported("Android ne donne pas le clavier aux applications en arrière-plan"))
-        .with(C::FileDrag, Support::unsupported("glisser-déposer de fichiers non implémenté"))
+        .with(C::FileDrag, Support::partial("après un appui long ; demande de déclarer `ax.ibr.nativeui.SharedFiles` dans le manifeste ; ni dossier"))
         .with(C::NativeBlur, Support::unsupported("Android réserve le flou de fenêtre à certains appareils"))
         .with(C::Trash, Support::unsupported("Android n'a pas de corbeille pour les chemins de fichiers"))
         .with(C::RevealInFileManager, Support::unsupported("Android n'a pas de gestionnaire de fichiers commun"))
-        .with(C::FileDrop, Support::unsupported("glisser-déposer de fichiers non implémenté"));
+        .with(C::FileDrop, Support::partial("fichiers copiés dans le cache de l'application ; les lignes d'une liste ne se glissent pas"));
     caps.validation = Validation::Starts;
     caps
 }
@@ -405,13 +405,8 @@ impl Backend for AndroidBackend {
     }
 
     fn share(&self, _parent: Option<WidgetId>, content: &ShareContent) -> PlatformResult<()> {
-        if !content.files.is_empty() {
-            return Err(Unsupported::new(Platform::Android, C::Share, "ShareContent::files")
-                .with_reason("Android demande un ContentProvider déclaré par l'application : passer par une extension native")
-                .into());
-        }
         let text: Vec<&str> = content.text.iter().chain(&content.url).map(String::as_str).collect();
-        self.service("share", json!([content.title, text.join("\n")])).map(|_| ())
+        self.service("share", json!([content.title, text.join("\n"), content.files])).map(|_| ())
     }
 
     fn system_info(&self) -> SystemInfo {

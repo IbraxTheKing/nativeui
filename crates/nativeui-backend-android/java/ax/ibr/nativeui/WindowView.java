@@ -231,7 +231,7 @@ final class WindowView extends LayerPane {
             // L'écran décide de la taille d'une fenêtre mobile.
             case "DefaultSize":
             case "Compact": return true;
-            case "AcceptDrops": return !(Boolean) v;
+            case "AcceptDrops": return node.acceptDrops((Boolean) v);
             case "DragFiles": return ((JSONArray) v).length() == 0;
             default: return false;
         }

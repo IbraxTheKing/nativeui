@@ -9,6 +9,7 @@
 mod app;
 mod canvas;
 mod classes;
+mod glisser;
 mod keys;
 mod menus;
 mod props;
@@ -47,6 +48,8 @@ pub(crate) struct Entry {
     parent: Option<WidgetId>,
     children: Vec<WidgetId>,
     delegate: Option<Retained<Delegate>>,
+    /// Fichiers glissés ou déposés.
+    files: Option<Retained<glisser::Files>>,
     /// Références qu'UIKit ne retient pas (cibles, délégués).
     keep: Vec<Retained<NSObject>>,
     enabled: bool,

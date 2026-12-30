@@ -72,8 +72,8 @@ l'identifiant donné à `Application::new`.
 ## Partager
 
 `system::share` ouvre la feuille de partage sur macOS, iOS et Android. Sur Android,
-seulement un texte et une adresse : partager un fichier demande un `ContentProvider`
-déclaré par l'application.
+un fichier demande une ligne de plus dans le manifeste :
+[android.md](../architecture/android.md#faire-une-application).
 
 ## Fichiers temporaires
 

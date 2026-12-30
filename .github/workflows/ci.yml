@@ -344,6 +344,9 @@ jobs:
       - name: Composition dans un Canvas (japonais, touches mortes)
         timeout-minutes: 10
         run: cargo test -p nativeui-backend-uikit --target aarch64-apple-ios-sim --test saisie
+      - name: Fichiers glissés et déposés
+        timeout-minutes: 10
+        run: cargo test -p nativeui-backend-uikit --target aarch64-apple-ios-sim --test fichiers
       - name: Capture de Carnet
         timeout-minutes: 5
         run: |

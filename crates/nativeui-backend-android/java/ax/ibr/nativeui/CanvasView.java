@@ -255,7 +255,7 @@ final class CanvasView extends View implements DrawOps.Fonts {
         @Override
         public void onLongPress(MotionEvent e) {
             performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-            node.contextMenu(e.getX(), e.getY(), null);
+            node.longPress(e.getX(), e.getY(), null, CanvasView.this);
         }
     }
 

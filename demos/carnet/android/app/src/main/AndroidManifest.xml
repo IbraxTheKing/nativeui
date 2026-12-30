@@ -27,5 +27,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Fichiers partagés ou glissés vers une autre application. -->
+        <provider
+            android:name="ax.ibr.nativeui.SharedFiles"
+            android:authorities="${applicationId}.nativeui.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

@@ -10,6 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 nativeui-backend-android = { path = ".." }
+nativeui-platform = { path = "../../nativeui-platform" }
 nativeui-conformance = { path = "../../nativeui-conformance" }
 
 [workspace]

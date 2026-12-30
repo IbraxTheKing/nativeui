@@ -103,7 +103,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `NativeAnimations` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `AdaptiveSidebar` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `ContextMenus` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `FileDrop` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `FileDrop` | ✅ | ✅ | ✅ | ◐ | ◐ |
 | `RichText` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `WindowFocusEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `ViewportEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -122,7 +122,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `Printing` | ✅ | ◐ | ✅ | ✅ | ✅ |
 | `Share` | ❌ | ❌ | ✅ | ◐ | ✅ |
 | `GlobalShortcuts` | ◐ | ✅ | ✅ | ❌ | ❌ |
-| `FileDrag` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `FileDrag` | ✅ | ✅ | ✅ | ◐ | ✅ |
 | `AccessibilityInspection` | ❌ | ✅ | ✅ | ✅ | ◐ |
 
 Limites et raisons, telles que les backends les donnent :
@@ -140,20 +140,19 @@ Limites et raisons, telles que les backends les donnent :
 - WinUI 3, `Printing` ◐ : remis à l'application PDF par défaut, qui imprime sans dialogue.
 - GTK 4, `Share` ❌ : les bureaux Linux n'ont pas de feuille de partage.
 - WinUI 3, `Share` ❌ : feuille de partage de Windows non reliée.
-- Android, `Share` ◐ : texte et adresse ; pour des fichiers, l'application doit déclarer un ContentProvider et passer par une extension native.
+- Android, `Share` ◐ : un fichier demande de déclarer `ax.ibr.nativeui.SharedFiles` dans le manifeste ; ni dossier.
 - GTK 4, `GlobalShortcuts` ◐ : par le portail du bureau (GNOME 48, KDE Plasma) ; l'utilisateur donne son accord et choisit les touches.
 - Android, `GlobalShortcuts` ❌ : Android ne donne pas le clavier aux applications en arrière-plan.
 - UIKit, `GlobalShortcuts` ❌ : iOS ne donne pas le clavier aux applications en arrière-plan.
 - WinUI 3, `Accessibility` ◐ : états coché, déplié, sélectionné et occupé d'une vue dessinée lus en texte (`ItemStatus`), sans motif d'automatisation.
 - AppKit, `Accessibility` ◐ : `AccessibleHidden` ne retire que la vue (pas son sous-arbre).
 - GTK 4, `AccessibilityInspection` ❌ : GTK ne relit pas ses propriétés ; l'arbre est lu de l'extérieur, par le bus AT-SPI (`tests/atspi.rs`).
-- Android, `FileDrag` ❌ : glisser-déposer de fichiers non implémenté.
-- UIKit, `FileDrag` ❌ : glisser-déposer de fichiers non implémenté.
+- Android, `FileDrag` ◐ : après un appui long ; demande de déclarer `ax.ibr.nativeui.SharedFiles` dans le manifeste ; ni dossier.
 - WinUI 3, `CanvasIme` ◐ : texte final seulement : composition (CoreTextEditContext) non reliée.
 - UIKit, `FocusEvents` ◐ : champs et vues dessinées ; les autres contrôles n'ont pas de focus clavier que l'application puisse lire.
 - UIKit, `AccessibilityInspection` ◐ : les contrôles d'UIKit ne se décrivent que si une aide technique (VoiceOver, un inspecteur) est active.
-- Android, `FileDrop` ❌ : glisser-déposer de fichiers non implémenté.
-- UIKit, `FileDrop` ❌ : glisser-déposer de fichiers non implémenté.
+- Android, `FileDrop` ◐ : fichiers copiés dans le cache de l'application ; les lignes d'une liste ne se glissent pas.
+- UIKit, `FileDrop` ◐ : fichiers copiés dans le dossier temporaire de l'application ; les lignes d'une liste ne se glissent pas.
 
 Le niveau de validation de chaque backend est dans
 [conformite.md](conformite.md#états-de-validation-121).
