@@ -18,7 +18,7 @@ use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{define_class, msg_send, sel, DefinedClass, MainThreadMarker, MainThreadOnly, Message};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGColorSpace, CGContext, CGGradient, CGGradientDrawingOptions};
-use objc2_foundation::{NSArray, NSAttributedStringKey, NSComparisonResult, NSDictionary, NSInteger, NSRange, NSRunLoop, NSRunLoopCommonModes, NSSet, NSString, NSTimer};
+use objc2_foundation::{NSArray, NSAttributedStringKey, NSComparisonResult, NSCopying, NSDictionary, NSInteger, NSRange, NSRunLoop, NSRunLoopCommonModes, NSSet, NSString, NSTimer};
 use objc2_ui_kit::*;
 
 use nativeui_platform::*;
@@ -35,6 +35,8 @@ pub struct Ivars {
     size: Cell<(f64, f64)>,
     /// Un rectangle de curseur a été donné : c'est un éditeur de texte.
     editor: Cell<bool>,
+    /// État donné par l'application aux lecteurs d'écran (« coché »).
+    value: RefCell<Option<Retained<NSString>>>,
     raw_touch: Cell<bool>,
     /// Composition en cours.
     marked: RefCell<Preedit>,
@@ -112,6 +114,18 @@ define_class!(
         #[unsafe(method_id(inputView))]
         fn input_view(&self) -> Option<Retained<UIView>> {
             (!self.ivars().editor.get()).then(|| UIView::new(self.mtm()))
+        }
+
+        /// Pour un `UITextInput`, UIKit lirait le texte de la saisie, un
+        /// caractère invisible, à la place de l'état donné.
+        #[unsafe(method_id(accessibilityValue))]
+        fn accessibility_value(&self) -> Option<Retained<NSString>> {
+            self.ivars().value.borrow().clone()
+        }
+
+        #[unsafe(method(setAccessibilityValue:))]
+        fn set_accessibility_value(&self, value: Option<&NSString>) {
+            self.ivars().value.replace(value.map(|v| v.copy()));
         }
 
         #[unsafe(method(pressesBegan:withEvent:))]
@@ -390,6 +404,7 @@ impl Canvas {
             captured: RefCell::default(),
             size: Cell::new((0.0, 0.0)),
             editor: Cell::new(false),
+            value: RefCell::new(None),
             raw_touch: Cell::new(false),
             marked: RefCell::default(),
             caret: Cell::new(CGRect::ZERO),
