@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import ax.ibr.nativeui.*;
 
 /**
@@ -28,7 +29,23 @@ public final class Conformite {
     static int failures;
     static String scenario = "";
     /** Ce que le ramasse-miettes ne doit pas prendre avant la fin. */
-    static final Deque<Action> next = new ArrayDeque<>();
+    static final Deque<Step> next = new ArrayDeque<>();
+
+    /** Une suite, ce qu'elle attend, et jusqu'à quand. */
+    static final class Step {
+        final Action run;
+        private final BooleanSupplier ready;
+        private final long limit = System.nanoTime() + 10_000_000_000L;
+
+        Step(Action run, BooleanSupplier ready) {
+            this.run = run;
+            this.ready = ready;
+        }
+
+        boolean ready() {
+            return ready.getAsBoolean() || System.nanoTime() - limit > 0;
+        }
+    }
 
     static void check(boolean ok) {
         if (ok) return;
@@ -52,7 +69,12 @@ public final class Conformite {
 
     /** La suite d'un scénario, une fois que la boucle a tourné un instant. */
     static void then(Action f) {
-        next.add(f);
+        then(f, () -> true);
+    }
+
+    /** Attend aussi `ready`, dix secondes au plus : une machine chargée peut être lente. */
+    static void then(Action f, BooleanSupplier ready) {
+        next.add(new Step(f, ready));
     }
 
     /** Laisse tourner la boucle un instant. Sans affichage seulement : celle du système ne tourne qu'une fois. */
@@ -389,7 +411,7 @@ public final class Conformite {
         then(() -> {
             check(beats.get() >= 2);
             t[0].stop();
-        });
+        }, () -> beats.get() >= 2);
     }
 
     static void threads(Application app) throws InterruptedException {
@@ -414,7 +436,7 @@ public final class Conformite {
         // Un calcul ailleurs, son résultat dans l'interface.
         CompletableFuture<Void> done = CompletableFuture.supplyAsync(() -> Application.isUiThread() ? "non" : "calculé")
             .thenAcceptAsync(label::setText, Application.executor());
-        then(() -> then(() -> {
+        then(() -> {
             check(order.equals(expected));
             check(done.isDone() && label.getText().equals("calculé"));
             AtomicBoolean woken = new AtomicBoolean();
@@ -425,8 +447,8 @@ public final class Conformite {
             }));
             waker.start();
             if (!nativeUi) app.run();
-            then(() -> check(woken.get()));
-        }));
+            then(() -> check(woken.get()), woken::get);
+        }, () -> order.size() >= 500 && done.isDone());
     }
 
     static void services(Application app) {
@@ -614,7 +636,7 @@ public final class Conformite {
     /** Une étape ; faux quand il n'y en a plus. */
     static boolean step(Application app, Deque<String> names) {
         if (!next.isEmpty()) {
-            attempt(next.poll());
+            if (next.peek().ready()) attempt(next.poll().run);
             return true;
         }
         if (names.size() < SCENARIOS.size()) report();

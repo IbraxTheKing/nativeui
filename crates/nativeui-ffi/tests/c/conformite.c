@@ -839,28 +839,39 @@ static void ended(NuiApplication *app) {
 }
 
 /* Sans nom : la suite de l'étape précédente. */
-typedef struct { const char *name; void (*run)(NuiApplication *); } Step;
+typedef struct {
+    const char *name;
+    void (*run)(NuiApplication *);
+    /* Ce qu'elle attend, dix secondes au plus : une machine chargée peut être lente. */
+    int (*ready)(void);
+} Step;
+static int calls_ready(void) { return calls.beat.calls >= 2; }
+static int threads_ready(void) { return !nui_object_is_alive(NUI_OBJECT(fils.first.label)); }
+static int woken_ready(void) { return !nui_object_is_alive(NUI_OBJECT(fils.again.label)); }
 static const Step steps[] = {
-    {"fenetres", windows},     {NULL, windows_shown},
-    {"fermeture", closing},    {NULL, closing_loop},
-    {"widgets", widgets},
-    {"evenements", events},
-    {"commandes", actions},
-    {"erreurs", errors},
-    {"propriete", ownership},
-    {"rappels", callbacks},    {NULL, callbacks_waited},
-    {"threads", threads},      {NULL, threads_waited}, {NULL, threads_woken},
-    {"services", services},
-    {"dialogues", dialogs},    {NULL, dialogs_shown},  {NULL, dialogs_closed},
-    {"composants", components}, {NULL, components_shown},
-    {"arret", ending},
+    {"fenetres", windows, NULL},     {NULL, windows_shown, NULL},
+    {"fermeture", closing, NULL},    {NULL, closing_loop, NULL},
+    {"widgets", widgets, NULL},
+    {"evenements", events, NULL},
+    {"commandes", actions, NULL},
+    {"erreurs", errors, NULL},
+    {"propriete", ownership, NULL},
+    {"rappels", callbacks, NULL},    {NULL, callbacks_waited, calls_ready},
+    {"threads", threads, NULL},      {NULL, threads_waited, threads_ready}, {NULL, threads_woken, woken_ready},
+    {"services", services, NULL},
+    {"dialogues", dialogs, NULL},    {NULL, dialogs_shown, NULL},  {NULL, dialogs_closed, NULL},
+    {"composants", components, NULL}, {NULL, components_shown, NULL},
+    {"arret", ending, NULL},
 };
 enum { STEPS = sizeof steps / sizeof *steps };
 static size_t done;
-static int before;
+static int before, waited;
 
 static void step(NuiApplication *app) {
-    const Step *s = &steps[done++];
+    const Step *s = &steps[done];
+    if (s->ready && !s->ready() && waited++ < 200) return;
+    waited = 0;
+    done++;
     if (s->name) { scenario = s->name; before = failures; }
     s->run(app);
     if (done < STEPS && steps[done].name) printf("%s %s\n", failures == before ? "ok" : "ÉCHEC", scenario);

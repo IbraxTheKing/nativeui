@@ -63,6 +63,15 @@ def settle(app, ms=50):
     t.stop()
 
 
+def until(ready):
+    """Laisse tourner la boucle jusqu'à ce que `ready` soit vrai, dix secondes au plus : une
+    machine chargée peut être lente."""
+    limit = time.monotonic() + 10
+    yield
+    while not ready() and time.monotonic() < limit:
+        yield
+
+
 # Un scénario rend la main par `yield` pour laisser tourner la boucle un instant.
 
 
@@ -381,7 +390,7 @@ def callbacks(app):
     nui.Timer(1, lambda: beats.append(1)).start()
     timer = nui.Timer(1, lambda: beats.append(2))
     timer.start()
-    yield
+    yield from until(lambda: beats.count(1) >= 2 and beats.count(2) >= 2)
     check(beats.count(1) >= 2 and beats.count(2) >= 2)
     timer.stop()
 
@@ -407,8 +416,7 @@ def threads(app):
     del t
     gc.collect()
     check(wrong == [1] and not order)
-    yield
-    yield
+    yield from until(lambda: seen and not _native.lib.nui_object_is_alive(handle))
     check(order == list(range(500)) and seen == [True])
     check(not _native.lib.nui_object_is_alive(handle))
 

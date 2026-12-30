@@ -5,6 +5,7 @@
 
 #include <nativeui.hpp>
 
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <deque>
@@ -57,8 +58,16 @@ static void settle(Application &app) {
 }
 
 // La suite d'un scénario, une fois que la boucle a tourné un instant.
-static std::deque<std::function<void()>> next;
-static void then(std::function<void()> f) { next.push_back(std::move(f)); }
+struct Later {
+    std::function<void()> run;
+    std::function<bool()> ready;
+};
+static std::deque<Later> next;
+/// Attend aussi `ready`, dix secondes au plus : une machine chargée peut être lente.
+static void then(std::function<void()> f, std::function<bool()> ready = [] { return true; }) {
+    const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    next.push_back({std::move(f), [=] { return ready() || std::chrono::steady_clock::now() > limit; }});
+}
 
 static void before_application() {
     scenario = "sans-application";
@@ -455,7 +464,7 @@ static void callbacks(Application &app) {
         CHECK(beat->calls >= 2 && beat->held() == 1);
         CHECK(nui_timer_stop(reinterpret_cast<NuiTimer *>(beating)) == NUI_OK);
         CHECK(beat->held() == 0 && !nui_object_is_alive(beating));
-    });
+    }, [=] { return beat->calls >= 2; });
 }
 
 static void threads(Application &app) {
@@ -488,8 +497,8 @@ static void threads(Application &app) {
         then([=] {
             waker->join();
             CHECK(*woken);
-        });
-    });
+        }, [=] { return *woken; });
+    }, [=] { return !nui_object_is_alive(raw) && order->size() >= 5; });
 }
 
 static void services(Application &app) {
@@ -595,7 +604,8 @@ static bool step(Application &app) {
     const auto report = [] { std::cout << (failures == before ? "ok " : "ÉCHEC ") << scenario << "\n"; };
     std::function<void()> f;
     if (!next.empty()) {
-        f = std::move(next.front());
+        if (!next.front().ready()) return true;
+        f = std::move(next.front().run);
         next.pop_front();
     } else {
         if (done) report();

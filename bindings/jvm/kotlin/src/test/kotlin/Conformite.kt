@@ -24,10 +24,12 @@ var before = 0
 var scenario = ""
 
 /** La suite d'un scénario, une fois que la boucle a tourné un instant. */
-val next = ArrayDeque<() -> Unit>()
+val next = ArrayDeque<Pair<() -> Boolean, () -> Unit>>()
 
-fun then(f: () -> Unit) {
-    next.add(f)
+/** Attend aussi `ready`, dix secondes au plus : une machine chargée peut être lente. */
+fun then(ready: () -> Boolean = { true }, f: () -> Unit) {
+    val limit = System.nanoTime() + 10_000_000_000
+    next.add({ ready() || System.nanoTime() - limit > 0 } to f)
 }
 
 fun failure(why: String) {
@@ -372,7 +374,7 @@ fun callbacks(app: Application) {
     var beats = 0
     var t: Timer? = Timer(1) { beats++ }
     t?.start()
-    then {
+    then({ beats >= 2 }) {
         check(beats >= 2)
         t?.stop()
         t = null
@@ -399,21 +401,19 @@ fun threads(app: Application) {
         steps += if (Application.isUiThread()) "après" else "ailleurs"
     }
     check(steps == listOf("avant"))
-    then {
-        then {
-            check(order == (0 until 500).toList())
-            check(steps == listOf("avant", "après") && label.text == "calculé")
-            // Un post réveille une boucle endormie.
-            var woken = false
-            thread {
-                Application.post {
-                    woken = true
-                    if (!nativeUi) app.quit()
-                }
+    then({ order.size >= 500 && steps.size >= 2 }) {
+        check(order == (0 until 500).toList())
+        check(steps == listOf("avant", "après") && label.text == "calculé")
+        // Un post réveille une boucle endormie.
+        var woken = false
+        thread {
+            Application.post {
+                woken = true
+                if (!nativeUi) app.quit()
             }
-            if (!nativeUi) app.run()
-            then { check(woken) }
         }
+        if (!nativeUi) app.run()
+        then({ woken }) { check(woken) }
     }
 }
 
@@ -571,8 +571,11 @@ fun attempt(action: () -> Unit) {
 
 /** Une étape ; faux quand il n'y en a plus. */
 fun step(app: Application, names: ArrayDeque<String>): Boolean {
-    next.removeFirstOrNull()?.let {
-        attempt(it)
+    next.firstOrNull()?.let { (ready, f) ->
+        if (ready()) {
+            next.removeFirst()
+            attempt(f)
+        }
         return true
     }
     if (names.size < scenarios.size) report()
