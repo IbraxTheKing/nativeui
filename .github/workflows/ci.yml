@@ -219,8 +219,10 @@ jobs:
 
   macos:
     name: macOS (AppKit)
-    runs-on: macos-latest
-    timeout-minutes: 40
+    # Mac Intel : les Mac arm64 de GitHub manquent, et le travail était annulé
+    # après une heure d'attente sans avoir commencé. iOS garde l'arm64.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
