@@ -23,6 +23,7 @@ mod native;
 mod pages;
 mod platform;
 mod rich;
+mod shortcuts;
 mod more;
 mod system;
 mod tree;
@@ -172,6 +173,7 @@ pub struct GtkBackend {
     main_loop: glib::MainLoop,
     timers: Rc<RefCell<HashMap<u64, glib::SourceId>>>,
     next_timer: Cell<u64>,
+    shortcuts: shortcuts::Shortcuts,
     accent_provider: gtk::CssProvider,
     accent: Rc<Cell<Option<Color>>>,
     dynamic_provider: gtk::CssProvider,
@@ -215,6 +217,7 @@ impl GtkBackend {
             main_loop: glib::MainLoop::new(None, false),
             timers: Rc::new(RefCell::new(HashMap::new())),
             next_timer: Cell::new(1),
+            shortcuts: Default::default(),
             accent_provider,
             accent,
             dynamic_provider,

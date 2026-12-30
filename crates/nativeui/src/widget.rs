@@ -227,6 +227,12 @@ pub trait WidgetExt: Widget {
     fn set_padding_all(&self, px: i32) {
         ctx().set(self.widget_id(), Prop::Padding(Margins::all(px)));
     }
+    /// L'utilisateur peut glisser ces fichiers vers une autre application, qui en
+    /// reçoit une copie ; liste vide : plus rien à glisser.
+    /// ([`Capability::FileDrag`](nativeui_platform::Capability::FileDrag))
+    fn set_drag_files(&self, files: impl IntoIterator<Item = impl Into<std::path::PathBuf>>) {
+        ctx().set(self.widget_id(), Prop::DragFiles(files.into_iter().map(Into::into).collect()));
+    }
     /// Donne le focus clavier au widget.
     fn set_focus(&self) {
         ctx().set(self.widget_id(), Prop::Focus);

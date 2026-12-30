@@ -580,6 +580,17 @@ pub(crate) fn set_prop(e: &mut Entry, id: WidgetId, prop: Prop) -> Result<Effect
             let r = crate::dnd::install(&el, id, list.as_ref())?;
             e._revokers.extend(r);
         }
+        Prop::DragFiles(files) => {
+            if e.drag_files.is_none() && !files.is_empty() {
+                let (d, r) = crate::dnd::offer(&el)?;
+                e.drag_files = Some(d);
+                e._revokers.push(r);
+            }
+            if let Some(d) = &e.drag_files {
+                xaml::ui(&el)?.SetCanDrag(!files.is_empty())?;
+                crate::dnd::load(d, files);
+            }
+        }
         Prop::ReportViewport(true) if !e.reports_viewport => {
             if let Some(s) = e.scroll.clone() {
                 e.reports_viewport = true;

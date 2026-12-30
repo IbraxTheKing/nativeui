@@ -75,12 +75,14 @@ Couches, règles et vérification : [couches.md](couches.md).
   notifications, ouverture d'adresse, corbeille.
 - ✅ Permissions (mobile).
 - ✅ Asynchrones par rappel, sans imposer Tokio ni un autre moteur.
-- ◐ Glisser-déposer : fichiers reçus et lignes d'une liste ; rien vers une autre
-  application, rien sur mobile (phase 2).
-- ◐ Informations sur le système : plateforme, version, langue, apparence, écran sur
-  mobile (phase 2).
-- ☐ Impression, raccourcis globaux, fichiers temporaires, partage sur mobile
-  (phase 2).
+- ✅ Impression, fichiers temporaires, informations sur le système (nom, modèle,
+  mémoire, écrans) : [guide](../guides/services.md).
+- ◐ Raccourcis globaux sur ordinateur ; sous Linux, seulement les bureaux qui ont le
+  portail prévu pour cela.
+- ◐ Partage : macOS, iOS, et Android sans les fichiers. La feuille de partage de
+  Windows n'est pas reliée.
+- ◐ Glisser-déposer : fichiers reçus, fichiers envoyés, lignes d'une liste, sur
+  ordinateur ; rien sur mobile.
 
 ## 5. Backends — critique
 

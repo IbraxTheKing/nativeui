@@ -172,6 +172,44 @@ pub trait Backend {
         Err(self.unsupported(Capability::Permissions, "Backend::request_permission"))
     }
 
+    /// Imprime le fichier PDF `pdf` avec le dialogue du système. `done` reçoit
+    /// `Ok(true)` une fois le document remis au système, `Ok(false)` si
+    /// l'utilisateur renonce. Le fichier doit exister jusque-là.
+    /// [`Capability::Printing`]
+    fn print_pdf(&self, _parent: Option<WidgetId>, _title: &str, _pdf: &Path, _done: Box<dyn FnOnce(PlatformResult<bool>)>) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::Printing, "Backend::print_pdf"))
+    }
+
+    /// Ouvre la feuille de partage du système. `Ok` : elle est ouverte ; les
+    /// systèmes ne disent pas tous ce que l'utilisateur en a fait.
+    /// [`Capability::Share`]
+    fn share(&self, _parent: Option<WidgetId>, _content: &crate::ShareContent) -> PlatformResult<()> {
+        Err(self.unsupported(Capability::Share, "Backend::share"))
+    }
+
+    /// Réserve un raccourci actif même en arrière-plan. `pressed` est appelé à
+    /// chaque appui. `ready` dit, plus tard, si le système a accepté : un
+    /// raccourci déjà pris ou refusé par l'utilisateur donne `Err`.
+    /// `description` peut lui être montrée. [`Capability::GlobalShortcuts`]
+    fn register_global_shortcut(
+        &self,
+        _shortcut: &crate::Shortcut,
+        _description: &str,
+        _pressed: Rc<dyn Fn()>,
+        _ready: Box<dyn FnOnce(PlatformResult<()>)>,
+    ) -> PlatformResult<crate::GlobalShortcutToken> {
+        Err(self.unsupported(Capability::GlobalShortcuts, "Backend::register_global_shortcut"))
+    }
+
+    /// Rend un raccourci réservé ; sans effet s'il l'est déjà.
+    fn unregister_global_shortcut(&self, _token: crate::GlobalShortcutToken) {}
+
+    /// La machine et le système. Par défaut : ce que la bibliothèque standard
+    /// connaît.
+    fn system_info(&self) -> crate::SystemInfo {
+        crate::SystemInfo::basic(format!("{:?}", self.capabilities().platform))
+    }
+
     /// Langue préférée du système (« fr-FR », « en-US »).
     ///
     /// Implémentation par défaut neutre et documentée : variable `LANG`,

@@ -15,6 +15,11 @@ Les règles de version sont dans
   sa largeur.
 - `nativeui::native::…::embed` : placer un contrôle du système dans l'interface, sur les
   cinq plateformes.
+- `nativeui::print` : documents dessinés comme un `Canvas`, dialogue d'impression du
+  système, export en PDF.
+- `nativeui::system` : `share`, `info`, `GlobalShortcut`, `TempFile`, `TempDir`.
+- `WidgetExt::set_drag_files` : glisser des fichiers vers une autre application.
+- Capacités `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`.
 
 ### Modifié
 

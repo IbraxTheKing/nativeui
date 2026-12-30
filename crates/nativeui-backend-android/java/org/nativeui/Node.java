@@ -1169,6 +1169,7 @@ final class Node {
             case "Items": return items((JSONArray) v);
             case "SelectedIndex": return select();
             case "AcceptDrops": return !(Boolean) v;
+            case "DragFiles": return ((JSONArray) v).length() == 0;
             default: return false;
         }
     }

@@ -21,6 +21,7 @@
 
 pub mod png;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod hotkeys;
 mod look;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod rich;

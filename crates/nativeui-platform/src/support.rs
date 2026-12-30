@@ -94,6 +94,14 @@ pub enum Capability {
     RichText,
     /// `LifecycleEvent::WindowActivated` émis par le backend.
     WindowFocusEvents,
+    /// Impression d'un document PDF (`Backend::print_pdf`).
+    Printing,
+    /// Feuille de partage du système (`Backend::share`).
+    Share,
+    /// Raccourcis clavier actifs en arrière-plan.
+    GlobalShortcuts,
+    /// Fichiers glissés vers une autre application (`Prop::DragFiles`).
+    FileDrag,
     /// `UiEvent::KeyboardFocus` : quel widget a le focus clavier.
     FocusEvents,
     /// `UiEvent::ViewportChanged` et `Prop::ScrollOffset` sur une
@@ -159,6 +167,10 @@ impl Capability {
         Capability::FileDrop,
         Capability::RichText,
         Capability::WindowFocusEvents,
+        Capability::Printing,
+        Capability::Share,
+        Capability::GlobalShortcuts,
+        Capability::FileDrag,
         Capability::FocusEvents,
         Capability::ViewportEvents,
         Capability::IncrementalLists,

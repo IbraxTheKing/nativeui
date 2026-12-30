@@ -13,6 +13,25 @@ type Emit = Rc<dyn Fn(UiEvent)>;
 /// Préfixe du texte porté par une ligne glissée dans une liste.
 const ROW_PREFIX: &str = "nativeui-row:";
 
+/// Fichiers que l'utilisateur emporte en glissant `w` vers une autre
+/// application ; vide : plus rien.
+pub(crate) fn offer(w: &gtk::Widget, files: Vec<std::path::PathBuf>) {
+    const NAME: &str = "nativeui-fichiers";
+    let old = w.observe_controllers().iter::<glib::Object>().flatten().filter_map(|c| c.downcast::<gtk::DragSource>().ok()).find(|c| c.name().as_deref() == Some(NAME));
+    if let Some(c) = old {
+        w.remove_controller(&c);
+    }
+    if files.is_empty() {
+        return;
+    }
+    let files: Vec<gtk::gio::File> = files.iter().map(gtk::gio::File::for_path).collect();
+    let source = gtk::DragSource::new();
+    source.set_name(Some(NAME));
+    source.set_actions(gdk::DragAction::COPY);
+    source.set_content(Some(&gdk::ContentProvider::for_value(&gdk::FileList::from_array(&files).to_value())));
+    w.add_controller(source);
+}
+
 /// Fichiers du système déposés sur `w` (fenêtre, canvas) ; sur une
 /// `GtkListBox`, ligne visée, et lignes glissables d'une ligne à l'autre.
 pub(crate) fn install(w: &gtk::Widget, id: WidgetId, emit: Emit) {

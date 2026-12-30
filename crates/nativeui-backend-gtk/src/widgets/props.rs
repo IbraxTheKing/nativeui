@@ -773,6 +773,7 @@ impl GtkBackend {
                     dnd::install(&w, id, emit);
                 }
             }
+            Prop::DragFiles(files) => dnd::offer(&w, files),
             Prop::FollowEnd(on) => {
                 if let (true, false, Some(s)) = (on, e.follows, w.downcast_ref::<gtk::ScrolledWindow>()) {
                     e.follows = true;

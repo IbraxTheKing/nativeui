@@ -8,11 +8,12 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2::{MainThreadMarker, MainThreadOnly};
+use objc2::{AnyThread, MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
-    NSAlert, NSAlertStyle, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSSavePanel, NSTextField, NSWindow, NSWorkspace,
+    NSAlert, NSAlertStyle, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSPrintInfo, NSPrintOperation, NSSavePanel,
+    NSSharingServicePicker, NSTextField, NSView, NSWindow, NSWorkspace,
 };
-use objc2_foundation::{NSArray, NSFileManager, NSPoint, NSRange, NSRect, NSSize, NSString, NSTimer, NSURL};
+use objc2_foundation::{NSArray, NSFileManager, NSPoint, NSRange, NSRect, NSRectEdge, NSSize, NSString, NSTimer, NSURL};
 
 use nativeui_platform::{ButtonRole, Dialog, DialogKind, DialogResponse, FileDialog, FileDialogMode};
 
@@ -179,4 +180,61 @@ pub(crate) fn reveal(path: &Path) -> Result<(), String> {
 #[allow(dead_code)]
 fn _s(s: &str) -> Retained<NSString> {
     ns(s)
+}
+
+// ── Impression, partage, machine ────────────────────────────────────────
+
+/// Opération d'impression d'un PDF, par PDFKit.
+pub(crate) fn print_operation(mtm: MainThreadMarker, title: &str, pdf: &Path) -> Result<Retained<NSPrintOperation>, String> {
+    use objc2::runtime::AnyObject;
+    #[cfg_attr(target_os = "macos", link(name = "PDFKit", kind = "framework"))]
+    extern "C" {}
+    let class = objc2::runtime::AnyClass::get(c"PDFDocument").ok_or("PDFKit introuvable")?;
+    let url = NSURL::fileURLWithPath(&ns(&pdf.to_string_lossy()));
+    let info = NSPrintInfo::sharedPrintInfo();
+    // SAFETY : signatures de PDFDocument (macOS 10.4 et 10.7) ; le
+    // document est retenu par l'opération.
+    let op: Option<Retained<NSPrintOperation>> = unsafe {
+        let doc: objc2::rc::Allocated<AnyObject> = objc2::msg_send![class, alloc];
+        let doc: Option<Retained<AnyObject>> = objc2::msg_send![doc, initWithURL: &*url];
+        let doc = doc.ok_or("PDF illisible")?;
+        // 0 : à l'échelle du document.
+        objc2::msg_send![&*doc, printOperationForPrintInfo: &*info, scalingMode: 0isize, autoRotate: true]
+    };
+    let op = op.ok_or("impression impossible")?;
+    op.setJobTitle(Some(&ns(title)));
+    let _ = mtm;
+    Ok(op)
+}
+
+/// Sélecteur de partage sous `view`.
+pub(crate) fn share(mtm: MainThreadMarker, view: &NSView, content: &nativeui_platform::ShareContent) {
+    use objc2::runtime::AnyObject;
+    let mut items: Vec<Retained<AnyObject>> = Vec::new();
+    if let Some(t) = &content.text {
+        items.push(Retained::into_super(Retained::into_super(ns(t))));
+    }
+    if let Some(u) = content.url.as_ref().and_then(|u| NSURL::URLWithString(&ns(u))) {
+        items.push(Retained::into_super(Retained::into_super(u)));
+    }
+    for f in &content.files {
+        items.push(Retained::into_super(Retained::into_super(NSURL::fileURLWithPath(&ns(&f.to_string_lossy())))));
+    }
+    let _ = mtm;
+    let items = NSArray::from_retained_slice(&items);
+    // SAFETY : textes et adresses, les types que le sélecteur accepte.
+    let picker = unsafe { NSSharingServicePicker::initWithItems(NSSharingServicePicker::alloc(), &items) };
+    picker.showRelativeToRect_ofView_preferredEdge(view.bounds(), view, NSRectEdge::MinY);
+}
+
+/// Modèle de l'ordinateur : « MacBookPro18,3 ».
+pub(crate) fn device_model() -> Option<String> {
+    extern "C" {
+        fn sysctlbyname(name: *const std::ffi::c_char, out: *mut std::ffi::c_void, len: *mut usize, new: *const std::ffi::c_void, new_len: usize) -> i32;
+    }
+    let mut buf = [0u8; 128];
+    let mut len = buf.len();
+    // SAFETY : le tampon a la taille annoncée.
+    let r = unsafe { sysctlbyname(c"hw.model".as_ptr(), buf.as_mut_ptr().cast(), &mut len, std::ptr::null(), 0) };
+    (r == 0).then(|| String::from_utf8_lossy(&buf[..len.min(buf.len())]).trim_end_matches('\0').to_string()).filter(|s| !s.is_empty())
 }

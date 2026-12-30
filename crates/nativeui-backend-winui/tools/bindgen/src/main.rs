@@ -97,6 +97,9 @@ const FILTERS: &[&str] = &[
     // ── Glisser-déposer ─────────────────────────────────────────────────
     "Microsoft.UI.Xaml.DragEventArgs",
     "Microsoft.UI.Xaml.DragEventHandler",
+    "Microsoft.UI.Xaml.DragStartingEventArgs",
+    "Windows.Storage.StorageFile::{GetFileFromPathAsync}",
+    "Windows.Storage.StorageFolder::{GetFolderFromPathAsync}",
     "Microsoft.UI.Xaml.DragOperationDeferral",
     "Microsoft.UI.Xaml.Controls.DragItemsStartingEventArgs",
     "Microsoft.UI.Xaml.Controls.DragItemsStartingEventHandler",
