@@ -68,6 +68,11 @@ Les règles de version sont dans
 - GNOME : un widget caché aux lecteurs d'écran avant son affichage restait lu.
 - Windows, macOS et iOS : les états d'une vue dessinée (occupé, invalide, coché…) et son
   rôle n'étaient pas tous annoncés.
+- macOS : une zone défilante, un `FlowBox`, un popover ou une fenêtre à raccourcis
+  restaient en mémoire après leur destruction, et les raccourcis d'une fenêtre détruite
+  pouvaient encore répondre.
+- Windows : lire un texte du presse-papiers sans zéro final, posé par une autre
+  application, pouvait lire au-delà de sa fin.
 - macOS : la position d'un `Splitter` donnée avant son affichage pouvait être perdue.
 - macOS : changer la taille d'un volet masqué pouvait le faire réapparaître.
 - Windows : `bounds()` d'un texte ignorait sa taille minimale.

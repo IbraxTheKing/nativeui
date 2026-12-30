@@ -104,7 +104,7 @@ pub(crate) fn install_fonts() {
             fn FcConfigAppFontAddFile(config: *mut std::ffi::c_void, file: *const std::ffi::c_char) -> i32;
         }
         let Ok(path) = std::ffi::CString::new(f.to_string_lossy().as_bytes()) else { continue };
-        // SAFETY : configuration courante (NULL) et chemin C valide le temps de l'appel.
+        // SAFETY: configuration courante (NULL) et chemin C valide le temps de l'appel.
         if unsafe { FcConfigAppFontAddFile(std::ptr::null_mut(), path.as_ptr()) } == 0 {
             eprintln!("nativeui : police illisible : {}", f.display());
         }

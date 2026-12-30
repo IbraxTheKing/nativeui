@@ -284,6 +284,7 @@ impl WinWindow {
     pub fn hwnd(&self) -> Result<HWND> {
         let native = self.window.cast::<IWindowNative>()?;
         let mut hwnd: HWND = std::ptr::null_mut();
+        // SAFETY: `hwnd` est une variable valide que l'appel remplit.
         unsafe { native.WindowHandle(&mut hwnd).ok()? };
         Ok(hwnd)
     }
@@ -291,6 +292,7 @@ impl WinWindow {
     /// Facteur physique / logique de la fenêtre (1.0 à 96 ppp).
     pub fn scale(&self) -> f64 {
         match self.hwnd() {
+            // SAFETY: `h` vient d'être lu et n'est pas nul.
             Ok(h) if !h.is_null() => match unsafe { GetDpiForWindow(h) } {
                 0 => 1.0,
                 dpi => dpi as f64 / 96.0,

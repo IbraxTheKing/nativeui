@@ -27,6 +27,7 @@ pub(crate) fn later(f: impl FnOnce() + 'static) {
             f();
         }
     });
+    // SAFETY: le bloc est appelé sur ce thread, le principal.
     unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
 }
 
@@ -78,6 +79,7 @@ pub(crate) fn show_dialog(mtm: MainThreadMarker, parent: Option<Retained<NSWindo
     };
     let select = move || {
         if let (Some(f), Some(r)) = (&field, selection) {
+            // SAFETY: un émetteur absent est permis.
             unsafe { f.selectText(None) };
             if let Some(editor) = f.currentEditor() {
                 editor.setSelectedRange(r);
@@ -192,7 +194,7 @@ pub(crate) fn print_operation(mtm: MainThreadMarker, title: &str, pdf: &Path) ->
     let class = objc2::runtime::AnyClass::get(c"PDFDocument").ok_or("PDFKit introuvable")?;
     let url = NSURL::fileURLWithPath(&ns(&pdf.to_string_lossy()));
     let info = NSPrintInfo::sharedPrintInfo();
-    // SAFETY : signatures de PDFDocument (macOS 10.4 et 10.7) ; le
+    // SAFETY: signatures de PDFDocument (macOS 10.4 et 10.7) ; le
     // document est retenu par l'opération.
     let op: Option<Retained<NSPrintOperation>> = unsafe {
         let doc: objc2::rc::Allocated<AnyObject> = objc2::msg_send![class, alloc];
@@ -222,7 +224,7 @@ pub(crate) fn share(mtm: MainThreadMarker, view: &NSView, content: &nativeui_pla
     }
     let _ = mtm;
     let items = NSArray::from_retained_slice(&items);
-    // SAFETY : textes et adresses, les types que le sélecteur accepte.
+    // SAFETY: textes et adresses, les types que le sélecteur accepte.
     let picker = unsafe { NSSharingServicePicker::initWithItems(NSSharingServicePicker::alloc(), &items) };
     picker.showRelativeToRect_ofView_preferredEdge(view.bounds(), view, NSRectEdge::MinY);
 }
@@ -234,7 +236,7 @@ pub(crate) fn device_model() -> Option<String> {
     }
     let mut buf = [0u8; 128];
     let mut len = buf.len();
-    // SAFETY : le tampon a la taille annoncée.
+    // SAFETY: le tampon a la taille annoncée.
     let r = unsafe { sysctlbyname(c"hw.model".as_ptr(), buf.as_mut_ptr().cast(), &mut len, std::ptr::null(), 0) };
     (r == 0).then(|| String::from_utf8_lossy(&buf[..len.min(buf.len())]).trim_end_matches('\0').to_string()).filter(|s| !s.is_empty())
 }

@@ -22,13 +22,13 @@ use super::{emit, keys, menus, with};
 /// l'action : le garder dans la closure le retiendrait pour toujours.
 pub fn on<C: Message + DowncastTarget>(c: &UIControl, events: UIControlEvents, f: impl Fn(&C) + 'static) {
     let block = RcBlock::new(move |a: NonNull<UIAction>| {
-        // SAFETY : l'action est valide pendant son appel.
+        // SAFETY: l'action est valide pendant son appel.
         let sender = unsafe { a.as_ref().sender() };
         if let Some(c) = sender.as_deref().and_then(|s: &AnyObject| s.downcast_ref::<C>()) {
             f(c);
         }
     });
-    // SAFETY : UIKit copie le bloc.
+    // SAFETY: UIKit copie le bloc.
     let action = unsafe { UIAction::actionWithHandler(RcBlock::as_ptr(&block), c.mtm()) };
     c.addAction_forControlEvents(&action, events);
 }
@@ -55,6 +55,7 @@ define_class!(
 impl Target {
     pub fn new(mtm: MainThreadMarker, f: impl Fn(&UIGestureRecognizer) + 'static) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(Box::new(f) as Box<dyn Fn(&UIGestureRecognizer)>);
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 
@@ -150,6 +151,7 @@ define_class!(
 impl Delegate {
     pub fn new(mtm: MainThreadMarker, id: WidgetId) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(id);
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 
@@ -198,6 +200,7 @@ define_class!(
 impl Picker {
     pub fn new(mtm: MainThreadMarker, done: Picked) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(RefCell::new(Some(done)));
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 
@@ -228,18 +231,21 @@ define_class!(
     impl Page {
         #[unsafe(method(viewDidLayoutSubviews))]
         fn did_layout(&self) {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), viewDidLayoutSubviews] };
             with(|b| b.page_resized(self.ivars().id));
         }
 
         #[unsafe(method(viewSafeAreaInsetsDidChange))]
         fn insets_changed(&self) {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), viewSafeAreaInsetsDidChange] };
             with(|b| b.invalidate());
         }
 
         #[unsafe(method(traitCollectionDidChange:))]
         fn traits_changed(&self, old: Option<&UITraitCollection>) {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), traitCollectionDidChange: old] };
             with(|b| b.traits_changed());
         }
@@ -258,7 +264,7 @@ define_class!(
                 .iter()
                 .filter_map(|(s, _)| {
                     let input = keys::input(s.key)?;
-                    // SAFETY : `nuiShortcut:` est défini ci-dessous.
+                    // SAFETY: `nuiShortcut:` est défini ci-dessous.
                     Some(unsafe { UIKeyCommand::keyCommandWithInput_modifierFlags_action(&input, keys::flags(s), sel!(nuiShortcut:), self.mtm()) })
                 })
                 .collect();
@@ -279,6 +285,7 @@ define_class!(
 impl Page {
     pub fn new(mtm: MainThreadMarker, id: WidgetId) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(PageIvars { id, shortcuts: RefCell::default() });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), initWithNibName: None::<&NSString>, bundle: None::<&AnyObject>] }
     }
 
@@ -309,6 +316,7 @@ define_class!(
 
 impl Navigation {
     pub fn new(mtm: MainThreadMarker, root: &UIViewController) -> Retained<Self> {
+        // SAFETY: initialisation héritée de `UINavigationController`.
         unsafe { msg_send![Self::alloc(mtm), initWithRootViewController: root] }
     }
 }

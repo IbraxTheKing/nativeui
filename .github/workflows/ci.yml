@@ -82,6 +82,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
       - uses: dtolnay/rust-toolchain@1.85.0
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-pc-windows-msvc, aarch64-apple-darwin, aarch64-apple-ios-sim
       - uses: Swatinem/rust-cache@v2
       - name: Tout élément public est documenté
         run: cargo doc --no-deps -p nativeui -p nativeui-mobile -p nativeui-data -p nativeui-charts -p nativeui-workspace -p nativeui-core -p nativeui-platform -p nativeui-editor -p nativeui-conformance
@@ -92,6 +95,8 @@ jobs:
           tool: cargo-semver-checks
       - name: Dépendances entre couches
         run: tools/verifier_couches.py
+      - name: Blocs unsafe expliqués
+        run: tools/verifier_unsafe.sh
       - name: Sans les parties facultatives, puis chacune seule
         run: |
           cargo check -p nativeui --no-default-features --all-targets

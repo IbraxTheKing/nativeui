@@ -89,6 +89,7 @@ define_class!(
 
         #[unsafe(method(setFrameSize:))]
         fn set_frame_size(&self, size: NSSize) {
+            // SAFETY: méthode héritée, appelée avec les arguments reçus.
             let _: () = unsafe { msg_send![super(self), setFrameSize: size] };
             if self.ivars().size.get() != (size.width, size.height) {
                 self.ivars().size.set((size.width, size.height));
@@ -157,6 +158,7 @@ define_class!(
             // Un dessin vectoriel (graphique, cadran) ne défile pas : c'est la
             // page qui le contient, ou le geste de navigation.
             if self.ivars().ops.borrow().iter().any(|op| matches!(op, DrawOp::Path { .. } | DrawOp::TextAt { .. } | DrawOp::PushClip(_) | DrawOp::PopClip)) {
+                // SAFETY: méthode héritée, appelée avec les arguments reçus.
                 let _: () = unsafe { msg_send![super(self), scrollWheel: event] };
                 return;
             }
@@ -298,11 +300,14 @@ impl NuiCanvas {
             marked: RefCell::default(),
             pending: Cell::new(None),
         });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         unsafe { msg_send![super(this), init] }
     }
 
     fn send_appearance(&self) {
+        // SAFETY: constante du système, toujours définie.
         let names = NSArray::from_slice(&[unsafe { NSAppearanceNameAqua }, unsafe { NSAppearanceNameDarkAqua }]);
+        // SAFETY: constante du système, toujours définie.
         let dark = self
             .effectiveAppearance()
             .bestMatchFromAppearancesWithNames(&names)
@@ -320,11 +325,15 @@ impl NuiCanvas {
     pub fn set_font(&self, font: &CanvasFont) {
         let size = font.size as f64;
         let f = match &font.family {
+            // SAFETY: constante du système, toujours définie.
             FontFamily::Monospace => Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular })),
             FontFamily::Ui => Some(NSFont::systemFontOfSize(size)),
             FontFamily::Named(n) => NSFont::fontWithName_size(&ns(n), size),
+            // SAFETY: constante du système, toujours définie.
             _ => Some(NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular })),
+        // SAFETY: constante du système, toujours définie.
         }
+        // SAFETY: constante du système, toujours définie.
         .unwrap_or_else(|| NSFont::monospacedSystemFontOfSize_weight(size, unsafe { NSFontWeightRegular }));
         let bold = NSFont::monospacedSystemFontOfSize_weight(size, 0.4);
         let probe = attributed(&"M".repeat(64), &f, &NSColor::textColor());
@@ -413,6 +422,7 @@ impl NuiCanvas {
         let ops = self.ivars().ops.borrow().clone();
         let font = self.ivars().font.borrow().clone();
         let bold = self.ivars().bold.borrow().clone();
+        // SAFETY: constante du système, toujours définie.
         let fallback = NSFont::monospacedSystemFontOfSize_weight(14.0, unsafe { NSFontWeightRegular });
         for op in ops.iter() {
             match op {
@@ -519,9 +529,11 @@ impl NuiCanvas {
 }
 
 fn attributed(text: &str, font: &NSFont, c: &NSColor) -> Retained<NSAttributedString> {
+    // SAFETY: constante du système, toujours définie.
     let keys = [unsafe { NSFontAttributeName }, unsafe { NSForegroundColorAttributeName }];
     let values: [&AnyObject; 2] = [font.as_ref(), c.as_ref()];
     let attrs = NSDictionary::from_slices(&keys, &values);
+    // SAFETY: chaque valeur a le type attendu par son attribut.
     unsafe { NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &ns(text), Some(&attrs)) }
 }
 
@@ -529,11 +541,13 @@ fn attributed(text: &str, font: &NSFont, c: &NSColor) -> Retained<NSAttributedSt
 pub(crate) fn clipboard_set(text: &str) {
     let pb = objc2_app_kit::NSPasteboard::generalPasteboard();
     pb.clearContents();
+    // SAFETY: constante du système, toujours définie.
     pb.setString_forType(&ns(text), unsafe { objc2_app_kit::NSPasteboardTypeString });
 }
 
 pub(crate) fn clipboard_get() -> Option<String> {
     let pb = objc2_app_kit::NSPasteboard::generalPasteboard();
+    // SAFETY: constante du système, toujours définie.
     pb.stringForType(unsafe { objc2_app_kit::NSPasteboardTypeString }).map(|s: Retained<NSString>| s.to_string())
 }
 
@@ -581,6 +595,8 @@ mod vector {
         let refs: Vec<&NSColor> = colors.iter().map(|c| &**c).collect();
         let arr = NSArray::from_slice(&refs);
         let locs: Vec<f64> = stops.iter().map(|(o, _)| *o as f64).collect();
+        // SAFETY: autant de positions que de couleurs ; AppKit les copie et ne les
+        // modifie pas malgré le type du pointeur.
         let Some(g) = (unsafe {
             NSGradient::initWithColors_atLocations_colorSpace(
                 NSGradient::alloc(),
@@ -630,6 +646,7 @@ mod vector {
         });
         if !s.dash.is_empty() {
             let d: Vec<f64> = s.dash.clone();
+            // SAFETY: AppKit copie le motif pendant l'appel.
             unsafe { b.setLineDash_count_phase(d.as_ptr(), d.len() as isize, 0.0) };
         }
         match &s.paint {
@@ -650,6 +667,7 @@ mod vector {
 
     #[allow(clippy::too_many_arguments)]
     pub(super) fn text(x: f64, y: f64, text: &str, size: f64, weight: FontWeight, c: Color, align: TextAlign, baseline: TextBaseline, tabular: bool) {
+        // SAFETY: constante du système, toujours définie.
         let w = unsafe {
             match weight {
                 FontWeight::Regular => NSFontWeightRegular,

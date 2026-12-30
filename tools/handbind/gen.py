@@ -97,7 +97,7 @@ def out():
     p = print
     p("// Interfaces WinRT écrites à la main : voir tools/handbind/gen.py.")
     p("// Ne pas modifier à la main, relancer le script.")
-    p("#![allow(non_snake_case, non_camel_case_types, dead_code, clippy::all)]")
+    p("#![allow(non_snake_case, non_camel_case_types, dead_code, clippy::all, clippy::undocumented_unsafe_blocks)]")
     p("use crate::bindings::*;\n")
     for name, iid, fields, methods in IFACES:
         fields = fields.split()

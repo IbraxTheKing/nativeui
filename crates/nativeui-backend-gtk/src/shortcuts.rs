@@ -36,7 +36,7 @@ pub(crate) struct Shortcuts {
 
 /// Nom xkb d'un caractère : « a », « eacute », « comma ».
 fn char_name(c: char) -> Option<String> {
-    // SAFETY : fonction pure, sans pointeur.
+    // SAFETY: fonction pure, sans pointeur.
     let k: gtk::gdk::Key = unsafe { glib::translate::from_glib(gtk::gdk::ffi::gdk_unicode_to_keyval(c as u32)) };
     k.name().map(|n| n.to_string())
 }

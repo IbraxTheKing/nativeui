@@ -114,7 +114,7 @@ impl Window {
                 emit(UiEvent::BackRequested(id));
             }
         });
-        // SAFETY : les cibles sont retenues par `_targets`.
+        // SAFETY: les cibles sont retenues par `_targets`.
         let edge = unsafe {
             let tap = UITapGestureRecognizer::initWithTarget_action(UITapGestureRecognizer::alloc(mtm), Some(&tapped), Some(Target::action()));
             scrim.addGestureRecognizer(&tap);
@@ -219,7 +219,7 @@ impl Window {
                     let host = host.clone();
                     let give = RcBlock::new(move |_: NonNull<UITab>| given(&host));
                     let image = item.icon.and_then(|i| icon(i, 20.0));
-                    // SAFETY : le bloc rend un contrôleur vivant, autoréférencé.
+                    // SAFETY: le bloc rend un contrôleur vivant, autoréférencé.
                     let t = unsafe { UITab::initWithTitle_image_identifier_viewControllerProvider(UITab::alloc(mtm), &ns(&item.title), image.as_deref(), &ns(id), Some(&give)) };
                     t.setBadgeValue(item.badge.as_deref().map(ns).as_deref());
                     tabs.push(t);
@@ -229,7 +229,7 @@ impl Window {
                     let give = RcBlock::new(move |_: NonNull<UITab>| given(&host));
                     // Titre et loupe du système : seule la loupe s'affiche, à
                     // part des destinations.
-                    // SAFETY : idem.
+                    // SAFETY: idem.
                     let t = unsafe { UISearchTab::initWithViewControllerProvider(UISearchTab::alloc(mtm), Some(&give)) };
                     t.setPreferredPlacement(UITabPlacement::Pinned);
                     tabs.push(Retained::into_super(t));
@@ -242,7 +242,7 @@ impl Window {
                     let image = item.icon.and_then(|i| icon(i, 20.0));
                     let bar = UITabBarItem::initWithTitle_image_tag(UITabBarItem::alloc(mtm), Some(&ns(&item.title)), image.as_deref(), i as NSInteger);
                     bar.setBadgeValue(item.badge.as_deref().map(ns).as_deref());
-                    // SAFETY : l'objet a le type attendu.
+                    // SAFETY: l'objet a le type attendu.
                     unsafe { host.setTabBarItem(Some(&bar)) };
                     list.push(Retained::into_super(Retained::into_super(host)));
                 }
@@ -600,7 +600,7 @@ impl Window {
         l.layer().setCornerRadius(h.min(48.0) / 2.0);
         l.setFrame(CGRect::new(CGPoint::new((size.width - w) / 2.0, size.height - safe.bottom - h - 24.0), CGSize::new(w, h)));
         root.addSubview(&l);
-        // SAFETY : une chaîne est l'argument attendu par cette annonce.
+        // SAFETY: une chaîne est l'argument attendu par cette annonce.
         unsafe { UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, Some(&ns(text))) };
         let (shown, gone) = (l.clone(), l);
         UIView::animateWithDuration_delay_options_animations_completion(
@@ -719,7 +719,7 @@ impl Popup {
         }
         // UIKit recrée le contrôleur de présentation à chaque ouverture.
         if let Some(p) = self.controller.presentationController() {
-            // SAFETY : référence faible ; `self` retient le délégué.
+            // SAFETY: référence faible ; `self` retient le délégué.
             unsafe { p.setDelegate(Some(ProtocolObject::from_ref(&*self.delegate))) };
         }
         from.presentViewController_animated_completion(&self.controller, true, None);

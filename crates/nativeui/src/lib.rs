@@ -41,6 +41,7 @@
 //! | `editor` | `CodeEditorView` et son moteur, `nativeui::editor` |
 
 #![warn(missing_docs)]
+#![forbid(unsafe_code)]
 
 mod animation;
 mod app;

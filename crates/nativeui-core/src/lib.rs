@@ -12,6 +12,7 @@
 //! * les **minuteurs** et le **canal inter-threads** ([`channel`]).
 
 #![warn(missing_docs)]
+#![forbid(unsafe_code)]
 
 mod channel;
 mod context;

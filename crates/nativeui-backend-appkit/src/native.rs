@@ -30,7 +30,7 @@ impl AppKitBackend {
     /// Place une vue de l'application dans un `WidgetKind::Native`.
     pub fn embed(&self, id: WidgetId, view: &NSView) -> PlatformResult<()> {
         let host = self.native_view(id).ok_or("emplacement inexistant")?;
-        // SAFETY : simple lecture du parent.
+        // SAFETY: simple lecture du parent.
         if unsafe { view.superview() }.is_some() {
             return Err("cette vue AppKit a déjà un parent".into());
         }

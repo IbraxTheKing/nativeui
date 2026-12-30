@@ -46,14 +46,14 @@ define_class!(
 
 pub fn position(mtm: MainThreadMarker, at: usize) -> Retained<UITextPosition> {
     let this = Position::alloc(mtm).set_ivars(at);
-    // SAFETY : `init` hérité de `NSObject`.
+    // SAFETY: `init` hérité de `NSObject`.
     let this: Retained<Position> = unsafe { msg_send![super(this), init] };
     this.into_super()
 }
 
 pub fn range(mtm: MainThreadMarker, a: usize, b: usize) -> Retained<UITextRange> {
     let this = Range::alloc(mtm).set_ivars((a.min(b), a.max(b)));
-    // SAFETY : `init` hérité de `NSObject`.
+    // SAFETY: `init` hérité de `NSObject`.
     let this: Retained<Range> = unsafe { msg_send![super(this), init] };
     this.into_super()
 }

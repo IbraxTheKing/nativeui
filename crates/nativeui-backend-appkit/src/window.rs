@@ -26,7 +26,7 @@ use objc2_foundation::{NSIndexSet, NSPoint, NSRect, NSSize};
 use nativeui_platform::{ActionRole, LifecycleEvent, Menu, NavItem, Shortcut, StandardIcon, Tone, ToolbarAction, UiEvent, WidgetId};
 
 use crate::classes::{SidebarSource, ToolbarDelegate, ToolbarEntry, WindowDelegate};
-use crate::util::{activate, deactivate, ns};
+use crate::util::{activate, deactivate, ns, KeyMonitor};
 
 type Emit = Rc<dyn Fn(UiEvent)>;
 
@@ -62,7 +62,7 @@ pub(crate) struct MacWindow {
     presented: Cell<bool>,
     back: Cell<bool>,
     shortcuts: Rc<RefCell<Vec<(String, Shortcut)>>>,
-    monitor: RefCell<Option<Retained<objc2::runtime::AnyObject>>>,
+    monitor: RefCell<Option<KeyMonitor>>,
     /// Entrées de navigation à menu (compte…) et dernière page affichée.
     nav_menus: Rc<RefCell<Vec<(String, Menu)>>>,
     last_page: Rc<RefCell<Option<String>>>,
@@ -74,6 +74,7 @@ impl MacWindow {
     /// Fichiers déposés sur la fenêtre.
     pub fn accept_file_drops(&self, f: Box<dyn Fn(Vec<std::path::PathBuf>)>) {
         *self._delegate.ivars().on_files.borrow_mut() = Some(f);
+        // SAFETY: constante du système, toujours définie.
         let types = objc2_foundation::NSArray::from_slice(&[unsafe { objc2_app_kit::NSPasteboardTypeFileURL }]);
         self.window.registerForDraggedTypes(&types);
     }
@@ -84,6 +85,7 @@ impl MacWindow {
             | NSWindowStyleMask::Miniaturizable
             | NSWindowStyleMask::Resizable
             | NSWindowStyleMask::FullSizeContentView;
+        // SAFETY: fenêtre neuve, dont `setReleasedWhenClosed(false)` suit.
         let window = unsafe {
             NSWindow::initWithContentRect_styleMask_backing_defer(
                 NSWindow::alloc(mtm),
@@ -93,6 +95,8 @@ impl MacWindow {
                 false,
             )
         };
+        // SAFETY: `Retained` compte déjà la référence : AppKit ne doit pas en
+        // retirer une à la fermeture.
         unsafe { window.setReleasedWhenClosed(false) };
         window.setToolbarStyle(NSWindowToolbarStyle::Unified);
 
@@ -252,6 +256,7 @@ impl MacWindow {
                     }
                     m.popUpMenuPositioningItem_atLocation_inView(None, at, None);
                 });
+                // SAFETY: le bloc est appelé sur ce thread, le principal.
                 unsafe { objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.0, false, &block) };
             })
         };
@@ -383,6 +388,7 @@ impl MacWindow {
         let pairs = [(&s.main, &s.main_src, &s.footer), (&s.footer, &s.footer_src, &s.main)];
         for (table, src, other) in pairs {
             if let Some(i) = src.index_of(page) {
+                // SAFETY: un émetteur absent est permis.
                 unsafe { other.deselectAll(None) };
                 table.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(i), false);
             }
@@ -470,6 +476,7 @@ fn source_list(
     table.setStyle(NSTableViewStyle::SourceList);
     table.setBackgroundColor(&NSColor::clearColor());
     table.setRowHeight(28.0);
+    // SAFETY: référence faible vers un objet du bon type, gardé avec la vue.
     unsafe {
         table.setDataSource(Some(ProtocolObject::from_ref(&**src)));
         table.setDelegate(Some(ProtocolObject::from_ref(&**src)));
@@ -508,6 +515,7 @@ impl NavTables {
         }
         for (table, src, other) in [(&self.main, &self.main_src, &self.footer), (&self.footer, &self.footer_src, &self.main)] {
             if let Some(i) = src.index_of(page) {
+                // SAFETY: un émetteur absent est permis.
                 unsafe { other.deselectAll(None) };
                 table.selectRowIndexes_byExtendingSelection(&NSIndexSet::indexSetWithIndex(i), false);
             }
@@ -525,6 +533,11 @@ impl MacWindow {
         }
     }
 
+    /// La fenêtre est détruite : ses raccourcis ne répondent plus.
+    pub fn forget_shortcuts(&self) {
+        self.monitor.borrow_mut().take();
+    }
+
     /// Raccourcis de fenêtre : moniteur local des touches (fenêtre active).
     pub fn set_shortcuts(&self, list: Vec<(String, Shortcut)>) {
         *self.shortcuts.borrow_mut() = list;
@@ -533,6 +546,7 @@ impl MacWindow {
         }
         let (list, emit, id, win, mtm) = (self.shortcuts.clone(), self.emit.clone(), self.id, self.window.clone(), self.mtm);
         let block = block2::RcBlock::new(move |event: std::ptr::NonNull<objc2_app_kit::NSEvent>| -> *mut objc2_app_kit::NSEvent {
+            // SAFETY: AppKit donne un pointeur valide pendant l'appel du bloc.
             let ev = unsafe { event.as_ref() };
             let same = ev.window(mtm).map(|w| std::ptr::eq(&*w, &*win)).unwrap_or(false);
             if same {
@@ -554,10 +568,7 @@ impl MacWindow {
             }
             event.as_ptr()
         });
-        let m = unsafe {
-            objc2_app_kit::NSEvent::addLocalMonitorForEventsMatchingMask_handler(objc2_app_kit::NSEventMask::KeyDown, &block)
-        };
-        *self.monitor.borrow_mut() = m.map(|m| unsafe { Retained::cast_unchecked(m) });
+        *self.monitor.borrow_mut() = KeyMonitor::new(&block);
     }
 
     /// Message éphémère en bas de la fenêtre (4 s).
@@ -604,6 +615,7 @@ impl MacWindow {
                 bx.setHidden(true);
             }
         });
+        // SAFETY: le bloc est appelé sur ce thread, le principal.
         unsafe { objc2_foundation::NSTimer::scheduledTimerWithTimeInterval_repeats_block(4.0, false, &block) };
     }
 }

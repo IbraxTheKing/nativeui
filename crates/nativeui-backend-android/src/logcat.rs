@@ -17,7 +17,7 @@ pub(crate) fn redirect() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         let mut fds = [0; 2];
-        // SAFETY : `pipe` remplit les deux descripteurs, dont le premier
+        // SAFETY: `pipe` remplit les deux descripteurs, dont le premier
         // n'appartient ensuite qu'au `File`.
         let read = unsafe {
             if libc::pipe(fds.as_mut_ptr()) != 0 || libc::dup2(fds[1], libc::STDERR_FILENO) < 0 {
@@ -28,7 +28,7 @@ pub(crate) fn redirect() {
         std::thread::spawn(move || {
             for line in BufReader::new(read).lines().map_while(Result::ok) {
                 if let Ok(text) = CString::new(line) {
-                    // SAFETY : deux chaînes C valides pendant l'appel.
+                    // SAFETY: deux chaînes C valides pendant l'appel.
                     unsafe { __android_log_write(WARN, c"NativeUI".as_ptr(), text.as_ptr()) };
                 }
             }

@@ -158,7 +158,9 @@ impl Backend for AppKitBackend {
     fn set_color_scheme(&self, scheme: ColorScheme) {
         let name = match scheme {
             ColorScheme::System => None,
+            // SAFETY: constante du système, toujours définie.
             ColorScheme::Light => Some(unsafe { NSAppearanceNameAqua }),
+            // SAFETY: constante du système, toujours définie.
             ColorScheme::Dark => Some(unsafe { NSAppearanceNameDarkAqua }),
         };
         let appearance = name.and_then(NSAppearance::appearanceNamed);
@@ -256,10 +258,12 @@ impl Backend for AppKitBackend {
         let block = RcBlock::new(move |timer: NonNull<NSTimer>| {
             let keep = (cb.borrow_mut())();
             if !keep {
+                // SAFETY: AppKit donne un pointeur valide pendant l'appel du bloc.
                 unsafe { timer.as_ref().invalidate() };
                 timers.borrow_mut().remove(&key);
             }
         });
+        // SAFETY: le bloc est appelé sur ce thread, le principal.
         let timer = unsafe {
             NSTimer::scheduledTimerWithTimeInterval_repeats_block(interval_ms.max(1) as f64 / 1000.0, true, &block)
         };
@@ -325,10 +329,12 @@ impl Backend for AppKitBackend {
         let w = self.entries.borrow().get(&window).and_then(|e| e.window.clone()).ok_or("fenêtre inconnue")?;
         let content = w.window.contentView().ok_or("pas de contenu")?;
         // La vue de cadre inclut la barre de titre et la toolbar.
+        // SAFETY: la vue parente garde la vue : elle est vivante.
         let frame = unsafe { content.superview() }.unwrap_or(content);
         let bounds = frame.bounds();
         let rep = frame.bitmapImageRepForCachingDisplayInRect(bounds).ok_or("rendu impossible")?;
         frame.cacheDisplayInRect_toBitmapImageRep(bounds, &rep);
+        // SAFETY: sans propriété, rien à typer.
         let data = unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) }
             .ok_or("encodage PNG impossible")?;
         Ok(std::fs::write(path, data.to_vec())?)

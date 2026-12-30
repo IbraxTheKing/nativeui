@@ -69,6 +69,7 @@ define_class!(
         #[unsafe(method(scrollWheel:))]
         fn scroll_wheel(&self, event: &NSEvent) {
             if !self.track(event) {
+                // SAFETY: méthode héritée, appelée avec les arguments reçus.
                 let _: () = unsafe { msg_send![super(self), scrollWheel: event] };
             }
         }
@@ -86,6 +87,7 @@ define_class!(
             if event.deltaX() != 0.0 && self.ivars().swipe.get().target(d).is_some() {
                 self.travel(d);
             } else {
+                // SAFETY: méthode héritée, appelée avec les arguments reçus.
                 let _: () = unsafe { msg_send![super(self), swipeWithEvent: event] };
             }
         }
@@ -105,6 +107,7 @@ impl NuiPages {
             backed: Cell::new(false),
             turn: Cell::new(0),
         });
+        // SAFETY: initialisation héritée, sur un objet tout juste alloué.
         let v: Retained<Self> = unsafe { msg_send![super(this), init] };
         v.setTranslatesAutoresizingMaskIntoConstraints(false);
         v.setWantsLayer(true);
@@ -208,6 +211,7 @@ impl NuiPages {
             let me = me.load().filter(|m| m.ivars().turn.get() == turn);
             let Some(me) = me else {
                 // Un autre changement de page est passé devant.
+                // SAFETY: AppKit donne un pointeur valide pendant l'appel du bloc.
                 unsafe { stop.write(Bool::YES) };
                 return;
             };
@@ -317,6 +321,7 @@ impl NuiPages {
         });
         drop(pages);
         let changes = RcBlock::new(move |ctx: NonNull<NSAnimationContext>| {
+            // SAFETY: AppKit donne un pointeur valide pendant l'appel du bloc.
             let ctx = unsafe { ctx.as_ref() };
             ctx.setDuration(0.3);
             for (c, x) in &moves {
@@ -353,6 +358,7 @@ impl NuiPages {
             // Une valeur posée par `animator` sans durée arrête l'animation.
             let (pins, view) = (p.pins[..2].to_vec(), p.view.clone());
             NSAnimationContext::runAnimationGroup(&RcBlock::new(move |ctx: NonNull<NSAnimationContext>| {
+                // SAFETY: AppKit donne un pointeur valide pendant l'appel du bloc.
                 unsafe { ctx.as_ref() }.setDuration(0.0);
                 for c in &pins {
                     c.animator().setConstant(0.0);

@@ -43,7 +43,7 @@ pub fn context(mtm: MainThreadMarker, id: WidgetId, row: Option<usize>, at: CGPo
     })?;
     let native = native(mtm, id, &menu);
     let provider = RcBlock::new(move |_: NonNull<NSArray<UIMenuElement>>| Retained::autorelease_return(native.clone()));
-    // SAFETY : UIKit copie le bloc, appelé sur le thread principal.
+    // SAFETY: UIKit copie le bloc, appelé sur le thread principal.
     Some(unsafe { UIContextMenuConfiguration::configurationWithIdentifier_previewProvider_actionProvider(None, std::ptr::null_mut(), RcBlock::as_ptr(&provider), mtm) })
 }
 
@@ -90,7 +90,7 @@ fn action(mtm: MainThreadMarker, id: WidgetId, i: &MenuItem) -> Retained<UIActio
 
 pub fn plain(mtm: MainThreadMarker, title: &str, image: Option<&UIImage>, f: impl Fn() + 'static) -> Retained<UIAction> {
     let block = RcBlock::new(move |_: NonNull<UIAction>| f());
-    // SAFETY : UIKit copie le bloc.
+    // SAFETY: UIKit copie le bloc.
     unsafe { UIAction::actionWithTitle_image_identifier_handler(&ns(title), image, None, RcBlock::as_ptr(&block), mtm) }
 }
 

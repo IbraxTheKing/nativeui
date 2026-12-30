@@ -177,6 +177,6 @@ Pas de greffons chargés à l'exécution : des crates Cargo, plus simples à mai
   documentée, politique de dépréciation, politique des API expérimentales
   ([stabilite-api.md](stabilite-api.md)).
 - ✅ CI pour chaque backend, dépendances minimales, fonctionnalités Cargo.
-- ☐ Audit des blocs `unsafe` (phase 3).
+- ✅ Audit des blocs `unsafe` : [unsafe.md](unsafe.md), tenu à jour par la CI.
 - ☐ Guide de contribution, politique de sécurité (phase 4).
 - ☐ Publication des crates (phase 4).

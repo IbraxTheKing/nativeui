@@ -538,6 +538,8 @@ fn wire(control: &UserControl, id: WidgetId, shared: Arc<Shared>) -> Result<Vec<
     Ok(rv)
 }
 
+windows_core::link!("kernel32.dll" "system" fn GlobalSize(hmem : HGLOBAL) -> usize);
+
 /// Presse-papiers Win32 (texte Unicode). `owner` : fenêtre propriétaire.
 pub(crate) fn clipboard_set(owner: HWND, text: &str) {
     let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
@@ -577,11 +579,11 @@ pub(crate) fn clipboard_get(owner: HWND) -> Option<String> {
         if !h.is_null() {
             let p = GlobalLock(h) as *const u16;
             if !p.is_null() {
-                let mut len = 0;
-                while *p.add(len) != 0 {
-                    len += 1;
-                }
-                out = Some(String::from_utf16_lossy(std::slice::from_raw_parts(p, len)));
+                // L'autre application peut avoir oublié le zéro final : on ne
+                // lit jamais plus que la taille du bloc.
+                let units = std::slice::from_raw_parts(p, GlobalSize(h) / 2);
+                let len = units.iter().position(|u| *u == 0).unwrap_or(units.len());
+                out = Some(String::from_utf16_lossy(&units[..len]));
                 let _ = GlobalUnlock(h);
             }
         }
