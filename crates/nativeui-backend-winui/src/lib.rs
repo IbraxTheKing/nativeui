@@ -20,7 +20,7 @@
 //! rejouées dans `OnLaunched`.
 
 pub mod png;
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(windows)]
 mod hotkeys;
 mod look;
 #[cfg_attr(not(windows), allow(dead_code))]
