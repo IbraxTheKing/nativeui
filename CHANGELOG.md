@@ -33,6 +33,11 @@ Les règles de version sont dans
 - `WidgetExt::accessible_info` : ce qu'un lecteur d'écran lira vraiment, pour les tests
   d'une application. Capacité `AccessibilityInspection`.
 - iOS : composition du texte (japonais, chinois, coréen) dans un `Canvas`.
+- Guides : [état et événements](docs/guides/etat-et-evenements.md),
+  [changer de version](docs/guides/migration.md). Exemples `fenetres` (plusieurs fenêtres)
+  et `mesures` (performances).
+- [Contribuer](CONTRIBUTING.md), [politique de sécurité](SECURITY.md),
+  [backends officiels et communautaires](docs/architecture/backends.md).
 - Capacités `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`.
 
 ### Modifié

@@ -95,8 +95,8 @@ Couches, règles et vérification : [couches.md](couches.md).
 - ✅ *No silent degradation* : `Unsupported` explicite, `NATIVEUI_STRICT=1`.
 - ✅ Backends communautaires : [guide](../guides/ecrire-un-backend.md), contrat
   publiable, suite réutilisable, règle de version `~1.0`.
-- ☐ Distinction entre backends officiels et communautaires, conditions d'intégration
-  (phase 4).
+- ✅ Backends officiels et communautaires, conditions d'intégration :
+  [backends.md](backends.md).
 
 ## 6. Mobile — critique
 
@@ -105,7 +105,7 @@ Couches, règles et vérification : [couches.md](couches.md).
 - ✅ Suspension et reprise, gestes, zones sûres, clavier virtuel, permissions,
   tailles et orientation.
 - ✅ IME : composition dans un `Canvas` sous Android et iOS.
-- ☐ Essais sur appareils physiques (phase 3).
+- ☐ Essais sur appareils physiques.
 
 ## 7. Accessibilité — critique
 
@@ -155,10 +155,10 @@ Pas de greffons chargés à l'exécution : des crates Cargo, plus simples à mai
   capacités, erreurs, services, accessibilité.
 - ✅ Tableaux, tests lancés et documentation comparés en CI.
 - ✅ Backend sans écran : `nativeui_core::testing::RecordingBackend`.
-- ◐ Mesures de performances : notifications du Core ; listes et démarrage à faire
-  (phase 3).
+- ✅ Mesures de performances : Core, démarrage, grande liste, widgets :
+  [performances.md](performances.md).
 - ✅ Accessibilité : propriétés transmises et arbre produit.
-- ☐ Appareils physiques (phase 3).
+- ☐ Appareils physiques.
 
 ## 12. Documentation — critique
 
@@ -167,9 +167,10 @@ Pas de greffons chargés à l'exécution : des crates Cargo, plus simples à mai
 - ✅ Exemples : application simple, navigation, liste virtualisée, composant
   personnalisé, mobile, module facultatif, bas niveau.
 - ◐ Expérience Cargo : `nativeui` seul suffit, trois parties facultatives ; pas encore
-  sur crates.io (phase 4).
-- ☐ Guides : état, événements, services, modules, migration entre versions ; exemple à
-  plusieurs fenêtres (phase 4).
+  sur crates.io.
+- ✅ Guides : [état et événements](../guides/etat-et-evenements.md),
+  [services](../guides/services.md), [modules](../guides/modules.md),
+  [migration](../guides/migration.md) ; exemple `fenetres`.
 
 ## 13. Qualité et maintenance — élevée
 
@@ -178,5 +179,5 @@ Pas de greffons chargés à l'exécution : des crates Cargo, plus simples à mai
   ([stabilite-api.md](stabilite-api.md)).
 - ✅ CI pour chaque backend, dépendances minimales, fonctionnalités Cargo.
 - ✅ Audit des blocs `unsafe` : [unsafe.md](unsafe.md), tenu à jour par la CI.
-- ☐ Guide de contribution, politique de sécurité (phase 4).
-- ☐ Publication des crates (phase 4).
+- ✅ [Guide de contribution](../../CONTRIBUTING.md), [politique de sécurité](../../SECURITY.md).
+- ◐ Publication des crates : [prête et essayée à blanc](../publication.md), pas faite.

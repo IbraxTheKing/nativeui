@@ -45,11 +45,10 @@ jobs:
           python3 tools/versionner.py "$ETIQUETTE"
           cargo update --workspace
       - name: Essai à blanc
-        run: cargo publish --workspace --dry-run --allow-dirty
-      # Cargo publie dans l'ordre des dépendances et saute ce qui a
-      # `publish = false`.
+        run: tools/publier.py
+      # Interrompue, la publication se relance : ce qui est fait est sauté.
       - name: Publier
         if: inputs.publier
-        run: cargo publish --workspace --allow-dirty
+        run: tools/publier.py --publier
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

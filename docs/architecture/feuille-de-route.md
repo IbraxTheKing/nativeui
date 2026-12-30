@@ -33,18 +33,20 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 
 ## Phase 3 — Multiplateforme et accessibilité
 
-- ☐ Backends desktop consolidés.
-- ☐ Android et iOS complets, cycle de vie mobile.
+- ✅ Backends desktop consolidés : `unsafe` relu, fuites corrigées, performances mesurées.
+- ✅ Android et iOS : cycle de vie, composition du texte dans un `Canvas`.
 - ◐ Accessibilité renforcée : ✅ arbres produits relus en CI ; ☐ essais avec les lecteurs
   d'écran.
 - ☐ Essais sur du matériel réel.
 
 ## Phase 4 — Écosystème public
 
-- ☐ Crates publiées.
-- ☐ Documentation et exemples complets, guides de contribution.
-- ☐ Modules et backends de la communauté.
-- ☐ Compatibilité à long terme.
+- ◐ Crates : publication [prête et essayée à blanc](../publication.md) ; la décision reste à
+  prendre.
+- ✅ Documentation et exemples complets, guides de contribution.
+- ✅ Modules et backends de la communauté : règles et conditions écrites.
+- ✅ Compatibilité à long terme : [règles](stabilite-api.md) vérifiées en CI,
+  [guide de migration](../guides/migration.md).
 
 ## Version 1.0
 
