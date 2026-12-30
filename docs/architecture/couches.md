@@ -5,7 +5,9 @@ connaît que celles du dessous. `tools/verifier_couches.py` refuse en CI une
 dépendance qui remonte ou qui saute de côté.
 
 ```
-application
+application Rust          application C, puis d'autres langages
+   │                               │
+   │                          nativeui-ffi   interface C de nativeui
    │
    ├── nativeui-mobile      écrans, gestes, zones sûres
    ├── nativeui-data · nativeui-charts · nativeui-workspace
@@ -30,6 +32,7 @@ application
 | **Framework** | `nativeui` | les fenêtres, widgets, dispositions, événements et focus, avec une API agréable | appeler un toolkit |
 | **Services** | `nativeui`, modules `system` et `clipboard` | presse-papiers, dialogues, fichiers, notifications, adresses | dépendre d'un widget (une fenêtre parente est facultative) |
 | **Backends** | `nativeui-backend-*` | traduire `Mutation` en objets natifs et leurs signaux en `UiEvent` | se connaître entre eux, ou connaître le Core |
+| **Autres langages** | `nativeui-ffi` | exposer `nativeui` en C : handles, erreurs, rappels ([contrat](../ffi/contrat.md)) | ajouter un comportement |
 | **Modules** | `nativeui-editor`, `nativeui-mobile`, `nativeui-data`, `nativeui-charts`, `nativeui-workspace`, fonctionnalités Cargo de `nativeui` | ce dont toutes les applications n'ont pas besoin | être requis par une couche plus basse |
 
 ### Où ranger une nouveauté

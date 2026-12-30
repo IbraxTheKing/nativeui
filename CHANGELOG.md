@@ -7,6 +7,11 @@ Les règles de version sont dans
 
 ### Ajouté
 
+- Interface C, pour se servir de NativeUI sans Rust : `nativeui.h`, bibliothèque
+  `nativeui_c` pour Linux, Windows et macOS, exemples ([guide](docs/ffi/c.md)). Elle est
+  la base des autres langages ([contrat](docs/ffi/contrat.md)). ABI 0.1, provisoire.
+- `Application::try_new` : rend une erreur quand l'interface du système est indisponible,
+  là où `new` panique.
 - `Component` : composants assemblés avec un état partagé, des abonnements sans boucle
   de références et une fin de vie claire.
 - `WidgetExt` : `on_focus_changed`, `has_focus`, `set_focusable`, `on_destroy`,

@@ -47,6 +47,8 @@ fn main() {
   [Écrire un backend](docs/guides/ecrire-un-backend.md) ·
   [Vues et styles](docs/vues-et-styles.md) ·
   [Architecture](docs/architecture/)
+- Sans Rust : [NativeUI en C](docs/ffi/c.md), et le [contrat](docs/ffi/contrat.md) pour les
+  autres langages.
 - Référence de l'API : `cargo doc --open -p nativeui`.
 
 ![GNOME — barre latérale](docs/screenshots/gnome-01-sidebar.png)

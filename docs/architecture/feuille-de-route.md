@@ -45,6 +45,20 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 - ☐ Modules et backends de la communauté.
 - ☐ Compatibilité à long terme.
 
+## Autres langages
+
+NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
+([docs/ffi](../ffi/contrat.md)). Ces phases ont leur propre numérotation.
+
+- ✅ 1, contrat FFI : handles, propriété, mémoire, chaînes, erreurs, rappels, threads,
+  version de l'ABI ([contrat](../ffi/contrat.md), [versions](../ffi/versions.md)).
+- ✅ 2, liaison C : `nativeui.h`, bibliothèques pour Linux, Windows et macOS, exemples,
+  13 scénarios de conformité ([guide](../ffi/c.md)). ABI 0.1, provisoire.
+- ☐ 3, C++ : objets, destructeurs, CMake.
+- ☐ 4, Python, puis Java et Kotlin sur une base commune.
+- ☐ 5, C# : NuGet, `async`.
+- ☐ 6, composants personnalisés depuis les autres langages.
+
 ## Version 1.0
 
 - ✅ API figée et versionnée : règles, dépréciations, énumérations extensibles ([stabilite-api.md](stabilite-api.md)).

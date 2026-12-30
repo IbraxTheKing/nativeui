@@ -1,0 +1,27 @@
+[package]
+name = "nativeui-ffi"
+description = "NativeUI — interface C stable, base commune des autres langages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+# Se distribue en bibliothèques déjà compilées (tools/empaqueter_c.py).
+publish = false
+
+[lib]
+# `libnativeui_c.so`, `nativeui_c.dll`, `libnativeui_c.dylib`. Le nom `nativeui`
+# est déjà celui de la crate Rust.
+name = "nativeui_c"
+# `rlib` : pour les tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nativeui.workspace = true
+nativeui-core.workspace = true
+nativeui-platform.workspace = true
+
+[dev-dependencies]
+# Trouve le compilateur C du système, MSVC compris.
+cc = "1"
