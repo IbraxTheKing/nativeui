@@ -581,6 +581,97 @@ static void dialogs(Application &) {
     });
 }
 
+/// Un widget écrit par le programme, dessiné.
+class Gauge : public Canvas {
+public:
+    Gauge(int value, std::shared_ptr<void> life) : value_(std::make_shared<int>(value)) {
+        on_measure([](int) { return std::pair(100, 20); });
+        on_paint([value = value_, life = std::move(life)](Drawing &d, int width, int height) {
+            d.rect(0, 0, width, height).paint(Color{224, 224, 224, 255});
+            d.rect(0, 0, width * *value / 10.0, height).paint(Color{53, 132, 228, 255});
+            d.text(width / 2.0, height / 2.0, std::to_string(*value * 10) + " %", 12, Color{0, 0, 0, 255}, true, Align::Center);
+        });
+        on_key_pressed([me = *this](const std::string &key) mutable { me.set(me.value() + (key == "Right" ? 1 : key == "Left" ? -1 : 0)); });
+        on_pointer_down([me = *this](PointerEvent e) mutable { me.set(static_cast<int>(e.x * 10 / me.size().first)); });
+    }
+    int value() const { return *value_; }
+    void set(int value) {
+        *value_ = value;
+        update();
+    }
+
+private:
+    std::shared_ptr<int> value_;
+};
+
+/// Un composant fait d'autres widgets.
+class Setting : public Row {
+public:
+    explicit Setting(const std::string &title) {
+        add(Label(title));
+        add(toggle);
+    }
+    Switch toggle;
+};
+
+static void components(Application &) {
+    const auto life = std::make_shared<Log>();
+    NuiObject *raw = nullptr;
+    Window w("Jauge");
+    {
+        Gauge gauge(4, life->life);
+        raw = gauge.handle();
+        test::resize(gauge, 100, 20);
+        CHECK(test::drawing(gauge) ==
+              "path M 0 0 L 100 0 L 100 20 L 0 20 Z fill #e0e0e0ff\n"
+              "path M 0 0 L 40 0 L 40 20 L 0 20 Z fill #3584e4ff\n"
+              "text 50 10 \"40 %\" 12 Bold #000000ff Center Middle\n");
+        test::key(gauge, "Right");
+        CHECK(gauge.value() == 5);
+        std::vector<PointerEvent> seen;
+        ScopedConnection moved = gauge.on_pointer_moved([&](PointerEvent e) { seen.push_back(e); });
+        ScopedConnection up = gauge.on_pointer_up([&](PointerEvent e) { seen.push_back(e); });
+        test::pointer_down(gauge, 75, 10);
+        test::pointer_move(gauge, 80, 11);
+        test::pointer_up(gauge, 80, 11);
+        CHECK(gauge.value() == 7 && seen.size() == 2);
+        CHECK(seen[0].x == 80 && seen[0].y == 11 && seen[0].button == PointerButton::None && seen[1].button == PointerButton::Primary);
+
+        // Une surface simple, sans copie, part tout de suite.
+        NuiObject *alone = nullptr;
+        {
+            Canvas c;
+            alone = c.handle();
+            c.on_paint([](Drawing &d, int, int) {
+                FAILS(d.line_to(1, 1), NUI_ERROR_INVALID_STATE);
+                FAILS(d.pop_clip(), NUI_ERROR_INVALID_STATE);
+                FAILS(d.circle(0, 0, -1), NUI_ERROR_INVALID_ARGUMENT);
+                d.move_to(0, 0).line_to(3, 4).paint(Color{1, 2, 3, 255}, Color{4, 5, 6, 255}, 2);
+            });
+            test::resize(c, 10, 10);
+            CHECK(test::drawing(c) == "path M 0 0 L 3 4 fill #010203ff stroke #040506ff 2\n");
+        }
+        CHECK(!nui_object_is_alive(alone));
+
+        const auto changed = std::make_shared<bool>(false);
+        Setting setting("Son");
+        setting.toggle.on_toggled([=](bool v) { *changed = v; });
+        test::toggle(setting.toggle, true);
+        CHECK(*changed);
+        w.set_child(Column{gauge, setting});
+        w.show();
+    }
+    // Placée, elle continue sans copie du programme.
+    then([=]() mutable {
+        NuiCanvas *canvas = reinterpret_cast<NuiCanvas *>(raw);
+        CHECK(detail::take(nui_test_canvas_drawing(canvas)).find("\"70 %\"") != std::string::npos);
+        std::int32_t width = 0, height = 0;
+        CHECK(nui_canvas_size(canvas, &width, &height) == NUI_OK && width >= 100);
+        w.close();
+        CHECK(!nui_object_is_alive(raw) && life->held() == 0);
+    });
+}
+
 // Pas de `? :` : MSVC y copierait l'application, ce qu'elle interdit.
 static Application create(const std::string &id) {
     if (native) return Application(id);
@@ -594,6 +685,7 @@ struct Scenario {
 static const Scenario scenarios[] = {
     {"fenetres", windows},    {"fermeture", closing}, {"widgets", widgets}, {"evenements", events}, {"commandes", actions}, {"erreurs", errors},
     {"propriete", ownership}, {"rappels", callbacks}, {"threads", threads}, {"services", services}, {"dialogues", dialogs},
+    {"composants", components},
 };
 
 static std::size_t done;

@@ -367,8 +367,9 @@ def csharp_methode(f: Fonction) -> list:
         elif t == "const NuiColor*":
             importes.append(f"Color* {v}")
             methode.append(f"Color? {v}")
-            avant = f"Color c = {v}.GetValueOrDefault(); "
-            appel.append(f"{v} is null ? null : &c")
+            local = f"{v.lstrip('@')}Value"
+            avant += f"Color {local} = {v}.GetValueOrDefault(); "
+            appel.append(f"{v} is null ? null : &{local}")
         elif t.endswith("*") and (t[:-1] in CS_SIMPLES or t[:-1].removeprefix("Nui") in ENUMERATIONS or t == "NuiRect*"):
             tc = CS_SIMPLES.get(t[:-1], t[3:-1])
             importes.append(tc.replace("] ", "] out ") + f" {v}" if "] " in tc else f"out {tc} {v}")

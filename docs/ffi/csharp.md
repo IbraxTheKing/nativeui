@@ -122,7 +122,7 @@ WPF et Windows Forms ont leur propre boucle et ne se mélangent pas avec NativeU
 
 Les noms sont ceux de l'interface C : `nui_label_set_text(label, …)` devient `label.Text`,
 `NUI_EVENT_CLICKED` devient `Clicked`. Quelques-uns changent pour ne pas gêner .NET :
-`ListView`, `UiTimer`, `ActionInvoked`, et `SelectedIndex` (-1 : rien).
+`ListView`, `UiTimer`, `ActionInvoked`, `Alignment`, et `SelectedIndex` (-1 : rien).
 
 `tools/liaisons.py` écrit les imports et les énumérations depuis `nativeui.h`.
 

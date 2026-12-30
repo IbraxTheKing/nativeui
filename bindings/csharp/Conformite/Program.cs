@@ -193,7 +193,7 @@ internal static class Program
         Fails<ArgumentException>(() => new Image().SetRgba(2, 2, new byte[3]));
         label.Foreground = new Color(200, 0, 0);
         label.Foreground = null;
-        label.Align = (Align.Center, Align.Start);
+        label.Alignment = (Align.Center, Align.Start);
         label.InlineStyle = "margin: 4";
         Fails<ArgumentException>(() => label.InlineStyle = "margin 4 {");
         label.AccessibleName = "Titre";
@@ -518,6 +518,119 @@ internal static class Program
         });
     }
 
+    /// <summary>Un widget écrit par le programme, dessiné.</summary>
+    private sealed class Gauge : Canvas
+    {
+        private int _value;
+
+        internal Gauge(int value)
+        {
+            _value = value;
+            KeyPressed += key => Value += key switch { "Right" => 1, "Left" => -1, _ => 0 };
+            PointerDown += e => Value = (int)(e.X * 10 / Size.Width);
+            Update();
+        }
+
+        internal int Value
+        {
+            get => _value;
+            set
+            {
+                _value = value;
+                Update();
+            }
+        }
+
+        protected override (int Width, int Height)? Measure(int width) => (100, 20);
+
+        protected override void Paint(Drawing drawing, int width, int height)
+        {
+            drawing.Rect(0, 0, width, height).Paint(new Color(224, 224, 224));
+            drawing.Rect(0, 0, width * Value / 10.0, height).Paint(new Color(53, 132, 228));
+            drawing.Text(width / 2.0, height / 2.0, $"{Value * 10} %", 12, new Color(0, 0, 0), true, Align.Center);
+        }
+    }
+
+    private sealed class Refused : Canvas
+    {
+        protected override void Paint(Drawing drawing, int width, int height)
+        {
+            Fails<InvalidOperationException>(() => drawing.LineTo(1, 1));
+            Fails<InvalidOperationException>(() => drawing.PopClip());
+            Fails<ArgumentException>(() => drawing.Circle(0, 0, -1));
+            Fails<ArgumentException>(() => drawing.MoveTo(double.NaN, 0));
+            drawing.MoveTo(0, 0).LineTo(3, 4).Paint(new Color(1, 2, 3), new Color(4, 5, 6), 2);
+            if (width == 11) throw new ArithmeticException("dans Paint");
+        }
+    }
+
+    /// <summary>Un composant fait d'autres widgets.</summary>
+    private sealed class Setting : Component
+    {
+        internal Setting(string title) : this(title, new Switch()) { }
+
+        private Setting(string title, Switch toggle) : base(new Row(new Label(title), toggle)) => Toggle = toggle;
+
+        internal Switch Toggle { get; }
+    }
+
+    private static void Components(Application app)
+    {
+        var w = new Window("Jauge");
+        WeakReference kept = Place(w);
+        Then(() =>
+        {
+            Collect();
+            CheckPlaced(kept, w);
+            Collect();
+            Check(!kept.IsAlive);
+        });
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference Place(Window w)
+    {
+        var gauge = new Gauge(4);
+        Resize(gauge, 100, 20);
+        Check(Drawing(gauge) == "path M 0 0 L 100 0 L 100 20 L 0 20 Z fill #e0e0e0ff\n"
+            + "path M 0 0 L 40 0 L 40 20 L 0 20 Z fill #3584e4ff\n"
+            + "text 50 10 \"40 %\" 12 Bold #000000ff Center Middle\n");
+        Key(gauge, "Right");
+        Check(gauge.Value == 5);
+        var seen = new List<PointerEvent>();
+        gauge.PointerMoved += seen.Add;
+        gauge.PointerUp += seen.Add;
+        PointerDown(gauge, 75, 10);
+        PointerMove(gauge, 80, 11);
+        PointerUp(gauge, 80, 11);
+        Check(gauge.Value == 7 && seen.SequenceEqual([new(80, 11, PointerButton.None, 0), new(80, 11, PointerButton.Primary, 1)]));
+
+        var refused = new Refused();
+        Resize(refused, 10, 10);
+        Check(Drawing(refused) == "path M 0 0 L 3 4 fill #010203ff stroke #040506ff 2\n");
+        if (!s_native) Fails<ArithmeticException>(() => Resize(refused, 11, 10));
+        refused.Dispose();
+
+        var setting = new Setting("Son");
+        var changes = new List<bool>();
+        setting.Toggle.Toggled += changes.Add;
+        Toggle(setting.Toggle, true);
+        Check(changes.SequenceEqual([true]));
+        w.Child = new Column(gauge, setting);
+        w.Show();
+        return new WeakReference(gauge);
+    }
+
+    /// <summary>Placée, le programme peut l'oublier : elle continue.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CheckPlaced(WeakReference kept, Window w)
+    {
+        var gauge = kept.Target as Gauge;
+        Check(gauge is not null && Drawing(gauge).Contains("\"70 %\"") && gauge.Size.Width >= 100);
+        w.Close();
+        Check(gauge?.IsAlive == false);
+    }
+
     private static readonly (string Name, Action<Application> Run)[] s_scenarios =
     [
         ("fenetres", Windows),
@@ -531,6 +644,7 @@ internal static class Program
         ("threads", Threads),
         ("services", Services),
         ("dialogues", DialogWindows),
+        ("composants", Components),
     ];
 
     private static void Report() => Console.WriteLine((s_failures == s_before ? "ok " : "ÉCHEC ") + s_scenario);

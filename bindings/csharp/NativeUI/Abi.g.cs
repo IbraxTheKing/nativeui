@@ -93,7 +93,7 @@ internal static unsafe partial class Abi
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_application_set_accent_color(ObjectHandle @app, Color* @accent);
-    internal static void ApplicationSetAccentColor(ObjectHandle @app, Color? @accent) { Color c = @accent.GetValueOrDefault(); Check(nui_application_set_accent_color(@app, @accent is null ? null : &c)); }
+    internal static void ApplicationSetAccentColor(ObjectHandle @app, Color? @accent) { Color accentValue = @accent.GetValueOrDefault(); Check(nui_application_set_accent_color(@app, @accent is null ? null : &accentValue)); }
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_application_is_dark(ObjectHandle @app, [MarshalAs(UnmanagedType.Bool)] out bool @result);
@@ -198,11 +198,11 @@ internal static unsafe partial class Abi
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_drawing_paint(ObjectHandle @drawing, Color* @fill, Color* @stroke, double @strokeWidth);
-    internal static void DrawingPaint(ObjectHandle @drawing, Color? @fill, Color? @stroke, double @strokeWidth) { Color c = @stroke.GetValueOrDefault(); Check(nui_drawing_paint(@drawing, @fill is null ? null : &c, @stroke is null ? null : &c, @strokeWidth)); }
+    internal static void DrawingPaint(ObjectHandle @drawing, Color? @fill, Color? @stroke, double @strokeWidth) { Color fillValue = @fill.GetValueOrDefault(); Color strokeValue = @stroke.GetValueOrDefault(); Check(nui_drawing_paint(@drawing, @fill is null ? null : &fillValue, @stroke is null ? null : &strokeValue, @strokeWidth)); }
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_drawing_text(ObjectHandle @drawing, double @x, double @y, string? @content, double @size, [MarshalAs(UnmanagedType.Bool)] bool @bold, Color* @foreground, Align @horizontal, Align @vertical);
-    internal static void DrawingText(ObjectHandle @drawing, double @x, double @y, string? @content, double @size, bool @bold, Color? @foreground, Align @horizontal, Align @vertical) { Color c = @foreground.GetValueOrDefault(); Check(nui_drawing_text(@drawing, @x, @y, Text(@content), @size, @bold, @foreground is null ? null : &c, @horizontal, @vertical)); }
+    internal static void DrawingText(ObjectHandle @drawing, double @x, double @y, string? @content, double @size, bool @bold, Color? @foreground, Align @horizontal, Align @vertical) { Color foregroundValue = @foreground.GetValueOrDefault(); Check(nui_drawing_text(@drawing, @x, @y, Text(@content), @size, @bold, @foreground is null ? null : &foregroundValue, @horizontal, @vertical)); }
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_drawing_push_clip(ObjectHandle @drawing, double @x, double @y, double @width, double @height);
@@ -583,11 +583,11 @@ internal static unsafe partial class Abi
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_widget_set_foreground(ObjectHandle @widget, Color* @foreground);
-    internal static void WidgetSetForeground(ObjectHandle @widget, Color? @foreground) { Color c = @foreground.GetValueOrDefault(); Check(nui_widget_set_foreground(@widget, @foreground is null ? null : &c)); }
+    internal static void WidgetSetForeground(ObjectHandle @widget, Color? @foreground) { Color foregroundValue = @foreground.GetValueOrDefault(); Check(nui_widget_set_foreground(@widget, @foreground is null ? null : &foregroundValue)); }
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_widget_set_background(ObjectHandle @widget, Color* @background);
-    internal static void WidgetSetBackground(ObjectHandle @widget, Color? @background) { Color c = @background.GetValueOrDefault(); Check(nui_widget_set_background(@widget, @background is null ? null : &c)); }
+    internal static void WidgetSetBackground(ObjectHandle @widget, Color? @background) { Color backgroundValue = @background.GetValueOrDefault(); Check(nui_widget_set_background(@widget, @background is null ? null : &backgroundValue)); }
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_widget_set_corner_radius(ObjectHandle @widget, int @pixels);

@@ -67,8 +67,8 @@ NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
 - ✅ 5, C# : P/Invoke et `SafeHandle`, événements, `async`, paquets NuGet essayés mais non
   publiés ([guide](../ffi/csharp.md)).
 - ◐ 6, composants personnalisés depuis les autres langages : protocole étudié et essayé
-  en C, Python, Java et Kotlin, limites par langage ([composants](../ffi/composants.md)). Reste à
-  l'éprouver sur un vrai composant, puis C++ et C#.
+  dans les six langages, limites par langage ([composants](../ffi/composants.md)). Reste à
+  l'éprouver sur un vrai composant.
 
 ## Version 1.0
 

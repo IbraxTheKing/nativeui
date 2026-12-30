@@ -20,7 +20,7 @@ Les règles de version sont dans
   à part ([guide](docs/ffi/kotlin.md)).
 - C# et .NET 8 : propriétés, événements, `async`, paquets NuGet
   ([guide](docs/ffi/csharp.md)). Pas encore sur nuget.org.
-- Composants écrits en C, Python, Java ou Kotlin : `Canvas`, `Drawing`, événements de souris
+- Composants écrits en C, C++, Python, Java, Kotlin ou C# : `Canvas`, `Drawing`, événements de souris
   et de clavier ([guide](docs/ffi/composants.md)). À l'essai.
 - `Application::try_new` : rend une erreur quand l'interface du système est indisponible,
   là où `new` panique.

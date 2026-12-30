@@ -182,8 +182,7 @@ Une liaison habille ces fonctions des habitudes de son langage. Ce qu'elle doit 
 L'interface C couvre l'essentiel d'une application de bureau. Manquent encore :
 
 - `TreeView`, listes virtualisées et modèles partagés ;
-- une partie du dessin : `Canvas` est à l'essai en C, Python, Java et Kotlin
-  ([composants](composants.md)) ;
+- une partie du dessin : `Canvas` est à l'essai ([composants](composants.md)) ;
 - vues `.nuiv`, thèmes, `Markdown`, éditeur de code ;
 - impression, partage, raccourcis globaux ;
 - applications Android et iOS : leur point d'entrée n'est pas exposé.

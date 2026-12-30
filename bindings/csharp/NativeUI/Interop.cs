@@ -170,6 +170,10 @@ internal readonly unsafe struct Event(NativeEvent* data)
 
     internal (int Width, int Height) Size => (data->Width, data->Height);
 
+    internal PointerEvent Pointer => new(data->X, data->Y, (PointerButton)data->Button, data->Clicks);
+
+    internal (double X, double Y) Scroll => (data->X, data->Y);
+
     internal DateOnly? Date => data->Year == 0 ? null : new DateOnly(data->Year, data->Month, data->Day);
 
     internal IReadOnlyList<string> Paths

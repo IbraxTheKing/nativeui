@@ -21,7 +21,7 @@ public abstract class Widget : NativeObject
     public (bool Horizontal, bool Vertical) Expand { set => Abi.WidgetSetExpand(Native, value.Horizontal, value.Vertical); }
 
     /// <summary>Placement dans la place donnée, en largeur et en hauteur.</summary>
-    public (Align Horizontal, Align Vertical) Align { set => Abi.WidgetSetAlign(Native, value.Horizontal, value.Vertical); }
+    public (Align Horizontal, Align Vertical) Alignment { set => Abi.WidgetSetAlign(Native, value.Horizontal, value.Vertical); }
 
     /// <summary>Taille minimale, en pixels ; -1 : celle du système.</summary>
     public virtual (int Width, int Height) MinimumSize { set => Abi.WidgetSetMinimumSize(Native, value.Width, value.Height); }

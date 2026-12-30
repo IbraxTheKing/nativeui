@@ -52,6 +52,24 @@ public sealed class HeadlessApplication : Application
     /// <summary>Répond au plus ancien sélecteur de fichiers.</summary>
     public static void AnswerFiles(params string[] paths) => Perform(() => Abi.TestAnswerFiles(paths));
 
+    /// <summary>Donne cette taille à une surface.</summary>
+    public static void Resize(Canvas canvas, int width, int height) => Perform(() => Abi.TestCanvasResize(canvas.Native, width, height));
+
+    /// <summary>Bouton enfoncé dans une surface.</summary>
+    public static void PointerDown(Canvas canvas, double x, double y) => Perform(() => Abi.TestCanvasPointer(canvas.Native, Abi.EventPointerDown, x, y));
+
+    /// <summary>Souris déplacée dans une surface.</summary>
+    public static void PointerMove(Canvas canvas, double x, double y) => Perform(() => Abi.TestCanvasPointer(canvas.Native, Abi.EventPointerMoved, x, y));
+
+    /// <summary>Bouton relâché dans une surface.</summary>
+    public static void PointerUp(Canvas canvas, double x, double y) => Perform(() => Abi.TestCanvasPointer(canvas.Native, Abi.EventPointerUp, x, y));
+
+    /// <summary>Touche, écrite comme un raccourci : « Left », « Primary+S ».</summary>
+    public static void Key(Canvas canvas, string key) => Perform(() => Abi.TestCanvasKey(canvas.Native, key));
+
+    /// <summary>Ce que montre une surface, une opération par ligne.</summary>
+    public static string Drawing(Canvas canvas) => Abi.TestCanvasDrawing(canvas.Native);
+
     /// <summary>Provoque un défaut interne.</summary>
     public static void Panic() => Perform(() => Abi.TestPanic());
 }
