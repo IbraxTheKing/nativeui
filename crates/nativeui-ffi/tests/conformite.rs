@@ -1,5 +1,6 @@
 //! Compile les programmes C et C++ du dépôt avec le compilateur du système et les
-//! relie à la vraie bibliothèque, comme le ferait une application.
+//! relie à la vraie bibliothèque, comme le ferait une application. Lance ceux des
+//! autres langages sur cette même bibliothèque.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -65,15 +66,19 @@ fn compile(source: &Path, cpp: bool) -> PathBuf {
     exe
 }
 
+/// `PATH` avec la bibliothèque et les dossiers au-dessus : la DLL du Windows App
+/// Runtime est dans celui du profil.
+#[cfg(windows)]
+fn with_libraries() -> std::ffi::OsString {
+    let (path, lib) = (std::env::var_os("PATH").unwrap_or_default(), library_dir());
+    std::env::join_paths(lib.ancestors().take(5).map(Path::to_path_buf).chain(std::env::split_paths(&path))).unwrap()
+}
+
 fn run(exe: &Path, args: &[&str]) -> Output {
     let mut c = Command::new(exe);
     c.args(args);
-    if cfg!(windows) {
-        // Les dossiers parents : la DLL du Windows App Runtime est dans celui du profil.
-        let (path, lib) = (std::env::var_os("PATH").unwrap_or_default(), library_dir());
-        let dirs = lib.ancestors().take(5).map(Path::to_path_buf).chain(std::env::split_paths(&path));
-        c.env("PATH", std::env::join_paths(dirs).unwrap());
-    }
+    #[cfg(windows)]
+    c.env("PATH", with_libraries());
     c.output().unwrap()
 }
 
@@ -122,6 +127,33 @@ fn natifs_en_c() {
 #[test]
 fn natifs_en_cpp() {
     conforms(CPP, &["natif"]);
+}
+
+/// Python, par ses sources ; le paquet est essayé par `tools/empaqueter_python.py`.
+fn python(native: bool) {
+    if native && std::env::var_os("NATIVEUI_CONFORMANCE").is_none() {
+        println!("NATIVEUI_CONFORMANCE=1 pour lancer ce test (écran nécessaire)");
+        return;
+    }
+    let program = std::env::var_os("PYTHON").unwrap_or_else(|| if cfg!(windows) { "python".into() } else { "python3".into() });
+    let sources = Path::new(CRATE).join("../../bindings/python");
+    let library = library_dir().join(format!("{}nativeui_c{}", std::env::consts::DLL_PREFIX, std::env::consts::DLL_SUFFIX));
+    let mut c = Command::new(program);
+    c.args(["-B", "-X", "dev"]).arg(sources.join("tests/conformite.py")).args(native.then_some("natif"));
+    c.env("PYTHONPATH", sources.join("src")).env("NATIVEUI_LIBRARY", library).env("PYTHONUTF8", "1");
+    #[cfg(windows)]
+    c.env("PATH", with_libraries());
+    passes(c.output().expect("Python 3.9 ou plus récent, ou son chemin dans PYTHON"));
+}
+
+#[test]
+fn scenarios_en_python() {
+    python(false);
+}
+
+#[test]
+fn natifs_en_python() {
+    python(true);
 }
 
 /// Les exemples compilent sans avertissement.

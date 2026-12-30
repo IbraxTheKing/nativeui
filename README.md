@@ -47,7 +47,7 @@ fn main() {
   [Écrire un backend](docs/guides/ecrire-un-backend.md) ·
   [Vues et styles](docs/vues-et-styles.md) ·
   [Architecture](docs/architecture/)
-- Sans Rust : NativeUI en [C](docs/ffi/c.md) et en [C++](docs/ffi/cpp.md), et le [contrat](docs/ffi/contrat.md) pour les
+- Sans Rust : NativeUI en [C](docs/ffi/c.md), en [C++](docs/ffi/cpp.md) et en [Python](docs/ffi/python.md), et le [contrat](docs/ffi/contrat.md) pour les
   autres langages.
 - Référence de l'API : `cargo doc --open -p nativeui`.
 

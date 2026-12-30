@@ -2,7 +2,8 @@
 
 Chaque langage rejoue les mêmes scénarios, sous les mêmes noms. Le programme de
 référence est [`conformite.c`](../../crates/nativeui-ffi/tests/c/conformite.c) ; le C++ a
-[le sien](../../bindings/cpp/tests/conformite.cpp).
+[le sien](../../bindings/cpp/tests/conformite.cpp), Python
+[aussi](../../bindings/python/tests/conformite.py).
 
 | Scénario | Vérifie |
 |---|---|

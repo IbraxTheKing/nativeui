@@ -238,4 +238,5 @@ def main() -> None:
     print(f"{archive} : {archive.stat().st_size / 1e6:.1f} Mo")
 
 
-main()
+if __name__ == "__main__":
+    main()
