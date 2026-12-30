@@ -94,8 +94,6 @@ pub enum Capability {
     RichText,
     /// `LifecycleEvent::WindowActivated` émis par le backend.
     WindowFocusEvents,
-    /// `UiEvent::KeyboardFocus` : quel widget a le focus clavier.
-    FocusEvents,
     /// `UiEvent::ViewportChanged` et `Prop::ScrollOffset` sur une
     /// `ScrollArea` (listes virtualisées).
     ViewportEvents,
@@ -131,6 +129,8 @@ pub enum Capability {
     /// revenir ou avancer d'une page. Sur mobile, le geste Retour est celui
     /// du système (`UiEvent::BackRequested`).
     SwipeNavigation,
+    /// `UiEvent::KeyboardFocus` : quel widget a le focus clavier.
+    FocusEvents,
 }
 
 impl Capability {
@@ -159,7 +159,6 @@ impl Capability {
         Capability::FileDrop,
         Capability::RichText,
         Capability::WindowFocusEvents,
-        Capability::FocusEvents,
         Capability::ViewportEvents,
         Capability::IncrementalLists,
         Capability::Accessibility,
@@ -172,6 +171,7 @@ impl Capability {
         Capability::Permissions,
         Capability::NativeHandles,
         Capability::SwipeNavigation,
+        Capability::FocusEvents,
     ];
 
     /// Catégorie de la capacité.

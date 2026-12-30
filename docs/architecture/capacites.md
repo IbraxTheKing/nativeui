@@ -93,7 +93,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `SystemAppearance` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Timers` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Canvas` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `NativeBlur` | ❌ | ❌ | ✅ | ❌ | ✅ |
+| `NativeBlur` | ❌ | ↕ | ✅ | ❌ | ✅ |
 | `SystemNotifications` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Trash` | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `RevealInFileManager` | ✅ | ✅ | ✅ | ❌ | ❌ |
@@ -106,7 +106,6 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `FileDrop` | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `RichText` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `WindowFocusEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `FocusEvents` | ✅ | ✅ | ✅ | ✅ | ◐ |
 | `ViewportEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `IncrementalLists` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Accessibility` | ✅ | ◐ | ◐ | ✅ | ◐ |
@@ -119,6 +118,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `Permissions` | ❌ | ❌ | ❌ | ✅ | ✅ |
 | `NativeHandles` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `SwipeNavigation` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `FocusEvents` | ✅ | ✅ | ✅ | ✅ | ◐ |
 
 Limites et raisons, telles que les backends les donnent :
 
