@@ -681,6 +681,60 @@ fn cases() -> Vec<Case> {
         }),
     );
 
+    // Volet visible, masqué, revu ; puis pareil pour l'autre volet.
+    let mut split: Option<(WidgetId, [WidgetId; 2])> = None;
+    let (mut step, mut waited) = (0, 0);
+    add(
+        "mise_en_page.volet_masque",
+        320,
+        Box::new(move |s| {
+            if !s.caps.supports(Capability::WidgetBounds) {
+                return Poll::Done(Outcome::Skipped("WidgetBounds non déclarée".into()));
+            }
+            let (sp, panes) = *split.get_or_insert_with(|| {
+                let sp = s.create(WidgetKind::Splitter(Orientation::Horizontal));
+                s.set(sp, Prop::MinSize { width: 300, height: 80 });
+                let panes = [0, 1].map(|i| {
+                    let p = s.create(WidgetKind::Box(Orientation::Vertical));
+                    s.insert(sp, p, i);
+                    p
+                });
+                s.set(sp, Prop::SplitPosition(100));
+                s.insert(s.root(), sp, 0);
+                (sp, panes)
+            });
+            let width = |id| s.backend.bounds(id).ok().flatten().map_or(0.0, |r| r.width);
+            let (total, a, b) = (width(sp), width(panes[0]), width(panes[1]));
+            // Même place partagée ou, un volet masqué, toute à l'autre.
+            let ok = total >= 299.0
+                && match step {
+                    1 => (total - b).abs() < 2.0,
+                    3 => (total - a).abs() < 2.0,
+                    _ => (a - 100.0).abs() < 2.0 && (total - a - b).abs() < 20.0,
+                };
+            if !ok {
+                waited += 1;
+                if waited < 60 {
+                    return Poll::Wait;
+                }
+                return Poll::Done(Outcome::Failed(format!("étape {step} : volets de {a} et {b} pour {total}")));
+            }
+            match step {
+                0 | 1 => s.set(panes[0], Prop::Visible(step == 1)),
+                2 | 3 => s.set(panes[1], Prop::Visible(step == 3)),
+                _ => {
+                    s.remove_destroy(Some(sp), panes[1]);
+                    s.remove_destroy(Some(sp), panes[0]);
+                    s.remove_destroy(Some(s.root()), sp);
+                    return Poll::Done(Outcome::Passed);
+                }
+            }
+            step += 1;
+            waited = 0;
+            Poll::Wait
+        }),
+    );
+
     let mut sized: Option<WidgetId> = None;
     add(
         "mise_en_page.taille_minimale",

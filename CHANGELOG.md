@@ -19,6 +19,8 @@ Les règles de version sont dans
   système, export en PDF.
 - `nativeui::system` : `share`, `info`, `GlobalShortcut`, `TempFile`, `TempDir`.
 - `WidgetExt::set_drag_files` : glisser des fichiers vers une autre application.
+- Modules `nativeui-data`, `nativeui-charts` et `nativeui-workspace` (0.1.0), et le
+  [contrat des modules tiers](docs/guides/modules.md).
 - Capacités `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`.
 
 ### Modifié
@@ -44,6 +46,8 @@ Les règles de version sont dans
   dérivées dont plus personne ne se servait.
 - GNOME : une fonction confiée au `Dispatcher` depuis le thread de l'interface
   s'exécutait au milieu du code appelant.
+- Windows : un volet masqué dans un `Splitter` laissait un vide à sa place.
+- macOS : changer la taille d'un volet masqué pouvait le faire réapparaître.
 - Windows : `bounds()` d'un texte ignorait sa taille minimale.
 - macOS et Android : un changement demandé par le code (taille, défilement)
   renvoyait son événement au milieu de ce code ; il arrive au tour suivant.

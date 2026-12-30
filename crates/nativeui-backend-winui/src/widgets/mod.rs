@@ -178,4 +178,6 @@ pub(crate) enum Effect {
     None,
     RelayoutSelf,
     RelayoutParent,
+    /// Visibilité changée : si le parent est un volet scindé, ses pistes suivent.
+    ResizeSplit,
 }

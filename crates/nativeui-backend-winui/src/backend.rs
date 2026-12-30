@@ -388,6 +388,12 @@ impl WinUiBackend {
                             let parent = entries.get(&id).and_then(|e| e.parent);
                             widgets::relayout_from(&entries, parent)?;
                         }
+                        widgets::Effect::ResizeSplit => {
+                            let parent = entries.get(&id).and_then(|e| e.parent);
+                            if let Some(p) = parent.filter(|p| entries.get(p).is_some_and(|e| e.split.is_some())) {
+                                widgets::layout(&entries, p)?;
+                            }
+                        }
                     }
                 }
             }

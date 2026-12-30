@@ -163,6 +163,19 @@ pub(crate) fn layout(entries: &HashMap<WidgetId, Entry>, id: WidgetId) -> Result
                 Grid::SetRowSpan(&f, 1)?;
                 Grid::SetColumnSpan(&f, 1)?;
             }
+            if let (Some(info), Some(g)) = (&e.split, &e.host) {
+                let hidden = |i: usize| {
+                    let child = e.children.get(i).and_then(|c| entries.get(c));
+                    child.is_some_and(|c| xaml::ui(&c.element).and_then(|u| u.Visibility()).is_ok_and(|v| v == Visibility::Collapsed))
+                };
+                let hidden = if hidden(0) {
+                    Some(nativeui_platform::SplitPane::Start)
+                } else {
+                    hidden(1).then_some(nativeui_platform::SplitPane::End)
+                };
+                let px = info.size.load(std::sync::atomic::Ordering::Relaxed);
+                workbench::apply_tracks(g, horizontal, info.keep(), px, hidden)?;
+            }
         }
         _ => {}
     }
