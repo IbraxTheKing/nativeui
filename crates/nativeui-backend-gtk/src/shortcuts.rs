@@ -222,8 +222,9 @@ mod tests {
         refuse: Cell<bool>,
     }
 
-    /// Portail d'essai, sur sa propre connexion au bus.
-    fn portal(address: &str, seen: &Rc<Seen>) -> gio::DBusConnection {
+    /// Portail d'essai, sur sa propre connexion au bus. `None` : un vrai portail
+    /// tient déjà le nom.
+    fn portal(address: &str, seen: &Rc<Seen>) -> Option<gio::DBusConnection> {
         let flags = gio::DBusConnectionFlags::AUTHENTICATION_CLIENT | gio::DBusConnectionFlags::MESSAGE_BUS_CONNECTION;
         let bus = gio::DBusConnection::for_address_sync(address, flags, None, None::<&gio::Cancellable>).unwrap();
         let node = gio::DBusNodeInfo::for_xml(XML).unwrap();
@@ -260,27 +261,38 @@ mod tests {
             })
             .build()
             .unwrap();
-        let name = (BUS, 0u32).to_variant();
-        bus.call_sync(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", Some(&name), None, gio::DBusCallFlags::NONE, -1, None::<&gio::Cancellable>).unwrap();
-        bus
+        // 4 : ne pas attendre son tour ; réponse 1 : le nom est à nous.
+        let name = (BUS, 4u32).to_variant();
+        let owned = bus.call_sync(Some("org.freedesktop.DBus"), "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", Some(&name), None, gio::DBusCallFlags::NONE, -1, None::<&gio::Cancellable>).unwrap();
+        (owned.child_value(0).get::<u32>() == Some(1)).then_some(bus)
     }
 
     fn until(done: impl Fn() -> bool) {
         let start = std::time::Instant::now();
         while !done() {
             assert!(start.elapsed().as_secs() < 10, "sans réponse du portail");
-            if !glib::MainContext::default().iteration(false) {
+            if !glib::MainContext::ref_thread_default().iteration(false) {
                 std::thread::sleep(std::time::Duration::from_millis(1));
             }
         }
     }
 
+    /// Dans une boucle à lui : celle du processus sert aux tests des widgets,
+    /// qui tournent en même temps sur un autre thread.
     #[test]
     fn a_shortcut_goes_through_the_portal() {
-        let daemon = gio::TestDBus::new(gio::TestDBusFlags::NONE);
-        daemon.up();
+        glib::MainContext::new().with_thread_default(through_the_portal).unwrap();
+    }
+
+    fn through_the_portal() {
+        // Pas `gio::TestDBus` : il efface `DISPLAY` pour tout le processus.
+        let address = std::env::var("DBUS_SESSION_BUS_ADDRESS").unwrap_or_default();
         let seen = Rc::new(Seen::default());
-        let bus = portal(&daemon.bus_address().unwrap(), &seen);
+        let bus = if address.is_empty() { None } else { portal(&address, &seen) };
+        let Some(bus) = bus else {
+            eprintln!("pas de bus de session à soi : test ignoré (dbus-run-session)");
+            return;
+        };
         let shortcuts = Shortcuts::default();
         let ask = |ready: Rc<RefCell<Option<PlatformResult<()>>>>, hits: Rc<Cell<u32>>| {
             let s = Shortcut::parse("Primary+Shift+K").unwrap();
