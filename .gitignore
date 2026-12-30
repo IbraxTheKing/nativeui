@@ -1,3 +1,4 @@
 /target
 __pycache__/
 /crates/nativeui-backend-winui/tools/bindgen/target
+__pycache__/
