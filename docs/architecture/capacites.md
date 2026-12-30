@@ -8,7 +8,7 @@ introduit en phase 1 (fiche d'évolution, § 3).
 | Catégorie | Sens | Exemples (`Capability::…`) |
 |---|---|---|
 | **Core** | Garantie par l'API commune sur chaque plateforme officielle. Un backend officiel qui ne la fournit pas est non conforme (`Capabilities::missing_core()`). | `Widgets`, `Windows`, `MessageDialogs`, `FileDialogs`, `ClipboardWrite`, `ClipboardRead`, `OpenUri`, `SystemAppearance`, `Timers`, `Canvas` |
-| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `FocusEvents`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements`, `SwipeNavigation`, et pour le mobile `ScreenMetrics`, `Touch`, `SoftKeyboard`, `OrientationLock`, `Permissions` |
+| **Platform** | Dépend du système, de sa version ou du backend : à interroger. | `NativeBlur`, `SystemNotifications`, `Trash`, `RevealInFileManager`, `WidgetBounds`, `WindowCapture`, `CanvasIme`, `NativeAnimations`, `AdaptiveSidebar`, `ContextMenus`, `FileDrop`, `RichText`, `WindowFocusEvents`, `FocusEvents`, `Printing`, `Share`, `GlobalShortcuts`, `FileDrag`, `AppSuspendResume`, `ViewportEvents`, `IncrementalLists`, `Accessibility`, `AccessibilityAnnouncements`, `SwipeNavigation`, et pour le mobile `ScreenMetrics`, `Touch`, `SoftKeyboard`, `OrientationLock`, `Permissions` |
 | **Native** | Seulement par une extension propre à la plateforme. | `NativeHandles` |
 
 `Capability::tier()` donne la catégorie, `Capability::ALL` la liste complète.
@@ -93,7 +93,7 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `SystemAppearance` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Timers` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Canvas` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `NativeBlur` | ❌ | ❌ | ✅ | ❌ | ✅ |
+| `NativeBlur` | ❌ | ↕ | ✅ | ❌ | ✅ |
 | `SystemNotifications` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Trash` | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `RevealInFileManager` | ✅ | ✅ | ✅ | ❌ | ❌ |
@@ -106,11 +106,6 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `FileDrop` | ✅ | ✅ | ✅ | ❌ | ❌ |
 | `RichText` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `WindowFocusEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `Printing` | ✅ | ◐ | ✅ | ✅ | ✅ |
-| `Share` | ❌ | ❌ | ✅ | ◐ | ✅ |
-| `GlobalShortcuts` | ◐ | ✅ | ✅ | ❌ | ❌ |
-| `FileDrag` | ✅ | ✅ | ✅ | ❌ | ❌ |
-| `FocusEvents` | ✅ | ✅ | ✅ | ✅ | ◐ |
 | `ViewportEvents` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `IncrementalLists` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Accessibility` | ✅ | ◐ | ◐ | ✅ | ◐ |
@@ -123,6 +118,11 @@ pas la même chose que le backend (`nativeui_conformance::check_documented`).
 | `Permissions` | ❌ | ❌ | ❌ | ✅ | ✅ |
 | `NativeHandles` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `SwipeNavigation` | ✅ | ✅ | ✅ | ❌ | ❌ |
+| `FocusEvents` | ✅ | ✅ | ✅ | ✅ | ◐ |
+| `Printing` | ✅ | ◐ | ✅ | ✅ | ✅ |
+| `Share` | ❌ | ❌ | ✅ | ◐ | ✅ |
+| `GlobalShortcuts` | ◐ | ✅ | ✅ | ❌ | ❌ |
+| `FileDrag` | ✅ | ✅ | ✅ | ❌ | ❌ |
 
 Limites et raisons, telles que les backends les donnent :
 
