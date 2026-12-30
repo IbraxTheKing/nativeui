@@ -26,9 +26,11 @@ AUTORISEES = {
     # Modules : comme ceux de tiers, ils ne connaissent que l'API publique.
     **{m: {"nativeui"} for m in ("nativeui-data", "nativeui-charts", "nativeui-workspace")},
     "nativeui-conformance": {"nativeui-platform"},
+    # Outils : ni fenêtre ni toolkit ; `nativeui` n'est lue que par leurs tests.
+    "nativeui-tooling": {"nativeui-platform", "nativeui-core"},
 }
 # Crates extérieures admises hors des backends, qui choisissent les leurs.
-EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}}
+EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}, "nativeui-tooling": {"serde_json"}}
 # Applications : elles peuvent dépendre de tout.
 APPLICATIONS = {"carnet"}
 

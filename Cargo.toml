@@ -15,6 +15,7 @@ members = [
     "crates/nativeui-charts",
     "crates/nativeui-workspace",
     "crates/nativeui-conformance",
+    "crates/nativeui-tooling",
     "demos/carnet",
 ]
 # Lancés dans une JVM avec leurs propres options : voir essais/LISEZMOI.md.

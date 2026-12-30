@@ -1,0 +1,24 @@
+[package]
+name = "nativeui-tooling"
+description = "NativeUI — outils pour les éditeurs : registre des composants, vues .nuiv, projets, serveur de langage"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["gui", "native", "nativeui", "lsp"]
+categories = ["development-tools"]
+
+[[bin]]
+name = "nativeui-tools"
+path = "src/main.rs"
+
+[dependencies]
+nativeui-platform.workspace = true
+nativeui-core.workspace = true
+serde_json = "1"
+
+[dev-dependencies]
+nativeui = { workspace = true, features = ["views"] }

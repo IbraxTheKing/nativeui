@@ -7,6 +7,16 @@ Les règles de version sont dans
 
 ### Ajouté
 
+- Vues `.nuiv` : évènements `on:click="save"` (`View::on`, `event_triggered`),
+  liaisons `bind:text="user.name"` (`View::bind`, `View::bindings`), racine
+  `<Window title width height>` (`View::create_window`) et attributs `design:…`
+  réservés aux outils.
+- `markup::register_element` : un module ou une application ajoute ses composants
+  aux vues ; `View::custom` les rend avec leur type.
+- `markup::elements` : ce que chaque élément d'une vue accepte.
+- Crate `nativeui-tooling` et programme `nativeui-tools` : registre des composants,
+  lecture et modification des vues sans perte, vérification, projets, serveur de
+  langage ([docs/architecture/outils.md](docs/architecture/outils.md)).
 - `Component` : composants assemblés avec un état partagé, des abonnements sans boucle
   de références et une fin de vie claire.
 - `WidgetExt` : `on_focus_changed`, `has_focus`, `set_focusable`, `on_destroy`,

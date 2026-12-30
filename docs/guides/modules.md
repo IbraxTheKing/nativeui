@@ -35,6 +35,17 @@ servent d'exemples.
 8. **Ne pas imposer de moteur asynchrone.** Recevoir ses résultats par un canal de NativeUI
    (`channel`, `latest_channel`) marche avec un thread, Tokio ou autre chose.
 
+## Dans les vues et les outils
+
+`markup::register_element` ajoute le widget du module aux vues `.nuiv`. Un
+[fichier de composants](../architecture/outils.md#composants-dun-module), nommé dans le
+`Cargo.toml`, le fait apparaître dans la complétion et la palette d'un éditeur :
+
+```toml
+[package.metadata.nativeui]
+components = "nativeui-components.json"
+```
+
 ## Nom et version
 
 Les noms `nativeui-*` de ce dépôt sont ceux des modules officiels. Pour les autres,
