@@ -150,9 +150,22 @@ impl Project {
     }
 }
 
+/// Cargo : `CARGO`, le `PATH`, puis les dossiers où il s'installe. Un éditeur
+/// lancé depuis le bureau n'a souvent pas le `PATH` du terminal.
+fn cargo_program() -> PathBuf {
+    if let Some(cargo) = std::env::var_os("CARGO") {
+        return cargo.into();
+    }
+    let exe = format!("cargo{}", std::env::consts::EXE_SUFFIX);
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(|h| Path::new(&h).join(".cargo"));
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let known = std::env::var_os("CARGO_HOME").map(PathBuf::from).or(home).map(|d| d.join("bin"));
+    let known = known.into_iter().chain(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
+    std::env::split_paths(&path).chain(known).map(|d| d.join(&exe)).find(|p| p.is_file()).unwrap_or_else(|| exe.into())
+}
+
 fn cargo_metadata(dir: &Path, extra: &[&str]) -> Result<Value, String> {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let mut command = Command::new(cargo);
+    let mut command = Command::new(cargo_program());
     #[cfg(windows)]
     {
         // Pas de console qui apparaît quand un éditeur lance les outils.
