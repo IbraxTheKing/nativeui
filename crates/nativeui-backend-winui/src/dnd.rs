@@ -140,10 +140,10 @@ pub(crate) fn offer(el: &UIElement) -> Result<(DragFiles, EventRevoker)> {
     let ready = files.clone();
     let r = el.cast::<IUIElement>()?.DragStarting(move |_, args| {
         let Ok(args) = args.ok() else { return };
-        let items: Vec<_> = ready.lock().map(|f| f.1.iter().flatten().map(|i| Some(i.0.clone())).collect()).unwrap_or_default();
+        let items: Vec<Item> = ready.lock().map(|f| f.1.iter().flatten().cloned().collect()).unwrap_or_default();
         let put = || -> Result<()> {
             let data = args.Data()?;
-            data.SetStorageItems(&windows_collections::IIterable::from_marshaled(items.clone())?, true)?;
+            put_files(&data, &items)?;
             data.SetRequestedOperation(DataPackageOperation::Copy)
         };
         if items.is_empty() || put().is_err() {
@@ -161,36 +161,50 @@ pub(crate) fn load(to: &DragFiles, paths: Vec<std::path::PathBuf>) {
         return;
     };
     for (i, path) in paths.into_iter().enumerate() {
-        let (to, name) = (to.clone(), path.to_string_lossy().into_owned());
-        let put = move |item: Result<IStorageItem>, name: &str| match item {
+        let (to, name) = (to.clone(), path.display().to_string());
+        fetch(&path, move |item| match item {
             Ok(item) => {
                 if let Ok(mut f) = to.lock() {
                     if f.0 == turn {
-                        f.1[i] = Some(Item(item));
+                        f.1[i] = Some(item);
                     }
                 }
             }
             Err(e) => eprintln!("NativeUI (WinUI) : {name} ne pourra pas être glissé : {e}"),
-        };
-        macro_rules! fetch {
-            ($class:ident, $get:ident) => {
-                match $class::$get(&name) {
-                    Ok(op) => {
-                        let _ = op.SetCompleted(&AsyncOperationCompletedHandler::new(move |op: windows_core::Ref<windows_future::IAsyncOperation<$class>>, _| {
-                            put(op.ok().and_then(|op| op.GetResults()).and_then(|f| f.cast()), &name);
-                            Ok(())
-                        }));
-                    }
-                    Err(e) => put(Err(e), &name),
-                }
-            };
-        }
-        if path.is_dir() {
-            fetch!(StorageFolder, GetFolderFromPathAsync);
-        } else {
-            fetch!(StorageFile, GetFileFromPathAsync);
-        }
+        });
     }
+}
+
+/// Demande à Windows le fichier ou le dossier `path` ; `done` est appelé une
+/// fois, d'un thread quelconque.
+pub(crate) fn fetch(path: &std::path::Path, done: impl Fn(Result<Item>) + Send + Sync + 'static) {
+    let name = path.to_string_lossy().into_owned();
+    let done = Arc::new(done);
+    macro_rules! fetch {
+        ($class:ident, $get:ident) => {{
+            let later = done.clone();
+            let asked = $class::$get(&name).and_then(|op| {
+                op.SetCompleted(&AsyncOperationCompletedHandler::new(move |op: windows_core::Ref<windows_future::IAsyncOperation<$class>>, _| {
+                    later(op.ok().and_then(|op| op.GetResults()).and_then(|f| f.cast()).map(Item));
+                    Ok(())
+                }))
+            });
+            if let Err(e) = asked {
+                done(Err(e));
+            }
+        }};
+    }
+    if path.is_dir() {
+        fetch!(StorageFolder, GetFolderFromPathAsync);
+    } else {
+        fetch!(StorageFile, GetFileFromPathAsync);
+    }
+}
+
+/// Met les fichiers `items` dans le paquet `data`, en lecture seule.
+pub(crate) fn put_files(data: &DataPackage, items: &[Item]) -> Result<()> {
+    let items: Vec<_> = items.iter().map(|i| Some(i.0.clone())).collect();
+    data.SetStorageItems(&windows_collections::IIterable::from_marshaled(items)?, true)
 }
 
 /// Fenêtre : la cible couvre toute sa grille racine.

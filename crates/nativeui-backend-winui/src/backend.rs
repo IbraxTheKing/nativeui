@@ -251,7 +251,7 @@ impl WinUiBackend {
         ])
         .with(C::Accessibility, Support::partial("états coché, déplié, sélectionné et occupé d'une vue dessinée lus en texte (ItemStatus), sans motif d'automatisation"))
         .with(C::Printing, Support::partial("remis à l'application PDF par défaut, qui imprime sans dialogue"))
-        .with(C::Share, Support::unsupported("feuille de partage de Windows non reliée"))
+        .with(C::Share, Support::partial("absente de certaines éditions, dont Windows Server : `share` rend alors une erreur"))
         .with(C::CanvasIme, Support::partial("texte final seulement : composition (CoreTextEditContext) non reliée"));
         let me = Rc::new(Self {
             entries: RefCell::new(HashMap::new()),
@@ -834,6 +834,12 @@ impl Backend for WinUiBackend {
         crate::services::print(pdf)?;
         later(move || done(Ok(true)));
         Ok(())
+    }
+
+    fn share(&self, parent: Option<WidgetId>, content: &nativeui_platform::ShareContent) -> PlatformResult<()> {
+        let window = self.parent_window(parent).ok_or("aucune fenêtre pour porter la feuille de partage")?;
+        let hwnd = window.hwnd().map_err(|e| PlatformError::Failed(e.to_string()))?;
+        crate::share::share(hwnd, content)
     }
 
     fn register_global_shortcut(&self, shortcut: &Shortcut, _description: &str, pressed: Rc<dyn Fn()>, ready: Box<dyn FnOnce(PlatformResult<()>)>) -> PlatformResult<GlobalShortcutToken> {

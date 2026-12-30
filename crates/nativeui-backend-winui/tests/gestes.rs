@@ -1,6 +1,6 @@
 //! Geste de navigation : de vrais événements de défilement horizontal, envoyés
 //! par `SendInput` comme le fait un pavé tactile, au-dessus d'une page qui
-//! défile.
+//! défile. Puis la feuille de partage de Windows, ouverte pour de vrai.
 //!
 //! Comme `conformite.rs`, seulement avec `NATIVEUI_CONFORMANCE=1` (il faut une
 //! session Windows et le Windows App Runtime), et sans harnais de test.
@@ -10,7 +10,7 @@ mod essai {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
-    use nativeui_platform::{Backend, Mutation, Orientation, Prop, StackTransition, SwipeDirection, SwipePages, UiEvent, WidgetId, WidgetKind};
+    use nativeui_platform::{Backend, Mutation, Orientation, Prop, ShareContent, StackTransition, SwipeDirection, SwipePages, UiEvent, WidgetId, WidgetKind};
 
     #[repr(C)]
     struct Input {
@@ -166,7 +166,15 @@ mod essai {
         steps.push((40, Box::new(|b, s| {
             assert_eq!(s.len(), 3);
             assert_eq!(shown(b), [true, false, false]);
+            // La vraie feuille de partage, en dernier : elle couvre la
+            // fenêtre. Une édition sans feuille doit le dire.
+            let content = ShareContent { title: "Essai".into(), text: Some("Bonjour".into()), ..Default::default() };
+            let r = b.share(Some(WINDOW), &content);
+            println!("feuille de partage : {r:?}");
+            assert!(r.is_ok() || format!("{r:?}").contains("édition de Windows"), "{r:?}");
         })));
+        // Le temps que Windows demande le contenu.
+        steps.push((40, Box::new(|_, _| {})));
 
         let (at, wait) = (Cell::new(0usize), Cell::new(0u32));
         let b = backend.clone();

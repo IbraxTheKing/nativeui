@@ -79,8 +79,8 @@ Couches, règles et vérification : [couches.md](couches.md).
   mémoire, écrans) : [guide](../guides/services.md).
 - ◐ Raccourcis globaux sur ordinateur ; sous Linux, seulement les bureaux qui ont le
   portail prévu pour cela.
-- ◐ Partage : macOS, iOS et Android. La feuille de partage de Windows n'est pas
-  reliée.
+- ✅ Partage : macOS, iOS, Android et Windows, sauf Windows Server. Les bureaux Linux
+  n'ont pas de feuille de partage.
 - ◐ Glisser-déposer : fichiers reçus et envoyés, partout ; lignes d'une liste, sur
   ordinateur seulement.
 
