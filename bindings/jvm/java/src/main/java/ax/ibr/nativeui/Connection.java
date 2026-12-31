@@ -20,6 +20,7 @@ public final class Connection implements AutoCloseable {
         }
     }
 
+    /** Comme {@link #disconnect}, pour `try (…)`. */
     @Override
     public void close() {
         disconnect();

@@ -163,4 +163,5 @@ async def show_file_dialog(mode: Any, *arguments: Any, **options: Any) -> List[P
 
 
 async def clipboard_text(app: Application) -> Optional[str]:
+    """Le texte du presse-papiers, ou None."""
     return await _future(app.request_clipboard_text)

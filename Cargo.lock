@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "carnet"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "nativeui",
  "nativeui-mobile",
@@ -578,7 +578,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "nativeui-backend-android",
  "nativeui-backend-appkit",
@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-backend-android"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "jni",
  "libc",
@@ -602,7 +602,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-backend-appkit"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "block2",
  "dispatch2",
@@ -616,7 +616,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-backend-gtk"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "gtk4",
  "libadwaita",
@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-backend-uikit"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "block2",
  "dispatch2",
@@ -649,7 +649,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-backend-winui"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "nativeui-conformance",
  "nativeui-platform",
@@ -672,7 +672,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-conformance"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "nativeui-core",
  "nativeui-platform",
@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-core"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "nativeui-platform",
 ]
@@ -696,7 +696,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-editor"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "nativeui-platform",
  "unicode-segmentation",
@@ -705,7 +705,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-ffi"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "cc",
  "nativeui",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-jni"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "jni",
  "nativeui-ffi",
@@ -723,7 +723,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-mobile"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 dependencies = [
  "nativeui",
  "nativeui-backend-android",
@@ -734,7 +734,7 @@ dependencies = [
 
 [[package]]
 name = "nativeui-platform"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.4"
 
 [[package]]
 name = "nativeui-tooling"
@@ -745,6 +745,20 @@ dependencies = [
  "nativeui-core",
  "nativeui-platform",
  "serde_json",
+]
+
+[[package]]
+name = "nativeui-wiki"
+version = "0.0.0"
+dependencies = [
+ "nativeui",
+ "nativeui-charts",
+ "nativeui-core",
+ "nativeui-data",
+ "nativeui-mobile",
+ "nativeui-platform",
+ "nativeui-tooling",
+ "nativeui-workspace",
 ]
 
 [[package]]

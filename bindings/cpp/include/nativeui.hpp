@@ -466,6 +466,7 @@ public:
         return *this;
     }
     ~ScopedConnection() { c_.disconnect(); }
+    /// Se désabonne avant la fin de la portée.
     void disconnect() noexcept { c_.disconnect(); }
 
 private:
@@ -749,6 +750,7 @@ struct ListItem {
 class List : public Widget {
 public:
     List() : Widget(nui_list_create()) {}
+    /// Ajoute une ligne à la fin.
     void add(const ListItem &item) { insert(count(), item); }
     void insert(std::size_t index, const ListItem &item) {
         detail::check(nui_list_insert(list(), index, detail::text(item.title), detail::opt(item.subtitle), detail::opt(item.icon)));
@@ -761,6 +763,7 @@ public:
         detail::check(nui_list_set_titles(list(), detail::texts(titles).data(), titles.size()));
     }
     void remove(std::size_t index, std::size_t count = 1) { detail::check(nui_list_remove(list(), index, count)); }
+    /// Retire toutes les lignes.
     void clear() { set_titles({}); }
     std::size_t count() const { return detail::get<std::size_t>(nui_list_count, list()); }
     void set_current(std::optional<std::size_t> index) { detail::check(nui_list_set_current(list(), detail::index(index))); }

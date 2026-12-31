@@ -128,6 +128,8 @@ jobs:
           tool: cargo-semver-checks,cbindgen@0.29.4
       - name: Dépendances entre couches
         run: tools/verifier_couches.py
+      - name: Forme du journal des changements
+        run: tools/journal.py verifier
       - name: Blocs unsafe expliqués
         run: tools/verifier_unsafe.sh
       - name: Sans les parties facultatives, puis chacune seule

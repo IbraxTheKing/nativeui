@@ -76,7 +76,7 @@ NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
 - ✅ Chaque élément public documenté, vérifié en CI.
 - ✅ Compatibilité de l'API vérifiée en CI (`tools/verifier_api.sh`), ainsi que Rust 1.85.
 - ✅ Guides : [démarrer](../guides/demarrage.md), [composants](../guides/composants.md), [écrire un backend](../guides/ecrire-un-backend.md) ; [journal des changements](../../CHANGELOG.md).
-- ◐ 1.0.0-rc.1, puis 1.0.0-rc.2 ; 1.0.0 à venir. Les ruptures de la phase 1 ci-dessus
+- ◐ 1.0.0-rc.1 à 1.0.0-rc.4 ; 1.0.0 à venir. Les ruptures de la phase 1 ci-dessus
   sont faites avant.
 - ☐ Publication sur crates.io (phase 4).
 

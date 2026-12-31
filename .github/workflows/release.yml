@@ -1,5 +1,6 @@
 # Publier une release sur GitHub suffit : les paquets sont fabriqués avec la
 # version de l'étiquette (« 1.0-rc.1 » donne 1.0.0-rc.1) et joints à la release.
+# Le journal, les notes de la release, la version du dépôt et le wiki suivent.
 #
 # Pour une release déjà publiée : Actions → Release → Run workflow, avec son
 # étiquette. Une pull request qui touche à ces fichiers fait un essai à blanc.
@@ -17,6 +18,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - tools/versionner.py
+      - tools/journal.py
       - tools/empaqueter.sh
       - tools/empaqueter_c.py
       - bindings/cpp/**
@@ -145,5 +147,76 @@ jobs:
           path: release
       # `--clobber` : relancer le workflow remplace les fichiers.
       - run: gh release upload "$ETIQUETTE" release/* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # « Non publié » devient la version, au journal et en tête des notes.
+  journal:
+    name: Journal et notes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
+          fetch-depth: 0
+      # L'essai d'une pull request s'arrête avant d'écrire où que ce soit.
+      - name: Journal
+        id: journal
+        run: |
+          version="$(python3 tools/versionner.py --lire "$ETIQUETTE")"
+          options=()
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            date="$(date -u +%F)"
+          else
+            options=(--etiquette "$ETIQUETTE")
+            date="$(gh release view "$ETIQUETTE" --json publishedAt -q '.publishedAt[:10]')"
+          fi
+          python3 tools/journal.py publier "$version" --date "$date" "${options[@]}"
+          python3 tools/journal.py notes "$version" "${options[@]}" > "$RUNNER_TEMP/journal.md"
+          cat "$RUNNER_TEMP/journal.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Entre deux repères : relancer remplace la section, le reste est gardé.
+      - name: Notes de la release
+        if: github.event_name != 'pull_request'
+        run: |
+          gh release view "$ETIQUETTE" --json body -q .body > "$RUNNER_TEMP/avant.md"
+          python3 - "$RUNNER_TEMP" <<'FIN'
+          import pathlib, re, sys
+          d = pathlib.Path(sys.argv[1])
+          reste = re.sub(r"<!-- journal -->.*?<!-- /journal -->\s*", "", (d / "avant.md").read_text(), flags=re.S)
+          journal = (d / "journal.md").read_text().strip()
+          (d / "notes.md").write_text(f"<!-- journal -->\n{journal}\n<!-- /journal -->\n\n{reste.strip()}\n")
+          FIN
+          gh release edit "$ETIQUETTE" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Version du dépôt
+        if: github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ steps.journal.outputs.version }}
+        run: |
+          # Relancer une ancienne version ne fait rien ici : elle est déjà au journal.
+          if git diff --quiet; then exit 0; fi
+          python3 tools/versionner.py "$VERSION"
+          cargo update --workspace
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Version $VERSION : journal, guides et Cargo.toml"
+          if ! git pull --rebase origin main || ! git push origin HEAD:main; then
+            branche="feature/version-$VERSION"
+            git rebase --abort 2>/dev/null || true
+            git push origin "HEAD:refs/heads/$branche"
+            echo "::warning::main n'a pas accepté le commit. À fusionner : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$branche?expand=1"
+          fi
+      # Un commit poussé par ce workflow n'en déclenche pas d'autre.
+      - name: Wiki
+        if: github.event_name != 'pull_request'
+        run: gh workflow run wiki.yml --ref main
         env:
           GH_TOKEN: ${{ github.token }}
