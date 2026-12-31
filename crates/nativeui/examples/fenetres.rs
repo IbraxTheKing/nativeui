@@ -82,8 +82,9 @@ impl Desk {
         ask.add_button("garder", "Enregistrer", ButtonRole::Default);
         let a = ask.clone();
         window.close_requested().connect(move |_| a.show());
-        let (w, n) = (window.clone(), note.clone());
+        let (w, n, a) = (window.clone(), note.clone(), ask.clone());
         ask.response().connect(move |answer| {
+            a.close();
             if answer == "garder" {
                 let (title, text) = draft.get();
                 n.title.set(title);

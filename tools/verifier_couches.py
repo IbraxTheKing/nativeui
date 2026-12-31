@@ -21,7 +21,7 @@ AUTORISEES = {
     "nativeui-core": {"nativeui-platform"},
     "nativeui-editor": {"nativeui-platform"},
     **{b: {"nativeui-platform"} for b in BACKENDS},
-    "nativeui": {"nativeui-platform", "nativeui-core", "nativeui-editor"} | BACKENDS,
+    "nativeui": {"nativeui-platform", "nativeui-core", "nativeui-editor", "nativeui-devtools"} | BACKENDS,
     "nativeui-mobile": {"nativeui-platform", "nativeui-core", "nativeui"} | BACKENDS,
     # Modules : comme ceux de tiers, ils ne connaissent que l'API publique.
     **{m: {"nativeui"} for m in ("nativeui-data", "nativeui-charts", "nativeui-workspace")},
@@ -29,12 +29,14 @@ AUTORISEES = {
     # Frontière des autres langages : elle traduit, sans rien ajouter.
     "nativeui-ffi": {"nativeui", "nativeui-core", "nativeui-platform"},
     "nativeui-jni": {"nativeui-ffi"},
+    # Développement : jamais dans une application publiée (feature `devtools`).
+    "nativeui-devtools": {"nativeui-platform", "nativeui-backend-uikit", "nativeui-backend-android"},
     # Outils : ni fenêtre ni toolkit ; `nativeui` n'est lue que par leurs tests.
     # La mise en page de l'aperçu est celle, en Rust pur, du backend UIKit.
-    "nativeui-tooling": {"nativeui-platform", "nativeui-core", "nativeui-backend-uikit"},
+    "nativeui-tooling": {"nativeui-platform", "nativeui-core", "nativeui-backend-uikit", "nativeui-devtools"},
 }
 # Crates extérieures admises hors des backends, qui choisissent les leurs.
-EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}, "nativeui-tooling": {"serde_json"}, "nativeui-jni": {"jni"}}
+EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}, "nativeui-tooling": {"serde_json"}, "nativeui-devtools": {"serde_json"}, "nativeui-jni": {"jni"}}
 # Applications : elles peuvent dépendre de tout.
 APPLICATIONS = {"carnet"}
 

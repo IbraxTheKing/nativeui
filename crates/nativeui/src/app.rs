@@ -37,7 +37,11 @@ impl Application {
     /// Comme [`Application::new`], mais rend l'erreur du système au lieu de
     /// paniquer.
     pub fn try_new(app_id: &str) -> PlatformResult<Self> {
-        Ok(Self::with_backend(app_id, default_backend()?))
+        #[cfg(feature = "devtools")]
+        let backend = nativeui_devtools::wrap(default_backend)?;
+        #[cfg(not(feature = "devtools"))]
+        let backend = default_backend()?;
+        Ok(Self::with_backend(app_id, backend))
     }
 
     /// Crée l'application avec un backend fourni (tests, backend tiers).

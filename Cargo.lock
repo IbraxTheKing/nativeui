@@ -586,6 +586,7 @@ dependencies = [
  "nativeui-backend-uikit",
  "nativeui-backend-winui",
  "nativeui-core",
+ "nativeui-devtools",
  "nativeui-editor",
  "nativeui-platform",
 ]
@@ -695,6 +696,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "nativeui-devtools"
+version = "1.0.0-rc.1"
+dependencies = [
+ "nativeui-backend-android",
+ "nativeui-backend-uikit",
+ "nativeui-conformance",
+ "nativeui-platform",
+ "serde_json",
+]
+
+[[package]]
 name = "nativeui-editor"
 version = "1.0.0-rc.1"
 dependencies = [
@@ -743,6 +755,7 @@ dependencies = [
  "nativeui",
  "nativeui-backend-uikit",
  "nativeui-core",
+ "nativeui-devtools",
  "nativeui-platform",
  "serde_json",
 ]

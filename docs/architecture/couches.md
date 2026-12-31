@@ -28,6 +28,10 @@ application Rust          application C, puis d'autres langages
 mise en page de `nativeui-backend-uikit`, écrite en Rust pur
 ([outils](outils.md)).
 
+`nativeui-devtools` (simulateur d'iPhone, inspecteur) se place entre `nativeui` et un
+backend, par la seule feature `devtools`, éteinte par défaut : le simulateur est un backend,
+l'inspecteur en enveloppe un ([simulateur](simulateur.md), [inspecteur](outils.md#inspecteur)).
+
 ## Qui fait quoi
 
 | Couche | Crate | Responsable de | N'a pas à |
@@ -39,6 +43,7 @@ mise en page de `nativeui-backend-uikit`, écrite en Rust pur
 | **Backends** | `nativeui-backend-*` | traduire `Mutation` en objets natifs et leurs signaux en `UiEvent` | se connaître entre eux, ou connaître le Core |
 | **Autres langages** | `nativeui-ffi`, `nativeui-jni` | exposer `nativeui` en C : handles, erreurs, rappels ([contrat](../ffi/contrat.md)) ; passer ces fonctions à Java | ajouter un comportement |
 | **Modules** | `nativeui-editor`, `nativeui-mobile`, `nativeui-data`, `nativeui-charts`, `nativeui-workspace`, fonctionnalités Cargo de `nativeui` | ce dont toutes les applications n'ont pas besoin | être requis par une couche plus basse |
+| **Développement** | `nativeui-devtools` | essayer l'application sur un iPhone imité, l'observer en marche | entrer dans une application publiée |
 | **Outils** | `nativeui-tooling` | le registre des composants, la lecture et la modification des vues, l'aperçu simulé, le serveur de langage | ouvrir une fenêtre, ou être requise par une application |
 
 ### Où ranger une nouveauté

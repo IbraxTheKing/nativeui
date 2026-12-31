@@ -17,6 +17,8 @@ cargo run -p carnet --target aarch64-apple-ios-sim
 `tools/ios/simulateur.sh`, appelé par cargo, met le programme dans une
 application, démarre un iPhone simulé au besoin, installe et lance.
 
+Sans Mac, [simulateur.md](simulateur.md) imite l'iPhone dans une page web.
+
 ## Organisation
 
 | Fichier (`src/uikit/`) | Rôle |

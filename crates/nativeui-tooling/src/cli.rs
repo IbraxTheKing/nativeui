@@ -14,6 +14,7 @@ use crate::preview::{Options, Profile, Session};
 use crate::project::{create, Dependency, Project};
 use crate::registry::Registry;
 use crate::server;
+use nativeui_devtools::simulator;
 use serde_json::json;
 
 const USAGE: &str = "\
@@ -25,6 +26,11 @@ nativeui-tools <commande>
   check <fichier>…       vérifie des vues .nuiv et des styles .nuis
   preview <vue> [--profile <profil>] [--dark] [--landscape] [--output <fichier.svg>]
                          dessine une vue comme sur ce système ; sans profil, celui-ci
+  simulate <vue> [--device <appareil>] [--port <n>] [--no-open]
+                         montre une vue dans le simulateur d'iPhone et suit ses changements
+  devices                appareils du simulateur
+  inspect <hôte:port/jeton>
+                         relie l'entrée et la sortie standard à une application lancée avec NATIVEUI_INSPECT
   profiles               systèmes et appareils que preview connaît
   new <dossier> [--path <crate nativeui> | --version <v> | --git <url>] [--tag <t>]
                          crée un projet NativeUI";
@@ -45,6 +51,12 @@ pub fn run(args: &[String]) -> ExitCode {
             println!("{}", json!(profiles().iter().map(Profile::to_json).collect::<Vec<_>>()));
             Ok(())
         }
+        Some("simulate") if !rest.is_empty() => simulate(&rest),
+        Some("devices") => {
+            println!("{}", json!(simulator::DEVICES.iter().map(|d| json!({"id": d.id, "name": d.name})).collect::<Vec<_>>()));
+            Ok(())
+        }
+        Some("inspect") if !rest.is_empty() => crate::inspect::run(rest[0], std::io::stdin(), std::io::stdout()),
         Some("--version") => {
             println!("nativeui-tools {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -89,11 +101,11 @@ fn new(args: &[&str]) -> Result<Vec<PathBuf>, String> {
 }
 
 /// Styles de l'application qui contient cette vue.
-fn styles_for(p: &Project, view: &Path) -> Vec<String> {
+fn styles_for(p: &Project, view: &Path) -> Vec<PathBuf> {
     // Une crate peut en contenir une autre : la plus proche l'emporte.
     let inside = p.applications.iter().filter(|a| a.manifest.parent().is_some_and(|d| view.starts_with(d)));
     let app = inside.max_by_key(|a| a.manifest.components().count());
-    app.into_iter().flat_map(|a| &a.styles).filter_map(|s| std::fs::read_to_string(s).ok()).collect()
+    app.into_iter().flat_map(|a| a.styles.clone()).collect()
 }
 
 /// L'image va dans `--output` ou sur la sortie standard, les remarques sur la
@@ -121,6 +133,7 @@ fn preview(args: &[&str]) -> Result<(), String> {
     let file_path = std::path::absolute(file).map_err(|e| e.to_string())?;
     let project = Project::open(file_path.parent().unwrap_or(Path::new(".")))?;
     let styles = project.as_ref().map(|p| styles_for(p, &file_path)).unwrap_or_default();
+    let styles: Vec<_> = styles.iter().filter_map(|s| std::fs::read_to_string(s).ok()).collect();
     let registry = project.map_or_else(Registry::builtin, |p| p.registry);
     let frame = Session::default().render(&view, &styles, &registry, &options)?;
     for n in &frame.notes {
@@ -134,6 +147,27 @@ fn preview(args: &[&str]) -> Result<(), String> {
             Ok(())
         }
     }
+}
+
+fn simulate(args: &[&str]) -> Result<(), String> {
+    let mut options = simulator::Options::for_device("iphone").ok_or("aucun appareil")?;
+    let mut rest = args[1..].iter();
+    while let Some(o) = rest.next() {
+        let mut value = || rest.next().copied().ok_or(format!("{o} : valeur attendue"));
+        match *o {
+            "--device" => {
+                let id = value()?;
+                options.device = simulator::Options::for_device(id).ok_or_else(|| format!("appareil « {id} » inconnu ; voir nativeui-tools devices"))?.device;
+            }
+            "--port" => options.port = value()?.parse().map_err(|_| "--port : nombre attendu")?,
+            "--no-open" => options.open = false,
+            _ => return Err(format!("option « {o} » inconnue")),
+        }
+    }
+    let file = std::path::absolute(args[0]).map_err(|e| e.to_string())?;
+    let project = Project::open(file.parent().unwrap_or(Path::new(".")))?;
+    let styles = project.as_ref().map(|p| styles_for(p, &file)).unwrap_or_default();
+    crate::simulate::run(&file, styles, project, options)
 }
 
 /// Une ligne par remarque : `fichier:ligne:colonne: erreur: message`.

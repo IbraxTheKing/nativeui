@@ -18,6 +18,7 @@ nativeui-editor = { workspace = true, optional = true }
 
 # Seulement avec `android-hote` ; sur Android, voir plus bas.
 nativeui-backend-android = { workspace = true, optional = true }
+nativeui-devtools = { workspace = true, optional = true }
 
 [features]
 default = ["editor", "markdown", "views"]
@@ -31,6 +32,10 @@ views = ["markdown"]
 # Backend Android sur le poste de développement, dans une JVM qui fait tourner
 # le framework Android (Robolectric) : tests seulement.
 android-hote = ["dep:nativeui-backend-android"]
+# Simulateur d'iPhone dans une page web (`NATIVEUI_SIMULATOR`) et inspecteur
+# (`NATIVEUI_INSPECT`), pour le développement : à ne pas mettre dans les
+# features d'une application publiée. Voir docs/architecture/simulateur.md.
+devtools = ["dep:nativeui-devtools"]
 
 [target.'cfg(target_os = "android")'.dependencies]
 nativeui-backend-android.workspace = true

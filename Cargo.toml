@@ -17,6 +17,7 @@ members = [
     "crates/nativeui-ffi",
     "crates/nativeui-jni",
     "crates/nativeui-conformance",
+    "crates/nativeui-devtools",
     "crates/nativeui-tooling",
     "demos/carnet",
 ]
@@ -43,5 +44,6 @@ nativeui-backend-winui = { version = "1.0.0-rc.1", path = "crates/nativeui-backe
 nativeui-backend-android = { version = "1.0.0-rc.1", path = "crates/nativeui-backend-android" }
 nativeui-backend-uikit = { version = "1.0.0-rc.1", path = "crates/nativeui-backend-uikit" }
 nativeui-mobile = { version = "1.0.0-rc.1", path = "crates/nativeui-mobile" }
+nativeui-devtools = { version = "1.0.0-rc.1", path = "crates/nativeui-devtools" }
 nativeui-ffi = { path = "crates/nativeui-ffi" }
 nativeui-conformance = { path = "crates/nativeui-conformance" }
