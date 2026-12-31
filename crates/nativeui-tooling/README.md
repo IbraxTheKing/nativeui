@@ -6,6 +6,7 @@ application [NativeUI](https://github.com/IbraxTheKing/nativeui), sans fenêtre 
 - le registre des composants, ceux des modules compris ;
 - la lecture des vues `.nuiv` sans perte, et leur modification en retouches de texte ;
 - la vérification des vues et des styles ;
+- un aperçu simulé des vues sur neuf systèmes et appareils ;
 - les projets, leurs vues et leurs modules, et la création d'un projet ;
 - un serveur de langage.
 

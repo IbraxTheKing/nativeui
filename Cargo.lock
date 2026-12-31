@@ -741,6 +741,7 @@ name = "nativeui-tooling"
 version = "0.1.0"
 dependencies = [
  "nativeui",
+ "nativeui-backend-uikit",
  "nativeui-core",
  "nativeui-platform",
  "serde_json",

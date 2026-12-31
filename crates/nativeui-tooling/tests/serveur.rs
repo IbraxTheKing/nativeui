@@ -100,6 +100,24 @@ fn a_view_is_checked_read_and_edited() {
     assert_eq!(c.request("textDocument/rename", json!({}))["error"]["code"], -32601);
     assert_eq!(c.request("textDocument/hover", json!({"textDocument": {"uri": "file:///x"}}))["error"]["code"], -32602);
 
+    // Aperçu : le geste s'applique à la dernière image, puis la vue est redessinée.
+    let text = "<CheckBox on:change=\"keep\">Oui</CheckBox>";
+    c.notify("textDocument/didChange", json!({"textDocument": {"uri": URI, "version": 3}, "contentChanges": [{"text": text}]}));
+    c.diagnostics();
+    let preview = |extra: Value| {
+        let mut p = json!({"textDocument": doc, "profile": "iphone", "styles": ["CheckBox { margin: 100; }"]});
+        p.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        p
+    };
+    let r = c.request("nativeui/preview", preview(json!({})));
+    assert_eq!((&r["result"]["version"], &r["result"]["fidelity"], &r["result"]["scene"]["width"]), (&json!(3), &json!("simulated"), &json!(402.0)));
+    c.request("nativeui/preview", preview(json!({"input": {"type": "down", "x": 110, "y": 120}})));
+    let r = c.request("nativeui/preview", preview(json!({"input": {"type": "up", "x": 110, "y": 120}})));
+    assert_eq!(r["result"]["events"], json!([{"path": [], "element": "CheckBox", "event": "change", "handler": "keep", "value": "true"}]));
+    assert_eq!(c.request("nativeui/preview", preview(json!({"profile": "x"})))["error"]["code"], -32602);
+    assert_eq!(c.request("nativeui/preview", preview(json!({"input": {"type": "down"}})))["error"]["code"], -32602);
+    assert!(c.request("nativeui/profiles", json!({}))["result"]["profiles"].as_array().unwrap().len() >= 7);
+
     c.request("shutdown", Value::Null);
     c.notify("exit", Value::Null);
     assert!(c.child.wait().unwrap().success());

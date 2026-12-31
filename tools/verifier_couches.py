@@ -30,7 +30,8 @@ AUTORISEES = {
     "nativeui-ffi": {"nativeui", "nativeui-core", "nativeui-platform"},
     "nativeui-jni": {"nativeui-ffi"},
     # Outils : ni fenêtre ni toolkit ; `nativeui` n'est lue que par leurs tests.
-    "nativeui-tooling": {"nativeui-platform", "nativeui-core"},
+    # La mise en page de l'aperçu est celle, en Rust pur, du backend UIKit.
+    "nativeui-tooling": {"nativeui-platform", "nativeui-core", "nativeui-backend-uikit"},
 }
 # Crates extérieures admises hors des backends, qui choisissent les leurs.
 EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}, "nativeui-tooling": {"serde_json"}, "nativeui-jni": {"jni"}}

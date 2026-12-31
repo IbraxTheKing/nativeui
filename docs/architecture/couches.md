@@ -24,7 +24,8 @@ application Rust          application C, puis d'autres langages
 ```
 
 À côté, `nativeui-tooling` sert les éditeurs et la CI : elle lit les vues et les projets
-à partir de Core et de Platform, et aucune application n'en dépend
+à partir de Core et de Platform, et aucune application n'en dépend. Son aperçu reprend la
+mise en page de `nativeui-backend-uikit`, écrite en Rust pur
 ([outils](outils.md)).
 
 ## Qui fait quoi
@@ -38,7 +39,7 @@ application Rust          application C, puis d'autres langages
 | **Backends** | `nativeui-backend-*` | traduire `Mutation` en objets natifs et leurs signaux en `UiEvent` | se connaître entre eux, ou connaître le Core |
 | **Autres langages** | `nativeui-ffi`, `nativeui-jni` | exposer `nativeui` en C : handles, erreurs, rappels ([contrat](../ffi/contrat.md)) ; passer ces fonctions à Java | ajouter un comportement |
 | **Modules** | `nativeui-editor`, `nativeui-mobile`, `nativeui-data`, `nativeui-charts`, `nativeui-workspace`, fonctionnalités Cargo de `nativeui` | ce dont toutes les applications n'ont pas besoin | être requis par une couche plus basse |
-| **Outils** | `nativeui-tooling` | le registre des composants, la lecture et la modification des vues, le serveur de langage | ouvrir une fenêtre, ou être requise par une application |
+| **Outils** | `nativeui-tooling` | le registre des composants, la lecture et la modification des vues, l'aperçu simulé, le serveur de langage | ouvrir une fenêtre, ou être requise par une application |
 
 ### Où ranger une nouveauté
 

@@ -15,6 +15,8 @@ use serde_json::{json, Value};
 use crate::check::{check_style, check_view, Severity};
 use crate::document::{Document, Node};
 use crate::edit::{plan, Edit};
+use crate::preview::profile::profiles;
+use crate::preview::{Input as Gesture, Options, Profile, Session};
 use crate::project::Project;
 use crate::registry::{component_json, property_json, Children, Property, Registry, ValueType};
 
@@ -59,6 +61,8 @@ struct Server<W: Write> {
     input: Sender<Input>,
     documents: HashMap<String, OpenDocument>,
     projects: HashMap<PathBuf, Entry>,
+    /// Aperçus des vues ouvertes, avec ce que les gestes y ont changé.
+    previews: HashMap<String, Session>,
     builtin: Registry,
     shutdown: bool,
 }
@@ -76,7 +80,7 @@ pub fn run(input: impl Read + Send + 'static, output: impl Write) -> i32 {
         }
         let _ = reader.send(Input::End);
     });
-    let mut s = Server { out: output, input: tx, documents: HashMap::new(), projects: HashMap::new(), builtin: Registry::builtin(), shutdown: false };
+    let mut s = Server { out: output, input: tx, documents: HashMap::new(), projects: HashMap::new(), previews: HashMap::new(), builtin: Registry::builtin(), shutdown: false };
     for i in rx {
         let sent = match i {
             Input::End => break,
@@ -173,6 +177,7 @@ impl<W: Write> Server<W> {
             }
             "textDocument/didClose" => {
                 self.documents.remove(&uri);
+                self.previews.remove(&uri);
                 self.publish(&uri, None, Vec::new())
             }
             "textDocument/didSave" => {
@@ -346,8 +351,41 @@ impl<W: Write> Server<W> {
                 let list: Vec<_> = edits.iter().map(|e| json!({"range": lines.range(&e.span), "newText": e.text})).collect();
                 Ok(json!({"version": d.version, "edits": list}))
             }
+            "nativeui/profiles" => Ok(json!({"profiles": profiles().iter().map(Profile::to_json).collect::<Vec<_>>(), "host": Profile::host().id})),
+            "nativeui/preview" => self.preview(p),
             _ => Err((UNKNOWN_METHOD, format!("requête « {method} » inconnue"))),
         }
+    }
+
+    fn preview(&mut self, p: &Value) -> Reply {
+        let uri = self.document(p)?.0.to_string();
+        let mut options = Options::new(match p["profile"].as_str() {
+            Some(id) => Profile::find(id).ok_or_else(|| (INVALID_PARAMS, format!("profil « {id} » inconnu")))?,
+            None => Profile::host(),
+        });
+        options.dark = p["dark"] == json!(true);
+        options.landscape = p["landscape"] == json!(true);
+        options.size = p["width"].as_f64().zip(p["height"].as_f64());
+        let gesture = match &p["input"] {
+            Value::Null => None,
+            v => Some(Gesture::from_json(v).map_err(|e| (INVALID_PARAMS, e))?),
+        };
+        let styles: Vec<String> = p["styles"].as_array().into_iter().flatten().filter_map(|s| s.as_str().map(String::from)).collect();
+
+        let mut session = self.previews.remove(&uri).unwrap_or_default();
+        if p["reset"] == json!(true) {
+            session.reset();
+        }
+        let fired = gesture.map(|g| session.input(&g)).unwrap_or_default();
+        let d = &self.documents[&uri];
+        let frame = session.render(&d.text, &styles, self.registry(&uri), &options);
+        let version = d.version;
+        // Une faute de frappe n'efface pas ce que les gestes ont changé.
+        self.previews.insert(uri, session);
+        let mut answer = frame.map_err(|e| (REQUEST_FAILED, e))?.to_json();
+        answer["version"] = json!(version);
+        answer["events"] = fired.iter().map(crate::preview::Fired::to_json).collect();
+        Ok(answer)
     }
 
     fn document<'a>(&'a self, p: &'a Value) -> Result<(&'a str, &'a OpenDocument), (i64, String)> {

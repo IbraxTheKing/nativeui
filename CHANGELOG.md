@@ -34,6 +34,9 @@ Les règles de version sont dans
 - Crate `nativeui-tooling` et programme `nativeui-tools` : registre des composants,
   lecture et modification des vues sans perte, vérification, projets, serveur de
   langage ([docs/architecture/outils.md](docs/architecture/outils.md)).
+- `nativeui-tools preview` et requête `nativeui/preview` : aperçu simulé d'une vue sur neuf
+  profils (Windows, GNOME, macOS, téléphones et tablettes Android, iPhone, iPad), avec
+  gestes et limites annoncées ([docs](docs/architecture/outils.md#aperçu)).
 - `Component` : composants assemblés avec un état partagé, des abonnements sans boucle
   de références et une fin de vie claire.
 - `WidgetExt` : `on_focus_changed`, `has_focus`, `set_focusable`, `on_destroy`,

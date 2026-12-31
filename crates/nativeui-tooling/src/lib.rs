@@ -11,6 +11,7 @@
 //! | [`document`] | lecture d'une vue `.nuiv`, sans rien perdre du texte |
 //! | [`edit`] | modifications d'une vue, rendues en retouches de texte |
 //! | [`check`] | diagnostics d'une vue ou d'un style |
+//! | [`preview`] | aperçu d'une vue sur un système et un appareil donnés |
 //! | [`project`] | projets, vues et modules, d'après Cargo ; nouveau projet |
 //! | [`server`] | serveur de langage (LSP) et requêtes `nativeui/…` |
 //! | [`cli`] | ligne de commande de `nativeui-tools` |
@@ -24,6 +25,7 @@ pub mod check;
 pub mod cli;
 pub mod document;
 pub mod edit;
+pub mod preview;
 pub mod project;
 pub mod registry;
 pub mod server;
