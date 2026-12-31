@@ -6,6 +6,7 @@
 #include <nativeui.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Rien de tout cela n'est sur la pile : la fonction finit avant l'application. */
@@ -62,6 +63,10 @@ static void conclude(void) {
     OK(nui_label_set_text(label, text));
     printf("%s\nNATIVEUI_SORTIE=%d\n", text, failures != 0);
     fflush(stdout);
+#ifdef __APPLE__
+    /* Le simulateur attend la fin du programme. */
+    exit(failures != 0);
+#endif
 }
 
 static void on_tick(const NuiEvent *e, void *data) {

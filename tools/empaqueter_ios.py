@@ -96,7 +96,7 @@ def essayer(paquet: Path, drapeaux: list[str], travail: Path) -> None:
                RACINE / "crates/nativeui-ffi/tests/c/mobile.c", cadre / tranche / "libnativeui_c.a", "-o", dossier / "mobile")
         lancer(*clang, "clang++", *commun, "-std=c++17", courses, cadre / tranche / "libnativeui_c.a", *drapeaux, "-o", dossier / "courses")
     simulateur = RACINE / "tools/ios/simulateur.sh"
-    lancer(simulateur, travail / "iphonesimulator/mobile", timeout=600)
+    lancer(simulateur, travail / "iphonesimulator/mobile", timeout=180)
     with subprocess.Popen([simulateur, travail / "iphonesimulator/courses"]) as application:
         time.sleep(20)
         en_vie = application.poll() is None
