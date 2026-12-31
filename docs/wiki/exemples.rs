@@ -60,7 +60,8 @@ mod essais {
         fichiers.push(dossier.join("../../README.md"));
         let (mut vues, mut styles) = (0, 0);
         for f in fichiers {
-            let texte = std::fs::read_to_string(&f).unwrap();
+            // Sous Windows, git écrit les fins de ligne en CRLF.
+            let texte = std::fs::read_to_string(&f).unwrap().replace("\r\n", "\n");
             let rust = blocs(&texte, "r#\"", "\"#").into_iter().filter(|b| b.trim_start().starts_with('<'));
             for vue in blocs(&texte, "```xml\n", "```").into_iter().chain(rust) {
                 let fautes = check::check_view(&Document::parse(vue.trim()), &registre);
