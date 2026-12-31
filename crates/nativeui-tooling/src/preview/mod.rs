@@ -15,7 +15,7 @@
 //! assert!(frame.scene.to_svg().contains("Envoyer"));
 //! ```
 
-mod build;
+pub(crate) mod build;
 mod inter;
 pub mod profile;
 mod render;
@@ -467,7 +467,7 @@ fn fire(n: &Node, path: &Path, event: &str, value: Option<String>) -> Fired {
     Fired { path: path.clone(), element: n.name.clone(), event: event.into(), handler: handler.map(String::from), value }
 }
 
-fn parse(source: &str) -> Result<Document, String> {
+pub(crate) fn parse(source: &str) -> Result<Document, String> {
     let doc = Document::parse(source);
     match doc.errors.first() {
         Some(e) => {

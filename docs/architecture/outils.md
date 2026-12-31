@@ -23,7 +23,9 @@ Europa nUI (EuropaIDE)      autre éditeur, CI
 | Module Manager | `project` (lecture seulement) |
 | Preview Engine | `preview`, `nativeui/preview` |
 | Platform Profiles | `preview::profile`, `nativeui/profiles` |
-| Inspector Protocol, Environment Manager, Debug Integration | à venir |
+| Inspector Protocol | [`nativeui-devtools::inspector`](#inspecteur), `nativeui-tools inspect` |
+| Simulateur d'iPhone | [`nativeui-devtools::simulator`](simulateur.md), `nativeui-tools simulate` |
+| Environment Manager, Debug Integration | dans EuropaIDE |
 
 ## Format des interfaces
 
@@ -132,6 +134,10 @@ texte, le calendrier.
 `nativeui-tools preview vue.nuiv --profile iphone --dark --output vue.svg` dessine une
 vue avec les styles de son application ; les remarques vont sur la sortie d'erreur.
 
+`nativeui-tools simulate vue.nuiv --device iphone-se` montre une vue dans le
+[simulateur d'iPhone](simulateur.md) et suit ses changements ; `devices` liste les appareils.
+`nativeui-tools inspect <adresse>` relie à l'[inspecteur](#inspecteur) d'une application.
+
 `nativeui-tools --help` donne la liste. `check` rend 1 s'il y a une erreur, et écrit
 `fichier:ligne:colonne: erreur: message`.
 
@@ -190,3 +196,41 @@ composant du registre, avec chacun de ses attributs et de ses valeurs, et vérif
 les deux lecteurs refusent les mêmes vues. `tests/apercu.rs` compare de même les widgets
 de l'aperçu à ceux de la bibliothèque. Ajouter un élément à `nativeui::markup` sans
 l'ajouter à `components.json` fait échouer ce test.
+
+## Inspecteur
+
+Une application lancée avec `NATIVEUI_INSPECT` et la feature `devtools` de `nativeui` ouvre
+un port local et écrit son adresse sur la sortie standard :
+
+```
+NATIVEUI_INSPECT_ADDRESS=127.0.0.1:41873/3f0c…
+```
+
+`NATIVEUI_INSPECT` vaut un port (`0` : un port libre), suivi si besoin d'un jeton choisi :
+`8123/jeton`. Une application Android lit la propriété `debug.nativeui.inspect`
+(`adb shell setprop`), demande la permission `INTERNET` et se joint par `adb forward`.
+
+Les messages sont ceux de JSON-RPC, avec les en-têtes `Content-Length` de LSP. Le premier est
+`hello {token}` ; tout autre ferme la connexion. `nativeui-tools inspect <adresse>` le
+présente et relie la suite à son entrée et à sa sortie standard.
+
+| Demande | Réponse |
+|---|---|
+| `hello {token}`, `app` | système, toolkit, langue, apparence, capacités |
+| `tree` | `windows`, et `nodes` dans l'ordre d'affichage : `id`, `kind`, `parent`, `label`, `visible`, `changed`, `bounds` (`[x, y, largeur, hauteur]` dans la fenêtre) |
+| `widget {id}` | propriétés, classes, place, ce que lit un lecteur d'écran |
+| `set {id, name, value}` | change une propriété qui a un `editor` ; rend le widget |
+| `restore {id, name}` | rend la valeur de l'application |
+| `events {since}` | les 300 derniers événements, après le numéro donné |
+| `unsupported` | demandes que ce système n'a pas honorées |
+| `photo {id}` | image d'une fenêtre en PNG (base64), si le backend sait la prendre |
+
+L'application prévient par `changed` (l'arbre est à relire, au plus toutes les 150 ms) et
+`event`.
+
+- Une propriété changée l'est à l'écran seulement : la logique de l'application n'en sait
+  rien, et sa valeur revient dès qu'elle la redonne. La structure, les listes et les dessins
+  ne se changent pas.
+- Le contenu d'un champ de mot de passe ne sort jamais.
+- Les contraintes de mise en page se lisent dans les propriétés (`HExpand`, `HAlign`,
+  `Margins`, `MinSize`…) et leur résultat dans `bounds`.

@@ -74,7 +74,9 @@ fn main() {
         c.show();
     });
     let w = window.clone();
+    let c = confirm.clone();
     confirm.response().connect(move |button| {
+        c.close();
         if button == "ok" {
             w.toast("Inscription enregistrée", Tone::Success);
         }

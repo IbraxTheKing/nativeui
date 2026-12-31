@@ -7,6 +7,11 @@ Les règles de version sont dans
 
 ### Ajouté
 
+- Simulateur d'iPhone dans une page web, pour Windows, Linux et macOS, sans Xcode : feature
+  `devtools` et `NATIVEUI_SIMULATOR=iphone`, ou `nativeui-tools simulate` pour une seule vue
+  ([ce qu'il reproduit](docs/architecture/simulateur.md)).
+- Inspecteur d'une application en marche : `NATIVEUI_INSPECT` et `nativeui-tools inspect`
+  ([protocole](docs/architecture/outils.md#inspecteur)).
 - Interface C, pour se servir de NativeUI sans Rust : `nativeui.h`, bibliothèque
   `nativeui_c` pour Linux, Windows et macOS, exemples ([guide](docs/ffi/c.md)). Elle est
   la base des autres langages ([contrat](docs/ffi/contrat.md)). ABI 0.2, provisoire.

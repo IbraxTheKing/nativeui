@@ -17,6 +17,10 @@ name = "nativeui_c"
 # `rlib` : pour les tests.
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# Simulateur d'iPhone et inspecteur, pour le développement.
+devtools = ["nativeui/devtools"]
+
 [dependencies]
 nativeui.workspace = true
 nativeui-core.workspace = true

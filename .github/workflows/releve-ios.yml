@@ -1,0 +1,63 @@
+# Mesures du vrai iOS, dont se sert le simulateur d'iPhone de nativeui-devtools
+# (crates/nativeui-devtools/releve/LISEZMOI.md). Lancé quand le relevé change,
+# ou à la main pour une nouvelle version d'iOS.
+name: Relevé iOS
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - crates/nativeui-backend-uikit/tests/releve.rs
+      - crates/nativeui-devtools/releve/galerie.rs
+      - .github/workflows/releve-ios.yml
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  releve:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+      - name: Mesurer
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP" && mkdir photos && touch sortie.txt && cd - > /dev/null
+          # Une photo de l'écran à chaque ligne « POSE nom » du programme.
+          (tail -n +1 -f "$RUNNER_TEMP/sortie.txt" | tr -d '\r' | while read -r mot nom _; do
+            [ "$mot" = POSE ] || continue
+            xcrun simctl io booted screenshot "$RUNNER_TEMP/photos/$nom.png" > /dev/null 2>&1
+          done) & photographe=$!
+          cargo test -p nativeui-backend-uikit --target aarch64-apple-ios-sim --test releve 2>&1 | tee "$RUNNER_TEMP/sortie.txt"
+          kill $photographe || true
+          sed -nE 's/^RELEVE ([^ ]+) (.*)$/"\1":\2,/p' "$RUNNER_TEMP/sortie.txt" | tr -d '\r\n' | sed -E 's/^/{/; s/,$/}/' > "$RUNNER_TEMP/releve.json"
+          python3 -m json.tool "$RUNNER_TEMP/releve.json" > /dev/null
+      - name: Dernières lignes
+        if: failure()
+        run: echo "::error title=sortie::$(tail -c 6000 "$RUNNER_TEMP/sortie.txt" | tr -d '\r' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: releve-ios
+          path: |
+            ${{ runner.temp }}/releve.json
+            ${{ runner.temp }}/photos
+      # Aussi en annotations de l'exécution, lisibles sans télécharger l'archive.
+      - name: Résumé
+        run: |
+          split -b 48000 "$RUNNER_TEMP/releve.json" "$RUNNER_TEMP/partie-"
+          for p in "$RUNNER_TEMP"/partie-*; do echo "::notice title=${p##*/}::$(cat "$p")"; done
+      - name: Photos
+        run: |
+          for p in "$RUNNER_TEMP"/photos/*.png; do
+            sips -s format jpeg -s formatOptions 55 -Z 874 "$p" --out "${p%.png}.jpg" > /dev/null
+            echo "::notice title=photo-$(basename "${p%.png}")::$(base64 -i "${p%.png}.jpg" | tr -d '\n' | head -c 64000)"
+          done

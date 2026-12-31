@@ -20,6 +20,8 @@ nativeui-platform.workspace = true
 nativeui-core.workspace = true
 # Sa mise en page en Rust pur, sans UIKit : voir docs/architecture/couches.md.
 nativeui-backend-uikit.workspace = true
+# Simulateur d'iPhone de `simulate`.
+nativeui-devtools.workspace = true
 serde_json = "1"
 
 [dev-dependencies]

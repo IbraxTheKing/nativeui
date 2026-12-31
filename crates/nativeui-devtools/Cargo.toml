@@ -1,0 +1,23 @@
+[package]
+name = "nativeui-devtools"
+description = "NativeUI — outils de développement : simulateur d'iPhone dans une page web, inspecteur d'application"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["gui", "native", "nativeui", "simulator", "inspector"]
+categories = ["gui", "development-tools"]
+
+[dependencies]
+nativeui-platform.workspace = true
+# Mise en page en Rust pur, la même que sur un iPhone.
+nativeui-backend-uikit.workspace = true
+# Mutations et événements en JSON : la page parle comme la bibliothèque Java.
+nativeui-backend-android.workspace = true
+serde_json = "1"
+
+[dev-dependencies]
+nativeui-conformance.workspace = true

@@ -105,7 +105,7 @@ fn menu(m: &Menu) -> Value {
         .map(|e| match e {
             MenuEntry::Item(i) => json!({
                 "id": i.id, "title": i.title, "enabled": i.enabled, "icon": icon(&i.icon),
-                "checked": i.checked, "shortcut": i.shortcut.as_ref().map(shortcut),
+                "checked": i.checked, "destructive": i.destructive, "shortcut": i.shortcut.as_ref().map(shortcut),
             }),
             MenuEntry::Separator => Value::Null,
             MenuEntry::Submenu(m) => menu(m),
