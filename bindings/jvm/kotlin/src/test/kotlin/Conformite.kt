@@ -47,10 +47,16 @@ inline fun <reified E : Throwable> fails(action: () -> Unit) {
     if (got !is E || got.message.isNullOrEmpty()) failure(": ${E::class.simpleName} attendue, reçu : $got")
 }
 
-/** Laisse tourner la boucle un instant. Sans affichage seulement : celle du système ne tourne qu'une fois. */
-fun settle(app: Application) = Timer(50) { app.quit() }.use {
-    it.start()
-    app.run()
+/**
+ * Laisse tourner la boucle un instant, et jusqu'à `ready`, dix secondes au plus. Sans affichage
+ * seulement : celle du système ne tourne qu'une fois.
+ */
+fun settle(app: Application, ready: () -> Boolean = { true }) {
+    val limit = System.nanoTime() + 10_000_000_000
+    Timer(50) { if (ready() || System.nanoTime() - limit > 0) app.quit() }.use {
+        it.start()
+        app.run()
+    }
 }
 
 /** Vrai si l'objet part au ramasse-miettes. */
@@ -455,7 +461,7 @@ fun services(app: Application) {
         check(got.size == 6)
         got += "fini"
     }
-    settle(app)
+    settle(app) { got.lastOrNull() == "fini" }
     check(got.last() == "fini" && !scope.isActive)
     app.onAppearanceChanged { got += it }.use {
         app.colorScheme = ColorScheme.DARK
@@ -627,7 +633,8 @@ fun main(args: Array<String>) {
             closed?.invoke()
             fails<InvalidStateException> { app.run() }
         } else {
-            while (step(app, names)) settle(app)
+            // Les coroutines de `uiScope` s'annulent quand la boucle s'arrête : pas avant la suite.
+            while (step(app, names)) settle(app) { next.firstOrNull()?.first?.invoke() ?: true }
             Dialogs.showMessage(null, DialogKind.INFO, "x", null, listOf(Dialogs.Answer("OK", ButtonRole.DEFAULT))) { late++ }
             Timer(1) { late++ }.start()
         }
