@@ -42,8 +42,12 @@ mod ios {
         format!("[{}]", v.into_iter().collect::<Vec<_>>().join(","))
     }
 
-    /// Au centième.
+    /// Au centième. JSON n'écrit pas l'infini, qu'UIKit donne pour un arrondi
+    /// en gélule.
     fn n(v: f64) -> String {
+        if !v.is_finite() {
+            return "null".into();
+        }
         format!("{}", (v * 100.0).round() / 100.0)
     }
 
