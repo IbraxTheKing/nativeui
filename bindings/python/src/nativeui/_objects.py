@@ -468,6 +468,7 @@ class List(Widget):
         return True
 
     def append(self, item: Union[str, ListItem]) -> None:
+        """Ajoute une ligne à la fin."""
         self.insert(len(self), item)
 
     def insert(self, position: int, item: Union[str, ListItem]) -> None:
@@ -485,6 +486,7 @@ class List(Widget):
         lib.nui_list_remove(self._h, index(position), index(count))
 
     def clear(self) -> None:
+        """Retire toutes les lignes."""
         self.set_titles([])
 
     current: _Property[Optional[int]] = _Property(

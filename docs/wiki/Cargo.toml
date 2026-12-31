@@ -1,0 +1,22 @@
+[package]
+name = "nativeui-wiki"
+description = "NativeUI — les exemples du wiki et du README, compilés"
+version = "0.0.0"
+edition = "2024"
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+path = "exemples.rs"
+
+[dependencies]
+nativeui = { workspace = true, features = ["default"] }
+nativeui-charts = { path = "../../crates/nativeui-charts" }
+nativeui-core.workspace = true
+nativeui-data = { path = "../../crates/nativeui-data" }
+nativeui-mobile.workspace = true
+nativeui-platform.workspace = true
+nativeui-tooling = { path = "../../crates/nativeui-tooling" }
+nativeui-workspace = { path = "../../crates/nativeui-workspace" }

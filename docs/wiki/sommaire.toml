@@ -1,0 +1,219 @@
+# Pages du wiki, dans l'ordre de sa barre latérale. Lu par tools/wiki/generer.py.
+#
+# Une page vient :
+#   source    d'un document du dépôt ;
+#   rust      de la documentation des éléments publics nommés (« * » : tous ceux qui
+#             restent), précédée du texte et des exemples de docs/wiki/rust/ ;
+#   langage   des sources d'une liaison, réduites aux classes nommées ;
+#   genere    d'un calcul du générateur.
+#
+# Un élément public sans page, un nom qui n'existe plus ou un document oublié font
+# échouer le générateur : la référence ne peut pas devenir incomplète en silence.
+
+# Documents de travail, qui restent dans le dépôt.
+hors_wiki = [
+    "docs/architecture/feuille-de-route.md",
+    "docs/architecture/fiche-evolution.md",
+    "docs/architecture/fiche-technique.md",
+    "docs/publication.md",
+]
+
+[[section]]
+titre = "Commencer"
+ouverte = true
+pages = [
+    { nom = "Démarrer", source = "docs/guides/demarrage.md" },
+    { nom = "État-et-événements", titre = "État et événements", source = "docs/guides/etat-et-evenements.md" },
+    { nom = "Composants-personnalisés", titre = "Écrire un composant", source = "docs/guides/composants.md" },
+    { nom = "Services-du-système", titre = "Services du système", source = "docs/guides/services.md" },
+    { nom = "Thèmes", source = "docs/guides/themes.md" },
+    { nom = "Changer-de-version", titre = "Changer de version", source = "docs/guides/migration.md" },
+    { nom = "Journal-des-changements", titre = "Journal des changements", source = "CHANGELOG.md" },
+]
+
+[[section]]
+titre = "API Rust"
+ouverte = true
+pages = [
+    { nom = "Rust-Application", titre = "Application", rust = [
+        "Application", "LifecycleEvent", "Platform", "APP", "WidgetId",
+    ] },
+    { nom = "Rust-Fenêtres-et-navigation", titre = "Fenêtres et navigation", rust = [
+        "MainWindow", "NavItem", "Action", "ContentButton", "SidebarCollapse", "SwipePages", "SwipeDirection",
+    ] },
+    { nom = "Rust-Méthodes-communes", titre = "Méthodes communes", rust = ["Widget", "WidgetExt", "Align", "Margins"] },
+    { nom = "Rust-Dispositions", titre = "Dispositions", rust = [
+        "VBoxLayout", "HBoxLayout", "GridLayout", "FlowLayout", "Overlay", "Container", "view", "Orientation",
+    ] },
+    { nom = "Rust-Conteneurs", titre = "Conteneurs", rust = [
+        "Card", "ScrollArea", "Splitter", "SplitPane", "TabWidget", "TabItem", "StackedWidget", "StackTransition", "Expander",
+    ] },
+    { nom = "Rust-Textes", titre = "Textes", rust = ["Label", "TextStyle", "Tone", "RichText", "TextSpan", "Badge", "Markdown", "markdown::*"] },
+    { nom = "Rust-Boutons-et-menus", titre = "Boutons et menus", rust = [
+        "PushButton", "ButtonStyle", "Menu", "MenuModel", "MenuItem", "MenuEntry", "set_button_menu", "Shortcut",
+    ] },
+    { nom = "Rust-Saisie", titre = "Saisie", rust = [
+        "LineEdit", "TextEdit", "CheckBox", "Switch", "Slider", "NumberField", "ComboBox", "SegmentedControl", "DatePicker", "Date",
+    ] },
+    { nom = "Rust-Listes-et-arbres", titre = "Listes et arbres", rust = [
+        "ListModel", "ListChange", "ListView", "VirtualListView", "RowState", "ListWidget", "ListItem", "TreeView", "TreeItem",
+        "VirtualTreeView", "TreeRow", "TreeRowState",
+    ] },
+    { nom = "Rust-Images-et-retours", titre = "Images et retours", rust = [
+        "Icon", "ImageView", "ImageData", "ProgressBar", "Spinner", "InfoBar", "Separator", "StandardIcon",
+    ] },
+    { nom = "Rust-Dialogues", titre = "Dialogues et bulles", rust = [
+        "Dialog", "Popover", "system::show_dialog", "system::confirm", "system::ask_text", "system::cancel_label", "system::Dialog",
+        "system::DialogButton", "system::DialogInput", "system::DialogResponse", "system::DialogKind", "ButtonRole",
+        "system::show_file_dialog", "system::FileDialog", "system::FileDialogMode", "FileFilter",
+    ] },
+    { nom = "Rust-État", titre = "État : propriétés et signaux", rust = [
+        "Property", "Signal", "Connection", "ScopedConnection", "Component", "WeakComponent", "Timer",
+    ] },
+    { nom = "Rust-Threads-et-canaux", titre = "Threads et canaux", rust = [
+        "channel", "bounded_channel", "latest_channel", "batch_channel", "Sender", "Receiver", "SendError", "TrySendError", "MAX_PER_WAKE",
+    ] },
+    { nom = "Rust-Dessin", titre = "Dessin", rust = [
+        "Canvas", "CanvasAppearance", "CanvasFont", "CanvasMetrics", "Drawing", "Path", "PathSeg", "Paint", "Stroke", "LineCap", "LineJoin",
+        "Point", "Rect", "Color", "TextAlign", "TextBaseline", "FontFamily", "FontWeight", "DrawOp", "PointerEvent", "PointerPhase",
+        "MouseButton", "KeyEvent", "Key", "Modifiers", "Preedit", "CursorShape",
+    ] },
+    { nom = "Rust-Animations", titre = "Animations", rust = ["Animation", "AnimationHandle", "Easing", "durations::*"] },
+    { nom = "Rust-Apparence", titre = "Apparence et matériaux", rust = [
+        "Appearance", "ColorScheme", "set_color_scheme", "set_accent_color", "Material", "NativeMaterial", "GlassStyle", "VibrancyKind",
+        "Look", "set_look", "IconSet",
+    ] },
+    { nom = "Rust-Vues", titre = "Vues .nuiv", rust = ["View", "include_ui", "AnyWidget", "markup::*"] },
+    { nom = "Rust-Styles-et-thèmes", titre = "Styles et thèmes", rust = [
+        "Theme", "ThemeInfo", "theme::*", "StyleSheet", "InlineStyle", "StyleValue", "StyleError", "nativeui_core::style::*",
+    ] },
+    { nom = "Rust-Services", titre = "Services du système", rust = ["clipboard::*", "system::*", "print::*"] },
+    { nom = "Rust-Accessibilité", titre = "Accessibilité", rust = ["AccessibleRole", "AccessibleState", "Politeness"] },
+    { nom = "Rust-Capacités-et-erreurs", titre = "Capacités et erreurs", rust = [
+        "Capabilities", "Capability", "CapabilityTier", "Support", "Validation", "PlatformResult", "PlatformError", "Unsupported", "unsupported_reports",
+    ] },
+    { nom = "Rust-Objets-natifs", titre = "Objets natifs", rust = ["native::*"] },
+    { nom = "Rust-Éditeur-de-code", titre = "Éditeur de code", rust = ["CodeEditorView", "nativeui_editor::*"] },
+    { nom = "Rust-Mobile", titre = "Mobile", rust = ["nativeui_mobile::*"] },
+]
+
+[[section]]
+titre = "Modules Rust"
+pages = [
+    { nom = "Module-Données", titre = "Données", rust = ["nativeui_data::*"] },
+    { nom = "Module-Graphiques", titre = "Graphiques", rust = ["nativeui_charts::*"] },
+    { nom = "Module-Espace-de-travail", titre = "Espace de travail", rust = ["nativeui_workspace::*"] },
+    { nom = "Écrire-un-module", titre = "Écrire un module", source = "docs/guides/modules.md" },
+]
+
+[[section]]
+titre = "Vues et styles"
+pages = [
+    { nom = "Vues-et-styles", titre = "Écrire une vue et un style", source = "docs/vues-et-styles.md" },
+    { nom = "Vues-Éléments", titre = "Éléments des vues", genere = "elements" },
+    { nom = "Vues-Propriétés-de-style", titre = "Propriétés de style", genere = "styles" },
+]
+
+[[section]]
+titre = "Autres langages"
+pages = [
+    { nom = "Correspondance-des-langages", titre = "D'un langage à l'autre", genere = "correspondance" },
+    { nom = "Composants-sans-Rust", titre = "Composants sans Rust", source = "docs/ffi/composants.md" },
+    { nom = "Interface-C-Contrat", titre = "Contrat de l'interface C", source = "docs/ffi/contrat.md" },
+    { nom = "Interface-C-Versions", titre = "Versions de l'ABI", source = "docs/ffi/versions.md" },
+    { nom = "Interface-C-Conformité", titre = "Scénarios communs", source = "docs/ffi/conformite.md" },
+]
+
+[[section]]
+titre = "C"
+pages = [
+    { nom = "C", titre = "Guide", source = "docs/ffi/c.md" },
+    { nom = "C-Application", titre = "Application et fenêtres", langage = "c", groupe = "application" },
+    { nom = "C-Widgets", titre = "Widgets et dispositions", langage = "c", groupe = "widgets" },
+    { nom = "C-Valeurs", titre = "Types, constantes, erreurs", langage = "c", groupe = "valeurs" },
+]
+
+[[section]]
+titre = "C++"
+pages = [
+    { nom = "Cpp", titre = "Guide", source = "docs/ffi/cpp.md" },
+    { nom = "Cpp-Application", titre = "Application et fenêtres", langage = "cpp", groupe = "application" },
+    { nom = "Cpp-Widgets", titre = "Widgets et dispositions", langage = "cpp", groupe = "widgets" },
+    { nom = "Cpp-Valeurs", titre = "Types et énumérations", langage = "cpp", groupe = "valeurs" },
+]
+
+[[section]]
+titre = "Python"
+pages = [
+    { nom = "Python", titre = "Guide", source = "docs/ffi/python.md" },
+    { nom = "Python-Application", titre = "Application et fenêtres", langage = "python", groupe = "application" },
+    { nom = "Python-Widgets", titre = "Widgets et dispositions", langage = "python", groupe = "widgets" },
+    { nom = "Python-Valeurs", titre = "Types et énumérations", langage = "python", groupe = "valeurs" },
+]
+
+[[section]]
+titre = "Java"
+pages = [
+    { nom = "Java", titre = "Guide", source = "docs/ffi/java.md" },
+    { nom = "Java-Application", titre = "Application et fenêtres", langage = "java", groupe = "application" },
+    { nom = "Java-Widgets", titre = "Widgets et dispositions", langage = "java", groupe = "widgets" },
+    { nom = "Java-Valeurs", titre = "Types et énumérations", langage = "java", groupe = "valeurs" },
+]
+
+[[section]]
+titre = "Kotlin"
+pages = [
+    { nom = "Kotlin", titre = "Guide", source = "docs/ffi/kotlin.md" },
+    { nom = "Kotlin-Extensions", titre = "Blocs, propriétés, coroutines", langage = "kotlin", groupe = "tout" },
+]
+
+[[section]]
+titre = "C#"
+pages = [
+    { nom = "CSharp", titre = "Guide", source = "docs/ffi/csharp.md" },
+    { nom = "CSharp-Application", titre = "Application et fenêtres", langage = "csharp", groupe = "application" },
+    { nom = "CSharp-Widgets", titre = "Widgets et dispositions", langage = "csharp", groupe = "widgets" },
+    { nom = "CSharp-Valeurs", titre = "Types et énumérations", langage = "csharp", groupe = "valeurs" },
+]
+
+[[section]]
+titre = "Plateformes"
+pages = [
+    { nom = "Capacités", titre = "Ce que chaque système sait faire", source = "docs/architecture/capacites.md" },
+    { nom = "Contrôles-natifs", titre = "Contrôles natifs par système", source = "docs/architecture/controles-natifs.md" },
+    { nom = "Mobile", titre = "Couche mobile", source = "docs/architecture/mobile.md" },
+    { nom = "Android", source = "docs/architecture/android.md" },
+    { nom = "iOS", source = "docs/architecture/ios.md" },
+    { nom = "Extensions-natives", titre = "Extensions natives", source = "docs/architecture/extensions-natives.md" },
+    { nom = "Accessibilité", source = "docs/architecture/accessibilite.md" },
+]
+
+[[section]]
+titre = "Architecture"
+pages = [
+    { nom = "Couches", source = "docs/architecture/couches.md" },
+    { nom = "Cycle-de-vie-et-threads", titre = "Cycle de vie et threads", source = "docs/architecture/cycle-de-vie-et-threads.md" },
+    { nom = "Canaux-et-grandes-listes", titre = "Canaux et grandes listes", source = "docs/architecture/canaux-et-listes.md" },
+    { nom = "Mise-en-page", titre = "Mise en page", source = "docs/architecture/mise-en-page.md" },
+    { nom = "Éditeur-de-code", titre = "Éditeur de code", source = "docs/architecture/editeur-de-code.md" },
+    { nom = "Performances", source = "docs/architecture/performances.md" },
+    { nom = "Stabilité-de-l'API", titre = "Stabilité de l'API", source = "docs/architecture/stabilite-api.md" },
+    { nom = "Conformité", source = "docs/architecture/conformite.md" },
+    { nom = "Blocs-unsafe", titre = "Blocs unsafe", source = "docs/architecture/unsafe.md" },
+]
+
+[[section]]
+titre = "Étendre NativeUI"
+pages = [
+    { nom = "Écrire-un-backend", titre = "Écrire un backend", source = "docs/guides/ecrire-un-backend.md" },
+    { nom = "Backends", titre = "Backends officiels", source = "docs/architecture/backends.md" },
+    { nom = "Rust-Contrat-des-backends", titre = "Contrat des backends", rust = ["nativeui_platform::*"] },
+    { nom = "Rust-Tests", titre = "Tester sans affichage", rust = ["nativeui_core::testing::*"] },
+    { nom = "Rust-Core", titre = "Le Core", rust = ["nativeui_core::*"] },
+    { nom = "Outils", titre = "Outils pour les éditeurs", source = "docs/architecture/outils.md" },
+    { nom = "Rust-Outils", titre = "API des outils", rust = ["nativeui_tooling::*"] },
+]
+
+[[section]]
+titre = "Index"
+pages = [{ nom = "Index-de-l'API", titre = "Tous les noms", genere = "index" }]

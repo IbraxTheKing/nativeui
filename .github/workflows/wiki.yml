@@ -1,0 +1,89 @@
+# Le wiki GitHub, fabriqué depuis le dépôt : guides, fiches de l'API dans chaque langage,
+# exemples compilés. Voir docs/publication.md#le-wiki.
+#
+# - pull request : tout est fabriqué et vérifié, rien n'est publié ; les pages sont jointes ;
+# - main, puis chaque release : le wiki est remplacé.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: &chemins
+      - .github/workflows/wiki.yml
+      - tools/wiki/**
+      - docs/**
+      - README.md
+      - CHANGELOG.md
+      - crates/**
+      - bindings/**
+      - Cargo.toml
+  pull_request:
+    paths: *chemins
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Les fiches viennent du JSON de rustdoc, dont la forme change d'une version de Rust à
+  # l'autre : celle-ci est fixée, et va avec FORMATS dans tools/wiki/rust.py.
+  RUST: "1.100.1"
+
+jobs:
+  wiki:
+    name: Wiki
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      # Les étiquettes donnent la version citée par les pages.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Dépendances système
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev librsvg2-common
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST }}
+          targets: x86_64-pc-windows-msvc, aarch64-apple-darwin, aarch64-linux-android, aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+      - name: Exemples du wiki et du README
+        run: cargo test -p nativeui-wiki
+      - name: Pages
+        run: tools/wiki/generer.py --rustdoc --sortie "$RUNNER_TEMP/wiki"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wiki
+          path: ${{ runner.temp }}/wiki
+          if-no-files-found: error
+      - name: Publier
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          depot="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git"
+          if ! git clone --depth 1 "$depot" "$RUNNER_TEMP/publie" 2> "$RUNNER_TEMP/erreur"; then
+            if grep -qi "not found" "$RUNNER_TEMP/erreur"; then
+              echo "::warning title=Wiki pas encore créé::Cocher Wikis dans Settings, General, Features, créer une première page dans l'onglet Wiki, puis relancer ce workflow."
+              exit 0
+            fi
+            sed "s/$GH_TOKEN/***/g" "$RUNNER_TEMP/erreur" >&2
+            exit 1
+          fi
+          rsync -a --delete --exclude .git "$RUNNER_TEMP/wiki/" "$RUNNER_TEMP/publie/"
+          cd "$RUNNER_TEMP/publie"
+          git add -A
+          if git diff --cached --quiet; then echo "Le wiki est déjà à jour."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qm "NativeUI ${GITHUB_SHA:0:7}"
+          git push origin HEAD

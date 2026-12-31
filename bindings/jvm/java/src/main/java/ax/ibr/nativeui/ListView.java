@@ -9,10 +9,12 @@ public final class ListView extends Widget {
         if (titles.length > 0) setTitles(titles);
     }
 
+    /** Ajoute une ligne à la fin. */
     public void add(String title) {
         add(new ListItem(title));
     }
 
+    /** Ajoute une ligne à la fin. */
     public void add(ListItem item) {
         insert(size(), item);
     }
@@ -39,6 +41,7 @@ public final class ListView extends Widget {
         Abi.listRemove(handle, position, count);
     }
 
+    /** Retire toutes les lignes. */
     public void clear() {
         setTitles();
     }

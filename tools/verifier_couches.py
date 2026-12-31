@@ -36,7 +36,7 @@ AUTORISEES = {
 # Crates extérieures admises hors des backends, qui choisissent les leurs.
 EXTERIEURES = {"nativeui-editor": {"unicode-segmentation", "unicode-width"}, "nativeui-tooling": {"serde_json"}, "nativeui-jni": {"jni"}}
 # Applications : elles peuvent dépendre de tout.
-APPLICATIONS = {"carnet"}
+APPLICATIONS = {"carnet", "nativeui-wiki"}
 
 
 def main() -> int:

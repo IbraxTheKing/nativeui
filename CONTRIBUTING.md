@@ -17,7 +17,9 @@ directement en pull request.
 1. Partir de `main`, sur une branche nommée `feature/<sujet>` ou `fix/<sujet>`.
 2. Ajouter un test qui échoue sans votre changement.
 3. Mettre à jour la documentation et la section « Non publié » de
-   [CHANGELOG.md](CHANGELOG.md).
+   [CHANGELOG.md](CHANGELOG.md). Un nouvel élément public a son commentaire `///` et sa place
+   dans [`docs/wiki/sommaire.toml`](docs/wiki/sommaire.toml) : le
+   [wiki](docs/publication.md#le-wiki) en est fabriqué.
 4. Garder la branche à jour avec `main`.
 
 Votre contribution est placée sous la licence du projet, MIT ou Apache 2.0 au choix.
@@ -44,6 +46,7 @@ Installer d'abord [ce qu'il faut pour votre système](docs/guides/demarrage.md).
 ```sh
 cargo test --workspace --exclude nativeui-backend-winui --exclude nativeui-backend-appkit   # Linux
 tools/verifier_couches.py
+tools/journal.py verifier         # forme du CHANGELOG
 tools/verifier_unsafe.sh          # demande les cibles : rustup target add …
 tools/verifier_api.sh             # demande cargo-semver-checks
 ```
@@ -57,6 +60,12 @@ NATIVEUI_CONFORMANCE=1 xvfb-run -a dbus-run-session -- \
 
 Vous n'avez pas les cinq systèmes ? Personne ne les a. La CI les essaie tous ; dites dans la
 pull request ce que vous avez vu tourner et ce que vous n'avez pas pu essayer.
+
+Vérifier un backend sans son système : `cargo check -p nativeui-backend-appkit --features
+gnustep-typecheck`, ou `cargo check -p nativeui --examples --target x86_64-pc-windows-msvc`.
+
+Capturer la première fenêtre de n'importe quelle application NativeUI après 3 s :
+`NATIVEUI_AUTO_SCREENSHOT=capture.png`. `tools/present.py` pose la capture sur un fond neutre.
 
 `cargo fmt` n'est pas appliqué au dépôt : suivre la mise en forme du fichier modifié.
 

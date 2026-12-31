@@ -155,4 +155,4 @@ Limites et raisons, telles que les backends les donnent :
 - UIKit, `FileDrop` ◐ : fichiers copiés dans le dossier temporaire de l'application ; les lignes d'une liste ne se glissent pas.
 
 Le niveau de validation de chaque backend est dans
-[conformite.md](conformite.md#états-de-validation-121).
+[conformite.md](conformite.md#états-de-validation--121).

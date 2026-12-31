@@ -2,17 +2,53 @@
 
 ## Sur GitHub
 
-Créer une release avec son étiquette (`1.0.0`, `1.1-rc.1`…). Les paquets, les sources et la
-documentation s'y attachent tout seuls, à la version de l'étiquette.
+Créer une release avec son étiquette (`1.0.0`, `1.1-rc.1`…), depuis `main`. Le reste se fait
+tout seul ([release.yml](../.github/workflows/release.yml)) :
+
+- les paquets, les sources et la documentation s'attachent à la release, à la version de
+  l'étiquette ;
+- au [journal](../CHANGELOG.md), « Non publié » prend le numéro et la date de la version, et
+  son texte passe en tête des notes de la release, au-dessus de ce que vous y avez écrit ;
+- `Cargo.toml` et le [guide de migration](guides/migration.md) reçoivent le numéro, dans un
+  commit sur `main` ;
+- le [wiki](https://github.com/IbraxTheKing/nativeui/wiki) est refait.
 
 Avant :
 
 - la CI de `main` est verte sur les cinq systèmes ;
-- au [journal](../CHANGELOG.md), « Non publié » devient le numéro de la version ;
-- le tableau « De … à la suivante » du [guide de migration](guides/migration.md) porte ce
-  numéro ;
+- « Non publié » dit tout ce qu'un utilisateur doit savoir : relire surtout « Rupture » ;
+- une rupture a son tableau « De … à la suivante » dans le guide de migration ;
 - l'exception temporaire `auto_trait_impl_removed` de `crates/nativeui-core/Cargo.toml` est
   retirée une fois publiée la version qui contient le changement de `Receiver`.
+
+Relancer pour une release déjà publiée : *Actions → Release → Run workflow*, avec son
+étiquette. Les fichiers et les notes sont remplacés, sans doublon.
+
+## Le wiki
+
+Il est fabriqué par [`tools/wiki/generer.py`](../tools/wiki/generer.py) à chaque changement de
+`main` : une page modifiée sur GitHub serait écrasée. Ce qu'il contient vient de :
+
+| Dans le wiki | Dans le dépôt |
+|---|---|
+| guides, plateformes, architecture | `docs/` |
+| fiches de l'API Rust | commentaires `///` des crates |
+| présentation et exemples de chaque page Rust | `docs/wiki/rust/` |
+| fiches des autres langages | commentaires de `nativeui.h`, `nativeui.hpp` et des liaisons |
+| éléments `.nuiv`, propriétés `.nuis` | `crates/nativeui-tooling/src/components.json` |
+| ordre des pages | `docs/wiki/sommaire.toml` |
+
+Un élément public sans page, un document oublié ou un lien cassé font échouer la pull request.
+Pour voir le résultat chez soi :
+
+```sh
+cargo test -p nativeui-wiki                    # les exemples
+tools/wiki/generer.py --rustdoc                # les pages, dans target/wiki
+```
+
+La première fois seulement, sur GitHub : cocher *Settings → General → Features → Wikis*, puis
+créer une page quelconque dans l'onglet *Wiki*. GitHub ne crée le dépôt du wiki qu'à ce
+moment. Lancer ensuite *Actions → Wiki → Run workflow*.
 
 ## Sur crates.io
 

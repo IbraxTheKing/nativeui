@@ -61,7 +61,7 @@ ce qu'il doit traiter, au lieu de le laisser l'ignorer.
   est celle du contrat.
 
 Un backend tiers dépend donc de `nativeui-platform = "~1.0"` (dès la 1.0.0 ;
-`"=1.0.0-rc.2"` d'ici là), et une application
+`"=1.0.0-rc.4"` d'ici là), et une application
 qui n'utilise que `nativeui` n'est pas concernée. Voir
 [Écrire un backend](../guides/ecrire-un-backend.md).
 
