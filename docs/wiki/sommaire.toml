@@ -177,6 +177,15 @@ pages = [
 ]
 
 [[section]]
+titre = "Swift"
+pages = [
+    { nom = "Swift", titre = "Guide", source = "docs/ffi/swift.md" },
+    { nom = "Swift-Application", titre = "Application et fenêtres", langage = "swift", groupe = "application" },
+    { nom = "Swift-Widgets", titre = "Widgets et dispositions", langage = "swift", groupe = "widgets" },
+    { nom = "Swift-Valeurs", titre = "Types et énumérations", langage = "swift", groupe = "valeurs" },
+]
+
+[[section]]
 titre = "Plateformes"
 pages = [
     { nom = "Capacités", titre = "Ce que chaque système sait faire", source = "docs/architecture/capacites.md" },

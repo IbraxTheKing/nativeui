@@ -102,6 +102,21 @@ fn csharp_covers_everything() {
     assert!(missing.is_empty(), "absents de la liaison C# : {missing:?}");
 }
 
+/// Même chose en Swift, qui lit l'en-tête lui-même ; `tools/liaisons.py` écrit les énumérations.
+#[test]
+fn swift_covers_everything() {
+    let mut swift = String::new();
+    for module in ["NativeUI", "NativeUITesting"] {
+        for f in std::fs::read_dir(format!("{}/../../bindings/swift/NativeUI/Sources/{module}", env!("CARGO_MANIFEST_DIR"))).unwrap() {
+            swift += &std::fs::read_to_string(f.unwrap().path()).unwrap();
+        }
+    }
+    let used = words(&swift);
+    let events = |w: &String| w.starts_with("NUI_EVENT_") && !UNNAMED.contains(&w.as_str());
+    let missing: Vec<_> = words(HEADER).into_iter().filter(|w| (w.starts_with("nui_") || events(w)) && !used.contains(w)).collect();
+    assert!(missing.is_empty(), "absents de la liaison Swift : {missing:?}");
+}
+
 /// Chaque réglage que Java n'écrit qu'en `setX(…)` est une propriété en Kotlin. Ceux qui se
 /// relisent en sont déjà une.
 #[test]
