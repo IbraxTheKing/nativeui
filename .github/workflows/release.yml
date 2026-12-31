@@ -21,6 +21,8 @@ on:
       - tools/journal.py
       - tools/empaqueter.sh
       - tools/empaqueter_c.py
+      - tools/empaqueter_swift.py
+      - tools/windows/installer_swift.ps1
       - bindings/cpp/**
 
 permissions:
@@ -105,6 +107,10 @@ jobs:
         if: steps.presente.outputs.oui
         with:
           dotnet-version: "8.0.x"
+      - name: Swift pour Windows
+        if: runner.os == 'Windows' && hashFiles('tools/windows/installer_swift.ps1') != ''
+        shell: pwsh
+        run: tools/windows/installer_swift.ps1
       - name: Fabriquer et essayer le paquet
         if: steps.presente.outputs.oui
         env:
@@ -117,6 +123,7 @@ jobs:
           if [ -f tools/empaqueter_python.py ]; then "$python" tools/empaqueter_python.py release "$version"; fi
           if [ -f tools/empaqueter_jvm.py ]; then "$python" tools/empaqueter_jvm.py release "$version"; fi
           if [ -f tools/empaqueter_csharp.py ]; then "$python" tools/empaqueter_csharp.py release "$version"; fi
+          if [ -f tools/empaqueter_swift.py ]; then "$python" tools/empaqueter_swift.py release "$version"; fi
       - uses: actions/upload-artifact@v4
         if: steps.presente.outputs.oui
         with:

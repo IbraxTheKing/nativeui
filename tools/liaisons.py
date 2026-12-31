@@ -430,7 +430,24 @@ def csharp(e: Entete) -> dict:
     return {base + "Abi.g.cs": "\n".join([*abi, ""]), base + "Enums.g.cs": "\n".join([*enums, ""])}
 
 
-LANGAGES = [python, java, csharp]
+# ── Swift ───────────────────────────────────────────────────────────────
+
+
+def swift(e: Entete) -> dict:
+    """Les énumérations seulement : Swift lit lui-même l'en-tête C."""
+    enums = [f"// {AVIS}"]
+    for nom, (_, role) in ENUMERATIONS.items():
+        enums += ["", f"/// {role}", f"public enum {nom}: Int32, CaseIterable, Sendable {{"]
+        for court, _, valeur, doc in e.membres(nom):
+            # Les noms de l'interface C n'ont pas cours en Swift.
+            doc = re.sub(r"`(nui_|NUI_)\w+`( et `NUI_\w+`)?\.?", "", doc).strip() or "Voir la fonction du même nom."
+            cas = camel(court.lower())
+            enums += [f"    /// {doc}", f"    case {'`default`' if cas == 'default' else cas} = {valeur}"]
+        enums.append("}")
+    return {"bindings/swift/NativeUI/Sources/NativeUI/Enums.generated.swift": "\n".join([*enums, ""])}
+
+
+LANGAGES = [python, java, csharp, swift]
 
 
 def main(args: list) -> int:

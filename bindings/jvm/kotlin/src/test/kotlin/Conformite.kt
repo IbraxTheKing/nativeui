@@ -10,6 +10,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import ax.ibr.nativeui.*
 import ax.ibr.nativeui.HeadlessApplication.*
 import ax.ibr.nativeui.kotlin.*
@@ -47,10 +48,16 @@ inline fun <reified E : Throwable> fails(action: () -> Unit) {
     if (got !is E || got.message.isNullOrEmpty()) failure(": ${E::class.simpleName} attendue, reçu : $got")
 }
 
-/** Laisse tourner la boucle un instant. Sans affichage seulement : celle du système ne tourne qu'une fois. */
-fun settle(app: Application) = Timer(50) { app.quit() }.use {
-    it.start()
-    app.run()
+/**
+ * Laisse tourner la boucle un instant, et jusqu'à `ready`, dix secondes au plus. Sans affichage
+ * seulement : celle du système ne tourne qu'une fois.
+ */
+fun settle(app: Application, ready: () -> Boolean = { true }) {
+    val limit = System.nanoTime() + 10_000_000_000
+    Timer(50) { if (ready() || System.nanoTime() - limit > 0) app.quit() }.use {
+        it.start()
+        app.run()
+    }
 }
 
 /** Vrai si l'objet part au ramasse-miettes. */
@@ -400,7 +407,8 @@ fun threads(app: Application) {
         withContext(Dispatchers.NativeUI.immediate) { label.text = result }
         steps += if (Application.isUiThread()) "après" else "ailleurs"
     }
-    check(steps == listOf("avant"))
+    // Commencée tout de suite. Une machine lente la finit parfois aussi : une attente déjà échue ne suspend pas.
+    check(steps.firstOrNull() == "avant")
     then({ order.size >= 500 && steps.size >= 2 }) {
         check(order == (0 until 500).toList())
         check(steps == listOf("avant", "après") && label.text == "calculé")
@@ -443,7 +451,7 @@ fun services(app: Application) {
         // La question suivante s'affiche quand cette coroutine-ci rend la main.
         for (answer in listOf({ answerDialog(0, null) }, { answerDialog(0, "b.txt") }, { answerDialog(1, null) }, { answerFiles(files) })) {
             answer()
-            delay(1)
+            yield()
         }
         asking.join()
         check(got == listOf(0, "b.txt", null, files, "refusé", "copié"))
@@ -451,11 +459,11 @@ fun services(app: Application) {
         val late = launch { got += promptText(null, "Nom", "Créer", "Annuler") }
         late.cancelAndJoin()
         answerDialog(0, "tard")
-        delay(1)
+        yield()
         check(got.size == 6)
         got += "fini"
     }
-    settle(app)
+    settle(app) { got.lastOrNull() == "fini" }
     check(got.last() == "fini" && !scope.isActive)
     app.onAppearanceChanged { got += it }.use {
         app.colorScheme = ColorScheme.DARK
@@ -627,7 +635,8 @@ fun main(args: Array<String>) {
             closed?.invoke()
             fails<InvalidStateException> { app.run() }
         } else {
-            while (step(app, names)) settle(app)
+            // Les coroutines de `uiScope` s'annulent quand la boucle s'arrête : pas avant la suite.
+            while (step(app, names)) settle(app) { next.firstOrNull()?.first?.invoke() ?: true }
             Dialogs.showMessage(null, DialogKind.INFO, "x", null, listOf(Dialogs.Answer("OK", ButtonRole.DEFAULT))) { late++ }
             Timer(1) { late++ }.start()
         }

@@ -1,0 +1,5 @@
+module CNativeUI {
+    header "CNativeUI.h"
+    link "nativeui_c"
+    export *
+}

@@ -24,13 +24,13 @@ from commun import DEPOT, RACINE, Erreur, Wiki, adresse, ancre, cellule, puce
 from rust import CRATES, GENRES, NATIFS, Rust, genre
 
 DOC = RACINE / "docs/wiki"
-SYNTAXES = {"c": "c", "cpp": "cpp", "python": "python", "java": "java", "kotlin": "kotlin", "csharp": "csharp"}
-ETIQUETTES = {"cpp": "C++", "python": "Python", "java": "Java, Kotlin", "csharp": "C#"}
+SYNTAXES = {"c": "c", "cpp": "cpp", "python": "python", "java": "java", "kotlin": "kotlin", "csharp": "csharp", "swift": "swift"}
+ETIQUETTES = {"cpp": "C++", "python": "Python", "java": "Java, Kotlin", "csharp": "C#", "swift": "Swift"}
 
 # Classes de la page « Application et fenêtres », quel que soit leur nom dans le langage.
 APPLICATION = {
     "Application", "HeadlessApplication", "Window", "Dialog", "Dialogs", "Dialogs.Answer", "DialogButton", "MessageButton", "FileFilter", "FileDialogOptions",
-    "Popover", "Menu", "Timer", "UiTimer", "Connection", "ScopedConnection", "Object", "NativeObject", "Fonctions générales", "Essais sans affichage",
+    "Popover", "Menu", "Timer", "UiTimer", "UITimer", "Connection", "ScopedConnection", "Object", "NativeObject", "Fonctions générales", "Essais sans affichage",
     "nativeui.aio", "nativeui.testing",
 }
 
@@ -48,7 +48,7 @@ def rustdoc() -> None:
 def groupe(k: autres.Classe) -> str:
     if k.nom.removeprefix("Nui") in APPLICATION:
         return "application"
-    if k.genre in ("Énumération", "Structure", "Exception", "Type", "Rappel") or k.nom in ("Constantes", "Error", "Color", "Rect", "Size", "Date", "ListItem", "Margins", "PointerEvent") or k.nom.endswith("Exception"):
+    if k.genre in ("Énumération", "Structure", "Exception", "Type", "Rappel") or k.nom in ("Constantes", "Error", "NativeUIError", "Color", "Rect", "Size", "Date", "ListItem", "Margins", "PointerEvent") or k.nom.endswith("Exception"):
         return "valeurs"
     return "widgets"
 
@@ -194,7 +194,7 @@ def construire(sortie: Path) -> None:
 
     c = autres.C()
     java = autres.completer(autres.java(c))
-    langages = {"c": c.classes(), "cpp": autres.cpp(c), "python": autres.python(c), "java": java, "csharp": autres.csharp(c), "kotlin": autres.kotlin(c, java)}
+    langages = {"c": c.classes(), "cpp": autres.cpp(c), "python": autres.python(c), "java": java, "csharp": autres.csharp(c), "swift": autres.swift(c), "kotlin": autres.kotlin(c, java)}
     for l in langages.values():
         autres.completer(l)
     noms = {l: {} for l in langages}

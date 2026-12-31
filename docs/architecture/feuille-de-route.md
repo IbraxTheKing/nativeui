@@ -50,7 +50,7 @@ chaque point. ✅ fait · ◐ en partie · ☐ à faire.
 
 ## Autres langages
 
-NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
+NativeUI depuis C, C++, Python, Java, Kotlin, C# et Swift, sur un seul contrat C
 ([docs/ffi](../ffi/contrat.md)). Ces phases ont leur propre numérotation.
 
 - ✅ 1, contrat FFI : handles, propriété, mémoire, chaînes, erreurs, rappels, threads,
@@ -66,8 +66,10 @@ NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
   commencé.
 - ✅ 5, C# : P/Invoke et `SafeHandle`, événements, `async`, paquets NuGet essayés mais non
   publiés ([guide](../ffi/csharp.md)).
+- ✅ Swift, hors de la numérotation : paquet SwiftPM, `@MainActor`, `async` sur la boucle de chaque
+  système, paquets essayés ([guide](../ffi/swift.md)).
 - ◐ 6, composants personnalisés depuis les autres langages : protocole étudié et essayé
-  dans les six langages, limites par langage ([composants](../ffi/composants.md)). Reste à
+  dans les sept langages, limites par langage ([composants](../ffi/composants.md)). Reste à
   l'éprouver sur un vrai composant.
 
 ## Version 1.0
