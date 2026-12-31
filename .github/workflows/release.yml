@@ -172,7 +172,8 @@ jobs:
           gradle-version: "8.14.3"
       - name: SDK Android
         if: matrix.nom == 'android' && steps.presente.outputs.oui
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-35" "platforms;android-30" "cmake;3.22.1" >/dev/null
+        # Sans tube : « yes » y échouerait à la fin, et la commande avec lui.
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-35" "platforms;android-30" "cmake;3.22.1" < <(yes) >/dev/null'
       - name: Fabriquer et essayer le paquet
         if: steps.presente.outputs.oui
         run: |
