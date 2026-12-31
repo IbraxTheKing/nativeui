@@ -12,7 +12,7 @@ use crate::registry::Registry;
 pub const REPOSITORY: &str = "https://github.com/IbraxTheKing/nativeui";
 
 /// Crates de NativeUI qui ne sont pas des modules.
-const FRAMEWORK: &[&str] = &["nativeui", "nativeui-core", "nativeui-platform", "nativeui-editor", "nativeui-conformance", "nativeui-tooling"];
+const FRAMEWORK: &[&str] = &["nativeui", "nativeui-core", "nativeui-platform", "nativeui-editor", "nativeui-conformance", "nativeui-tooling", "nativeui-mobile", "nativeui-devtools"];
 
 /// Crate du projet qui se sert de NativeUI.
 #[derive(Clone, Debug)]
@@ -51,6 +51,9 @@ pub struct Project {
     pub root: PathBuf,
     /// Version de NativeUI, si elle est connue.
     pub nativeui: Option<String>,
+    /// Fonctions de la crate `nativeui` du projet (`devtools`…) : ce qu'un
+    /// éditeur peut demander avec `cargo run --features nativeui/devtools`.
+    pub features: Vec<String>,
     /// Applications et bibliothèques qui se servent de NativeUI.
     pub applications: Vec<Application>,
     /// Modules, directs ou non.
@@ -130,8 +133,10 @@ impl Project {
         if applications.is_empty() {
             return None;
         }
-        let nativeui = packages.iter().find(|p| p["name"] == "nativeui").map(|p| text(p, "version"));
-        Some(Project { root: text(meta, "workspace_root").into(), nativeui, applications, modules, registry, warning })
+        let framework = packages.iter().find(|p| p["name"] == "nativeui");
+        let nativeui = framework.map(|p| text(p, "version"));
+        let features = framework.and_then(|p| p["features"].as_object()).map(|f| f.keys().cloned().collect()).unwrap_or_default();
+        Some(Project { root: text(meta, "workspace_root").into(), nativeui, features, applications, modules, registry, warning })
     }
 
     /// Le projet en JSON, sans le registre.
@@ -139,6 +144,7 @@ impl Project {
         json!({
             "root": self.root,
             "nativeui": self.nativeui,
+            "features": self.features,
             "applications": self.applications.iter().map(|a| json!({
                 "name": a.name, "manifest": a.manifest, "binaries": a.binaries, "views": a.views, "styles": a.styles,
             })).collect::<Vec<_>>(),
