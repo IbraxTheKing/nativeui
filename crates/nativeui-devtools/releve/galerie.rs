@@ -8,6 +8,7 @@ use nativeui_platform::*;
 
 pub const WINDOW: WidgetId = WidgetId(1);
 const COLUMN: WidgetId = WidgetId(2);
+pub const SCROLL: WidgetId = WidgetId(3);
 
 /// Phrase qui passe à la ligne sur un téléphone.
 pub const LONG: &str = "Un texte assez long pour passer à la ligne sur un téléphone, mais pas sur une tablette.";
@@ -64,13 +65,12 @@ fn entries() -> Vec<(&'static str, WidgetKind, Vec<Prop>)> {
 pub fn build(b: &dyn Backend) -> Vec<(&'static str, WidgetId)> {
     let set = |id, prop| b.apply(Mutation::Set { id, prop });
     b.apply(Mutation::Create { id: WINDOW, kind: WidgetKind::Window });
-    let scroll = WidgetId(3);
-    b.apply(Mutation::Create { id: scroll, kind: WidgetKind::ScrollArea });
-    b.apply(Mutation::Insert { parent: WINDOW, child: scroll, index: 0 });
+    b.apply(Mutation::Create { id: SCROLL, kind: WidgetKind::ScrollArea });
+    b.apply(Mutation::Insert { parent: WINDOW, child: SCROLL, index: 0 });
     b.apply(Mutation::Create { id: COLUMN, kind: WidgetKind::Box(Orientation::Vertical) });
     set(COLUMN, Prop::Spacing(8));
     set(COLUMN, Prop::Padding(Margins::all(20)));
-    b.apply(Mutation::Insert { parent: scroll, child: COLUMN, index: 0 });
+    b.apply(Mutation::Insert { parent: SCROLL, child: COLUMN, index: 0 });
     let mut out = Vec::new();
     for (i, (name, kind, props)) in entries().into_iter().enumerate() {
         let id = WidgetId(10 + i as u64);

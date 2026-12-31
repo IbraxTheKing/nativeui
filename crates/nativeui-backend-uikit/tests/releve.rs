@@ -122,7 +122,7 @@ mod ios {
 
         let b = backend.clone();
         let screens: RefCell<Vec<String>> = RefCell::default();
-        let mut step = 0;
+        let (mut step, mut wait) = (0, 0);
         let edges = move |name: &str| {
             let Some(m) = metrics.get() else { return format!("\"{name}\":null") };
             let s = m.safe_area;
@@ -131,7 +131,17 @@ mod ios {
         let set = move |id, prop| b.apply(Mutation::Set { id, prop });
         let b = backend.clone();
         backend.start_timer(1500, Box::new(move || {
+            // Le temps que l'ordinateur prenne sa photo.
+            if wait > 0 {
+                wait -= 1;
+                return true;
+            }
             step += 1;
+            let mut pose = |name: &str| {
+                println!("POSE {name}");
+                wait = 2;
+            };
+            let scroll = |y| Prop::ScrollOffset(y);
             match step {
                 2 => {
                     for (name, id) in &widgets {
@@ -150,19 +160,32 @@ mod ios {
                     let shown = widgets.iter().filter(|w| names.contains(&w.0)).filter_map(|(name, id)| Some(format!("\"{name}\":{}", inside(&*b.view(*id)?, 3))));
                     say("vues", format!("{{{}}}", shown.collect::<Vec<_>>().join(",")));
                     screens.borrow_mut().push(edges("nue"));
-                    set(galerie::WINDOW, Prop::Title("Galerie".into()));
+                    pose("haut");
                 }
                 3 => {
+                    set(galerie::SCROLL, scroll(640.0));
+                    pose("milieu");
+                }
+                4 => {
+                    set(galerie::SCROLL, scroll(1280.0));
+                    pose("bas");
+                }
+                5 => {
+                    set(galerie::SCROLL, scroll(0.0));
+                    set(galerie::WINDOW, Prop::Title("Galerie".into()));
+                }
+                6 => {
                     screens.borrow_mut().push(edges("titre"));
                     set(galerie::WINDOW, Prop::Search(Some("Rechercher".into())));
                 }
-                4 => {
+                7 => {
                     screens.borrow_mut().push(edges("recherche"));
                     set(galerie::WINDOW, Prop::Search(None));
                     let field = widgets.iter().find(|w| w.0 == "line-edit").expect("champ").1;
                     set(field, Prop::Focus);
                 }
-                6 => {
+                9 => pose("clavier"),
+                10 => {
                     screens.borrow_mut().push(edges("clavier"));
                     let (d, inner) = (WidgetId(500), WidgetId(501));
                     b.apply(Mutation::Create { id: d, kind: WidgetKind::Dialog });
@@ -171,17 +194,19 @@ mod ios {
                     set(d, Prop::Title("Dialogue".into()));
                     b.apply(Mutation::Present { window: d });
                 }
-                8 => {
+                12 => pose("dialogue"),
+                13 => {
                     let r = b.bounds(WidgetId(501)).ok().flatten().unwrap_or_default();
                     screens.borrow_mut().push(format!("\"dialogue\":[{},{},{},{}]", n(r.x), n(r.y), n(r.width), n(r.height)));
                     b.apply(Mutation::Close { window: WidgetId(500) });
                 }
-                10 => {
+                15 => {
                     set(galerie::WINDOW, Prop::StyleClass("tabs".into()));
                     let items = ["Notes", "Dessin", "Réglages"].map(|t| NavItem::new(t, t, StandardIcon::Star)).to_vec();
                     set(galerie::WINDOW, Prop::Navigation { items, footer: Vec::new() });
                 }
-                12 => {
+                17 => pose("onglets"),
+                18 => {
                     screens.borrow_mut().push(edges("onglets"));
                     say("ecran", format!("{{{}}}", screens.borrow().join(",")));
                     let window = b.window(Some(galerie::WINDOW)).expect("fenêtre");
