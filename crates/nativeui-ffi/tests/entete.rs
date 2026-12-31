@@ -17,6 +17,15 @@ fn versions() {
     assert!(include_str!("../build.rs").contains(&format!("const ABI: u32 = {major};")), "le nom de la bibliothèque suit la version majeure");
 }
 
+/// Le lancement d'une application mobile s'écrit en C ou en C++ : les autres langages passent par
+/// `NativeUiActivity` (docs/ffi/mobile.md). Le reste sert à la macro `NUI_MAIN` elle-même.
+const LAUNCH: [&str; 5] = ["nui_launch", "nui_android_start", "nui_main_needs_a_semicolon", "NUI_ENTRY", "NUI_ANDROID"];
+
+/// Ce que l'en-tête déclare et que chaque liaison doit offrir.
+fn header() -> BTreeSet<String> {
+    words(HEADER).into_iter().filter(|w| !LAUNCH.contains(&w.as_str())).collect()
+}
+
 fn words(s: &str) -> BTreeSet<String> {
     s.lines()
         .filter(|l| !l.trim_start().starts_with("//"))
@@ -35,7 +44,7 @@ const UNNAMED: [&str; 5] = ["NUI_EVENT_POSTED", "NUI_EVENT_RESPONSE", "NUI_EVENT
 fn cpp_covers_everything() {
     let cpp = include_str!("../../../bindings/cpp/include/nativeui.hpp");
     let known = |w: &String| UNNAMED.contains(&w.as_str()) || w.starts_with("NUI_ERROR_");
-    let missing: Vec<_> = words(HEADER).difference(&words(cpp)).filter(|w| !known(w)).cloned().collect();
+    let missing: Vec<_> = header().difference(&words(cpp)).filter(|w| !known(w)).cloned().collect();
     assert!(missing.is_empty(), "absents de nativeui.hpp : {missing:?}");
 }
 
@@ -49,7 +58,7 @@ fn python_covers_everything() {
     }
     let events = |w: &String| w.starts_with("NUI_EVENT_") && !UNNAMED.contains(&w.as_str());
     let used: BTreeSet<String> = words(&python.replace("_abi.EVENT_", "NUI_EVENT_"));
-    let missing: Vec<_> = words(HEADER).into_iter().filter(|w| (w.starts_with("nui_") || events(w)) && !used.contains(w)).collect();
+    let missing: Vec<_> = header().into_iter().filter(|w| (w.starts_with("nui_") || events(w)) && !used.contains(w)).collect();
     assert!(missing.is_empty(), "absents de la liaison Python : {missing:?}");
 }
 
@@ -70,7 +79,7 @@ fn java_covers_everything() {
     };
     // L'erreur et les chaînes à libérer s'arrêtent dans `nativeui-jni`.
     let inside = ["nui_last_error", "nui_last_error_message", "nui_string_free"];
-    let missing: Vec<_> = words(HEADER)
+    let missing: Vec<_> = header()
         .into_iter()
         .filter(|w| match w.strip_prefix("nui_") {
             Some(name) => !inside.contains(&w.as_str()) && ![format!("Abi.{}(", camel(name)), format!("Abi::{}", camel(name))].iter().any(|c| java.contains(c)),
@@ -91,7 +100,7 @@ fn csharp_covers_everything() {
         }
     }
     let pascal = |name: &str| name.split('_').map(|w| w[..1].to_uppercase() + &w[1..].to_lowercase()).collect::<String>();
-    let missing: Vec<_> = words(HEADER)
+    let missing: Vec<_> = header()
         .into_iter()
         .filter(|w| match w.strip_prefix("nui_") {
             // Appelée par son nom C, ou par la méthode générée.

@@ -173,6 +173,27 @@ fn doubles(env: &mut JNIEnv, values: &[jdouble]) -> Res<jdoubleArray> {
     Ok(r.into_raw())
 }
 
+// ── Android ─────────────────────────────────────────────────────────────
+
+/// Appelée par `NativeUiActivity`, qui l'est à son tour : l'application s'écrit
+/// dans `main()`, en Java ou en Kotlin.
+#[cfg(any(target_os = "android", feature = "android-hote"))]
+#[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Native_start<'l>(mut env: JNIEnv<'l>, _class: JClass<'l>, host: JObject<'l>) {
+    unsafe extern "C" fn main(data: *mut c_void) {
+        // SAFETY: l'appel ci-dessous dure plus longtemps que celui-ci.
+        let (vm, host) = unsafe { &*data.cast::<(JavaVM, GlobalRef)>() };
+        // Une exception reste en attente : Java la lève au retour, avec sa pile.
+        let _ = vm.get_env().and_then(|mut env| env.call_method(host, "main", "()V", &[]).map(|_| ()));
+    }
+    guard(&mut env, |env| {
+        let mut data = (env.get_java_vm()?, env.new_global_ref(&host)?);
+        // SAFETY: `env` et `host` sont ceux de cet appel ; `data` vit jusqu'à la fin.
+        unsafe { nativeui_c::nui_android_start(env.get_raw().cast(), host.as_raw().cast(), Some(main), (&raw mut data).cast()) };
+        Ok(())
+    })
+}
+
 // ── Rappels ─────────────────────────────────────────────────────────────
 
 struct Callback {

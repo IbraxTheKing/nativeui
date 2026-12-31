@@ -66,3 +66,12 @@ La CI lance les deux sous Linux, Windows et macOS.
 `nui_test_answer_dialog`… font passer un geste par le même chemin qu'un vrai. Elles sont
 dans la bibliothèque livrée, pour que les liaisons et les applications testent sans
 Rust, mais hors de l'[ABI garantie](versions.md).
+
+## Sous Android et iOS
+
+Le système tient la boucle, donc ces programmes n'y tournent pas tels quels.
+[`mobile.c`](../../crates/nativeui-ffi/tests/c/mobile.c) vérifie ce qui y change : retour
+immédiat, fermeture sans effet, minuteur, tâche venue d'un thread, seconde activité. Sous
+Android, les exemples Java, Kotlin et C++ sont en plus manipulés comme par un utilisateur
+([essais](../../crates/nativeui-backend-android/essais/LISEZMOI.md)) ; pour iOS,
+`tools/empaqueter_ios.py --essai` lance `mobile.c` dans le simulateur.

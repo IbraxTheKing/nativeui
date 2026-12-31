@@ -66,6 +66,9 @@ public class Application : IDisposable
         Rethrow();
     }
 
+    /// <summary>Vrai pendant <see cref="Run"/>.</summary>
+    public bool IsRunning => s_current == this && Abi.ApplicationIsRunning(_handle);
+
     /// <summary>Arrête la boucle.</summary>
     public void Quit() => Abi.ApplicationQuit(_handle);
 

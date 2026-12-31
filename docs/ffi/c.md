@@ -83,7 +83,8 @@ Un exemple complet, avec pages, liste, dialogue et calcul en arrière-plan :
   `nui_application_set_style_sheet` prennent les propriétés de
   [`.nuis`](../vues-et-styles.md).
 
-Le reste (propriété, erreurs, threads, fermeture) est dans le [contrat](contrat.md).
+Le reste (propriété, erreurs, threads, fermeture) est dans le [contrat](contrat.md). Pour un
+téléphone, `NUI_MAIN(app)` remplace `main` : [mobile.md](mobile.md).
 
 ## En C++
 

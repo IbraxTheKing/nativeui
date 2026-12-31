@@ -48,6 +48,8 @@ les ignorent. Les mouvements (`Motion.java`) valent dans les deux modes.
 
 ## Faire une application
 
+En Rust ; pour Java, Kotlin, C et C++, voir [docs/ffi/mobile.md](../ffi/mobile.md).
+
 1. La fonction de l'application dans une bibliothèque :
 
    ```toml

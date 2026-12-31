@@ -27,7 +27,8 @@ AUTORISEES = {
     **{m: {"nativeui"} for m in ("nativeui-data", "nativeui-charts", "nativeui-workspace")},
     "nativeui-conformance": {"nativeui-platform"},
     # Frontière des autres langages : elle traduit, sans rien ajouter.
-    "nativeui-ffi": {"nativeui", "nativeui-core", "nativeui-platform"},
+    # Les deux backends mobiles : c'est le système qui appelle l'application.
+    "nativeui-ffi": {"nativeui", "nativeui-core", "nativeui-platform", "nativeui-backend-android", "nativeui-backend-uikit"},
     "nativeui-jni": {"nativeui-ffi"},
     # Outils : ni fenêtre ni toolkit ; `nativeui` n'est lue que par leurs tests.
     # La mise en page de l'aperçu est celle, en Rust pur, du backend UIKit.

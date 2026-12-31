@@ -1,6 +1,5 @@
 package ax.ibr.nativeui;
 
-import java.lang.ref.Cleaner;
 import java.util.function.Consumer;
 
 /**
@@ -10,14 +9,12 @@ import java.util.function.Consumer;
  * placé n'a pas à être gardé, et rien n'est à fermer. {@link #destroy} sert à le détruire avant.
  */
 public abstract class NativeObject {
-    private static final Cleaner CLEANER = Cleaner.create();
-
     final long handle;
 
     NativeObject(long handle) {
         this.handle = handle;
         // Depuis le thread du ramasse-miettes : c'est permis.
-        CLEANER.register(this, () -> Abi.objectRelease(handle));
+        Reaper.watch(this, handle);
     }
 
     /** Vrai tant que l'objet existe. */

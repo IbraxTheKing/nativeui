@@ -44,6 +44,11 @@ pub unsafe extern "C" fn nui_application_create(app_id: *const c_char) -> *mut N
 /// Fait tourner la boucle d'événements. Rend la main après
 /// `nui_application_quit`, ou à la fermeture de la dernière fenêtre.
 ///
+/// **Sur Android et iOS**, le système tient déjà la boucle : la fonction rend
+/// la main tout de suite et l'interface continue de vivre. Ce dont se servent
+/// les rappels doit donc survivre à la fonction qui a appelé celle-ci. Voir
+/// `nui_application_is_running`.
+///
 /// **Une seule fois** par application : ensuite, il ne reste qu'à la détruire.
 /// Seule une application sans affichage (`nui_test_application_create`) se
 /// relance ; pour une autre, `NUI_ERROR_INVALID_STATE`.
@@ -52,8 +57,20 @@ pub unsafe extern "C" fn nui_application_run(app: *mut NuiApplication) -> NuiSta
     status(|| registry::run_loop(get(app)?))
 }
 
+/// La boucle tourne-t-elle ? Sur Android et iOS, oui aussi **après** le retour
+/// de `nui_application_run`, et jusqu'à la fin de l'activité ou du processus.
+/// Détruire l'application est alors sans effet : elle part avec eux.
+#[no_mangle]
+pub unsafe extern "C" fn nui_application_is_running(app: *mut NuiApplication, result: *mut NuiBool) -> NuiStatus {
+    status(|| {
+        get(app)?;
+        put(result, || Ok(registry::is_running()?.into()))
+    })
+}
+
 /// Demande l'arrêt de la boucle. Les objets restent jusqu'à la destruction de
-/// l'application, mais ne montrent plus rien.
+/// l'application, mais ne montrent plus rien. Sur Android, ferme l'activité ;
+/// sans effet sur iOS, où une application ne se ferme pas elle-même.
 #[no_mangle]
 pub unsafe extern "C" fn nui_application_quit(app: *mut NuiApplication) -> NuiStatus {
     status(|| {

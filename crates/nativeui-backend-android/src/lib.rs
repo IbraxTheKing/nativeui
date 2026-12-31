@@ -30,7 +30,7 @@ use jni::{JNIEnv, JavaVM};
 use nativeui_platform::{Capability as C, *};
 use serde_json::{json, Value};
 
-pub use bridge::start;
+pub use bridge::{on_stop, start};
 pub use jni;
 
 type TimerFn = Rc<RefCell<Box<dyn FnMut() -> bool>>>;

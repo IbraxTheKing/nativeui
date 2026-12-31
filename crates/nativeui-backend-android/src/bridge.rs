@@ -82,6 +82,15 @@ impl Bridge {
 
 thread_local! {
     static CURRENT: RefCell<Option<Rc<AndroidBackend>>> = const { RefCell::new(None) };
+    static ON_STOP: RefCell<Option<Box<dyn FnOnce()>>> = const { RefCell::new(None) };
+}
+
+/// Appelle `f` une fois quand l'activité en cours est détruite, après
+/// `ApplicationClosing` et avant que ses vues ne servent plus. Remplace la
+/// fonction donnée avant.
+pub fn on_stop(f: impl FnOnce() + 'static) {
+    let old = ON_STOP.with(|s| s.borrow_mut().replace(Box::new(f)));
+    drop(old);
 }
 
 pub(crate) fn current() -> Option<Rc<AndroidBackend>> {
@@ -141,6 +150,10 @@ extern "system" fn native_stop(mut env: JNIEnv, _: JClass) {
     guard(&mut env, |_| {
         if let Some(b) = current() {
             b.emit(nativeui_platform::UiEvent::Lifecycle(nativeui_platform::LifecycleEvent::ApplicationClosing));
+            let end = ON_STOP.with(|s| s.borrow_mut().take());
+            if let Some(f) = end {
+                f();
+            }
             b.stop();
         }
         CURRENT.with(|c| c.borrow_mut().take());
@@ -176,7 +189,7 @@ fn register(env: &mut JNIEnv) -> jni::errors::Result<()> {
 /// Corps de `ax.ibr.nativeui.Native.start`, écrit par
 /// `nativeui_mobile::entry_point!`. Installe le backend de l'activité puis
 /// appelle `app`, qui construit son interface et rend la main.
-pub fn start(mut env: JNIEnv, host: JObject, app: fn()) {
+pub fn start(mut env: JNIEnv, host: JObject, app: impl FnOnce()) {
     #[cfg(target_os = "android")]
     crate::logcat::redirect();
     guard(&mut env, |env| {
@@ -185,6 +198,7 @@ pub fn start(mut env: JNIEnv, host: JObject, app: fn()) {
         let backend = AndroidBackend::with_bridge(bridge);
         backend.set_temp_dir();
         CURRENT.with(|c| *c.borrow_mut() = Some(backend));
+        ON_STOP.with(|s| s.borrow_mut().take());
         app();
     })
 }

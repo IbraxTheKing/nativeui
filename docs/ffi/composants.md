@@ -165,7 +165,8 @@ Pour tous :
   surface **jamais placée** se détruit par `destroy()` (`Dispose()` en C#), sinon elle reste
   jusqu'à la fin de l'application. En C++, c'est vrai seulement si un de ses rappels la
   capture, comme `me` plus haut : `destroy()` aussi.
-- **Mobile** : comme le reste de l'interface C, pas encore.
+- **Mobile** : le dessin et les contacts passent par le même protocole sous Android et iOS, en
+  Java, Kotlin, C et C++. Pas encore essayé sur ces systèmes depuis un autre langage que Rust.
 
 ## Modules
 

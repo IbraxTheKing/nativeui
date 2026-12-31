@@ -19,6 +19,7 @@ pub unsafe extern "C" fn nui_window_create(title: *const c_char) -> *mut NuiWind
         let title = text(title, "title")?;
         let w = MainWindow::new();
         w.set_window_title(&title);
+        crate::mobile::keep_clear(&w)?;
         register(Object::Window(w))
     })
 }

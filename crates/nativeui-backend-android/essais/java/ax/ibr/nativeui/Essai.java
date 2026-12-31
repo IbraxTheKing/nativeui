@@ -31,10 +31,25 @@ final class Essai {
         }
     }
 
-    final ActivityController<Activite> controller = Robolectric.buildActivity(Activite.class);
-    final Activite activity;
+    /** Celle d'un autre langage, dans {@code nativeui.activite}, ou celle de NativeUI. */
+    static Class<? extends NativeUiActivity> activite() {
+        String nom = System.getProperty("nativeui.activite");
+        try {
+            return nom == null ? Activite.class : Class.forName(nom).asSubclass(NativeUiActivity.class);
+        } catch (ClassNotFoundException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    final ActivityController<? extends NativeUiActivity> controller;
+    final NativeUiActivity activity;
 
     Essai() {
+        this(Activite.class);
+    }
+
+    Essai(Class<? extends NativeUiActivity> classe) {
+        controller = Robolectric.buildActivity(classe);
         activity = controller.setup().get();
         attendre(100);
     }

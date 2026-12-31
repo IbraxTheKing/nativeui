@@ -21,6 +21,8 @@ on:
       - tools/journal.py
       - tools/empaqueter.sh
       - tools/empaqueter_c.py
+      - tools/empaqueter_android.py
+      - tools/empaqueter_ios.py
       - bindings/cpp/**
 
 permissions:
@@ -121,6 +123,66 @@ jobs:
         if: steps.presente.outputs.oui
         with:
           name: bibliotheque-c-${{ matrix.systeme }}
+          path: release
+          if-no-files-found: error
+      - name: Joindre à la release
+        if: github.event_name != 'pull_request' && steps.presente.outputs.oui
+        run: |
+          cd release
+          for f in *; do (sha256sum "$f" 2>/dev/null || shasum -a 256 "$f") > "$f.sha256"; done
+          gh release upload "$ETIQUETTE" ./* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Pour Android et iOS : une machine de chaque sorte suffit, sans rapport avec son processeur.
+  mobile:
+    name: Paquets ${{ matrix.nom }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: android, machine: ubuntu-24.04, cibles: "aarch64-linux-android, x86_64-linux-android" }
+          - { nom: ios, machine: macos-15, cibles: "aarch64-apple-ios, aarch64-apple-ios-sim" }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name != 'pull_request' && format('refs/tags/{0}', github.event.release.tag_name || inputs.etiquette) || '' }}
+      # Une version antérieure à ces paquets n'a rien à construire.
+      - id: presente
+        run: if [ -f "tools/empaqueter_${{ matrix.nom }}.py" ]; then echo "oui=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.presente.outputs.oui
+        with:
+          targets: ${{ matrix.cibles }}
+      - uses: actions/setup-java@v4
+        if: matrix.nom == 'android' && steps.presente.outputs.oui
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.nom == 'android' && steps.presente.outputs.oui
+        with:
+          gradle-version: "8.14.3"
+      - name: SDK Android
+        if: matrix.nom == 'android' && steps.presente.outputs.oui
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-35" "platforms;android-30" "cmake;3.22.1" >/dev/null
+      - name: Fabriquer et essayer le paquet
+        if: steps.presente.outputs.oui
+        run: |
+          version="$(python3 tools/versionner.py "$ETIQUETTE")"
+          cargo update --workspace
+          python3 "tools/empaqueter_${{ matrix.nom }}.py" release "$version" --essai
+      - uses: actions/upload-artifact@v4
+        if: steps.presente.outputs.oui
+        with:
+          name: paquets-${{ matrix.nom }}
           path: release
           if-no-files-found: error
       - name: Joindre à la release

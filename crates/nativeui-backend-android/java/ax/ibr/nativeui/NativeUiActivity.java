@@ -10,25 +10,42 @@ import android.view.KeyEvent;
 import android.view.WindowManager;
 
 /**
- * Activité unique d'une application NativeUI. À déclarer dans le manifeste,
- * avec le nom de la bibliothèque Rust dans la métadonnée
- * {@code ax.ibr.nativeui.library} et les changements de configuration
+ * Activité unique d'une application NativeUI.
+ *
+ * <p>En Java ou en Kotlin, l'étendre et écrire {@link #main}. En Rust, C ou C++, la
+ * déclarer telle quelle, avec le nom de la bibliothèque de l'application dans la
+ * métadonnée {@code ax.ibr.nativeui.library} : c'est cette bibliothèque qui contient le
+ * point d'entrée.
+ *
+ * <p>Dans les deux cas, déclarer dans le manifeste les changements de configuration
  * {@code orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|locale|layoutDirection|keyboard|keyboardHidden|navigation} :
  * l'activité n'est alors pas recréée à une rotation.
  */
 public class NativeUiActivity extends Activity {
+    /** Application en cours dans ce processus. */
+    private static Host running;
+
     private Host host;
     private boolean stopped;
 
-    /** Charge la bibliothèque Rust ; à redéfinir pour la charger autrement. */
+    /**
+     * L'application : créer {@code Application}, montrer une fenêtre, appeler {@code run}, qui
+     * rend la main tout de suite. Appelée à chaque création de l'activité, donc parfois
+     * plusieurs fois dans le même processus.
+     */
+    protected void main() {
+        throw new IllegalStateException(getClass().getName() + " : redéfinir main(), ou donner la bibliothèque de l'application dans la métadonnée ax.ibr.nativeui.library");
+    }
+
+    /**
+     * Charge la bibliothèque native : celle de la métadonnée {@code ax.ibr.nativeui.library},
+     * sinon celle de NativeUI pour Java. À redéfinir pour la charger autrement.
+     */
     protected void loadLibrary() {
         try {
             Bundle meta = getPackageManager().getActivityInfo(getComponentName(), PackageManager.GET_META_DATA).metaData;
             String name = meta == null ? null : meta.getString("ax.ibr.nativeui.library");
-            if (name == null) {
-                throw new IllegalStateException("métadonnée ax.ibr.nativeui.library absente du manifeste");
-            }
-            System.loadLibrary(name);
+            System.loadLibrary(name == null ? "nativeui_jni" : name);
         } catch (PackageManager.NameNotFoundException e) {
             throw new IllegalStateException(e);
         }
@@ -45,7 +62,12 @@ public class NativeUiActivity extends Activity {
         p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         getWindow().setAttributes(p);
         loadLibrary();
+        // Android détruit souvent l'activité précédente après avoir créé celle-ci.
+        if (running != null) {
+            running.destroy();
+        }
         host = new Host(this);
+        running = host;
         setContentView(host.root);
         if (Build.VERSION.SDK_INT >= 33) {
             host.back = new BackCallback(this, host);
@@ -76,6 +98,9 @@ public class NativeUiActivity extends Activity {
     @Override
     protected void onDestroy() {
         host.destroy();
+        if (running == host) {
+            running = null;
+        }
         super.onDestroy();
     }
 

@@ -22,6 +22,7 @@ mod event;
 mod headless;
 mod layout;
 mod menu;
+mod mobile;
 mod object;
 mod registry;
 mod services;
@@ -39,6 +40,7 @@ pub use canvas::*;
 pub use event::*;
 pub use layout::*;
 pub use menu::*;
+pub use mobile::*;
 pub use object::*;
 pub use services::*;
 pub use status::{

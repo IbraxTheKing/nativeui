@@ -12,6 +12,11 @@ pour en changer dans le [guide de migration](docs/guides/migration.md).
 - [Wiki](https://github.com/IbraxTheKing/nativeui/wiki) : toute l'API, élément par élément, en
   Rust, C, C++, Python, Java, Kotlin et C#. Il est refait à chaque changement ; ses exemples Rust
   sont compilés.
+- Applications Android en Java, Kotlin, C et C++, et iOS en C et C++, sans Rust
+  ([guide](docs/ffi/mobile.md)). Chaque release joint `nativeui-android` et `nativeui-ios`. Essayé en
+  CI, pas encore sur un téléphone.
+- Interface C : `NUI_MAIN`, `nui_launch`, `nui_android_start` et `nui_application_is_running` ;
+  `isRunning` ou son équivalent dans chaque langage. ABI 0.3.
 
 ## 1.0.0-rc.4 (2026-12-31)
 

@@ -314,6 +314,8 @@ inline std::vector<const char *> texts(const std::vector<std::string> &strings) 
 
 // Du thread de l'interface seulement.
 inline NuiApplication *running = nullptr;
+// Le système tient la boucle : plus personne n'attend l'exception d'un rappel.
+inline bool external = false;
 inline std::exception_ptr failure;
 inline std::function<void(std::exception_ptr)> on_error;
 
@@ -327,9 +329,11 @@ inline void fail() noexcept {
             return f(std::current_exception());
         } catch (...) {
             // Celle-ci arrêtera la boucle.
+            if (external) std::terminate();
             if (!failure) failure = std::current_exception();
         }
     }
+    if (external) std::terminate();
     if (!failure) failure = std::current_exception();
     if (running) nui_application_quit(running);
 }
@@ -1275,6 +1279,7 @@ public:
     Application &operator=(const Application &) = delete;
     ~Application() {
         nui_object_destroy(NUI_OBJECT(app_));
+        if (nui_object_is_alive(NUI_OBJECT(app_))) return;
         detail::running = nullptr;
         detail::failure = nullptr;
         detail::on_error = nullptr;
@@ -1282,11 +1287,18 @@ public:
 
     /// Fait tourner la boucle jusqu'à `quit` ou à la fermeture de la dernière
     /// fenêtre, une seule fois. Lève l'exception sortie d'un rappel, s'il y en a une.
+    ///
+    /// Sur Android et iOS, rend la main tout de suite et l'application continue :
+    /// un rappel ne doit rien capturer par référence de la fonction qui l'appelle,
+    /// et une exception qui en sort arrête le programme.
     void run() {
         detail::rethrow();
         detail::check(nui_application_run(app_));
+        detail::external = is_running();
         detail::rethrow();
     }
+    /// Vrai pendant `run` ; sur Android et iOS, aussi après.
+    bool is_running() const { return detail::get<NuiBool>(nui_application_is_running, app_) != 0; }
     void quit() { detail::check(nui_application_quit(app_)); }
     /// Reçoit les exceptions sorties des rappels, au lieu d'arrêter la boucle ;
     /// `nullptr` y revient.
@@ -1348,7 +1360,13 @@ public:
 
 private:
     friend Application test_application(const std::string &id);
-    explicit Application(NuiApplication *created) : app_(detail::made(created)) { detail::running = app_; }
+    explicit Application(NuiApplication *created) : app_(detail::made(created)) {
+        detail::running = app_;
+        detail::external = false;
+        // Ce qu'a pu laisser l'application d'une activité Android précédente.
+        detail::failure = nullptr;
+        detail::on_error = nullptr;
+    }
 
     /// Cet en-tête et la bibliothèque parlent-ils la même version ?
     static void compatible() {
@@ -1369,6 +1387,15 @@ private:
 
     NuiApplication *app_;
 };
+
+/// Point d'entrée d'une application, une fois, hors de toute fonction :
+/// `NATIVEUI_MAIN(app);` où `void app()` crée l'application, montre une fenêtre
+/// et appelle `run`. Convient aux ordinateurs, à Android et à iOS.
+#define NATIVEUI_MAIN(function)                             \
+    extern "C" {                                            \
+    static void nui_main_entry(void *) { function(); }      \
+    }                                                       \
+    NUI_MAIN(nui_main_entry)
 
 // ── Questions ───────────────────────────────────────────────────────────
 

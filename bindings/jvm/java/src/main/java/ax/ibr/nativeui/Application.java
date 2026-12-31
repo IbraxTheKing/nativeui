@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * L'application, une par processus. La créer d'abord ; sous macOS, sur le premier thread, avec
- * l'option `-XstartOnFirstThread` de Java.
+ * l'option `-XstartOnFirstThread` de Java ; sous Android, dans `NativeUiActivity.main`.
  *
  * <p>{@link #close} la détruit avec tout ce qui reste.
  */
@@ -18,6 +18,8 @@ public class Application implements AutoCloseable {
     private static @Nullable Application current;
 
     private final long handle;
+    /** Le système tient la boucle : elle tourne encore après {@link #run}. */
+    private boolean external;
     private @Nullable Throwable failure;
     private @Nullable Consumer<Throwable> onError;
 
@@ -67,11 +69,20 @@ public class Application implements AutoCloseable {
     /**
      * Fait tourner la boucle jusqu'à {@link #quit} ou à la fermeture de la dernière fenêtre, une
      * seule fois. Lève l'exception sortie d'un rappel.
+     *
+     * <p>Sous Android, rend la main tout de suite : l'application vit jusqu'à la fin de l'activité,
+     * et une exception sortie d'un rappel l'arrête, comme toute autre.
      */
     public void run() {
         rethrow();
         Abi.applicationRun(handle);
+        external = Abi.applicationIsRunning(handle);
         rethrow();
+    }
+
+    /** Vrai pendant {@link #run} ; sous Android, jusqu'à la fin de l'activité. */
+    public boolean isRunning() {
+        return Abi.objectIsAlive(handle) && Abi.applicationIsRunning(handle);
     }
 
     public void quit() {
@@ -86,19 +97,24 @@ public class Application implements AutoCloseable {
         onError = function;
     }
 
-    /** Détruit l'application. Sans effet la seconde fois. */
+    /** Détruit l'application. Sans effet la seconde fois, et sous Android après {@link #run}. */
     @Override
     public void close() {
         if (current != this) return;
         Abi.objectDestroy(handle);
-        current = null;
+        if (!Abi.objectIsAlive(handle)) current = null;
+    }
+
+    /** Personne à qui rendre l'exception : elle arrête le programme. */
+    private static void uncaught(Throwable t) {
+        Thread thread = Thread.currentThread();
+        thread.getUncaughtExceptionHandler().uncaughtException(thread, t);
     }
 
     static void fail(Throwable t) {
         Application app = current;
         if (app == null) {
-            Thread thread = Thread.currentThread();
-            thread.getUncaughtExceptionHandler().uncaughtException(thread, t);
+            uncaught(t);
             return;
         }
         if (app.onError != null) {
@@ -108,6 +124,10 @@ public class Application implements AutoCloseable {
             } catch (Throwable other) {
                 t = other;
             }
+        }
+        if (app.external) {
+            uncaught(t);
+            return;
         }
         if (app.failure == null) app.failure = t;
         else app.failure.addSuppressed(t);

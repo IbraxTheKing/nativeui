@@ -9,7 +9,7 @@ namespace NativeUI;
 internal static unsafe partial class Abi
 {
     internal const int AbiVersionMajor = 0;
-    internal const int AbiVersionMinor = 2;
+    internal const int AbiVersionMinor = 3;
     internal const int NoIndex = -1;
     internal const int EventClicked = 1;
     internal const int EventTextChanged = 2;
@@ -78,6 +78,10 @@ internal static unsafe partial class Abi
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_application_run(ObjectHandle @app);
     internal static void ApplicationRun(ObjectHandle @app) { Check(nui_application_run(@app)); }
+
+    [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_application_is_running(ObjectHandle @app, [MarshalAs(UnmanagedType.Bool)] out bool @result);
+    internal static bool ApplicationIsRunning(ObjectHandle @app) { Check(nui_application_is_running(@app, out bool @result)); return @result; }
 
     [LibraryImport(Library.Name, StringMarshalling = StringMarshalling.Utf8), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int nui_application_quit(ObjectHandle @app);

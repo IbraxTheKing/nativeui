@@ -1,0 +1,12 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositories {
+        // Les classes communes à tous les systèmes, faites juste avant par bindings/jvm.
+        maven { url = uri(providers.gradleProperty('depot').get()) }
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'nativeui-android'

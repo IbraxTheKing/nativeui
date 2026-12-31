@@ -104,14 +104,14 @@ Kotlin s'appellent mal depuis Java, qui a déjà les siennes.
 
 ## Kotlin Multiplatform
 
-Cette liaison ne sert que la **JVM** : elle passe par JNI. Pour les autres cibles :
+Cette liaison sert la **JVM** et **Android** : elle passe par JNI. Pour les autres cibles :
 
 | Cible | Chemin possible | Ce qui manque |
 |---|---|---|
 | JVM de bureau | cette liaison | rien |
-| Android | les mêmes classes, par JNI | un point d'entrée mobile dans l'interface C ; `Cleaner` demande Android 13 |
+| Android | cette liaison, dans une activité ([mobile.md](mobile.md#android-en-java-et-en-kotlin)) | rien |
 | Kotlin/Native sur Linux, macOS, Windows | `cinterop` sur `nativeui.h` | une liaison à écrire |
-| iOS | `cinterop` | une liaison, et le point d'entrée mobile |
+| iOS | `cinterop` sur `NativeUI.xcframework` | une liaison à écrire |
 | JS, Wasm | aucun | NativeUI ne vise pas le web |
 
 Un module commun déclarerait ces classes en `expect` ; les constructeurs et propriétés

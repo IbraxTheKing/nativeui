@@ -238,6 +238,8 @@ struct State {
     /// Rappels en attente d'une réponse du système.
     pending: HashMap<usize, Callback>,
     running: bool,
+    /// Le système tient la boucle : elle tourne encore après [`run_loop`].
+    external: bool,
     /// La boucle a déjà tourné.
     ran: bool,
     headless: Option<Rc<Headless>>,
@@ -574,7 +576,7 @@ pub(crate) fn start(create: impl FnOnce() -> Res<(Application, Option<Rc<Headles
     let mut place = Place(false);
     let (app, headless) = create()?;
     shared().dispatcher = Some(Context::current().dispatcher());
-    let state = State { app: 0, objects: HashMap::new(), widgets: HashMap::new(), pending: HashMap::new(), running: false, ran: false, headless };
+    let state = State { app: 0, objects: HashMap::new(), widgets: HashMap::new(), pending: HashMap::new(), running: false, external: false, ran: false, headless };
     STATE.with(|s| *s.borrow_mut() = Some(state));
     let (h, _) = insert(Object::Application(app))?;
     with(|s| {
@@ -613,17 +615,43 @@ pub(crate) fn run_loop(app: Application) -> Res<()> {
     impl Drop for Stop {
         fn drop(&mut self) {
             let _ = with(|s| {
-                s.running = false;
+                s.running = s.external;
                 Ok(())
             });
         }
     }
     let _stop = Stop;
+    let external = context()?.backend().has_external_loop();
     app.exec();
-    Ok(())
+    with(|s| {
+        s.external = external;
+        Ok(())
+    })
+}
+
+pub(crate) fn is_running() -> Res<bool> {
+    with(|s| Ok(s.running))
+}
+
+/// Le système a arrêté la boucle qu'il tenait : tout se libère, et une autre
+/// application peut commencer dans le même processus.
+#[cfg_attr(not(any(target_os = "android", feature = "android-hote")), allow(dead_code))]
+pub(crate) fn ended() {
+    let app = with(|s| {
+        (s.running, s.external) = (false, false);
+        Ok(s.app)
+    });
+    if let Ok(h) = app {
+        let _ = shutdown(h);
+    }
 }
 
 fn shutdown(h: usize) -> Res<()> {
+    // Sur mobile, un programme finit comme sur un ordinateur, par « lancer,
+    // détruire » : l'application part avec l'activité.
+    if with(|s| Ok(s.external))? {
+        return Ok(());
+    }
     if with(|s| Ok(s.running))? {
         return err(NUI_ERROR_INVALID_STATE, "la boucle d'événements tourne : appeler nui_application_quit d'abord");
     }

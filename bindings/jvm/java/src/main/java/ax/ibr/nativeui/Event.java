@@ -1,6 +1,7 @@
 package ax.ibr.nativeui;
 
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,7 +66,7 @@ final class Event {
 
     List<Path> paths() {
         List<Path> r = new ArrayList<>(paths.length);
-        for (String p : paths) r.add(Path.of(p));
+        for (String p : paths) r.add(Paths.get(p));
         return Collections.unmodifiableList(r);
     }
 }

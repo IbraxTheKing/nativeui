@@ -70,6 +70,9 @@ NativeUI depuis C, C++, Python, Java, Kotlin et C#, sur un seul contrat C
   dans les six langages, limites par langage ([composants](../ffi/composants.md)). Reste à
   l'éprouver sur un vrai composant.
 
+- ◐ Applications Android et iOS sans Rust ([guide](../ffi/mobile.md)) : ✅ Java, Kotlin, C et C++
+  sous Android, C et C++ sur iOS ; ☐ Swift sur iOS, C# sur les deux, téléphones réels.
+
 ## Version 1.0
 
 - ✅ API figée et versionnée : règles, dépréciations, énumérations extensibles ([stabilite-api.md](stabilite-api.md)).

@@ -13,7 +13,7 @@ C# ─────────────┘
 ```
 
 Pour s'en servir : [C](c.md), [C++](cpp.md), [Python](python.md), [Java](java.md),
-[Kotlin](kotlin.md), [C#](csharp.md). Numéros de version : [versions.md](versions.md).
+[Kotlin](kotlin.md), [C#](csharp.md) ; sur téléphone : [mobile.md](mobile.md). Numéros de version : [versions.md](versions.md).
 Essais communs à tous les langages : [conformite.md](conformite.md).
 
 Rien de Rust ne traverse la frontière : ni référence, ni trait, ni type générique,
@@ -149,6 +149,11 @@ application sans affichage se relance, pour les tests.
 
 Ce qui doit se passer après une erreur, comme la montrer, se fait donc dans la boucle.
 
+**Sous Android et iOS, la boucle est au système** : `nui_application_run` rend la main tout de
+suite, et l'application vit jusqu'à ce que le système la termine.
+`nui_application_is_running` répond vrai pendant tout ce temps. Le lancement passe par
+`NUI_MAIN` ou `nui_launch` ([mobile.md](mobile.md)).
+
 ## Fermeture
 
 `nui_object_destroy(app)` détruit tout ce qui reste, abandonne les réponses attendues
@@ -156,7 +161,12 @@ et les tâches en file, et appelle chaque `destroy`. Ensuite, un handle quelconq
 une erreur, et `nui_object_release` réussit sans rien faire : les finaliseurs peuvent
 arriver en retard.
 
-L'application du système ne se crée qu'une fois par processus.
+L'application du système ne se crée qu'une fois par processus, sauf sous Android, où une
+nouvelle activité en crée une nouvelle après la fin de la précédente.
+
+Sous Android et iOS, une fois `nui_application_run` appelée, `nui_object_destroy(app)` réussit
+**sans rien détruire** : la fonction de l'application se termine alors que celle-ci commence.
+Tout est détruit à la fin de l'activité.
 
 ## Écrire une liaison
 
@@ -185,4 +195,4 @@ L'interface C couvre l'essentiel d'une application de bureau. Manquent encore :
 - une partie du dessin : `Canvas` est à l'essai ([composants](composants.md)) ;
 - vues `.nuiv`, thèmes, `Markdown`, éditeur de code ;
 - impression, partage, raccourcis globaux ;
-- applications Android et iOS : leur point d'entrée n'est pas exposé.
+- navigation, gestes et autorisations des téléphones ([mobile.md](mobile.md#pas-encore-couvert)).

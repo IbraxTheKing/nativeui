@@ -1,0 +1,14 @@
+// La même application en Java, en Kotlin et en C++ : docs/ffi/mobile.md.
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositories {
+        // Le dépôt fait par tools/empaqueter_android.py, ou celui d'une release.
+        maven { url = uri(providers.gradleProperty('depot').get()) }
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'courses'
+include ':java', ':kotlin', ':cpp'
