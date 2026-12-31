@@ -7,6 +7,7 @@ C++. Mêmes widgets et mêmes noms que sur un ordinateur : seul le lancement cha
 |---|---|---|
 | Java, Kotlin | activité `NativeUiActivity` | non : iOS n'a pas de machine Java |
 | C, C++ | `NUI_MAIN`, `NATIVEUI_MAIN` | `NUI_MAIN`, `NATIVEUI_MAIN` |
+| Swift | non | pas encore |
 | C# | pas encore | pas encore |
 | Python | non : la liaison demande un Python de bureau | non |
 

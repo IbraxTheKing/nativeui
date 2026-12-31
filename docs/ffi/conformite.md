@@ -5,8 +5,9 @@ référence est [`conformite.c`](../../crates/nativeui-ffi/tests/c/conformite.c)
 [le sien](../../bindings/cpp/tests/conformite.cpp), Python
 [aussi](../../bindings/python/tests/conformite.py), comme
 [Java](../../bindings/jvm/java/src/test/java/Conformite.java),
-[Kotlin](../../bindings/jvm/kotlin/src/test/kotlin/Conformite.kt) et
-[C#](../../bindings/csharp/Conformite/Program.cs).
+[Kotlin](../../bindings/jvm/kotlin/src/test/kotlin/Conformite.kt),
+[C#](../../bindings/csharp/Conformite/Program.cs) et
+[Swift](../../bindings/swift/Conformite/Sources/Conformite/main.swift).
 
 | Scénario | Vérifie |
 |---|---|
@@ -56,6 +57,12 @@ Pour C#, avec `cargo build -p nativeui-ffi` :
 ```sh
 export NATIVEUI_LIBRARY=$PWD/target/debug/libnativeui_c.so
 dotnet run --project bindings/csharp/Conformite          # puis : -- natif
+```
+
+Pour Swift, après `tools/empaqueter_swift.py --sur-place` :
+
+```sh
+swift run --package-path bindings/swift/Conformite Conformite          # puis : natif
 ```
 
 La CI lance les deux sous Linux, Windows et macOS.

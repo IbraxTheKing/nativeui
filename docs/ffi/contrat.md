@@ -9,11 +9,13 @@ C ──────────────┐
 C++ ────────────┤
 Python ─────────┤
 Java, Kotlin ───┼── nativeui.h ── nativeui-ffi ── nativeui ── backend du système
-C# ─────────────┘
+C# ─────────────┤
+Swift ──────────┘
 ```
 
 Pour s'en servir : [C](c.md), [C++](cpp.md), [Python](python.md), [Java](java.md),
-[Kotlin](kotlin.md), [C#](csharp.md) ; sur téléphone : [mobile.md](mobile.md). Numéros de version : [versions.md](versions.md).
+[Kotlin](kotlin.md), [C#](csharp.md), [Swift](swift.md) ; sur téléphone :
+[mobile.md](mobile.md). Numéros de version : [versions.md](versions.md).
 Essais communs à tous les langages : [conformite.md](conformite.md).
 
 Rien de Rust ne traverse la frontière : ni référence, ni trait, ni type générique,
@@ -177,7 +179,7 @@ Une liaison habille ces fonctions des habitudes de son langage. Ce qu'elle doit 
 2. **Donner une fin explicite** : `close`, `with`, `using`, destructeur. Le finaliseur
    ou le `Cleaner` appelle `nui_object_release`, en secours seulement : son moment n'est
    pas garanti.
-3. **Tenir les rappels en vie** jusqu'à `destroy` : un `GCHandle` en C#, une référence
+3. **Tenir les rappels en vie** jusqu'à `destroy` : un `GCHandle` en C#, un `Unmanaged` en Swift, une référence
    globale JNI, un objet gardé par un dictionnaire en Python. `destroy` les libère.
 4. **Traduire les erreurs** en exceptions, une par code, avec le message.
 5. **Arrêter ses exceptions** dans le rappel, avant de rendre la main au C.

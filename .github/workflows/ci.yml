@@ -94,6 +94,17 @@ jobs:
           for projet in bindings/csharp/Conformite examples/csharp/Bonjour examples/csharp/Taches; do dotnet build "$projet" --nologo; done
           dotnet run --no-build --project bindings/csharp/Conformite
           xvfb-run -a dbus-run-session -- dotnet run --no-build --project bindings/csharp/Conformite -- natif
+      - name: Swift (sans affichage, puis interface réelle)
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          swift --version
+          python3 tools/empaqueter_swift.py --sur-place
+          swift build --package-path examples/swift
+          swift build --package-path bindings/swift/Conformite
+          programme="$(swift build --package-path bindings/swift/Conformite --show-bin-path)/Conformite"
+          "$programme"
+          xvfb-run -a dbus-run-session -- "$programme" natif
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -213,6 +224,21 @@ jobs:
           for projet in bindings/csharp/Conformite examples/csharp/Bonjour examples/csharp/Taches; do dotnet build "$projet" --nologo; done
           dotnet run --no-build --project bindings/csharp/Conformite
           dotnet run --no-build --project bindings/csharp/Conformite -- natif
+      - name: Swift pour Windows
+        shell: pwsh
+        run: tools/windows/installer_swift.ps1
+      - name: Swift (sans affichage, puis interface réelle)
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          swift --version
+          python tools/empaqueter_swift.py --sur-place
+          export PATH="$PWD/bindings/swift/NativeUI/lib:$PATH"
+          swift build --package-path examples/swift
+          swift build --package-path bindings/swift/Conformite
+          programme="$(swift build --package-path bindings/swift/Conformite --show-bin-path)/Conformite.exe"
+          "$programme"
+          "$programme" natif
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -271,6 +297,18 @@ jobs:
           for projet in bindings/csharp/Conformite examples/csharp/Bonjour examples/csharp/Taches; do dotnet build "$projet" --nologo; done
           dotnet run --no-build --project bindings/csharp/Conformite
           dotnet run --no-build --project bindings/csharp/Conformite -- natif
+      - name: Swift (sans affichage, puis interface réelle)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          swift --version
+          python3 tools/empaqueter_swift.py --sur-place
+          swift build --package-path examples/swift
+          swift build --package-path bindings/swift/Conformite
+          programme="$(swift build --package-path bindings/swift/Conformite --show-bin-path)/Conformite"
+          "$programme"
+          "$programme" natif
       - uses: actions/upload-artifact@v4
         if: always()
         with:

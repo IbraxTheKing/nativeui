@@ -1,6 +1,6 @@
 # NativeUI
 
-Une seule description d'interface, les vrais contrôles de chaque système : GTK 4 sous Linux, WinUI 3 sous Windows, AppKit sous macOS, et ceux d'Android et d'iOS. En Rust, et aussi en C, C++, Python, Java, Kotlin et C#.
+Une seule description d'interface, les vrais contrôles de chaque système : GTK 4 sous Linux, WinUI 3 sous Windows, AppKit sous macOS, et ceux d'Android et d'iOS. En Rust, et aussi en C, C++, Python, Java, Kotlin, C# et Swift.
 
 ![Orbit, l'application d'exemple, sous GNOME](../screenshots/gnome-01-sidebar.png)
 
@@ -9,7 +9,7 @@ Une seule description d'interface, les vrais contrôles de chaque système : GTK
 | Vous voulez… | Lisez |
 |---|---|
 | écrire votre première application en Rust | [Démarrer](../guides/demarrage.md) |
-| la même chose dans un autre langage | [C](../ffi/c.md) · [C++](../ffi/cpp.md) · [Python](../ffi/python.md) · [Java](../ffi/java.md) · [Kotlin](../ffi/kotlin.md) · [C#](../ffi/csharp.md) |
+| la même chose dans un autre langage | [C](../ffi/c.md) · [C++](../ffi/cpp.md) · [Python](../ffi/python.md) · [Java](../ffi/java.md) · [Kotlin](../ffi/kotlin.md) · [C#](../ffi/csharp.md) · [Swift](../ffi/swift.md) |
 | relier l'interface à vos données | [État et événements](../guides/etat-et-evenements.md) |
 | décrire l'interface dans un fichier | [Vues et styles](../vues-et-styles.md) |
 | viser un téléphone | [Couche mobile](../architecture/mobile.md) |

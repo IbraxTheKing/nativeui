@@ -9,8 +9,11 @@ pour en changer dans le [guide de migration](docs/guides/migration.md).
 
 ### Ajouté
 
+- Swift 6 et plus, sous Linux, Windows et macOS : `@MainActor`, réglages enchaînés, `async` et
+  `await` jusque dans la boucle du système, paquet SwiftPM joint aux releases
+  ([guide](docs/ffi/swift.md)).
 - [Wiki](https://github.com/IbraxTheKing/nativeui/wiki) : toute l'API, élément par élément, en
-  Rust, C, C++, Python, Java, Kotlin et C#. Il est refait à chaque changement ; ses exemples Rust
+  Rust, C, C++, Python, Java, Kotlin, C# et Swift. Il est refait à chaque changement ; ses exemples Rust
   sont compilés.
 - Applications Android en Java, Kotlin, C et C++, et iOS en C et C++, sans Rust
   ([guide](docs/ffi/mobile.md)). Chaque release joint `nativeui-android` et `nativeui-ios`. Essayé en

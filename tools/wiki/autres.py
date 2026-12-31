@@ -1,4 +1,4 @@
-"""Référence de l'API en C, C++, Python, Java, Kotlin et C#, depuis leurs sources.
+"""Référence de l'API en C, C++, Python, Java, Kotlin, C# et Swift, depuis leurs sources.
 
 Un membre sans commentaire prend celui de la fonction C qu'il appelle.
 """
@@ -467,6 +467,66 @@ def csharp(c: C) -> list[Classe]:
                 genre = "Propriétés" if propriete else "Événements" if evenement else "Créer" if nom == k.nom else "Méthodes"
                 k.membres.append(Membre(sig, _xmldoc(x.doc) or c.doc(fc), genre, nom, fc))
     return r
+
+
+# ── Swift ───────────────────────────────────────────────────────────────
+
+
+def swift(c: C) -> list[Classe]:
+    """Lit la mise en page du code : un type à la marge, ses membres à quatre espaces."""
+    r: OrderedDict[str, Classe] = OrderedDict()
+    for module in ("NativeUI", "NativeUITesting"):
+        for f in sorted((RACINE / "bindings/swift/NativeUI/Sources" / module).glob("*.swift")):
+            k, doc, lignes = None, [], f.read_text(encoding="utf-8").splitlines()
+            for i, ligne in enumerate(lignes):
+                nu, retrait = ligne.strip(), len(ligne) - len(ligne.lstrip())
+                if nu.startswith("///"):
+                    doc.append(nu.removeprefix("///").removeprefix(" "))
+                    continue
+                if not nu or nu.startswith("@"):
+                    continue
+                texte = re.sub(r"``([^`]+)``", lambda m: "`" + re.sub(r"\(.*\)", "", m[1]).replace("/", ".") + "`", "\n".join(doc))
+                doc = []
+                if m := re.match(r"(?:public|open) (?:final )?(class|struct|enum) (\w+)(?:: (\w+))?", nu):
+                    # Un type dans un autre : ses valeurs sont à huit espaces.
+                    nom = f"{k.nom}.{m[2]}" if retrait and k else m[2]
+                    genre = {"class": "Classe", "struct": "Structure", "enum": "Énumération"}[m[1]]
+                    k = r[nom] = Classe(nom, texte, m[3] or "", genre="Classe" if nom == "Dialogs" else genre)
+                    continue
+                if m := re.match(r"extension (\w+)", ligne):
+                    k = r[m[1]]
+                    continue
+                if ligne == "    }" and k and "." in k.nom:
+                    k = r[k.nom.split(".")[0]]
+                    continue
+                if k and (m := re.match(r"case `?(\w+)", nu)) and retrait == (8 if "." in k.nom else 4):
+                    k.membres.append(Membre(m[1], texte, "Valeurs", m[1]))
+                    continue
+                if not k or retrait != 4 or not re.match(r"(public|open) ", nu) or " override " in nu:
+                    continue
+                # La déclaration peut tenir sur plusieurs lignes ; le corps va jusqu'au commentaire suivant.
+                fin = next((j for j in range(i + 1, len(lignes)) if re.match(r" {0,4}(///|\}$)", lignes[j]) and not lignes[j].startswith("    }")), len(lignes))
+                corps = "\n".join(lignes[i:fin])
+                creux, j = 0, 0
+                while j < len(corps) and (creux or corps[j] not in "{\n"):
+                    creux += {"(": 1, "[": 1, ")": -1, "]": -1}.get(corps[j], 0)
+                    j += 1
+                tete = re.sub(r"([(\[]) | (?=[)\]])", r"\1", " ".join(corps[:j].split()))
+                tete = re.sub(r"^(public|open) |\bnonisolated |\bconvenience |\bprivate\(set\) |@escaping |@MainActor |@Sendable ", "", tete)
+                if re.match(r"(static )?(let|var) ", tete):
+                    if " var " in f" {tete}" and k.genre != "Structure" and not re.search(r"^ +set \{", corps, re.M):
+                        tete += "   // lecture seule"
+                    genre, nom = "Propriétés", re.search(r"(?:let|var) (\w+)", tete)[1]
+                elif tete.startswith("init"):
+                    tete, genre, nom = k.nom + re.sub(r"^init", "", tete), "Créer", k.nom
+                else:
+                    nom = re.search(r"func (\w+)", tete)[1]
+                    genre = "Événements" if re.match(r"on[A-Z]", nom) and nom != "onError" else "Méthodes"
+                    tete = tete.replace("func ", "", 1)
+                k.membres.append(Membre(tete, texte, genre, nom, appels(corps, c, r"\bnui_\w+")))
+    if not all(k.membres or k.nom == "Dialogs" for k in r.values()):
+        raise Erreur("Swift : types sans membre lu : " + ", ".join(k.nom for k in r.values() if not k.membres))
+    return list(r.values())
 
 
 # ── Python ──────────────────────────────────────────────────────────────

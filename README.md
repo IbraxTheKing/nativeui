@@ -10,7 +10,7 @@
 NativeUI est une bibliothèque Rust pour écrire des applications de bureau et mobiles. Un
 bouton est un bouton WinUI sous Windows, AppKit sous macOS, GTK sous Linux, UIKit sur iOS et
 Android sur Android. Pas de navigateur embarqué, pas de contrôles redessinés. Elle
-s'utilise aussi en C, C++, Python, Java, Kotlin et C#.
+s'utilise aussi en C, C++, Python, Java, Kotlin, C# et Swift.
 
 ![Orbit, l'application d'exemple, sous GNOME](docs/screenshots/gnome-01-sidebar.png)
 
@@ -105,6 +105,7 @@ PyPI, Maven Central ni NuGet.
 | Python 3.9 et plus | `nativeui-….whl` | [Python](docs/ffi/python.md) |
 | Java 11 et plus, Kotlin | `nativeui-jvm-…` | [Java](docs/ffi/java.md), [Kotlin](docs/ffi/kotlin.md) |
 | C#, .NET 8 et plus | `nativeui-dotnet-…` | [C#](docs/ffi/csharp.md) |
+| Swift 6 et plus | `nativeui-swift-…` | [Swift](docs/ffi/swift.md) |
 
 ## La même fenêtre dans votre langage
 
@@ -246,6 +247,22 @@ internal static class Program
         new Window("Bonjour") { Child = new Column(label, button) { Spacing = 12 } }.Show();
         app.Run();
     }
+}
+```
+
+</details>
+
+<details>
+<summary><b>Swift</b></summary>
+
+```swift
+import NativeUI
+
+try Application.run(id: "org.exemple.bonjour") { _ in
+    let label = Label("Bonjour !")
+    let button = Button("Appuyer")
+    button.onClicked { label.text = "Merci !" }
+    Window("Bonjour").child(Column(label, button).spacing(12)).show()
 }
 ```
 

@@ -1,13 +1,13 @@
 # Composants depuis les autres langages
 
 Écrire son propre widget sans Rust. C'est un **essai** : le protocole existe en C, en
-C++, en Python, en Java, en Kotlin et en C#, et peut encore changer (ABI 0.x). En Rust, rien ne change :
+C++, en Python, en Java, en Kotlin, en C# et en Swift, et peut encore changer (ABI 0.x). En Rust, rien ne change :
 [guide](../guides/composants.md).
 
 ## Deux sortes de composants
 
 **Assemblé** : fait d'autres widgets. Rien à apprendre, la bibliothèque n'en sait rien.
-En Python et en C++, on étend une disposition ; en Java, en Kotlin et en C#, `Component` :
+En Python et en C++, on étend une disposition ; en Java, en Kotlin, en C# et en Swift, `Component` :
 
 ```python
 class Setting(nui.Row):
@@ -67,6 +67,27 @@ sealed class Gauge : Canvas
 
     protected override void Paint(Drawing drawing, int width, int height) =>
         drawing.Rect(0, 0, width * Value, height, 4).Paint(new Color(53, 132, 228));
+}
+```
+
+En Swift, la première mesure se fait toute seule :
+
+```swift
+final class Gauge: Canvas {
+    var value: Double { didSet { update() } }
+
+    init(_ value: Double) {
+        self.value = value
+        super.init()
+        onPointerDown { [unowned self] in self.value = $0.x / Double(size.width) }
+    }
+
+    override func measure(width: Int) -> (width: Int, height: Int)? { (120, 24) }
+
+    override func paint(_ drawing: Drawing, width: Int, height: Int) {
+        drawing.rect(0, 0, Double(width) * value, Double(height), radius: 4)
+            .paint(fill: Color(red: 53, green: 132, blue: 228))
+    }
 }
 ```
 
@@ -141,13 +162,13 @@ pour une jauge ou un graphique, pas pour une carte animée.
 
 ## Limites
 
-| | C | C++ | Python | Java | Kotlin | C# |
-|---|---|---|---|---|---|---|
-| Composant assemblé | ✅ | ✅ étendre `Row`, `Column`… | ✅ étendre `Row`, `Column`… | ✅ `Component` | ✅ `Component` | ✅ `Component` |
-| Composant dessiné | ✅ | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` |
-| Module à part | bibliothèque | bibliothèque | paquet | paquet | paquet | paquet |
-| Utilisable d'un autre langage | ◐ voir plus bas | ◐ | ☐ | Kotlin | Java | ☐ |
-| Backend, contrôle natif intégré | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| | C | C++ | Python | Java | Kotlin | C# | Swift |
+|---|---|---|---|---|---|---|---|
+| Composant assemblé | ✅ | ✅ étendre `Row`, `Column`… | ✅ étendre `Row`, `Column`… | ✅ `Component` | ✅ `Component` | ✅ `Component` | ✅ `Component` |
+| Composant dessiné | ✅ | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` | ✅ `Canvas` |
+| Module à part | bibliothèque | bibliothèque | paquet | paquet | paquet | paquet | paquet |
+| Utilisable d'un autre langage | ◐ voir plus bas | ◐ | ☐ | Kotlin | Java | ☐ | ☐ |
+| Backend, contrôle natif intégré | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
 
 Pour tous :
 
@@ -160,7 +181,7 @@ Pour tous :
 - **Accent du système** : pas encore lisible.
 - **Accessibilité** : un rôle, un nom et un état pour toute la surface. Ses parties ne se
   décrivent pas une à une.
-- **Mémoire** : en Python, en Java, en Kotlin et en C#, une surface se tient en vie
+- **Mémoire** : en Python, en Java, en Kotlin, en C# et en Swift, une surface se tient en vie
   elle-même, par son propre rappel. Son parent la détruit, et tout part avec elle ; une
   surface **jamais placée** se détruit par `destroy()` (`Dispose()` en C#), sinon elle reste
   jusqu'à la fin de l'application. En C++, c'est vrai seulement si un de ses rappels la
@@ -177,7 +198,7 @@ Un module **commun à plusieurs langages** demande une seule copie de NativeUI d
 processus : la table des objets y est unique.
 
 - Une bibliothèque C liée à `nativeui_c`, qui rend un `NuiWidget *`, convient au C, au C++, à
-  Python et à C#, qui chargent la même bibliothèque. Il manque aux liaisons de quoi
+  Python, à C# et à Swift, qui chargent la même bibliothèque. Il manque aux liaisons de quoi
   adopter un handle venu d'ailleurs : c'est l'étape suivante si le besoin se confirme.
 - Java et Kotlin en sont exclus : `nativeui_jni` contient sa propre copie de NativeUI. Il
   faudrait la lier à `nativeui_c`, donc livrer deux bibliothèques.

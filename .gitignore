@@ -14,3 +14,6 @@ __pycache__/
 /examples/android/**/.cxx
 /examples/android/.gradle
 /examples/android/.kotlin
+/bindings/swift/**/.build
+/bindings/swift/NativeUI/lib
+/examples/swift/.build
