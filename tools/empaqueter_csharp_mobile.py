@@ -125,6 +125,10 @@ def essayer(systeme: str, paquets: Path, version: str, travail: Path, garder: Pa
     # Pour un iPhone : compilé d'avance, comme pour l'App Store, mais sans signature.
     construire("courses", "Release", "-p:RuntimeIdentifier=ios-arm64", "-p:EnableCodeSigning=false")
     bundles = {nom: next((construire(nom, "Debug", "-p:RuntimeIdentifier=iossimulator-arm64")).glob("**/*.app")) for nom in applications}
+    for bundle in bundles.values():
+        # .NET ne démarre pas sans elle, et la réduction retire ce que l'application n'appelle pas.
+        if not any(bundle.rglob("Microsoft.iOS.dll")):
+            sys.exit(f"{bundle} : Microsoft.iOS.dll manque")
     simulateur = RACINE / "tools/ios/simulateur.sh"
     lancer(simulateur, bundles["essai"], timeout=600)
     with subprocess.Popen([simulateur, bundles["courses"]]) as application:

@@ -1,0 +1,8 @@
+<linker>
+  <!-- Ce que le lancement de .NET appelle par son nom. -->
+  <assembly fullname="Microsoft.iOS">
+    <type fullname="ObjCRuntime.Runtime" />
+    <type fullname="ObjCRuntime.Class" />
+    <type fullname="Foundation.NSObject" />
+  </assembly>
+</linker>

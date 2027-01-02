@@ -5,7 +5,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <IncludeBuildOutput>false</IncludeBuildOutput>
-    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <NoWarn>$(NoWarn);NU5128;NU5130</NoWarn>
     <PackageId>ax.ibr.NativeUI.iOS</PackageId>
     <Version>0.0.0-dev</Version>
     <Authors>ib - IbraxTheKing</Authors>
@@ -20,6 +20,9 @@
     <PackageReference Include="ax.ibr.NativeUI" Version="[$(Version)]" />
     <None Include="../README.md" Pack="true" PackagePath="/" />
     <None Include="ax.ibr.NativeUI.iOS.targets" Pack="true" PackagePath="buildTransitive/net8.0-ios17.0/" />
+    <None Include="ax.ibr.NativeUI.iOS.xml" Pack="true" PackagePath="buildTransitive/net8.0-ios17.0/" />
+    <!-- Dit à NuGet à quel système le paquet sert. -->
+    <None Include="_._" Pack="true" PackagePath="lib/net8.0-ios17.0/" />
     <None Include="$(Cadre)/**" Pack="true" PackagePath="NativeUI.xcframework/" />
   </ItemGroup>
 
