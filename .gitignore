@@ -8,6 +8,8 @@ __pycache__/
 /bindings/csharp/**/obj
 /examples/csharp/**/bin
 /examples/csharp/**/obj
+/examples/mobile/csharp/**/bin
+/examples/mobile/csharp/**/obj
 /bindings/android/build
 /bindings/android/.gradle
 /examples/android/**/build

@@ -1,0 +1,8 @@
+<Project>
+  <ItemGroup>
+    <NativeReference Include="$(MSBuildThisFileDirectory)../../NativeUI.xcframework" Kind="Framework" />
+    <!-- Une application NativeUI n'appelle pas forcément Microsoft.iOS : la réduction la retirerait,
+         alors que .NET en a besoin pour démarrer. -->
+    <TrimmerRootDescriptor Include="$(MSBuildThisFileDirectory)ax.ibr.NativeUI.iOS.xml" />
+  </ItemGroup>
+</Project>

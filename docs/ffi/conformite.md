@@ -81,4 +81,6 @@ Le système tient la boucle, donc ces programmes n'y tournent pas tels quels.
 immédiat, fermeture sans effet, minuteur, tâche venue d'un thread, seconde activité. Sous
 Android, les exemples Java, Kotlin et C++ sont en plus manipulés comme par un utilisateur
 ([essais](../../crates/nativeui-backend-android/essais/LISEZMOI.md)) ; pour iOS,
-`tools/empaqueter_ios.py --essai` lance `mobile.c` dans le simulateur.
+`tools/empaqueter_ios.py --essai` lance `mobile.c` et [son équivalent
+Swift](../../bindings/swift/ios/essai/main.swift) dans le simulateur, et
+`tools/empaqueter_csharp_mobile.py ios --essai` [celui en C#](../../bindings/csharp/EssaiMobile.cs).

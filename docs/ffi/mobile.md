@@ -1,19 +1,19 @@
 # Android et iOS sans Rust
 
-Une application Android s'écrit en Java, Kotlin, C ou C++ ; une application iOS en C ou
-C++. Mêmes widgets et mêmes noms que sur un ordinateur : seul le lancement change.
+Une application Android s'écrit en Java, Kotlin, C#, C ou C++ ; une application iOS en Swift,
+C#, C ou C++. Mêmes widgets et mêmes noms que sur un ordinateur : seul le lancement change.
 
 | | Android 11 et plus | iOS 17 et plus |
 |---|---|---|
 | Java, Kotlin | activité `NativeUiActivity` | non : iOS n'a pas de machine Java |
 | C, C++ | `NUI_MAIN`, `NATIVEUI_MAIN` | `NUI_MAIN`, `NATIVEUI_MAIN` |
-| Swift | non | pas encore |
-| C# | pas encore | pas encore |
+| Swift | non | `Application.run` |
+| C# | activité `NativeUiActivity` | `Application.Launch` |
 | Python | non : la liaison demande un Python de bureau | non |
 
 **État.** Java, Kotlin, C et C++ sont essayés à chaque changement sur le framework
-Android 15, dans une JVM ; C et C++ dans le simulateur d'iPhone. Les trois exemples Android
-ont aussi tourné dans un émulateur Android 11. Aucun téléphone réel n'a encore servi.
+Android 15, dans une JVM ; Swift, C#, C et C++ dans le simulateur d'iPhone. Ces trois exemples Android et celui
+en C# ont aussi tourné dans un émulateur Android 11. Aucun téléphone réel n'a encore servi.
 
 ## Ce qui change
 
@@ -152,14 +152,95 @@ Aucune ligne de Java. Le manifeste prend l'activité de NativeUI et nomme la bib
 
 En C, la fonction est `void app(void *user_data)` et la macro `NUI_MAIN(app);`.
 
+## Android et iOS, en C#
+
+Il faut .NET 10 et `dotnet workload install android`, ou `ios` sur un Mac. Les paquets NuGet
+sont dans `nativeui-dotnet-<version>-android.zip` et `nativeui-dotnet-<version>-ios.zip`, joints aux
+releases à partir de la prochaine version, ou se fabriquent avec
+`tools/empaqueter_csharp_mobile.py`. Chaque archive est une source NuGet :
+
+```sh
+dotnet nuget add source <dossier de l'archive> --name nativeui-android
+dotnet add package ax.ibr.NativeUI.Android --version <version>   # ou ax.ibr.NativeUI.iOS
+```
+
+L'application est la même fonction partout ; seul son appel change :
+
+```csharp
+using NativeUI;
+
+internal static class Bonjour
+{
+    internal static void Start()
+    {
+        using var app = new Application("org.exemple.bonjour");
+        var button = new Button("Appuyer");
+        button.Clicked += () => button.Text = "Merci !";
+        new Window("Bonjour") { Child = button }.Show();
+        app.Run();
+    }
+}
+```
+
+```csharp
+// Android : le manifeste est écrit par .NET à partir de l'attribut.
+[Activity(MainLauncher = true, Exported = true, Theme = "@android:style/Theme.DeviceDefault.DayNight")]
+public class MainActivity : NativeUiActivity
+{
+    protected override void Main() => Bonjour.Start();
+}
+
+// iOS, et aussi un ordinateur : Main.
+Application.Launch(Bonjour.Start);
+```
+
+- Dans le projet, `SupportedOSPlatformVersion` vaut au moins `30` pour Android et `17.0` pour iOS.
+- Sous Android, compléter l'attribut avec les `ConfigurationChanges` de
+  [l'exemple](../../examples/mobile/csharp/Android/MainActivity.cs). Le paquet retire les `using` implicites
+  d'`Android.App` et d'`Android.Widget`, qui ont aussi un `Application` et un `Button` ;
+  `<NativeUIKeepAndroidUsings>true</NativeUIKeepAndroidUsings>` les garde.
+- Sous iOS, reprendre `UIApplicationSceneManifest` et `UILaunchScreen` de
+  [`Info.plist`](../../examples/mobile/csharp/iOS/Info.plist).
+- `await` revient dans l'interface comme ailleurs. Une exception sortie d'un rappel arrête le
+  programme si `UnhandledException` n'a pas d'abonné.
+- Android note dans son journal « Shared library 'nativeui_c' not loaded » au premier appel de
+  chaque fonction : sans conséquence, la bibliothèque y porte un autre nom.
+
+## iOS, en Swift
+
+`nativeui-ios-<version>.zip` est joint aux releases à partir de la prochaine version, ou se
+fabrique sur un Mac avec `tools/empaqueter_ios.py <dossier>`. Il contient un paquet SwiftPM,
+`NativeUI/`, avec l'interface C compilée.
+
+1. Créer une application iOS dans Xcode, et remplacer son code par un `main.swift`.
+2. *Add Package Dependencies…*, *Add Local…*, puis le dossier `NativeUI`.
+3. Reprendre `UIApplicationSceneManifest` et `UILaunchScreen` du modèle
+   [`Info.plist`](../../tools/ios/Info.plist).
+
+```swift
+import NativeUI
+
+try Application.run(id: "org.exemple.bonjour") { _ in
+    let label = Label("Bonjour !")
+    let button = Button("Appuyer")
+    button.onClicked { label.text = "Merci !" }
+    Window("Bonjour").child(Column(label, button)).show()
+}
+```
+
+C'est le même programme que sous macOS. `Application.run` n'y rend jamais la main : rien de ce
+qui la suit ne s'exécute. `await` et `Application.task` marchent comme ailleurs.
+
+Le paquet pour iOS et [celui de macOS](swift.md#installer) sont deux dossiers différents : un
+projet qui vise les deux choisit l'un ou l'autre par cible.
+
 ## iOS, en C et en C++
 
-`NativeUI.xcframework` est dans `nativeui-ios-<version>.zip`, joint aux releases à partir de la
-prochaine version, ou se fabrique sur un Mac avec `tools/empaqueter_ios.py <dossier>`.
+La même archive convient.
 
 1. Créer une application iOS dans Xcode, sans storyboard, et retirer son `main` et ses
    délégués.
-2. Y glisser `NativeUI.xcframework`.
+2. Y glisser `NativeUI/NativeUI.xcframework`.
 3. Ajouter le même `bonjour.cpp` que pour Android : `NATIVEUI_MAIN` écrit le `main`.
 4. Reprendre `UIApplicationSceneManifest` et `UILaunchScreen` du modèle
    [`Info.plist`](../../tools/ios/Info.plist).
@@ -182,7 +263,8 @@ Pour le code qui dépend du système, `Application.platform()` répond `ANDROID`
 
 [`examples/android`](../../examples/android) contient une liste de courses en Java, en
 Kotlin et en C++ ; la version C++ est [une seule source](../../examples/mobile/courses.cpp)
-pour Android et iOS.
+pour Android et iOS. La [version C#](../../examples/mobile/csharp) est aussi un seul projet pour les deux ;
+la [version Swift](../../examples/mobile/swift/main.swift) est pour iOS.
 
 ```sh
 tools/empaqueter_android.py /tmp/release && unzip -d /tmp /tmp/release/nativeui-android-*.zip

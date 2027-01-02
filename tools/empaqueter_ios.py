@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Fabrique `NativeUI.xcframework`, pour les applications iOS en C et en C++. Sur un Mac.
+"""Fabrique le paquet des applications iOS en Swift, C et C++. Sur un Mac.
 
     tools/empaqueter_ios.py /tmp/release [version] [--essai]
 
 Il faut Xcode et les cibles Rust `aarch64-apple-ios` et `aarch64-apple-ios-sim`. Avec
-`--essai`, l'archive est ouverte ailleurs, un programme qui se vérifie lui-même et l'exemple
-« Courses » sont compilés avec elle seule, pour l'iPhone et pour le simulateur, puis lancés
-dans le simulateur ; NATIVEUI_CAPTURE donne l'image à écrire. La version est celle de
+`--essai`, l'archive est ouverte ailleurs ; en C++ comme en Swift, un programme qui se vérifie
+lui-même et l'exemple « Courses » sont compilés avec elle seule, pour l'iPhone et pour le
+simulateur, puis lancés dans le simulateur. NATIVEUI_CAPTURE donne le dossier des images. La version est celle de
 Cargo.toml si elle n'est pas donnée.
 """
 
@@ -24,11 +24,26 @@ RACINE = Path(__file__).resolve().parent.parent
 IPHONE, SIMULATEUR = "aarch64-apple-ios", "aarch64-apple-ios-sim"
 MINIMUM = "17.0"
 
-LISEZMOI = """# NativeUI {version} pour iOS, en C et C++
+LISEZMOI = """# NativeUI {version} pour iOS, en Swift, C et C++
 
 iOS {minimum} ou plus récent ; iPhone, iPad et simulateur d'un Mac Apple Silicon.
 
-Glisser `NativeUI.xcframework` dans le projet Xcode, puis écrire l'application :
+## En Swift
+
+Dans Xcode, « Add Package Dependencies… », « Add Local… », puis le dossier `NativeUI`. Dans le
+`main.swift` de l'application :
+
+```swift
+import NativeUI
+
+try Application.run(id: "org.exemple.bonjour") {{ _ in
+    Window("Bonjour").child(Label("Bonjour !")).show()
+}}
+```
+
+## En C et en C++
+
+Glisser `NativeUI/NativeUI.xcframework` dans le projet Xcode, puis écrire l'application :
 
 ```cpp
 #include <nativeui.hpp>
@@ -37,12 +52,14 @@ void app() {{ /* fenêtres, puis application.run() */ }}
 NATIVEUI_MAIN(app);
 ```
 
-`exemples/` contient une application complète et l'`Info.plist` à reprendre. Sans modules
-(« Enable Modules (C and Objective-C) »), ajouter à « Other Linker Flags » :
+Sans modules (« Enable Modules (C and Objective-C) »), ajouter à « Other Linker Flags » :
 
 ```text
 {liens}
 ```
+
+`exemples/` contient une application complète dans les deux langages, et l'`Info.plist` à
+reprendre.
 
 Guide : https://github.com/IbraxTheKing/nativeui/blob/main/docs/ffi/mobile.md
 
@@ -83,7 +100,8 @@ def module(frameworks: list[str], simples: list[str]) -> str:
 
 
 def essayer(paquet: Path, drapeaux: list[str], travail: Path) -> None:
-    cadre = paquet / "NativeUI.xcframework"
+    cadre = paquet / "NativeUI/NativeUI.xcframework"
+    sources = paquet / "NativeUI/Sources"
     courses = paquet / "exemples/courses.cpp"
     for sdk, tranche, cible in (("iphoneos", "ios-arm64", f"arm64-apple-ios{MINIMUM}"), ("iphonesimulator", "ios-arm64-simulator", f"arm64-apple-ios{MINIMUM}-simulator")):
         dossier = travail / sdk
@@ -95,17 +113,29 @@ def essayer(paquet: Path, drapeaux: list[str], travail: Path) -> None:
         lancer(*clang, "clang", *commun, "-std=c11", "-fmodules", f"-fmodules-cache-path={travail / 'modules'}",
                RACINE / "crates/nativeui-ffi/tests/c/mobile.c", cadre / tranche / "libnativeui_c.a", "-o", dossier / "mobile")
         lancer(*clang, "clang++", *commun, "-std=c++17", courses, cadre / tranche / "libnativeui_c.a", *drapeaux, "-o", dossier / "courses")
+        swift = [*clang, "swiftc", "-target", cible, "-swift-version", "6", "-warnings-as-errors", "-I", cadre / tranche / "Headers", "-I", dossier]
+        for nom in ("NativeUI", "NativeUITesting"):
+            lancer(*swift, "-package-name", "nativeui", "-parse-as-library", "-emit-module", "-emit-library", "-static", "-module-name", nom,
+                   *sorted((sources / nom).glob("*.swift")), "-o", dossier / f"lib{nom}.a", cwd=dossier)
+        for nom, source in (("courses-swift", paquet / "exemples/swift/main.swift"), ("essai-swift", RACINE / "bindings/swift/ios/essai/main.swift")):
+            lancer(*swift, source, dossier / "libNativeUITesting.a", dossier / "libNativeUI.a", cadre / tranche / "libnativeui_c.a", "-o", dossier / nom, cwd=dossier)
+    # Le même, par le paquet, comme le ferait un projet Xcode.
+    for destination in ("iOS", "iOS Simulator"):
+        lancer("xcodebuild", "-quiet", "-scheme", "NativeUI-Package", "-destination", f"generic/platform={destination}", "-derivedDataPath", travail / "xcode", "build",
+               *(["ARCHS=arm64"] if destination != "iOS" else []), cwd=paquet / "NativeUI")
     simulateur = RACINE / "tools/ios/simulateur.sh"
     # Démarrer un simulateur prend plusieurs minutes sur une machine de CI.
     lancer(simulateur, travail / "iphonesimulator/mobile", timeout=600)
-    with subprocess.Popen([simulateur, travail / "iphonesimulator/courses"]) as application:
-        time.sleep(20)
-        en_vie = application.poll() is None
-        if capture := os.environ.get("NATIVEUI_CAPTURE"):
-            lancer("xcrun", "simctl", "io", "booted", "screenshot", capture)
-        subprocess.run(["xcrun", "simctl", "terminate", "booted", "ax.ibr.nativeui.courses"], check=False)
-    if not en_vie:
-        sys.exit("Courses s'est arrêtée toute seule")
+    lancer(simulateur, travail / "iphonesimulator/essai-swift", timeout=180)
+    for nom in ("courses", "courses-swift"):
+        with subprocess.Popen([simulateur, travail / "iphonesimulator" / nom]) as application:
+            time.sleep(15)
+            en_vie = application.poll() is None
+            if images := os.environ.get("NATIVEUI_CAPTURE"):
+                lancer("xcrun", "simctl", "io", "booted", "screenshot", Path(images) / f"{nom}.png")
+            subprocess.run(["xcrun", "simctl", "terminate", "booted", f"ax.ibr.nativeui.{nom}"], check=False)
+        if not en_vie:
+            sys.exit(f"{nom} s'est arrêtée toute seule")
 
 
 def main() -> None:
@@ -123,7 +153,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as t:
         travail = Path(t)
         paquet, entetes = travail / nom, travail / "entetes"
-        (paquet / "exemples").mkdir(parents=True)
+        (paquet / "exemples/swift").mkdir(parents=True)
         entetes.mkdir()
         shutil.copy2(RACINE / "crates/nativeui-ffi/include/nativeui.h", entetes)
         shutil.copy2(RACINE / "bindings/cpp/include/nativeui.hpp", entetes)
@@ -131,8 +161,12 @@ def main() -> None:
         frameworks, simples = bibliotheques([lien for _, liens in construites for lien in liens])
         (entetes / "module.modulemap").write_text(module(frameworks, simples), encoding="utf-8")
         tranches = [x for bibliotheque, _ in construites for x in ("-library", bibliotheque, "-headers", entetes)]
-        lancer("xcodebuild", "-create-xcframework", *tranches, "-output", paquet / "NativeUI.xcframework")
+        lancer("xcodebuild", "-create-xcframework", *tranches, "-output", paquet / "NativeUI/NativeUI.xcframework")
+        for cible in ("NativeUI", "NativeUITesting"):
+            shutil.copytree(RACINE / "bindings/swift/NativeUI/Sources" / cible, paquet / "NativeUI/Sources" / cible)
+        shutil.copy2(RACINE / "bindings/swift/ios/Package.swift", paquet / "NativeUI")
         shutil.copy2(RACINE / "examples/mobile/courses.cpp", paquet / "exemples")
+        shutil.copy2(RACINE / "examples/mobile/swift/main.swift", paquet / "exemples/swift")
         shutil.copy2(RACINE / "tools/ios/Info.plist", paquet / "exemples")
         for licence in ("LICENSE-MIT", "LICENSE-APACHE"):
             shutil.copy2(RACINE / licence, paquet)

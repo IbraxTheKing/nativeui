@@ -272,8 +272,8 @@ Toutes passent par la même [interface C](docs/ffi/contrat.md), qui peut servir 
 autre langage. Elle ne couvre pas encore tout ce que propose Rust : les vues `.nuiv`, les
 thèmes, l'éditeur de code et les listes virtualisées demandent Rust.
 
-Sur téléphone, une application s'écrit aussi en Java, Kotlin, C ou C++ sous Android, et en C ou
-C++ sur iOS ([guide](docs/ffi/mobile.md)).
+Sur téléphone, une application s'écrit aussi en Java, Kotlin, C#, C ou C++ sous Android, et en
+Swift, C#, C ou C++ sur iOS ([guide](docs/ffi/mobile.md)).
 
 ## Ce qu'elle contient
 

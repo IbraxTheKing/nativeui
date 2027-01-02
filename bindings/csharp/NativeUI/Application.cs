@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 
 namespace NativeUI;
 
@@ -14,6 +16,8 @@ public class Application : IDisposable
     private readonly Subscriptions _events;
     private readonly SynchronizationContext? _previous;
     private Exception? _failure;
+    /// <summary>Le système tient la boucle : elle tourne encore après <see cref="Run"/>.</summary>
+    private bool _external;
 
     /// <summary>Crée l'application avec l'interface du système. <paramref name="id"/> : « org.exemple.bonjour ».</summary>
     public Application(string id) : this(Abi.ApplicationCreate(id)) { }
@@ -56,17 +60,51 @@ public class Application : IDisposable
     }
 
     /// <summary>
+    /// Lance une application depuis <c>Main</c> : <paramref name="start"/> la crée, montre une fenêtre et
+    /// appelle <see cref="Run"/>. Sur un ordinateur, l'appelle simplement. <b>Sous iOS, ne rend jamais la
+    /// main</b> : le système appelle <paramref name="start"/> quand l'écran est prêt. Sous Android,
+    /// l'activité s'en charge : voir <c>NativeUiActivity</c>, du paquet <c>ax.ibr.NativeUI.Android</c>.
+    /// </summary>
+    public static unsafe void Launch(Action start)
+    {
+        ArgumentNullException.ThrowIfNull(start);
+        if (OperatingSystem.IsAndroid()) throw new PlatformNotSupportedException("Sous Android, l'activité lance l'application : hériter de NativeUiActivity.");
+        if (OperatingSystem.IsIOS()) Abi.Launch(&Launched, GCHandle.ToIntPtr(GCHandle.Alloc(start)));
+        else start();
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void Launched(nint start)
+    {
+        try
+        {
+            ((Action)GCHandle.FromIntPtr(start).Target!)();
+        }
+        catch (Exception e)
+        {
+            Uncaught(e);
+        }
+    }
+
+    /// <summary>Personne à qui rendre l'exception : elle arrête le programme.</summary>
+    private static void Uncaught(Exception e) => Environment.FailFast($"NativeUI : {e}", e);
+
+    /// <summary>
     /// Fait tourner la boucle jusqu'à <see cref="Quit"/> ou à la fermeture de la dernière fenêtre, une
-    /// seule fois. Lève l'exception sortie d'un rappel.
+    /// seule fois. Lève l'exception sortie d'un rappel. Sous Android et iOS, rend la main tout de suite :
+    /// l'application vit jusqu'à ce que le système la termine.
     /// </summary>
     public void Run()
     {
         Rethrow();
         Abi.ApplicationRun(_handle);
+        _external = IsRunning;
+        // Le système détruira l'application lui-même, avec cet abonnement.
+        if (_external) Abi.ObjectConnect(_handle, Abi.EventClosing, new Callback(static _ => { }, Ended));
         Rethrow();
     }
 
-    /// <summary>Vrai pendant <see cref="Run"/>.</summary>
+    /// <summary>Vrai pendant <see cref="Run"/> ; sous Android et iOS, tant que le système garde l'application.</summary>
     public bool IsRunning => s_current == this && Abi.ApplicationIsRunning(_handle);
 
     /// <summary>Arrête la boucle.</summary>
@@ -74,18 +112,27 @@ public class Application : IDisposable
 
     /// <summary>
     /// Reçoit les exceptions sorties des rappels et des fonctions <c>async void</c>. Sans abonné, elles
-    /// arrêtent la boucle et ressortent de <see cref="Run"/>.
+    /// arrêtent la boucle et ressortent de <see cref="Run"/> ; sous Android et iOS, elles arrêtent le programme.
     /// </summary>
     public event Action<Exception>? UnhandledException;
 
-    /// <summary>Détruit l'application et tout ce qu'elle contient. Sans effet la seconde fois.</summary>
+    /// <summary>
+    /// Détruit l'application et tout ce qu'elle contient. Sans effet la seconde fois, et sous Android et iOS
+    /// après <see cref="Run"/>.
+    /// </summary>
     public void Dispose()
     {
-        if (s_current != this) return;
+        if (s_current != this || (_external && IsRunning)) return;
         Abi.ObjectDestroy(_handle);
+        Ended();
+        GC.SuppressFinalize(this);
+    }
+
+    private void Ended()
+    {
+        if (s_current != this) return;
         s_current = null;
         SynchronizationContext.SetSynchronizationContext(_previous);
-        GC.SuppressFinalize(this);
     }
 
     internal static void Fail(Exception e)
@@ -109,6 +156,7 @@ public class Application : IDisposable
                 e = other;
             }
         }
+        if (app._external) Uncaught(e);
         app._failure = app._failure is null ? e : new AggregateException(app._failure, e);
         try
         {

@@ -1,0 +1,8 @@
+<Project>
+  <!-- Les `using` implicites d'Android.App et d'Android.Widget rendraient ambigus Application,
+       Button, ListView… -->
+  <ItemGroup Condition="'$(NativeUIKeepAndroidUsings)' != 'true'">
+    <Using Remove="Android.App" />
+    <Using Remove="Android.Widget" />
+  </ItemGroup>
+</Project>
