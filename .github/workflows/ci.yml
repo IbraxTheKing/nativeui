@@ -11,7 +11,7 @@
 #   JVM, sur le framework Android 15 (Robolectric), puis un APK de démonstration
 #   et les paquets, essayés par les exemples.
 # - iOS : la suite de conformité, l'application de démonstration, puis le paquet
-#   C et C++ dans le simulateur.
+#   Swift, C et C++ dans le simulateur.
 # - API : documentation complète, compatibilité avec la version précédente
 #   (cargo-semver-checks), Rust minimal annoncé.
 # - Interface C et autres langages : les programmes de docs/ffi/conformite.md, sans affichage avec
@@ -399,11 +399,11 @@ jobs:
           sleep 40
           xcrun simctl io booted screenshot "$RUNNER_TEMP/carnet-ios.png"
           xcrun simctl terminate booted ax.ibr.nativeui.carnet
-      - name: Paquet C et C++, essayé dans le simulateur
-        timeout-minutes: 15
+      - name: Paquet Swift, C et C++, essayé dans le simulateur
+        timeout-minutes: 20
         run: python3 tools/empaqueter_ios.py target/paquets --essai
         env:
-          NATIVEUI_CAPTURE: ${{ runner.temp }}/courses-ios.png
+          NATIVEUI_CAPTURE: ${{ runner.temp }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -411,6 +411,6 @@ jobs:
           path: |
             ${{ runner.temp }}/conformite-uikit.md
             ${{ runner.temp }}/carnet-ios.png
-            ${{ runner.temp }}/courses-ios.png
+            ${{ runner.temp }}/courses*.png
             target/paquets
           if-no-files-found: ignore

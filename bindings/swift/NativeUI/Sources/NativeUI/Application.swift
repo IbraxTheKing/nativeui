@@ -14,6 +14,8 @@ public final class Application {
 
     private let handle: OpaquePointer
     private var failure: (any Error)?
+    /// Le système tient la boucle : elle tourne encore après ``run()``.
+    private var external = false
     private var handler: (@MainActor (any Error) -> Void)?
     /// Les refus reçus par ``attempt(_:)``, qui les attend.
     private static var refusals: [any Error]?
@@ -39,12 +41,43 @@ public final class Application {
     }
 
     /// Crée l'application, prépare l'interface, fait tourner la boucle et détruit tout à la fin.
+    ///
+    /// **Sous iOS, ne rend jamais la main** : le système appelle `prepare` quand l'écran est prêt, et
+    /// une erreur qui en sort arrête le programme.
     public static func run(id: String, _ prepare: @MainActor (Application) throws -> Void) throws {
+#if os(iOS)
+        try withoutActuallyEscaping(prepare) { prepare in
+            let launch = Launch {
+                do {
+                    let app = try Application(id: id)
+                    try prepare(app)
+                    try app.run()
+                } catch { uncaught(error) }
+            }
+            try check(nui_launch({ data in
+                let launch = Unmanaged<Launch>.fromOpaque(data!).takeUnretainedValue()
+                MainActor.assumeIsolated { launch.start() }
+            }, Unmanaged.passRetained(launch).toOpaque()))
+        }
+#else
         let app = try Application(id: id)
         defer { app.destroy() }
         try prepare(app)
         try app.run()
+#endif
     }
+
+#if os(iOS)
+    /// Ce que le système appelle une fois prêt.
+    @MainActor
+    private final class Launch: Sendable {
+        let start: @MainActor () -> Void
+        init(_ start: @escaping @MainActor () -> Void) { self.start = start }
+    }
+#endif
+
+    /// Personne à qui rendre l'erreur : elle arrête le programme.
+    private static func uncaught(_ error: any Error) -> Never { fatalError("NativeUI : \(error)") }
 
     /// Version de NativeUI.
     public nonisolated static var version: String { String(cString: nui_version()) }
@@ -71,21 +104,25 @@ public final class Application {
     /// Fait tourner la boucle jusqu'à ``quit()`` ou à la fermeture de la dernière fenêtre, **une seule
     /// fois**. Lève l'erreur sortie d'un rappel, ou la première valeur refusée : voir ``onError(_:)``.
     /// À appeler hors de toute tâche : `main` reste synchrone.
+    ///
+    /// Sous iOS, rend la main tout de suite : l'application vit jusqu'à ce que le système la termine.
     public func run() throws {
         try Self.rethrow()
         try check(nui_application_run(handle))
+        external = isRunning
         try Self.rethrow()
     }
 
-    /// Vrai pendant ``run()``.
+    /// Vrai pendant ``run()`` ; sous iOS, tant que le système garde l'application.
     public var isRunning: Bool { Self.current === self && read(0) { nui_application_is_running(handle, &$0) } != 0 }
 
     /// Arrête la boucle.
     public func quit() { call { nui_application_quit(handle) } }
 
-    /// Détruit l'application et tout ce qu'elle contient. Sans effet la seconde fois.
+    /// Détruit l'application et tout ce qu'elle contient. Sans effet la seconde fois, et sous iOS après
+    /// ``run()``.
     public func destroy() {
-        guard Self.current === self else { return }
+        guard Self.current === self, !(external && isRunning) else { return }
         do { try check(nui_object_destroy(handle)) } catch { return Self.fail(error) }
         Self.current = nil
         // Les tâches qui attendaient une réponse finissent, par `CancellationError`. Swift les fait
@@ -136,6 +173,7 @@ public final class Application {
             return
         }
         if let handler = app.handler { return handler(error) }
+        if app.external { uncaught(error) }
         // Les suivantes sont souvent des conséquences de la première.
         if app.failure == nil { app.failure = error }
         _ = nui_application_quit(app.handle)

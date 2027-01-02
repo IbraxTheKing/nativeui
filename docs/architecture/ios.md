@@ -69,7 +69,7 @@ sinon, le flou du système.
 
 ## Dans un projet Xcode
 
-En Rust ; pour C et C++, voir [docs/ffi/mobile.md](../ffi/mobile.md).
+En Rust ; pour Swift, C et C++, voir [docs/ffi/mobile.md](../ffi/mobile.md).
 
 Compiler le binaire avec `cargo build --release --target aarch64-apple-ios`
 dans une phase de script, et le copier comme exécutable de l'application.
