@@ -7,6 +7,8 @@ pour en changer dans le [guide de migration](docs/guides/migration.md).
 
 ## Non publié
 
+## 1.0.0-rc.5 (2027-01-02)
+
 ### Ajouté
 
 - Swift 6 et plus, sous Linux, Windows et macOS : `@MainActor`, réglages enchaînés, `async` et

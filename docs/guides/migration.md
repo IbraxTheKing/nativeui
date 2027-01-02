@@ -17,7 +17,7 @@ dans la 1.x, rien de stable n'est retiré. Le détail de chaque version est au
 Rester sur une version précise :
 
 ```toml
-nativeui = { git = "https://github.com/IbraxTheKing/nativeui", tag = "1.0.0-rc.4" }
+nativeui = { git = "https://github.com/IbraxTheKing/nativeui", tag = "1.0.0-rc.5" }
 ```
 
 ## De 1.0.0-rc.3 à 1.0.0-rc.4

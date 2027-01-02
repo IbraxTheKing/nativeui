@@ -25,7 +25,7 @@ members = [
 exclude = ["crates/nativeui-backend-android/essais"]
 
 [workspace.package]
-version = "1.0.0-rc.4"
+version = "1.0.0-rc.5"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -34,15 +34,15 @@ repository = "https://github.com/IbraxTheKing/nativeui"
 
 [workspace.dependencies]
 # Sans les parties facultatives : `nativeui-mobile` ne les impose pas.
-nativeui = { version = "1.0.0-rc.4", path = "crates/nativeui", default-features = false }
-nativeui-platform = { version = "1.0.0-rc.4", path = "crates/nativeui-platform" }
-nativeui-editor = { version = "1.0.0-rc.4", path = "crates/nativeui-editor" }
-nativeui-core = { version = "1.0.0-rc.4", path = "crates/nativeui-core" }
-nativeui-backend-gtk = { version = "1.0.0-rc.4", path = "crates/nativeui-backend-gtk" }
-nativeui-backend-appkit = { version = "1.0.0-rc.4", path = "crates/nativeui-backend-appkit" }
-nativeui-backend-winui = { version = "1.0.0-rc.4", path = "crates/nativeui-backend-winui" }
-nativeui-backend-android = { version = "1.0.0-rc.4", path = "crates/nativeui-backend-android" }
-nativeui-backend-uikit = { version = "1.0.0-rc.4", path = "crates/nativeui-backend-uikit" }
-nativeui-mobile = { version = "1.0.0-rc.4", path = "crates/nativeui-mobile" }
+nativeui = { version = "1.0.0-rc.5", path = "crates/nativeui", default-features = false }
+nativeui-platform = { version = "1.0.0-rc.5", path = "crates/nativeui-platform" }
+nativeui-editor = { version = "1.0.0-rc.5", path = "crates/nativeui-editor" }
+nativeui-core = { version = "1.0.0-rc.5", path = "crates/nativeui-core" }
+nativeui-backend-gtk = { version = "1.0.0-rc.5", path = "crates/nativeui-backend-gtk" }
+nativeui-backend-appkit = { version = "1.0.0-rc.5", path = "crates/nativeui-backend-appkit" }
+nativeui-backend-winui = { version = "1.0.0-rc.5", path = "crates/nativeui-backend-winui" }
+nativeui-backend-android = { version = "1.0.0-rc.5", path = "crates/nativeui-backend-android" }
+nativeui-backend-uikit = { version = "1.0.0-rc.5", path = "crates/nativeui-backend-uikit" }
+nativeui-mobile = { version = "1.0.0-rc.5", path = "crates/nativeui-mobile" }
 nativeui-ffi = { path = "crates/nativeui-ffi" }
 nativeui-conformance = { path = "crates/nativeui-conformance" }
