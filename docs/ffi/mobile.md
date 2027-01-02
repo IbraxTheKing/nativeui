@@ -1,18 +1,18 @@
 # Android et iOS sans Rust
 
-Une application Android s'écrit en Java, Kotlin, C ou C++ ; une application iOS en C ou
-C++. Mêmes widgets et mêmes noms que sur un ordinateur : seul le lancement change.
+Une application Android s'écrit en Java, Kotlin, C ou C++ ; une application iOS en Swift,
+C ou C++. Mêmes widgets et mêmes noms que sur un ordinateur : seul le lancement change.
 
 | | Android 11 et plus | iOS 17 et plus |
 |---|---|---|
 | Java, Kotlin | activité `NativeUiActivity` | non : iOS n'a pas de machine Java |
 | C, C++ | `NUI_MAIN`, `NATIVEUI_MAIN` | `NUI_MAIN`, `NATIVEUI_MAIN` |
-| Swift | non | pas encore |
+| Swift | non | `Application.run` |
 | C# | pas encore | pas encore |
 | Python | non : la liaison demande un Python de bureau | non |
 
 **État.** Java, Kotlin, C et C++ sont essayés à chaque changement sur le framework
-Android 15, dans une JVM ; C et C++ dans le simulateur d'iPhone. Les trois exemples Android
+Android 15, dans une JVM ; Swift, C et C++ dans le simulateur d'iPhone. Les trois exemples Android
 ont aussi tourné dans un émulateur Android 11. Aucun téléphone réel n'a encore servi.
 
 ## Ce qui change
@@ -152,14 +152,41 @@ Aucune ligne de Java. Le manifeste prend l'activité de NativeUI et nomme la bib
 
 En C, la fonction est `void app(void *user_data)` et la macro `NUI_MAIN(app);`.
 
+## iOS, en Swift
+
+`nativeui-ios-<version>.zip` est joint aux releases à partir de la prochaine version, ou se
+fabrique sur un Mac avec `tools/empaqueter_ios.py <dossier>`. Il contient un paquet SwiftPM,
+`NativeUI/`, avec l'interface C compilée.
+
+1. Créer une application iOS dans Xcode, et remplacer son code par un `main.swift`.
+2. *Add Package Dependencies…*, *Add Local…*, puis le dossier `NativeUI`.
+3. Reprendre `UIApplicationSceneManifest` et `UILaunchScreen` du modèle
+   [`Info.plist`](../../tools/ios/Info.plist).
+
+```swift
+import NativeUI
+
+try Application.run(id: "org.exemple.bonjour") { _ in
+    let label = Label("Bonjour !")
+    let button = Button("Appuyer")
+    button.onClicked { label.text = "Merci !" }
+    Window("Bonjour").child(Column(label, button)).show()
+}
+```
+
+C'est le même programme que sous macOS. `Application.run` n'y rend jamais la main : rien de ce
+qui la suit ne s'exécute. `await` et `Application.task` marchent comme ailleurs.
+
+Le paquet pour iOS et [celui de macOS](swift.md#installer) sont deux dossiers différents : un
+projet qui vise les deux choisit l'un ou l'autre par cible.
+
 ## iOS, en C et en C++
 
-`NativeUI.xcframework` est dans `nativeui-ios-<version>.zip`, joint aux releases à partir de la
-prochaine version, ou se fabrique sur un Mac avec `tools/empaqueter_ios.py <dossier>`.
+La même archive convient.
 
 1. Créer une application iOS dans Xcode, sans storyboard, et retirer son `main` et ses
    délégués.
-2. Y glisser `NativeUI.xcframework`.
+2. Y glisser `NativeUI/NativeUI.xcframework`.
 3. Ajouter le même `bonjour.cpp` que pour Android : `NATIVEUI_MAIN` écrit le `main`.
 4. Reprendre `UIApplicationSceneManifest` et `UILaunchScreen` du modèle
    [`Info.plist`](../../tools/ios/Info.plist).
@@ -182,7 +209,7 @@ Pour le code qui dépend du système, `Application.platform()` répond `ANDROID`
 
 [`examples/android`](../../examples/android) contient une liste de courses en Java, en
 Kotlin et en C++ ; la version C++ est [une seule source](../../examples/mobile/courses.cpp)
-pour Android et iOS.
+pour Android et iOS. La [version Swift](../../examples/mobile/swift/main.swift) est pour iOS.
 
 ```sh
 tools/empaqueter_android.py /tmp/release && unzip -d /tmp /tmp/release/nativeui-android-*.zip

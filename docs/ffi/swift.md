@@ -142,7 +142,6 @@ vraie boucle, et des gestes : `button.simulateClick()`, `line.simulateTyping("é
 `Application.answerDialog(0)`… Exemple :
 [`Conformite`](../../bindings/swift/Conformite/Sources/Conformite/main.swift).
 
-## Mobile
+## iOS
 
-Pas encore : ces classes servent au bureau. Le point d'entrée existe dans l'interface C
-([mobile.md](mobile.md)) ; iOS vient ensuite.
+Le même programme, avec le paquet pour iOS : [mobile.md](mobile.md#ios-en-swift).

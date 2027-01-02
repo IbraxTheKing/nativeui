@@ -13,13 +13,13 @@ internal import CoreFoundation
 
 /// Fait servir par la boucle de NativeUI la file principale de Dispatch, où attendent les tâches
 /// du `MainActor` et `DispatchQueue.main`. Sans cela, rien ne reviendrait après un `await`.
-/// Sous macOS, la boucle du système le fait déjà.
+/// Sous macOS et iOS, la boucle du système le fait déjà.
 @MainActor
 enum MainLoop {
-#if os(macOS)
+#if os(macOS) || os(iOS)
     static func attach(headless: Bool) {
         guard headless else { return }
-        // La boucle des tests n'est pas celle de macOS.
+        // La boucle des tests n'est pas celle du système.
         let timer = nui_timer_create(5)
         let serve = Callback { _ in CFRunLoopRunInMode(.defaultMode, 0, false) }
         _ = nui_object_connect(timer, NUI_EVENT_TIMEOUT, Callback.run, serve.retained(), Callback.destroy)
