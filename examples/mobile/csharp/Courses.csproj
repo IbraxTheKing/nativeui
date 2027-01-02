@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- dotnet build -f net10.0-android, ou net10.0-ios sur un Mac. -->
+  <PropertyGroup>
+    <TargetFrameworks Condition="'$(TargetFrameworks)' == ''">net10.0-android;net10.0-ios</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationId>ax.ibr.nativeui.courses.csharp</ApplicationId>
+    <ApplicationTitle>Courses (C#)</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <NativeUIVersion Condition="'$(NativeUIVersion)' == ''">*-*</NativeUIVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(TargetFramework.Contains('-android'))">
+    <SupportedOSPlatformVersion>30</SupportedOSPlatformVersion>
+    <AndroidManifest>Android/AndroidManifest.xml</AndroidManifest>
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifiers)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <ItemGroup Condition="$(TargetFramework.Contains('-android'))">
+    <PackageReference Include="ax.ibr.NativeUI.Android" Version="$(NativeUIVersion)" />
+    <Compile Remove="iOS/**" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="$(TargetFramework.Contains('-ios'))">
+    <SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="$(TargetFramework.Contains('-ios'))">
+    <PackageReference Include="ax.ibr.NativeUI.iOS" Version="$(NativeUIVersion)" />
+    <Compile Remove="Android/**" />
+    <None Remove="iOS/Info.plist" />
+    <None Include="iOS/Info.plist" LogicalName="Info.plist" />
+  </ItemGroup>
+
+</Project>

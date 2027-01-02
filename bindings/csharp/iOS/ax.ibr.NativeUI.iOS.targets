@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <NativeReference Include="$(MSBuildThisFileDirectory)../../NativeUI.xcframework" Kind="Framework" />
+  </ItemGroup>
+</Project>

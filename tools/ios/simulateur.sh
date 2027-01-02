@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lance un programme NativeUI dans le simulateur iOS. Appelé par cargo (voir
+# Lance un programme NativeUI, ou une application « .app », dans le simulateur iOS. Appelé par cargo (voir
 # .cargo/config.toml) :
 #
 #   cargo run -p carnet --target aarch64-apple-ios-sim
@@ -20,10 +20,16 @@ bundle=ax.ibr.nativeui.${name//_/-}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 app=$work/$name.app
-mkdir "$app"
-cp "$binary" "$app/$name"
-sed -e "s/@NOM@/$name/g" -e "s/@IDENTIFIANT@/$bundle/g" "${NATIVEUI_INFO_PLIST:-$here/Info.plist}" >"$app/Info.plist"
-codesign --force --sign - "$app" >/dev/null 2>&1
+if [ -d "$binary" ]; then
+    # Déjà une application, faite et signée par un autre outil (.NET).
+    app=$binary
+    bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+else
+    mkdir "$app"
+    cp "$binary" "$app/$name"
+    sed -e "s/@NOM@/$name/g" -e "s/@IDENTIFIANT@/$bundle/g" "${NATIVEUI_INFO_PLIST:-$here/Info.plist}" >"$app/Info.plist"
+    codesign --force --sign - "$app" >/dev/null 2>&1
+fi
 
 if ! xcrun simctl list devices booted | grep -q '(Booted)'; then
     device=$(xcrun simctl list devices available | sed -nE 's/^ +iPhone.*\(([0-9A-F-]{36})\).*/\1/p' | head -1)

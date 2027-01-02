@@ -9,9 +9,9 @@
 #   suite de conformité sur le vrai backend AppKit.
 # - Android : le backend et des applications en Java, Kotlin, C et C++ dans une
 #   JVM, sur le framework Android 15 (Robolectric), puis un APK de démonstration
-#   et les paquets, essayés par les exemples.
+#   et les paquets, essayés par les exemples ; C# à part, avec ses paquets NuGet.
 # - iOS : la suite de conformité, l'application de démonstration, puis le paquet
-#   Swift, C et C++ dans le simulateur.
+#   Swift, C et C++ et celui de C# dans le simulateur.
 # - API : documentation complète, compatibilité avec la version précédente
 #   (cargo-semver-checks), Rust minimal annoncé.
 # - Interface C et autres langages : les programmes de docs/ffi/conformite.md, sans affichage avec
@@ -352,6 +352,13 @@ jobs:
           gradle --no-daemon assembleDebug -Pabis=arm64-v8a,x86_64
       - name: Paquets Android, essayés par les exemples Java, Kotlin et C++
         run: tools/empaqueter_android.py target/paquets --essai
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.1xx"
+      - name: Paquet Android pour C#, essayé par l'exemple
+        run: |
+          dotnet workload install android
+          tools/empaqueter_csharp_mobile.py android target/paquets --essai --garder target/apk-csharp
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -360,6 +367,7 @@ jobs:
             target/essais-android/captures
             demos/carnet/android/app/build/outputs/apk
             examples/android/*/build/outputs/apk
+            target/apk-csharp
             target/paquets
           if-no-files-found: ignore
 
@@ -367,7 +375,7 @@ jobs:
     name: iOS (simulateur)
     # Pas la même réserve de machines que la tâche macOS : moins d'attente.
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -403,6 +411,22 @@ jobs:
         timeout-minutes: 20
         run: python3 tools/empaqueter_ios.py target/paquets --essai
         env:
+          NATIVEUI_CAPTURE: ${{ runner.temp }}
+      # Chaque version de .NET pour iOS va avec un Xcode : à changer ensemble, ici et dans release.yml.
+      - uses: actions/setup-dotnet@v4
+        if: ${{ !cancelled() }}
+        with:
+          dotnet-version: "10.0.107"
+      - name: Paquet C#, essayé dans le simulateur
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: |
+          # La machine peut avoir un SDK plus récent, qui passerait devant.
+          echo '{"sdk":{"version":"10.0.107"}}' > global.json
+          dotnet workload install ios --version 10.0.107
+          python3 tools/empaqueter_csharp_mobile.py ios target/paquets --essai
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
           NATIVEUI_CAPTURE: ${{ runner.temp }}
       - uses: actions/upload-artifact@v4
         if: always()

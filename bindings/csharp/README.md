@@ -1,7 +1,8 @@
 # NativeUI pour .NET
 
 Des interfaces natives depuis C# : WinUI 3 sous Windows, GTK 4 sous Linux, AppKit sous
-macOS. .NET 8 ou plus récent.
+macOS, et Android et iOS avec le paquet `ax.ibr.NativeUI.Android` ou `ax.ibr.NativeUI.iOS`.
+.NET 8 ou plus récent ; .NET 10 pour un téléphone.
 
 ```csharp
 using NativeUI;

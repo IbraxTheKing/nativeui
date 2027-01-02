@@ -23,6 +23,7 @@ on:
       - tools/empaqueter_c.py
       - tools/empaqueter_android.py
       - tools/empaqueter_ios.py
+      - tools/empaqueter_csharp_mobile.py
       - tools/empaqueter_swift.py
       - tools/windows/installer_swift.ps1
       - bindings/cpp/**
@@ -148,10 +149,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: android, machine: ubuntu-24.04, cibles: "aarch64-linux-android, x86_64-linux-android" }
-          - { nom: ios, machine: macos-15, cibles: "aarch64-apple-ios, aarch64-apple-ios-sim" }
+          - { nom: android, machine: ubuntu-24.04, cibles: "aarch64-linux-android, x86_64-linux-android", dotnet: "10.0.1xx", charge: android }
+          - { nom: ios, machine: macos-15, cibles: "aarch64-apple-ios, aarch64-apple-ios-sim", dotnet: "10.0.107", charge: "ios --version 10.0.107" }
     runs-on: ${{ matrix.machine }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     permissions:
       contents: write
     defaults:
@@ -187,6 +188,20 @@ jobs:
           version="$(python3 tools/versionner.py "$ETIQUETTE")"
           cargo update --workspace
           python3 "tools/empaqueter_${{ matrix.nom }}.py" release "$version" --essai
+      - uses: actions/setup-dotnet@v4
+        if: hashFiles('tools/empaqueter_csharp_mobile.py') != ''
+        with:
+          dotnet-version: ${{ matrix.dotnet }}
+      # Un Xcode précis pour iOS : voir ci.yml.
+      - name: Fabriquer et essayer le paquet C#
+        if: hashFiles('tools/empaqueter_csharp_mobile.py') != ''
+        run: |
+          if [ "${{ matrix.nom }}" = ios ]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+            echo '{"sdk":{"version":"10.0.107"}}' > global.json
+          fi
+          dotnet workload install ${{ matrix.charge }}
+          python3 tools/empaqueter_csharp_mobile.py "${{ matrix.nom }}" release "$(python3 tools/versionner.py "$ETIQUETTE")" --essai
       - uses: actions/upload-artifact@v4
         if: steps.presente.outputs.oui
         with:

@@ -1,0 +1,9 @@
+<metadata>
+  <!-- Seule l'activité sert aux programmes ; C# a déjà ses propres widgets. -->
+  <remove-node path="/api/package/class[@name!='NativeUiActivity']" />
+  <remove-node path="/api/package/interface" />
+  <attr path="/api/package[@name='ax.ibr.nativeui']" name="managedName">NativeUI</attr>
+  <attr path="/api/package/class[@name='NativeUiActivity']" name="abstract">true</attr>
+  <attr path="/api/package/class[@name='NativeUiActivity']/method[@name='main']" name="abstract">true</attr>
+  <remove-node path="/api/package/class[@name='NativeUiActivity']/method[@name='loadLibrary']" />
+</metadata>

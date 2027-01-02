@@ -39,6 +39,9 @@ internal static class Library
     private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
     {
         if (name != Name) return 0;
+        // Sur un téléphone, l'application contient sa bibliothèque ; sous Android, c'est celle de Java.
+        if (OperatingSystem.IsAndroid()) return NativeLibrary.Load("nativeui_jni", assembly, path);
+        if (OperatingSystem.IsIOS()) return NativeLibrary.Load("@rpath/nativeui_c.framework/nativeui_c");
         // Sous Windows, elle appelle la DLL d'amorçage par son nom : la charger d'abord suffit.
         if (OperatingSystem.IsWindows()) NativeLibrary.TryLoad(Bootstrap, assembly, path, out _);
         try
@@ -69,6 +72,12 @@ internal static unsafe partial class Abi
     [LibraryImport(Library.Name, EntryPoint = "nui_object_destroy")]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     private static partial int DestroyRaw(ObjectHandle handle);
+
+    [LibraryImport(Library.Name)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int nui_launch(delegate* unmanaged[Cdecl]<nint, void> function, nint data);
+
+    internal static void Launch(delegate* unmanaged[Cdecl]<nint, void> function, nint data) => Check(nui_launch(function, data));
 
     internal static void Release(nint handle) => ReleaseRaw(handle);
 
