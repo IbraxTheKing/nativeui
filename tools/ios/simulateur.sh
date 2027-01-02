@@ -31,6 +31,7 @@ if ! xcrun simctl list devices booted | grep -q '(Booted)'; then
     xcrun simctl boot "$device"
     xcrun simctl bootstatus "$device" -b >/dev/null
     open -a Simulator 2>/dev/null || true
+    echo "simulateur démarré en $SECONDS s" >&2
 fi
 if [ -n "${NATIVEUI_CONFORMANCE:-}" ]; then
     # UIKit ne décrit ses contrôles aux lecteurs d'écran que si l'un d'eux est
