@@ -270,7 +270,10 @@ try Application.run(id: "org.exemple.bonjour") { _ in
 
 Toutes passent par la même [interface C](docs/ffi/contrat.md), qui peut servir à relier un
 autre langage. Elle ne couvre pas encore tout ce que propose Rust : les vues `.nuiv`, les
-thèmes, l'éditeur de code, les listes virtualisées et le mobile demandent Rust.
+thèmes, l'éditeur de code et les listes virtualisées demandent Rust.
+
+Sur téléphone, une application s'écrit aussi en Java, Kotlin, C ou C++ sous Android, et en C ou
+C++ sur iOS ([guide](docs/ffi/mobile.md)).
 
 ## Ce qu'elle contient
 
@@ -340,7 +343,7 @@ Le **[wiki](https://github.com/IbraxTheKing/nativeui/wiki)** explique toute l'AP
 |---|---|
 | commencer | [Démarrer](docs/guides/demarrage.md), [État et événements](docs/guides/etat-et-evenements.md) |
 | aller plus loin | [Écrire un composant](docs/guides/composants.md), [Services du système](docs/guides/services.md), [Thèmes](docs/guides/themes.md) |
-| viser un téléphone | [Couche mobile](docs/architecture/mobile.md), [Android](docs/architecture/android.md), [iOS](docs/architecture/ios.md) |
+| viser un téléphone | [Couche mobile](docs/architecture/mobile.md), [Android](docs/architecture/android.md), [iOS](docs/architecture/ios.md), [sans Rust](docs/ffi/mobile.md) |
 | connaître les limites | [Ce que chaque système sait faire](docs/architecture/capacites.md) |
 | comprendre l'intérieur | [Couches](docs/architecture/couches.md), [Cycle de vie et threads](docs/architecture/cycle-de-vie-et-threads.md) |
 | changer de version | [Guide de migration](docs/guides/migration.md), [Journal](CHANGELOG.md) |

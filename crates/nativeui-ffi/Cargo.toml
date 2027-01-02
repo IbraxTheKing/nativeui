@@ -21,6 +21,17 @@ crate-type = ["cdylib", "rlib"]
 nativeui.workspace = true
 nativeui-core.workspace = true
 nativeui-platform.workspace = true
+nativeui-backend-android = { workspace = true, optional = true }
+
+[features]
+# Le backend Android sur le poste, dans une JVM : essais seulement.
+android-hote = ["nativeui/android-hote", "dep:nativeui-backend-android"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+nativeui-backend-android.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+nativeui-backend-uikit.workspace = true
 
 [dev-dependencies]
 # Trouve le compilateur C du système, MSVC compris.

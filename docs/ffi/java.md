@@ -61,7 +61,7 @@ pour un minuteur. Il n'y a donc rien à garder et rien à fermer.
 
 `AutoCloseable` est réservé à ce qui a une fin : `Application`, `Window`, `Dialog`,
 `Timer`, `Connection`. Les autres ont `destroy()`, rarement utile. Le ramasse-miettes
-rend le reste (`Cleaner`).
+rend le reste.
 
 À l'inverse, garder l'objet n'empêche pas un widget de partir avec sa fenêtre : s'en
 servir ensuite lève `DestroyedException`, `isAlive()` le dit d'avance.
@@ -121,7 +121,7 @@ distinguent par un import explicite.
 `click`, `type`, `answerDialog`… simulent l'utilisateur. Exemple :
 [`Conformite.java`](../../bindings/jvm/java/src/test/java/Conformite.java).
 
-## Mobile
+## Android
 
-Le passage par JNI conviendra à Android, mais l'interface C n'a pas encore de point
-d'entrée mobile : ces classes servent au bureau pour l'instant.
+Les mêmes classes, dans une activité qui hérite de `NativeUiActivity` et écrit `main()` :
+[mobile.md](mobile.md#android-en-java-et-en-kotlin). iOS n'a pas de machine Java.

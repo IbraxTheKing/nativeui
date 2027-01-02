@@ -119,6 +119,7 @@ titre = "Autres langages"
 pages = [
     { nom = "Correspondance-des-langages", titre = "D'un langage à l'autre", genere = "correspondance" },
     { nom = "Composants-sans-Rust", titre = "Composants sans Rust", source = "docs/ffi/composants.md" },
+    { nom = "Mobile-sans-Rust", titre = "Android et iOS sans Rust", source = "docs/ffi/mobile.md" },
     { nom = "Interface-C-Contrat", titre = "Contrat de l'interface C", source = "docs/ffi/contrat.md" },
     { nom = "Interface-C-Versions", titre = "Versions de l'ABI", source = "docs/ffi/versions.md" },
     { nom = "Interface-C-Conformité", titre = "Scénarios communs", source = "docs/ffi/conformite.md" },

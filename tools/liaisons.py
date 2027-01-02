@@ -77,6 +77,8 @@ def lire() -> Entete:
             t, n = re.fullmatch(r"(.*?)(\w+)", " ".join(p.split())).groups()
             parametres.append((t.strip().replace(" *", "*"), n))
         fonctions.append(Fonction(nom, " ".join(retour.split()).replace(" *", "*"), parametres))
+    # Points d'entrée d'un programme C ou C++ : une liaison a le sien.
+    fonctions = [f for f in fonctions if f.nom not in ("nui_launch", "nui_android_start")]
     assert len(fonctions) > 200, len(fonctions)
     return Entete(constantes, fonctions)
 

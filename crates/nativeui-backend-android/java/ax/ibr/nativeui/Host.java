@@ -110,6 +110,11 @@ public final class Host {
         nodes.get(id).embed(v);
     }
 
+    /** Appelée par {@code nativeui_jni} quand l'activité est prête. */
+    public void main() {
+        ((NativeUiActivity) activity).main();
+    }
+
     void start() {
         running = true;
         Native.start(this);

@@ -709,6 +709,8 @@ version = "1.0.0-rc.4"
 dependencies = [
  "cc",
  "nativeui",
+ "nativeui-backend-android",
+ "nativeui-backend-uikit",
  "nativeui-core",
  "nativeui-platform",
 ]

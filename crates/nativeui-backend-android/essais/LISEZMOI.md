@@ -10,12 +10,14 @@ crates/nativeui-backend-android/essais/lancer.sh                  # tout
 crates/nativeui-backend-android/essais/lancer.sh ConformiteTest   # la suite commune
 crates/nativeui-backend-android/essais/lancer.sh FichiersTest     # partager, glisser, déposer
 crates/nativeui-backend-android/essais/lancer.sh CarnetTest       # demos/carnet, de bout en bout
+crates/nativeui-backend-android/essais/lancer.sh java kotlin cpp  # examples/android, manipulés
+crates/nativeui-backend-android/essais/lancer.sh c erreurs        # interface C ; exception dans un rappel
 ```
 
 Il faut Rust, un JDK 17 ou plus récent, Maven (premier lancement : environ
 500 Mo téléchargés de Maven Central) et, sous Linux, les en-têtes de GTK 4 et
 de libadwaita (le backend du poste est compilé, pas lancé). Ni SDK, ni NDK, ni émulateur. Les images
-de `CarnetTest` sont dans `target/essais-android/captures`.
+de `CarnetTest` et des exemples sont dans `target/essais-android/captures`.
 
 Ce que ces essais **ne** montrent pas : la bibliothèque compilée pour ARM sous
 ART, le clavier virtuel, les fenêtres de permission, les constructeurs de

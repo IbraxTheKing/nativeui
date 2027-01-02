@@ -116,6 +116,11 @@ class Application:
             lib.nui_application_run(self._h)
         rethrow()
 
+    @property
+    def is_running(self) -> bool:
+        """Vrai pendant `run`."""
+        return _native.running == self._h and _is_running(self._h)
+
     def quit(self) -> None:
         lib.nui_application_quit(self._h)
 
@@ -214,6 +219,7 @@ class Application:
 
 
 _is_dark = _read("nui_application_is_dark", ctypes.c_int32, bool)
+_is_running = _read("nui_application_is_running", ctypes.c_int32, bool)
 _platform = _read("nui_application_platform", ctypes.c_int32)
 
 

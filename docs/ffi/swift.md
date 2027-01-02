@@ -144,5 +144,5 @@ vraie boucle, et des gestes : `button.simulateClick()`, `line.simulateTyping("é
 
 ## Mobile
 
-L'interface C n'a pas encore de point d'entrée mobile : ces classes servent au bureau pour
-l'instant, pas à iOS.
+Pas encore : ces classes servent au bureau. Le point d'entrée existe dans l'interface C
+([mobile.md](mobile.md)) ; iOS vient ensuite.

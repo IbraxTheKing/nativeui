@@ -1,5 +1,6 @@
 package ax.ibr.nativeui;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -23,14 +24,14 @@ final class Library {
         String folder = "/ax/ibr/nativeui/native/" + platform() + "/";
         try {
             if (chosen != null) {
-                System.load(Path.of(chosen).toAbsolutePath().toString());
+                System.load(new File(chosen).getAbsolutePath());
             } else if (Library.class.getResource(folder + file) != null) {
                 System.load(extract(folder, file).toString());
             } else {
                 System.loadLibrary("nativeui_jni");
             }
         } catch (UnsatisfiedLinkError e) {
-            String help = platform().startsWith("linux")
+            String help = platform().startsWith("linux") && !android()
                 ? " Il faut GTK 4.14 et libadwaita 1.5 (Ubuntu 24.04 : apt install libgtk-4-1 libadwaita-1-0)."
                 : "";
             throw link("bibliothèque native de NativeUI introuvable ou incomplète pour " + platform() + " : " + e.getMessage() + "." + help, e);
@@ -45,6 +46,10 @@ final class Library {
         UnsatisfiedLinkError e = new UnsatisfiedLinkError(message);
         e.initCause(cause);
         return e;
+    }
+
+    private static boolean android() {
+        return System.getProperty("java.vendor", "").contains("Android");
     }
 
     private static String platform() {

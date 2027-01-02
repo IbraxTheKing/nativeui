@@ -15,7 +15,7 @@ use crate::text::opt_text;
 /// encore tout changer.
 pub const NUI_ABI_VERSION_MAJOR: u32 = 0;
 /// Version mineure de l'ABI. Change à chaque ajout.
-pub const NUI_ABI_VERSION_MINOR: u32 = 2;
+pub const NUI_ABI_VERSION_MINOR: u32 = 3;
 
 /// Booléen : 0 est faux, toute autre valeur est vraie. NativeUI rend 0 ou 1.
 pub type NuiBool = i32;

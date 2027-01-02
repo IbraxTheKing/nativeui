@@ -18,7 +18,7 @@ use super::style::ns;
 use super::{emit, emit_now, with};
 
 thread_local! {
-    static APP: Cell<Option<fn()>> = const { Cell::new(None) };
+    static APP: Cell<Option<Box<dyn FnOnce()>>> = const { Cell::new(None) };
     static SCENE: RefCell<Option<Retained<UIWindowScene>>> = const { RefCell::new(None) };
     static SUSPENDED: Cell<bool> = const { Cell::new(false) };
 }
@@ -30,9 +30,9 @@ pub fn scene() -> Option<Retained<UIWindowScene>> {
 
 /// Lance l'application : à appeler dans `main`. `app` est exécutée quand la
 /// scène est prête et doit rendre la main (`Application::exec` le fait).
-pub fn launch(app: fn()) -> ! {
+pub fn launch(app: impl FnOnce() + 'static) -> ! {
     assert!(MainThreadMarker::new().is_some(), "NativeUI : launch doit être appelée sur le thread principal");
-    APP.set(Some(app));
+    APP.set(Some(Box::new(app)));
     // La classe n'existe pour UIKit qu'une fois enregistrée.
     let _ = (AppDelegate::class(), SceneDelegate::class());
     let mut argv: [*mut c_char; 2] = [c"nativeui".as_ptr().cast_mut(), std::ptr::null_mut()];

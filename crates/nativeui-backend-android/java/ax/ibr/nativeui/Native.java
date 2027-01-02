@@ -1,9 +1,10 @@
 package ax.ibr.nativeui;
 
 /**
- * Moitié Rust de NativeUI. {@link #start} est écrite par la macro
- * {@code nativeui_mobile::entry_point!} dans la bibliothèque de
- * l'application ; elle enregistre les autres méthodes.
+ * Moitié Rust de NativeUI. {@link #start} est écrite dans la bibliothèque de
+ * l'application par la macro {@code nativeui_mobile::entry_point!} (Rust) ou
+ * {@code NUI_MAIN} (C, C++), et pour Java dans {@code nativeui_jni}, qui appelle
+ * {@link NativeUiActivity#main}. Elle enregistre les autres méthodes.
  */
 final class Native {
     private Native() {}

@@ -86,6 +86,8 @@ nativeui_mobile::entry_point!(app);
 fn main() { nativeui_mobile::launch(notes::app) }
 ```
 
+Dans un autre langage que Rust : [docs/ffi/mobile.md](../ffi/mobile.md).
+
 ## Navigation
 
 Une route (`"note/42"`) désigne un écran ; la fabrique enregistrée sous

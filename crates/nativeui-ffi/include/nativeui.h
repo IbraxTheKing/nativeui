@@ -29,6 +29,30 @@
 #define NUI_WIDGET(object) ((NuiWidget *)(object))
 #define NUI_OBJECT(object) ((NuiObject *)(object))
 
+/* Point d'entrée d'une application : « NUI_MAIN(app) » une fois, hors de toute
+ * fonction, où « void app(void *user_data) » crée l'application, montre une
+ * fenêtre et appelle nui_application_run. Écrit le « main » du programme, ou
+ * sous Android ce qu'appelle ax.ibr.nativeui.NativeUiActivity. Voir nui_launch. */
+#ifdef __cplusplus
+#define NUI_ENTRY extern "C"
+#else
+#define NUI_ENTRY extern
+#endif
+#if defined(__ANDROID__) || defined(NUI_ANDROID)
+#define NUI_MAIN(function)                                                              \
+    NUI_ENTRY __attribute__((visibility("default"))) void                               \
+    Java_ax_ibr_nativeui_Native_start(void *env, void *type, void *host);               \
+    void Java_ax_ibr_nativeui_Native_start(void *env, void *type, void *host) {         \
+        (void)type;                                                                     \
+        nui_android_start(env, host, function, NULL);                                   \
+    }                                                                                   \
+    NUI_ENTRY int nui_main_needs_a_semicolon
+#else
+#define NUI_MAIN(function)                                                              \
+    int main(void) { return nui_launch(function, NULL) == NUI_OK ? 0 : 1; }             \
+    NUI_ENTRY int nui_main_needs_a_semicolon
+#endif
+
 
 // Version majeure de l'ABI. Change quand un programme déjà compilé
 // cesserait de fonctionner. **0 : provisoire**, une version mineure peut
@@ -36,7 +60,7 @@
 #define NUI_ABI_VERSION_MAJOR 0
 
 // Version mineure de l'ABI. Change à chaque ajout.
-#define NUI_ABI_VERSION_MINOR 2
+#define NUI_ABI_VERSION_MINOR 3
 
 // Aucun élément : pas de sélection.
 #define NUI_NO_INDEX (-1)
@@ -257,6 +281,10 @@ typedef void (*NuiDestroy)(void *user_data);
 
 // Sens d'une disposition.
 typedef int32_t NuiOrientation;
+
+// Fonction de l'application : la créer, montrer une fenêtre, appeler
+// `nui_application_run`. Aucune exception, aucun `longjmp` ne doit en sortir.
+typedef void (*NuiMain)(void *user_data);
 
 // Gravité d'un message.
 typedef int32_t NuiDialogKind;
@@ -787,13 +815,24 @@ NuiApplication *nui_application_create(const char *app_id);
 // Fait tourner la boucle d'événements. Rend la main après
 // `nui_application_quit`, ou à la fermeture de la dernière fenêtre.
 //
+// **Sur Android et iOS**, le système tient déjà la boucle : la fonction rend
+// la main tout de suite et l'interface continue de vivre. Ce dont se servent
+// les rappels doit donc survivre à la fonction qui a appelé celle-ci. Voir
+// `nui_application_is_running`.
+//
 // **Une seule fois** par application : ensuite, il ne reste qu'à la détruire.
 // Seule une application sans affichage (`nui_test_application_create`) se
 // relance ; pour une autre, `NUI_ERROR_INVALID_STATE`.
 NuiStatus nui_application_run(NuiApplication *app);
 
+// La boucle tourne-t-elle ? Sur Android et iOS, oui aussi **après** le retour
+// de `nui_application_run`, et jusqu'à la fin de l'activité ou du processus.
+// Détruire l'application est alors sans effet : elle part avec eux.
+NuiStatus nui_application_is_running(NuiApplication *app, NuiBool *result);
+
 // Demande l'arrêt de la boucle. Les objets restent jusqu'à la destruction de
-// l'application, mais ne montrent plus rien.
+// l'application, mais ne montrent plus rien. Sur Android, ferme l'activité ;
+// sans effet sur iOS, où une application ne se ferme pas elle-même.
 NuiStatus nui_application_quit(NuiApplication *app);
 
 // Arrêter la boucle à la fermeture de la dernière fenêtre ? Oui par défaut.
@@ -1161,6 +1200,24 @@ NuiStatus nui_menu_set_checked(NuiMenu *menu, const char *id, NuiBool checked);
 
 // Signale une commande qui détruit des données. Menus de widgets seulement.
 NuiStatus nui_menu_set_destructive(NuiMenu *menu, const char *id, NuiBool destructive);
+
+// Lance l'application depuis `main`, sur le thread principal. Sur un
+// ordinateur, appelle simplement `function`, puis rend la main. **Sur iOS, ne
+// rend jamais la main** : le système appelle `function` quand l'écran est
+// prêt, et `user_data` doit rester valable jusque-là.
+//
+// Sous Android, il n'y a pas de `main` : `NUI_ERROR_INVALID_STATE`. `NUI_MAIN`
+// convient partout.
+NuiStatus nui_launch(NuiMain function, void *user_data);
+
+// Android : lance l'application dans l'activité. Écrit par `NUI_MAIN` ; à
+// appeler soi-même seulement depuis une autre liaison. `env` est le `JNIEnv *`
+// du thread principal, `host` l'objet reçu par `ax.ibr.nativeui.Native.start`.
+// Rend la main une fois `function` finie. `NUI_ERROR_UNSUPPORTED` ailleurs.
+//
+// Appelée à chaque création de l'activité : Android garde souvent le processus
+// entre deux. L'application précédente est alors déjà détruite.
+NuiStatus nui_android_start(void *env, void *host, NuiMain function, void *user_data);
 
 // Détruit un objet et son contenu, tout de suite. Une fenêtre, un dialogue ou
 // une bulle se ferme ; un minuteur s'arrête ; un abonnement cesse. Détruire

@@ -77,6 +77,9 @@ public final class Application {
         try Self.rethrow()
     }
 
+    /// Vrai pendant ``run()``.
+    public var isRunning: Bool { Self.current === self && read(0) { nui_application_is_running(handle, &$0) } != 0 }
+
     /// Arrête la boucle.
     public func quit() { call { nui_application_quit(handle) } }
 

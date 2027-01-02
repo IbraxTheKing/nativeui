@@ -1,0 +1,152 @@
+// `ax.ibr:nativeui-android` : l'activité, les vues et la bibliothèque native, pour des
+// applications en Java, Kotlin, C ou C++. Les classes que l'on manipule sont celles de
+// `ax.ibr:nativeui`, les mêmes que sur un ordinateur.
+//
+// Lancé par tools/empaqueter_android.py, qui donne la version et le dépôt.
+import groovy.json.JsonOutput
+
+plugins {
+    id 'com.android.library' version '8.9.3'
+    id 'maven-publish'
+}
+
+def depot = providers.gradleProperty('depot').get()
+def racine = file('../..')
+// Architectures : les téléphones, et l'émulateur sur PC. Chacune compile tout NativeUI.
+def triples = ['arm64-v8a': 'aarch64-linux-android', 'x86_64': 'x86_64-linux-android']
+def abis = providers.gradleProperty('abis').getOrElse('arm64-v8a,x86_64').split(',') as List
+
+group = 'ax.ibr'
+version = providers.gradleProperty('nativeuiVersion').get()
+
+android {
+    namespace 'ax.ibr.nativeui'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    ndkVersion '27.2.12479018'
+    defaultConfig {
+        minSdk 30
+        consumerProguardFiles 'proguard.txt'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    sourceSets.main.java.srcDir new File(racine, 'crates/nativeui-backend-android/java')
+    publishing { singleVariant('release') }
+}
+
+dependencies {
+    api "ax.ibr:nativeui:$version"
+}
+
+def cargo = tasks.register('cargo', CargoBuild) {
+    root = racine
+    targets = triples.subMap(abis)
+    ndk = androidComponents.sdkComponents.ndkDirectory
+    output = layout.buildDirectory.dir('rust')
+}
+androidComponents {
+    onVariants(selector().all()) { it.sources.jniLibs.addGeneratedSourceDirectory(cargo) { t -> t.output } }
+}
+
+// Pour C et C++, un paquet « prefab » dans l'AAR : `find_package(nativeui CONFIG)` dans CMake.
+def prefab = tasks.register('prefab', Sync) {
+    into layout.buildDirectory.dir('prefab')
+    from(cargo.flatMap { it.output }) {
+        eachFile { it.path = "modules/nativeui/libs/android.${it.path}" }
+        includeEmptyDirs = false
+    }
+    from(new File(racine, 'crates/nativeui-ffi/include')) { into 'modules/nativeui/include' }
+    from(new File(racine, 'bindings/cpp/include')) { into 'modules/nativeui/include' }
+    inputs.property('version', version.toString())
+    def numero = version.toString().replaceAll(/[^0-9.].*/, '')
+    def nom = version.toString()
+    doLast {
+        def ecrire = { chemin, contenu -> new File(destinationDir, chemin).text = JsonOutput.toJson(contenu) }
+        ecrire('prefab.json', [name: 'nativeui', schema_version: 2, dependencies: [], version: numero])
+        ecrire('modules/nativeui/module.json', [export_libraries: [], library_name: 'libnativeui_jni'])
+        abis.each { ecrire("modules/nativeui/libs/android.$it/abi.json", [abi: it, api: 30, ndk: 27, stl: 'none', static: false]) }
+    }
+}
+tasks.withType(com.android.build.gradle.tasks.BundleAar).configureEach {
+    from(prefab) { into 'prefab' }
+}
+
+// Android 11 n'a pas toutes les classes de Java 11 : les classes communes, écrites pour un
+// ordinateur, doivent se compiler contre son android.jar.
+def android11 = tasks.register('verifierAndroid11', JavaCompile) {
+    source new File(racine, 'bindings/jvm/java/src/main/java')
+    classpath = configurations.detachedConfiguration(dependencies.create('org.jspecify:jspecify:1.0.0'))
+    destinationDirectory = layout.buildDirectory.dir('android11')
+    // Un `android.jar` ne remplace la bibliothèque de Java qu'à ce niveau de langage.
+    sourceCompatibility = '8'
+    targetCompatibility = '8'
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll('-Xlint:-options', '-Xlint:-classfile', '-nowarn')
+    options.bootstrapClasspath = files(
+        androidComponents.sdkComponents.sdkDirectory.map { it.file('platforms/android-30/android.jar') },
+        // Ce qu'il faut à javac pour écrire une lambda, que l'outil d'Android remplace ensuite.
+        androidComponents.sdkComponents.sdkDirectory.map { it.file("build-tools/${android.buildToolsVersion}/core-lambda-stubs.jar") })
+}
+
+publishing {
+    repositories { maven { name = 'dossier'; url = uri(depot) } }
+    publications {
+        android(MavenPublication) {
+            artifactId = 'nativeui-android'
+            afterEvaluate { from components.release }
+            pom {
+                name = 'NativeUI'
+                description = 'Interfaces natives sous Android, en Java, Kotlin, C et C++'
+                url = 'https://github.com/IbraxTheKing/nativeui'
+                licenses {
+                    license { name = 'MIT'; url = 'https://opensource.org/license/mit' }
+                    license { name = 'Apache-2.0'; url = 'https://www.apache.org/licenses/LICENSE-2.0' }
+                }
+                developers { developer { name = 'ib - IbraxTheKing' } }
+                scm { url = 'https://github.com/IbraxTheKing/nativeui' }
+            }
+        }
+    }
+}
+tasks.withType(PublishToMavenRepository).configureEach { dependsOn android11 }
+
+/** `cargo build` pour chaque architecture, avec l'éditeur de liens du NDK. */
+abstract class CargoBuild extends DefaultTask {
+    @Internal File root
+    @Input Map<String, String> targets
+    @Internal abstract DirectoryProperty getNdk()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+    @javax.inject.Inject abstract ExecOperations getExec()
+    @javax.inject.Inject abstract FileSystemOperations getFs()
+
+    CargoBuild() {
+        // cargo sait mieux que Gradle ce qui a changé.
+        outputs.upToDateWhen { false }
+    }
+
+    @TaskAction
+    void build() {
+        def os = System.getProperty('os.name').toLowerCase()
+        def host = os.contains('win') ? 'windows-x86_64' : os.contains('mac') ? 'darwin-x86_64' : 'linux-x86_64'
+        def bin = ndk.get().dir("toolchains/llvm/prebuilt/$host/bin").asFile
+        def cmd = os.contains('win') ? '.cmd' : ''
+        def dossier = System.getenv('CARGO_TARGET_DIR') ?: "$root/target"
+        targets.each { abi, triple ->
+            def variable = "CARGO_TARGET_${triple.toUpperCase().replace('-', '_')}"
+            exec.exec {
+                workingDir root
+                environment "${variable}_LINKER", new File(bin, "${triple}30-clang$cmd").path
+                // Pages de 16 Ko, exigées par les appareils récents.
+                environment "${variable}_RUSTFLAGS", '-Clink-arg=-Wl,-z,max-page-size=16384 -Clink-arg=-Wl,-soname,libnativeui_jni.so'
+                environment 'CARGO_PROFILE_RELEASE_STRIP', 'symbols'
+                commandLine 'cargo', 'build', '--release', '-p', 'nativeui-jni', '--target', triple
+            }
+            fs.copy {
+                from "$dossier/$triple/release/libnativeui_jni.so"
+                into output.dir(abi)
+            }
+        }
+    }
+}

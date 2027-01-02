@@ -6,7 +6,7 @@ final class Abi {
     private Abi() {}
 
     static final int ABI_VERSION_MAJOR = 0;
-    static final int ABI_VERSION_MINOR = 2;
+    static final int ABI_VERSION_MINOR = 3;
     static final int NO_INDEX = -1;
     static final int EVENT_CLICKED = 1;
     static final int EVENT_TEXT_CHANGED = 2;
@@ -68,6 +68,7 @@ final class Abi {
     static native String version();
     static native long applicationCreate(byte[] appId);
     static native void applicationRun(long app);
+    static native boolean applicationIsRunning(long app);
     static native void applicationQuit(long app);
     static native void applicationSetQuitOnLastWindow(long app, boolean quit);
     static native void applicationSetColorScheme(long app, int scheme);

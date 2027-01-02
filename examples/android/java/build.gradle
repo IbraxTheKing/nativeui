@@ -1,0 +1,9 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ax.ibr.nativeui.courses'
+    defaultConfig { applicationId 'ax.ibr.nativeui.courses.java' }
+}
+dependencies {
+    implementation "ax.ibr:nativeui-android:$nativeui"
+}

@@ -1,0 +1,3 @@
+# Des classes appelées par leur nom depuis la bibliothèque native.
+-keep class ax.ibr.nativeui.** { *; }
+-dontwarn org.jspecify.annotations.**

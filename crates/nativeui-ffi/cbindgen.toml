@@ -36,6 +36,30 @@ after_includes = """
  * vérifié à chaque appel : une erreur donne NUI_ERROR_WRONG_TYPE. */
 #define NUI_WIDGET(object) ((NuiWidget *)(object))
 #define NUI_OBJECT(object) ((NuiObject *)(object))
+
+/* Point d'entrée d'une application : « NUI_MAIN(app) » une fois, hors de toute
+ * fonction, où « void app(void *user_data) » crée l'application, montre une
+ * fenêtre et appelle nui_application_run. Écrit le « main » du programme, ou
+ * sous Android ce qu'appelle ax.ibr.nativeui.NativeUiActivity. Voir nui_launch. */
+#ifdef __cplusplus
+#define NUI_ENTRY extern "C"
+#else
+#define NUI_ENTRY extern
+#endif
+#if defined(__ANDROID__) || defined(NUI_ANDROID)
+#define NUI_MAIN(function)                                                              \\
+    NUI_ENTRY __attribute__((visibility("default"))) void                               \\
+    Java_ax_ibr_nativeui_Native_start(void *env, void *type, void *host);               \\
+    void Java_ax_ibr_nativeui_Native_start(void *env, void *type, void *host) {         \\
+        (void)type;                                                                     \\
+        nui_android_start(env, host, function, NULL);                                   \\
+    }                                                                                   \\
+    NUI_ENTRY int nui_main_needs_a_semicolon
+#else
+#define NUI_MAIN(function)                                                              \\
+    int main(void) { return nui_launch(function, NULL) == NUI_OK ? 0 : 1; }             \\
+    NUI_ENTRY int nui_main_needs_a_semicolon
+#endif
 """
 
 [defines]

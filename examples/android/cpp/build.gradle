@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ax.ibr.nativeui.courses.cpp'
+    defaultConfig {
+        applicationId 'ax.ibr.nativeui.courses.cpp'
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared' } }
+    }
+    // Les en-têtes et la bibliothèque sont dans le même paquet que pour Java.
+    buildFeatures { prefab true }
+    externalNativeBuild { cmake { path 'CMakeLists.txt'; version '3.22.1' } }
+}
+dependencies {
+    implementation "ax.ibr:nativeui-android:$nativeui"
+}

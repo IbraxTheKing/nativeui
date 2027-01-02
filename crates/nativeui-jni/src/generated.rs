@@ -36,6 +36,16 @@ pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_applicationRun<'l>(mut en
 }
 
 #[no_mangle]
+pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_applicationIsRunning<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, app: jlong) -> jboolean {
+    // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
+    guard(&mut env, |env| unsafe {
+        let mut result = 0i32;
+        status(env, &class, nativeui_c::nui_application_is_running(app as usize as *mut _, &mut result))?;
+        Ok(jboolean::from(result != 0))
+    })
+}
+
+#[no_mangle]
 pub unsafe extern "system" fn Java_ax_ibr_nativeui_Abi_applicationQuit<'l>(mut env: JNIEnv<'l>, class: JClass<'l>, app: jlong) {
     // SAFETY: les règles de la fonction C ; ce qui est emprunté à Java vit jusqu'à la fin de l'appel.
     guard(&mut env, |env| unsafe {

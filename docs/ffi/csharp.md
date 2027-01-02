@@ -134,5 +134,5 @@ boucle ; `Click`, `Type`, `AnswerDialog`… simulent l'utilisateur. Exemple :
 
 ## Mobile
 
-L'interface C n'a pas encore de point d'entrée mobile : ces classes servent au bureau pour
-l'instant.
+Pas encore : ces classes servent au bureau. Le point d'entrée existe dans l'interface C
+([mobile.md](mobile.md)) ; il reste à livrer les paquets NuGet pour Android et iOS.

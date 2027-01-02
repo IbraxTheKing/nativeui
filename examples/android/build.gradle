@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.application' version '8.9.3' apply false
+    id 'org.jetbrains.kotlin.android' version '2.2.21' apply false
+}
+
+// Ce que les trois applications ont en commun.
+subprojects {
+    ext.nativeui = providers.gradleProperty('nativeuiVersion').get()
+    plugins.withId('com.android.application') {
+        android {
+            compileSdk 35
+            ndkVersion '27.2.12479018'
+            defaultConfig {
+                minSdk 30
+                targetSdk 35
+                versionCode 1
+                versionName '1.0'
+                ndk { abiFilters(*(providers.gradleProperty('abis').getOrElse('arm64-v8a').split(',') as List)) }
+            }
+            compileOptions {
+                sourceCompatibility JavaVersion.VERSION_11
+                targetCompatibility JavaVersion.VERSION_11
+            }
+            // Réduite : les règles livrées avec NativeUI doivent suffire.
+            buildTypes.release {
+                minifyEnabled true
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+}

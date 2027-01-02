@@ -142,3 +142,7 @@ Les noms sont ceux de l'interface C : `nui_label_set_text(label, …)` devient
 `nui::test_application` crée une application sans affichage, avec une vraie boucle, et
 `nui::test::click`, `type`, `answer_dialog`… simulent l'utilisateur. Exemple :
 [`conformite.cpp`](../../bindings/cpp/tests/conformite.cpp).
+
+## Téléphones
+
+`NATIVEUI_MAIN(app)` lance la même application sous Android et iOS : [mobile.md](mobile.md).

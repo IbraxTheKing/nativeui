@@ -5,7 +5,7 @@ from ctypes import POINTER, c_char_p, c_double, c_int32, c_int64, c_size_t, c_ui
 from ._structs import NuiCallback, NuiColor, NuiDestroy, NuiFileFilter, NuiRect
 
 ABI_VERSION_MAJOR = 0
-ABI_VERSION_MINOR = 2
+ABI_VERSION_MINOR = 3
 NO_INDEX = -1
 EVENT_CLICKED = 1
 EVENT_TEXT_CHANGED = 2
@@ -65,6 +65,7 @@ FUNCTIONS = {
     "nui_version": (c_char_p, (), ""),
     "nui_application_create": (c_void_p, (c_char_p,), "handle"),
     "nui_application_run": (c_int32, (c_void_p,), "status"),
+    "nui_application_is_running": (c_int32, (c_void_p, POINTER(c_int32),), "status"),
     "nui_application_quit": (c_int32, (c_void_p,), "status"),
     "nui_application_set_quit_on_last_window": (c_int32, (c_void_p, c_int32,), "status"),
     "nui_application_set_color_scheme": (c_int32, (c_void_p, c_int32,), "status"),

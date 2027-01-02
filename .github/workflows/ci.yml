@@ -7,10 +7,11 @@
 #   Runtime installé sur la machine de CI).
 # - macOS : compilation du backend AppKit et des exemples, tests, puis la
 #   suite de conformité sur le vrai backend AppKit.
-# - Android : le backend dans une JVM, sur le framework Android 15
-#   (Robolectric), puis un APK de démonstration.
-# - iOS : la suite de conformité et l'application de démonstration dans le
-#   simulateur.
+# - Android : le backend et des applications en Java, Kotlin, C et C++ dans une
+#   JVM, sur le framework Android 15 (Robolectric), puis un APK de démonstration
+#   et les paquets, essayés par les exemples.
+# - iOS : la suite de conformité, l'application de démonstration, puis le paquet
+#   C et C++ dans le simulateur.
 # - API : documentation complète, compatibilité avec la version précédente
 #   (cargo-semver-checks), Rust minimal annoncé.
 # - Interface C et autres langages : les programmes de docs/ffi/conformite.md, sans affichage avec
@@ -347,8 +348,10 @@ jobs:
       - name: APK de démonstration
         working-directory: demos/carnet/android
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-35" >/dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-35" "platforms;android-30" "cmake;3.22.1" >/dev/null
           gradle --no-daemon assembleDebug -Pabis=arm64-v8a,x86_64
+      - name: Paquets Android, essayés par les exemples Java, Kotlin et C++
+        run: tools/empaqueter_android.py target/paquets --essai
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -356,6 +359,8 @@ jobs:
           path: |
             target/essais-android/captures
             demos/carnet/android/app/build/outputs/apk
+            examples/android/*/build/outputs/apk
+            target/paquets
           if-no-files-found: ignore
 
   ios:
@@ -394,6 +399,11 @@ jobs:
           sleep 40
           xcrun simctl io booted screenshot "$RUNNER_TEMP/carnet-ios.png"
           xcrun simctl terminate booted ax.ibr.nativeui.carnet
+      - name: Paquet C et C++, essayé dans le simulateur
+        timeout-minutes: 15
+        run: python3 tools/empaqueter_ios.py target/paquets --essai
+        env:
+          NATIVEUI_CAPTURE: ${{ runner.temp }}/courses-ios.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -401,4 +411,6 @@ jobs:
           path: |
             ${{ runner.temp }}/conformite-uikit.md
             ${{ runner.temp }}/carnet-ios.png
+            ${{ runner.temp }}/courses-ios.png
+            target/paquets
           if-no-files-found: ignore
